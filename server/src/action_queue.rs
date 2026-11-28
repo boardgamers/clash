@@ -5,6 +5,7 @@ use crate::{
     content::persistent_events::{PersistentEventRequest, PersistentEventType},
     events::EventOrigin,
     game::Game,
+    incident::IncidentBaseEffect,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -92,6 +93,33 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
                 .any(|request| request.name == "Pay to gain the Action Card") =>
         {
             game.cache.get_incident(*id).name.as_str()
+        }
+        (
+            PersistentEventType::Incident(i),
+            EventOrigin::Incident(id),
+            PersistentEventRequest::Payment(requests),
+        ) if i.active_player == player
+            && *id == i.incident_id
+            && matches!(
+                game.cache.get_incident(*id).base_effect,
+                IncidentBaseEffect::PiratesSpawnAndRaid
+            )
+            && !i.consumed
+            && !i.replaced_by_sacrifice
+            && i.selected_player.is_none()
+            && i.barbarians
+                .as_ref()
+                .is_some_and(|state| !state.must_reduce_mood.contains(&player))
+            && handler.priority == 102
+            && requests.len() == 1
+            && !requests[0].optional
+            && requests[0].name == "Pay 1 Resource or token to bribe the pirates"
+            && requests[0].cost.origin == EventOrigin::Incident(*id) =>
+        {
+            // The raid's placement is over, and only another player's
+            // mandatory bribe remains. An owner's deferred mood loss would
+            // still require their own choice, so do not project past it.
+            "Pirate raid"
         }
         (
             PersistentEventType::Incident(i),

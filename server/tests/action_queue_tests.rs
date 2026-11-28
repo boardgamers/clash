@@ -684,3 +684,244 @@ fn era_of_stability_revalidates_after_last_reward_and_retains_failed_suffix() {
     action_queue::save(&mut game, 0, &key, vec![], false).unwrap();
     assert!(game.action_plan.is_none());
 }
+
+#[test]
+fn normal_round_research_generates_pirate_raid_and_replays_queued_turn() {
+    // Only the starting board and deterministic incident deck are arranged here:
+    // no pending event, handler, or incident state is imported from an outcome.
+    let mut value: serde_json::Value =
+        serde_json::from_str(include_str!("test_games/base/construct_port.json")).unwrap();
+    value["players"][1]["cities"][0]["position"] = serde_json::json!("B2");
+    for unit in value["players"][1]["units"].as_array_mut().unwrap() {
+        unit["position"] = serde_json::json!("B2");
+    }
+    value["incidents_left"] = serde_json::json!([54]);
+    let data: GameData = serde_json::from_value(value).unwrap();
+    let cache = Cache::new(&data.options);
+    let mut game = Game::from_data(data, cache, GameContext::Play);
+    assert!(game.events.is_empty());
+    game = board_history::execute(
+        game,
+        action(serde_json::json!({"Playing":{"Advance":{
+            "advance":"Storage", "payment":{"gold":2}
+        }}})),
+        0,
+    )
+    .unwrap();
+    assert_eq!(game.events.len(), 1);
+    assert!(matches!(&game.events[0].event_type,
+        PersistentEventType::Incident(i) if i.incident_id == 54));
+    for position in ["A2", "C3"] {
+        let PersistentEventRequest::SelectPositions(request) =
+            &game.current_event_handler().unwrap().request
+        else {
+            panic!("engine must request pirate placement");
+        };
+        assert!(request.choices.contains(&Position::from_offset(position)));
+        game = board_history::execute(
+            game,
+            action(serde_json::json!({"Response":{"SelectPositions":[position]}})),
+            0,
+        )
+        .unwrap();
+    }
+    assert_eq!(game.player(3).units.len(), 2);
+    assert_eq!(game.events.len(), 1);
+    if game.active_player() == 0 {
+        game = pirate_bribe(game, 0);
+    }
+    assert_eq!(
+        game.active_player(),
+        1,
+        "player 1 must be asked to bribe pirates"
+    );
+    let handler = game.current_event_handler().unwrap();
+    assert_eq!(handler.origin, EventOrigin::Incident(54));
+    assert_eq!(handler.priority, 102);
+    let PersistentEventRequest::Payment(requests) = &handler.request else {
+        panic!("engine must request player 1's bribe");
+    };
+    assert_eq!(requests.len(), 1);
+    assert!(!requests[0].optional);
+    assert_eq!(
+        requests[0].name,
+        "Pay 1 Resource or token to bribe the pirates"
+    );
+    let (key, label) = action_queue::offer(&game, 0).expect("normal-round pirate queue");
+    assert_eq!(label, "Pirate raid");
+    let stripped = server::game_api::strip_secret(game.clone(), Some(0));
+    assert_eq!(
+        action_queue::offer(&stripped, 0).unwrap(),
+        (key.clone(), label)
+    );
+    let food = game.player(0).resources.food;
+    action_queue::save(&mut game, 0, &key, vec![collect_at_a1(), end_turn()], true).unwrap();
+    assert_eq!(game.player(0).resources.food, food);
+    game = pirate_bribe(game, 1);
+    assert!(game.events.is_empty());
+    assert!(game.action_plan.is_none());
+    assert_eq!(game.player(0).resources.food, food + 1);
+    assert_eq!(game.current_player_index, 1);
+}
+
+fn pirate_raid_game(third_payer: bool) -> Game {
+    // This is a real, already placed pirate raid with its first bribe pending.
+    // The stock fixture is inside a status FreeAdvance; remove that outer event
+    // to model the same incident triggered during a normal playing turn.
+    let mut value: serde_json::Value = serde_json::from_str(include_str!(
+        "test_games/incidents/pirates_spawn.outcome3.json"
+    ))
+    .unwrap();
+    value["events"].as_array_mut().unwrap().remove(0);
+    value["players"][1]["resources"] = serde_json::json!({"food": 2});
+    if third_payer {
+        let mut extra = value["players"][1].clone();
+        extra["id"] = serde_json::json!(2);
+        extra["civilization"] = serde_json::json!("Egypt");
+        extra["cities"] = serde_json::json!([{"position":"B2", "mood_state":"Happy"}]);
+        extra["units"] = serde_json::json!([]);
+        extra["resources"] = serde_json::json!({"food": 2});
+        value["players"][2]["id"] = serde_json::json!(3);
+        value["players"].as_array_mut().unwrap().insert(2, extra);
+    }
+    let data: GameData = serde_json::from_value(value).unwrap();
+    let cache = Cache::new(&data.options);
+    Game::from_data(data, cache, GameContext::Play)
+}
+
+fn pirate_bribe(game: Game, player: usize) -> Game {
+    board_history::execute(
+        game,
+        action(serde_json::json!({"Response":{"Payment":[{"food":1}]}})),
+        player,
+    )
+    .unwrap()
+}
+
+#[test]
+fn pirate_raid_wait_and_plan_survive_other_payers_and_reload() {
+    let mut game = pirate_raid_game(true);
+    assert!(action_queue::offer(&game, 0).is_none(), "owner pays first");
+    game = pirate_bribe(game, 0);
+    assert_eq!(game.active_player(), 1);
+    let (key, label) = action_queue::offer(&game, 0).expect("opponent bribe");
+    assert_eq!(label, "Pirate raid");
+    assert_eq!(
+        action_queue::offer(&server::game_api::strip_secret(game.clone(), Some(0)), 0)
+            .unwrap()
+            .0,
+        key
+    );
+    let before = game.player(0).resources.food;
+    let actions = vec![collect_at_a1(), end_turn()];
+    game = board_history::execute(
+        game,
+        Action::QueueMoves {
+            key: key.clone(),
+            actions: actions.clone(),
+            waiting: true,
+        },
+        0,
+    )
+    .unwrap();
+    assert_eq!(game.player(0).resources.food, before);
+    assert!(
+        server::game_api::strip_secret(game.clone(), Some(1))
+            .action_plan
+            .is_none()
+    );
+    game = pirate_bribe(game, 1);
+    assert_eq!(game.active_player(), 2);
+    assert_eq!(game.action_plan.as_ref().unwrap().actions, actions);
+    assert!(game.action_plan.as_ref().unwrap().waiting);
+    assert_eq!(action_queue::offer(&game, 0).unwrap().0, key);
+    let data = serde_json::from_str(&serde_json::to_string(&game.cloned_data()).unwrap()).unwrap();
+    game = Game::from_data(data, game.cache.clone(), GameContext::Play);
+    assert_eq!(action_queue::offer(&game, 0).unwrap().0, key);
+    game = pirate_bribe(game, 2);
+    assert!(game.events.is_empty());
+    assert!(game.action_plan.is_none());
+    assert_eq!(game.player(0).resources.food, before + 1);
+    assert_eq!(game.current_player_index, 1);
+}
+
+#[test]
+fn pirate_raid_revalidates_and_keeps_failed_suffix_private() {
+    let mut game = pirate_bribe(pirate_raid_game(false), 0);
+    let (key, _) = action_queue::offer(&game, 0).unwrap();
+    let actions = vec![collect_at_a1(), end_turn()];
+    action_queue::save(&mut game, 0, &key, actions.clone(), true).unwrap();
+    game.actions_left = 0;
+    let before = game.player(0).resources.food;
+    game = pirate_bribe(game, 1);
+    assert!(game.events.is_empty());
+    assert_eq!(game.player(0).resources.food, before);
+    assert_eq!(game.action_plan.as_ref().unwrap().actions, actions);
+    assert!(game.action_plan.as_ref().unwrap().error.is_some());
+    assert!(
+        server::game_api::strip_secret(game.clone(), Some(1))
+            .action_plan
+            .is_none()
+    );
+    action_queue::save(&mut game, 0, &key, vec![], false).unwrap();
+    assert!(game.action_plan.is_none());
+}
+
+#[test]
+fn pirate_raid_gate_excludes_other_prompts_and_owner_mood() {
+    let game = pirate_bribe(pirate_raid_game(false), 0);
+    assert!(action_queue::offer(&game, 0).is_some());
+    let original = serde_json::to_value(game.cloned_data()).unwrap();
+    for (pointer, replacement) in [
+        ("/events/0/handler/priority", serde_json::json!(101)),
+        (
+            "/events/0/handler/origin",
+            serde_json::json!({"Ability":"Pirates"}),
+        ),
+        (
+            "/events/0/handler/request/Payment/0/name",
+            serde_json::json!("Other payment"),
+        ),
+        (
+            "/events/0/handler/request/Payment/0/optional",
+            serde_json::json!(true),
+        ),
+        (
+            "/events/0/event_type/Incident/incident_id",
+            serde_json::json!(47),
+        ),
+        (
+            "/events/0/event_type/Incident/active_player",
+            serde_json::json!(1),
+        ),
+        ("/round", serde_json::json!(4)),
+    ] {
+        let mut changed = original.clone();
+        *changed.pointer_mut(pointer).unwrap() = replacement;
+        let data = serde_json::from_value(changed).unwrap();
+        let changed = Game::from_data(data, game.cache.clone(), GameContext::Play);
+        assert!(action_queue::offer(&changed, 0).is_none(), "{pointer}");
+    }
+    let mut nested = game.clone();
+    nested.events.push(nested.events[0].clone());
+    assert!(action_queue::offer(&nested, 0).is_none());
+    let mut owner_mood = game.clone();
+    if let PersistentEventType::Incident(i) = &mut owner_mood.events[0].event_type {
+        i.barbarians.as_mut().unwrap().must_reduce_mood.push(0);
+    }
+    assert!(action_queue::offer(&owner_mood, 0).is_none());
+    let mut mood_prompt = game;
+    mood_prompt.events[0]
+        .player
+        .handler
+        .as_mut()
+        .unwrap()
+        .request = PersistentEventRequest::SelectPositions(
+        server::content::persistent_events::PositionRequest::new(
+            vec![Position::from_offset("C1")],
+            1..=1,
+            "Select a city to reduce Mood",
+        ),
+    );
+    assert!(action_queue::offer(&mood_prompt, 0).is_none());
+}
