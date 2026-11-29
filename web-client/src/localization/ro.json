@@ -5314,5 +5314,10 @@
   "{p0} ({p1})": "{p0} ({p1})",
   "Roll to End: {p0} (end on 6)": "Final prin zar: {p0} (final la 6)",
   "{p0} (end on 6)": "{p0} (final la 6)",
-  "{p0} (end on {p1}–6)": "{p0} (final la {p1}–6)"
+  "{p0} (end on {p1}–6)": "{p0} (final la {p1}–6)",
+  "Your saved Explorer region is no longer available. Review the current choice before continuing.": "Regiunea salvată pentru Explorator nu mai este disponibilă. Verifică alegerea actuală înainte de a continua.",
+  "Explore after choice": "Explorează după alegere",
+  "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Explorarea unei regiuni ascunse nu poate fi pusă în așteptare în siguranță. Explorează după alegere salvează local selecția pentru tura ta; atunci trebuie s-o confirmi. Omite explorarea doar dacă nu vrei să explorezi.",
+  "Skip exploration": "Omite explorarea",
+  "Wait for the earlier choice before exploring a hidden region": "Așteaptă alegerea anterioară înainte de a explora o regiune ascunsă"
 }

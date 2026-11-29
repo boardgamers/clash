@@ -81,7 +81,7 @@ export interface Game {
   permanent_effects?: unknown[];
   board_history?: { id: string; frames: BoardFrame[] };
   state: unknown;
-  events?: { event_type: string | Record<string, unknown> }[];
+  events?: { event_type: string | Record<string, unknown>; player?: number }[];
   players: Player[];
   map: {
     tiles: [string, Terrain][];

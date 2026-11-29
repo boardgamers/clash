@@ -5314,5 +5314,10 @@
   "{p0} ({p1})": "{p0} ({p1})",
   "Roll to End: {p0} (end on 6)": "주사위로 종료: {p0} (6이면 종료)",
   "{p0} (end on 6)": "{p0} (6이면 종료)",
-  "{p0} (end on {p1}–6)": "{p0} ({p1}–6이면 종료)"
+  "{p0} (end on {p1}–6)": "{p0} ({p1}–6이면 종료)",
+  "Your saved Explorer region is no longer available. Review the current choice before continuing.": "저장한 탐험가 지역을 더 이상 선택할 수 없습니다. 계속하기 전에 현재 선택지를 확인하세요.",
+  "Explore after choice": "선택 후 탐험",
+  "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "숨겨진 지역 탐험은 안전하게 대기열에 넣을 수 없습니다. 선택 후 탐험은 내 차례에 사용할 선택을 로컬에 저장하며, 그때 직접 확인해야 합니다. 탐험할 생각이 없을 때만 탐험을 건너뛰세요.",
+  "Skip exploration": "탐험 건너뛰기",
+  "Wait for the earlier choice before exploring a hidden region": "숨겨진 지역을 탐험하기 전에 앞선 선택을 기다리세요"
 }

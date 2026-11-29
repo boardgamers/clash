@@ -5314,5 +5314,10 @@
   "{p0} ({p1})": "{p0} ({p1})",
   "Roll to End: {p0} (end on 6)": "Fin au dé : {p0} (fin sur 6)",
   "{p0} (end on 6)": "{p0} (fin sur 6)",
-  "{p0} (end on {p1}–6)": "{p0} (fin sur {p1}–6)"
+  "{p0} (end on {p1}–6)": "{p0} (fin sur {p1}–6)",
+  "Your saved Explorer region is no longer available. Review the current choice before continuing.": "La région d’Explorateur enregistrée n’est plus disponible. Vérifiez le choix actuel avant de continuer.",
+  "Explore after choice": "Explorer après le choix",
+  "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "L’exploration d’une région cachée ne peut pas être mise en attente sans risque. Explorer après le choix mémorise votre sélection localement pour votre tour ; vous devrez alors la confirmer. Ne passez l’exploration que si vous ne souhaitez pas explorer.",
+  "Skip exploration": "Passer l’exploration",
+  "Wait for the earlier choice before exploring a hidden region": "Attendez le choix précédent avant d’explorer une région cachée"
 }

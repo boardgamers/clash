@@ -5314,5 +5314,10 @@
   "{p0} ({p1})": "{p0} ({p1})",
   "Roll to End: {p0} (end on 6)": "پایان با تاس: {p0} (پایان با 6)",
   "{p0} (end on 6)": "{p0} (پایان با 6)",
-  "{p0} (end on {p1}–6)": "{p0} (پایان با {p1}–6)"
+  "{p0} (end on {p1}–6)": "{p0} (پایان با {p1}–6)",
+  "Your saved Explorer region is no longer available. Review the current choice before continuing.": "منطقهٔ ذخیره‌شدهٔ کاوشگر دیگر در دسترس نیست. پیش از ادامه، انتخاب فعلی را بررسی کنید.",
+  "Explore after choice": "کاوش پس از انتخاب",
+  "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "کاوش یک منطقهٔ پنهان را نمی‌توان با اطمینان در صف گذاشت. کاوش پس از انتخاب انتخاب شما را برای نوبتتان به‌صورت محلی ذخیره می‌کند؛ آن زمان باید تأییدش کنید. فقط اگر نمی‌خواهید کاوش کنید، از کاوش بگذرید.",
+  "Skip exploration": "رد کردن کاوش",
+  "Wait for the earlier choice before exploring a hidden region": "پیش از کاوش منطقهٔ پنهان، منتظر انتخاب قبلی بمانید"
 }

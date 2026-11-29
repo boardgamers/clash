@@ -5314,5 +5314,10 @@
   "{p0} ({p1})": "{p0} ({p1})",
   "Roll to End: {p0} (end on 6)": "擲骰結束：{p0}（6 時結束）",
   "{p0} (end on 6)": "{p0}（6 時結束）",
-  "{p0} (end on {p1}–6)": "{p0}（{p1}–6 時結束）"
+  "{p0} (end on {p1}–6)": "{p0}（{p1}–6 時結束）",
+  "Your saved Explorer region is no longer available. Review the current choice before continuing.": "儲存的探險家區域已無法選擇。繼續前請檢查目前選項。",
+  "Explore after choice": "選擇後探索",
+  "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "探索隱藏區域無法安全排隊。選擇後探索會在本機儲存所選區域，輪到你時仍須確認。只有不想探索時才跳過探索。",
+  "Skip exploration": "略過探索",
+  "Wait for the earlier choice before exploring a hidden region": "探索隱藏區域前，請等待先前的選擇完成"
 }

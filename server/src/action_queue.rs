@@ -221,6 +221,16 @@ fn safe_step(game: Game, action: Action, player: usize) -> Result<Game, String> 
     }
     let before = serde_json::to_value(game.cloned_data()).map_err(|e| e.to_string())?;
     let result = try_execute_action(game, action, player)?;
+    // Exploration can draw a hidden block into a pending placement event before
+    // removing it from unexplored_blocks. Never return that intermediate board
+    // to webPlanning (or persist a plan that replays it off-turn).
+    if result
+        .events
+        .iter()
+        .any(|event| matches!(event.event_type, PersistentEventType::ExploreResolution(_)))
+    {
+        return Err("Wait for the earlier choice before exploring a hidden region".into());
+    }
     let after = serde_json::to_value(result.cloned_data()).map_err(|e| e.to_string())?;
     if before["rng"] != after["rng"]
         || before["dice_roll_log"] != after["dice_roll_log"]

@@ -709,6 +709,122 @@ test('Technology Trade plans use persisted queue commands, restore on reconnect,
   } finally {app.close();}
 });
 
+function explorerPlan(id = 'deferred-explorer') {
+  const game = JSON.parse(readFileSync(new URL('../../server/tests/test_games/action_cards/explorer.json', import.meta.url), 'utf8'));
+  const interruption = JSON.parse(readFileSync(new URL('../scripts/async-preview-fixture.json', import.meta.url), 'utf8'));
+  game.board_history = { id, frames: [] };
+  game.events = interruption.events;
+  game.events[0].player = 0;
+  game.events[0].handler.request.SelectPositions.choices = ['D1'];
+  game.players[1].action_cards = [21];
+  let raw = JSON.stringify(game);
+  const key = JSON.parse(engine.webPlanning(strip(raw, 1), 1)).key;
+  const prefix = [{Playing:{ActionCard:21}}, {Response:{Payment:[{culture_tokens:1}]}}];
+  raw = move(raw, {QueueMoves:{key,actions:prefix,waiting:false}}, 1);
+  return { raw, key, prefix, game };
+}
+
+test('Explorer selected region is a local reminder, never a queued response or automatic skip', async () => {
+  let { raw, key, prefix, game } = explorerPlan();
+  const app = harness();
+  try {
+    app.controller.setPlayer(1);
+    await app.controller.load(strip(raw, 1));
+    const decision = app.session().view?.decision;
+    assert.equal(decision?.description, 'Choose a region to explore');
+    const selected = decision!.options[0].position!;
+    app.controller.deferExplorer(selected, 21);
+    assert.deepEqual(JSON.parse(app.sent.at(-1)!), {QueueMoves:{key,actions:prefix,waiting:true}});
+    raw = move(raw, JSON.parse(app.sent.at(-1)!), 1);
+    await app.controller.load(strip(raw, 1));
+    assert.equal(app.session().planning?.waiting, true);
+    assert.equal(app.sent.length, 1);
+    assert.equal(JSON.parse(raw).events[0].player, 0, 'waiting is still off-turn');
+    raw = move(raw, {Response:{SelectPositions:['D1']}}, 0);
+    await app.controller.load(strip(raw, 1));
+    assert.equal(app.session().planning, undefined);
+    assert.equal(app.session().view?.decision?.description, 'Choose a region to explore');
+    assert.equal(app.session().view?.decision?.options[app.session().decisionSelection[0]].position, selected);
+    assert.equal(app.sent.length, 1, 'user must manually confirm exploration');
+    assert.equal(JSON.parse(raw).map.unexplored_blocks.length, game.map.unexplored_blocks.length);
+  } finally { app.close(); }
+});
+
+test('Explorer reminder expires when the authoritative choice no longer offers the region', async () => {
+  let { raw, game } = explorerPlan();
+  const app = harness();
+  try {
+    app.controller.setPlayer(1);
+    await app.controller.load(strip(raw, 1));
+    const selected = app.session().view!.decision!.options[0].position!;
+    app.controller.deferExplorer(selected, 21);
+    raw = move(raw, JSON.parse(app.sent.at(-1)!), 1);
+    await app.controller.load(strip(raw, 1));
+    raw = move(raw, {Response:{SelectPositions:['D1']}}, 0);
+    const changed = JSON.parse(raw);
+    changed.events[0].handler.request.SelectPositions.choices = changed.events[0].handler.request.SelectPositions.choices.filter((p: string) => p !== selected);
+    await app.controller.load(strip(JSON.stringify(changed), 1));
+    assert.deepEqual(app.session().decisionSelection, []);
+    assert.match(app.session().error, /saved Explorer region is no longer available/);
+    assert.equal(app.sent.length, 1, 'no automatic exploration or skip');
+    assert.equal(JSON.parse(raw).map.unexplored_blocks.length, game.map.unexplored_blocks.length);
+    await app.controller.load(strip(raw, 1));
+    assert.deepEqual(app.session().decisionSelection, [], 'expired reminder is never reused');
+  } finally { app.close(); }
+});
+
+test('Explorer reminder expires at an unrelated authoritative prompt, even in the same round', async () => {
+  let { raw } = explorerPlan('unrelated-explorer');
+  const app = harness();
+  try {
+    app.controller.setPlayer(1);
+    await app.controller.load(strip(raw, 1));
+    app.controller.deferExplorer(app.session().view!.decision!.options[0].position!, 21);
+    raw = move(raw, JSON.parse(app.sent.at(-1)!), 1);
+    await app.controller.load(strip(raw, 1));
+    raw = move(raw, {Response:{SelectPositions:['D1']}}, 0);
+    const unrelated = JSON.parse(raw);
+    unrelated.events[0].handler.origin = {CivilCard:22};
+    unrelated.events[0].event_type.ActionCard.id = 22;
+    await app.controller.load(strip(JSON.stringify(unrelated), 1));
+    assert.deepEqual(app.session().decisionSelection, []);
+    await app.controller.load(strip(raw, 1));
+    assert.deepEqual(app.session().decisionSelection, [], 'a later same-round Explorer is not preselected');
+  } finally { app.close(); }
+});
+
+test('Explorer reminder does not cross game identity, seat, or explicit skip', async () => {
+  for (const change of ['game', 'seat', 'round', 'playback', 'skip'] as const) {
+    let { raw } = explorerPlan(`explorer-${change}`);
+    const app = harness();
+    try {
+      app.controller.setPlayer(1);
+      await app.controller.load(strip(raw, 1));
+      const selected = app.session().view!.decision!.options[0].position!;
+      app.controller.deferExplorer(selected, 21);
+      raw = move(raw, JSON.parse(app.sent.at(-1)!), 1);
+      await app.controller.load(strip(raw, 1));
+      if (change === 'seat') {
+        app.controller.setPlayer(0);
+        app.controller.setPlayer(1);
+      } else if (change === 'skip') {
+        app.controller.submit({Response:{SelectPositions:[]}});
+      } else if (change === 'playback') {
+        app.controller.startPlayback();
+        app.controller.endPlayback();
+      } else {
+        const anotherGame = JSON.parse(raw);
+        if (change === 'round') anotherGame.round++;
+        else anotherGame.board_history.id = 'another-game';
+        await app.controller.load(strip(JSON.stringify(anotherGame), 1));
+      }
+      raw = move(raw, {Response:{SelectPositions:['D1']}}, 0);
+      await app.controller.load(strip(raw, 1));
+      assert.deepEqual(app.session().decisionSelection, [], `${change} cannot preselect ${selected}`);
+    } finally { app.close(); }
+  }
+});
+
 test('replacement settler planning keeps remaining movement groups available', async () => {
   const app = harness();
   let raw = readFileSync(new URL('../scripts/async-preview-fixture.json', import.meta.url), 'utf8');

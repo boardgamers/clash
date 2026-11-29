@@ -5314,5 +5314,10 @@
   "{p0} ({p1})": "{p0} ({p1})",
   "Roll to End: {p0} (end on 6)": "पासे से अंत: {p0} (6 पर अंत)",
   "{p0} (end on 6)": "{p0} (6 पर अंत)",
-  "{p0} (end on {p1}–6)": "{p0} ({p1}–6 पर अंत)"
+  "{p0} (end on {p1}–6)": "{p0} ({p1}–6 पर अंत)",
+  "Your saved Explorer region is no longer available. Review the current choice before continuing.": "आपका सहेजा हुआ अन्वेषक क्षेत्र अब उपलब्ध नहीं है। आगे बढ़ने से पहले वर्तमान विकल्प जाँचें।",
+  "Explore after choice": "चयन के बाद खोजें",
+  "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "छिपे हुए क्षेत्र की खोज को सुरक्षित रूप से कतार में नहीं रखा जा सकता। चयन के बाद खोजें आपके अगले टर्न के लिए चयन स्थानीय रूप से सहेजता है; तब आपको इसकी पुष्टि करनी होगी। खोज तभी छोड़ें जब आप खोज नहीं करना चाहते।",
+  "Skip exploration": "खोज छोड़ें",
+  "Wait for the earlier choice before exploring a hidden region": "छिपे हुए क्षेत्र की खोज से पहले पिछले चयन की प्रतीक्षा करें"
 }

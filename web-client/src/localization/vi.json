@@ -5314,5 +5314,10 @@
   "{p0} ({p1})": "{p0} ({p1})",
   "Roll to End: {p0} (end on 6)": "Kết thúc bằng xúc xắc: {p0} (kết thúc khi 6)",
   "{p0} (end on 6)": "{p0} (kết thúc khi 6)",
-  "{p0} (end on {p1}–6)": "{p0} (kết thúc khi {p1}–6)"
+  "{p0} (end on {p1}–6)": "{p0} (kết thúc khi {p1}–6)",
+  "Your saved Explorer region is no longer available. Review the current choice before continuing.": "Vùng Nhà thám hiểm đã lưu không còn khả dụng. Hãy xem lại lựa chọn hiện tại trước khi tiếp tục.",
+  "Explore after choice": "Khám phá sau lựa chọn",
+  "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Không thể xếp hàng an toàn để khám phá vùng chưa biết. Khám phá sau lựa chọn lưu lựa chọn trên máy cho lượt của bạn; khi đó bạn phải xác nhận. Chỉ bỏ qua khám phá nếu bạn không muốn khám phá.",
+  "Skip exploration": "Bỏ qua khám phá",
+  "Wait for the earlier choice before exploring a hidden region": "Chờ lựa chọn trước đó rồi mới khám phá vùng chưa biết"
 }

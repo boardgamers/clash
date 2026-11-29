@@ -88,6 +88,7 @@ jobs:
               node scripts/wonder-payment-perf.mjs
           - shard: map-overlays
             cmd: >-
+              node scripts/explorer-queue-smoke.mjs &&
               node scripts/map-guide-smoke.mjs &&
               node scripts/trade-routes-smoke.mjs &&
               node scripts/raiders-smoke.mjs &&

@@ -5314,5 +5314,10 @@
   "{p0} ({p1})": "{p0} ({p1})",
   "Roll to End: {p0} (end on 6)": "掷骰结束：{p0}（6 时结束）",
   "{p0} (end on 6)": "{p0}（6 时结束）",
-  "{p0} (end on {p1}–6)": "{p0}（{p1}–6 时结束）"
+  "{p0} (end on {p1}–6)": "{p0}（{p1}–6 时结束）",
+  "Your saved Explorer region is no longer available. Review the current choice before continuing.": "保存的探索者区域已不可选。继续前请检查当前选项。",
+  "Explore after choice": "选择后探索",
+  "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "探索隐藏区域无法安全排队。选择后探索会在本地保存所选区域，等到你的回合仍需确认。只有不想探索时才跳过探索。",
+  "Skip exploration": "跳过探索",
+  "Wait for the earlier choice before exploring a hidden region": "探索隐藏区域前，请等待之前的选择完成"
 }

@@ -122,6 +122,9 @@ export class Controller {
   private localCalendar: { base: string; turn: number; incident: number } | null = null;
   private planningInfo: {key: string; base: string; projected: string; actions: Move[]; waiting: boolean; other: string; label: string; pendingPlayer: number} | null = null;
   private planningQueue: ActionQueue | null = null;
+  // A local reminder, never a queued response: hidden terrain must only be
+  // explored on the authoritative turn, after the other player's choice.
+  private deferredExplorer: { seat: number; card: number; position: string; round: number; gameId: string; planKey: string; actions: string } | null = null;
   private confirmedPrint: string | null = null;
   /**
    * Moves awaiting the server, oldest first. Only the head has been sent; the
@@ -587,6 +590,35 @@ export class Controller {
     } else if (changed && !automaticPayment) this.quotedFreeEducation = null;
     const researchChoice = researchDecision(view);
     const newDecision = changed || JSON.stringify(view.decision) !== JSON.stringify(old.view?.decision);
+    const intent = this.deferredExplorer;
+    let deferredIndex = -1;
+    let explorerNotice = '';
+    if (intent) {
+      const sameGame = old.seat === intent.seat && game.board_history?.id === intent.gameId && game.round === intent.round;
+      const samePlan = this.planningInfo?.key === intent.planKey &&
+        JSON.stringify(this.planningInfo.actions) === intent.actions;
+      if (!sameGame || (this.planningInfo && !samePlan)) {
+        this.deferredExplorer = null;
+      } else if (!this.planningInfo && view.activePlayer === intent.seat &&
+        (!game.events?.length || game.events[0].player === intent.seat)) {
+        // An off-turn snapshot between the plan and this card's authoritative
+        // prompt is harmless. Once our seat has a prompt, only this pending
+        // ActionCard event can consume the reminder (not a later same-round card).
+        const eventType = game.events?.[0]?.event_type;
+        const pendingCard = eventType && typeof eventType === 'object' &&
+          (eventType.ActionCard as { id?: number } | undefined)?.id === intent.card;
+        const exactPrompt = pendingCard && view.decision?.name === 'Explorer' &&
+          view.decision.description === 'Choose a region to explore' &&
+          view.decision.origin?.CivilCard === intent.card;
+        if (exactPrompt) {
+          deferredIndex = view.decision!.options.findIndex((o) => o.position === intent.position);
+          if (deferredIndex < 0) explorerNotice = 'Your saved Explorer region is no longer available. Review the current choice before continuing.';
+        } else if (pendingCard && view.decision?.origin?.CivilCard === intent.card) {
+          explorerNotice = 'Your saved Explorer region is no longer available. Review the current choice before continuing.';
+        }
+        this.deferredExplorer = null;
+      }
+    }
     const drawn = this.cardDraws.update(old.seat, game, view);
     const notices = quiet ? [] : liveEventNotices(old.game, game, view);
     const bonus = movementBonus(game);
@@ -622,8 +654,8 @@ export class Controller {
         : null,
       game,
       view,
-      decisionSelection: newDecision ? [] : old.decisionSelection,
-      decisionPosition: newDecision ? null : old.decisionPosition,
+      decisionSelection: deferredIndex >= 0 ? [deferredIndex] : newDecision ? [] : old.decisionSelection,
+      decisionPosition: deferredIndex >= 0 ? intent!.position : newDecision ? null : old.decisionPosition,
       selectedAdvance: newDecision && researchChoice ? null : old.selectedAdvance,
       tilePanel: old.pending || changed ? false : old.tilePanel,
       collectionTile: null,
@@ -638,7 +670,7 @@ export class Controller {
       focus: old.focus ?? city,
       pending: false,
       automaticPayment: !!automaticPayment,
-      error: queuedFailure ? `Queued actions stopped: ${queuedFailure}` : '',
+      error: queuedFailure ? `Queued actions stopped: ${queuedFailure}` : explorerNotice,
       selection: [],
       preview: null,
       recruits: {},
@@ -883,6 +915,7 @@ export class Controller {
   ) {
     const s = get(this.session);
     if (s.analysis || !s.game) return;
+    this.deferredExplorer = null;
     clearTimeout(this.liveActionTimer);
     this.liveActionTimer = undefined;
     this.liveActionQueue = [];
@@ -1084,6 +1117,7 @@ export class Controller {
   }
   setPlayer(index?: number) {
     if (get(this.session).seat === index) return;
+    this.deferredExplorer = null;
     this.settleToConfirmed();
     if (this.outbox[0]) this.outbox[0] = { ...this.outbox[0], continuation: undefined };
     this.undoPreview.clear();
@@ -2000,6 +2034,10 @@ export class Controller {
   submit(move: Move, quotedPayment?: Pile) {
     if (move === 'Undo' && this.backInfluence()) return;
     const s = get(this.session);
+    if (this.deferredExplorer && typeof move === 'object' && move !== null && 'Response' in move &&
+      typeof move.Response === 'object' && move.Response !== null && 'SelectPositions' in move.Response &&
+      Array.isArray(move.Response.SelectPositions) && !move.Response.SelectPositions.length)
+      this.deferredExplorer = null;
     if(this.planningInfo && this.planningQueue && !s.playback) {
       if(s.pending) return;
       if(move==='Undo') {this.undoQueuedAction();return;}
@@ -2093,7 +2131,22 @@ export class Controller {
     this.patch({pending:true,error:''});this.outbox.push({move,print:null,announced:false});
     if(this.outbox.length===1) this.sendHead();
   }
-  waitForChoice() { this.sendPlan(true); }
+  waitForChoice() { this.deferredExplorer = null; this.sendPlan(true); }
+  deferExplorer(position: string, card: number) {
+    const s = get(this.session);
+    if (!this.planningInfo || this.planningInfo.waiting || s.pending || s.seat === undefined ||
+      s.view?.decision?.name !== 'Explorer' ||
+      s.view.decision.description !== 'Choose a region to explore' ||
+      s.view.decision.origin?.CivilCard !== card ||
+      ![21, 22].includes(card) ||
+      !s.view.decision.options.some((o) => o.position === position) || !s.game?.board_history?.id) return;
+    this.deferredExplorer = {
+      seat: s.seat, card, position, round: s.game.round,
+      gameId: s.game.board_history.id, planKey: this.planningInfo.key,
+      actions: JSON.stringify(this.planningInfo.actions),
+    };
+    this.sendPlan(true);
+  }
   undoQueuedAction() {
     if(!this.planningQueue || get(this.session).pending) return;
     this.planningQueue.undo();this.sendPlan(this.planningInfo?.waiting ?? false);

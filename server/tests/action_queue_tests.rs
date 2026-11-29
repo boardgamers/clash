@@ -31,6 +31,96 @@ fn setup() -> Game {
     )
     .unwrap()
 }
+// The real Explorer setup supplies hidden blocks and card 21/22. The other
+// player's pending Settler choice is a synthetic off-turn interruption.
+fn explorer_off_turn(id: u8) -> Game {
+    let mut value: serde_json::Value =
+        serde_json::from_str(include_str!("test_games/action_cards/explorer.json")).unwrap();
+    let interruption: serde_json::Value = serde_json::from_str(include_str!(
+        "../../web-client/scripts/async-preview-fixture.json"
+    ))
+    .unwrap();
+    value["players"][1]["action_cards"] = serde_json::json!([id]);
+    value["events"] = interruption["events"].clone();
+    value["events"][0]["player"] = serde_json::json!(0);
+    value["events"][0]["handler"]["request"]["SelectPositions"]["choices"] =
+        serde_json::json!(["D1"]);
+    let data: GameData = serde_json::from_value(value).unwrap();
+    let cache = Cache::new(&data.options);
+    Game::from_data(data, cache, GameContext::Play)
+}
+
+#[test]
+fn explorer_hidden_resolution_cannot_enter_or_escape_a_plan() {
+    for id in [21, 22] {
+        let mut game = explorer_off_turn(id);
+        let (key, _) = action_queue::offer(&game, 1).expect("other player choosing settler");
+        let play = action(serde_json::json!({"Playing":{"ActionCard":id}}));
+        let payment = action(serde_json::json!({"Response":{"Payment":[{"culture_tokens":1}]}}));
+        let prefix = vec![play, payment];
+        let projected = action_queue::project(&game, 1, &prefix).unwrap();
+        let request = &projected.events[0].player.handler.as_ref().unwrap().request;
+        let PersistentEventRequest::SelectPositions(request) = request else {
+            panic!("expected Explorer choice: {request:?}")
+        };
+        assert_eq!(request.description, "Choose a region to explore");
+        let position = *request
+            .choices
+            .first()
+            .expect("hidden region adjacent to city");
+        let explore = Action::Response(EventResponse::SelectPositions(vec![position]));
+        // Without this guard, a pending resolution holds the drawn hidden block,
+        // even though unexplored_blocks has not yet shrunk.
+        let unsafe_result =
+            server::action::try_execute_action(projected, explore.clone(), 1).unwrap();
+        assert!(
+            unsafe_result
+                .events
+                .iter()
+                .any(|e| matches!(e.event_type, PersistentEventType::ExploreResolution(_)))
+        );
+        let error =
+            action_queue::project(&game, 1, &[prefix.clone(), vec![explore.clone()]].concat())
+                .err()
+                .expect("hidden exploration must be rejected");
+        assert!(error.contains("exploring a hidden region"), "{error}");
+        assert!(
+            action_queue::save(
+                &mut game,
+                1,
+                &key,
+                [prefix.clone(), vec![explore]].concat(),
+                false
+            )
+            .is_err()
+        );
+        assert!(game.action_plan.is_none());
+        let skip = action(serde_json::json!({"Response":{"SelectPositions":[]}}));
+        let settle = action(serde_json::json!({"Response":{"SelectPositions":["D8"]}}));
+        let actions = [prefix, vec![skip, settle]].concat();
+        let safe = action_queue::project(&game, 1, &actions).unwrap();
+        assert!(safe.events.is_empty());
+        assert_eq!(safe.map.unexplored_blocks, game.map.unexplored_blocks);
+        action_queue::save(&mut game, 1, &key, actions, false).unwrap();
+        game = board_history::execute(
+            game,
+            action(serde_json::json!({"Response":{"SelectPositions":["D1"]}})),
+            0,
+        )
+        .unwrap();
+        assert!(game.action_plan.is_none());
+        assert!(
+            game.player(1)
+                .units
+                .iter()
+                .any(|u| u.unit_type == server::unit::UnitType::Settler
+                    && u.position.to_string() == "D8")
+        );
+        assert!(!game.player(1).action_cards.contains(&id));
+        assert_eq!(game.map.unexplored_blocks, safe.map.unexplored_blocks);
+    }
+}
+
 #[test]
 fn tech_trade_plan_is_private_and_replays_after_response() {
     let mut game = setup();

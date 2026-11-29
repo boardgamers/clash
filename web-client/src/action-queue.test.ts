@@ -53,6 +53,47 @@ test('invalid actions never enter the queue',()=>{
   assert.equal(q.entries.length,0);
 });
 
+test('real Explorer 21/22: server rejects a hidden region; explicit skip and settler replay', () => {
+  const base = JSON.parse(readFileSync(new URL('../../server/tests/test_games/action_cards/explorer.json', import.meta.url), 'utf8'));
+  const interruption = JSON.parse(readFileSync(new URL('../scripts/async-preview-fixture.json', import.meta.url), 'utf8'));
+  base.events = interruption.events;
+  base.events[0].player = 0;
+  base.events[0].handler.request.SelectPositions.choices = ['D1'];
+  for (const id of [21, 22]) {
+    base.players[1].action_cards = [id];
+    const raw = JSON.stringify(base);
+    const plan = JSON.parse(engine.webPlanning(engine.stripSecret(raw, 1), 1));
+    const play = { Playing: { ActionCard: id } };
+    const payment = { Response: { Payment: [{ culture_tokens: 1 }] } };
+    const prefix = [play, payment];
+    const q = new ActionQueue(engine, 1, plan.base);
+    for (const move of prefix) assert.deepEqual(q.append(move), {ok:true});
+    const decision = JSON.parse(engine.webView(q.projected, 1)).decision;
+    assert.equal(decision.description, 'Choose a region to explore');
+    assert.equal(decision.origin.CivilCard, id);
+    const region = decision.options[0].position;
+    const selected = { Response: { SelectPositions: [region] } };
+    assert.equal(q.append(selected).ok, false);
+    assert.equal(q.entries.length, 2, 'no region selection entered the plan');
+    assert.throws(() => engine.tryMove(raw, JSON.stringify({QueueMoves:{key:plan.key,actions:[...prefix, selected],waiting:false}}), 1), /exploring a hidden region/);
+    assert.ok(!JSON.stringify(q.projected).includes('ExploreResolution'));
+    const skip = { Response: { SelectPositions: [] } };
+    assert.deepEqual(q.append(skip), {ok:true});
+    assert.equal(JSON.parse(engine.webView(q.projected, 1)).decision.description, 'Gain a free settler');
+    const settler = { Response: { SelectPositions: ['D8'] } };
+    assert.deepEqual(q.append(settler), {ok:true});
+    const actions = [...prefix, skip, settler];
+    const saved = engine.tryMove(raw, JSON.stringify({QueueMoves:{key:plan.key,actions,waiting:false}}), 1);
+    const restored = JSON.parse(engine.webPlanning(engine.stripSecret(saved, 1), 1));
+    assert.deepEqual(restored.actions, actions);
+    assert.ok(!JSON.stringify(restored.projected).includes('ExploreResolution'));
+    const resolved = engine.tryMove(saved, JSON.stringify({Response:{SelectPositions:['D1']}}), 0);
+    assert.equal(JSON.parse(resolved).action_plan, undefined);
+    assert.ok(!JSON.stringify(resolved).includes('ExploreResolution'));
+    assert.equal(JSON.parse(resolved).map.unexplored_blocks.length, base.map.unexplored_blocks.length);
+  }
+});
+
 for (const convert of [false, true]) test(`Egypt's five-tile collection queues and replays with Metallurgy ${convert ? 'accepted' : 'declined'}`, () => {
   // Public Play-clash-38047cc1da snapshot: names removed and history reset.
   // D2 is size 4 / Happy / capacity 5 with Public Education, Flood Plains,

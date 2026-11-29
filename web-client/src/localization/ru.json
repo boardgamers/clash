@@ -5314,5 +5314,10 @@
   "{p0} ({p1})": "{p0} ({p1})",
   "Roll to End: {p0} (end on 6)": "Конец по броску: {p0} (конец при 6)",
   "{p0} (end on 6)": "{p0} (конец при 6)",
-  "{p0} (end on {p1}–6)": "{p0} (конец при {p1}–6)"
+  "{p0} (end on {p1}–6)": "{p0} (конец при {p1}–6)",
+  "Your saved Explorer region is no longer available. Review the current choice before continuing.": "Сохранённая область Исследователя больше недоступна. Проверьте текущий выбор перед продолжением.",
+  "Explore after choice": "Исследовать после выбора",
+  "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Исследование скрытой области нельзя безопасно поставить в очередь. Исследовать после выбора сохранит выбор локально до вашего хода; затем его нужно подтвердить. Пропускайте исследование, только если не хотите исследовать.",
+  "Skip exploration": "Пропустить исследование",
+  "Wait for the earlier choice before exploring a hidden region": "Дождитесь предыдущего выбора, прежде чем исследовать скрытую область"
 }

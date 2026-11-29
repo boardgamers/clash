@@ -45,6 +45,11 @@
   const title = $derived(resourceChoice ? 'Gain resources' : printedCardName(decision.name));
   const tribalStopChoice = $derived(decision.name === 'Tribal Allies' && decision.description === 'Select armies to stop · 1 food total');
   const razeChoice = $derived(decision.name === 'Raze city');
+  const queuedExplorer = $derived(
+    !!$session.planning && !$session.planning.waiting && decision.name === 'Explorer' &&
+    decision.description === 'Choose a region to explore' &&
+    (decision.origin?.CivilCard === 21 || decision.origin?.CivilCard === 22),
+  );
   const firstPlayerChoice = $derived(decision.name === 'Determine First Player');
   const mapChoice = $derived(mapDecisionOptions(decision).length > 0);
   const combatBenefit = $derived(
@@ -308,6 +313,9 @@
         text={description.replaceAll('Status Phase', 'End of age').replaceAll('status phase', 'end of age')}
       />
     </p>{/if}
+  {#if queuedExplorer && selected.length}
+    <p class="inline-error queued-explorer-warning" role="alert">Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.</p>
+  {/if}
   {#if announcedCard}
     <article class="play-card announced-card">
       <header class="play-card-header">
@@ -550,17 +558,22 @@
             aria-label={`${selected.length} of ${decision.max} selected`}
             >{selected.length}/{decision.max}</span
           >{/if}
+        {#if queuedExplorer && selected.length}
+          <button class="secondary" disabled={$session.pending}
+            onclick={() => controller.deferExplorer(decision.options[selected[0]].position!, decision.origin!.CivilCard as number)}>Explore after choice</button>
+          <button class="secondary" disabled={$session.pending} onclick={() => controller.waitForChoice()}>Wait for choice</button>
+        {/if}
         <button
           class="primary"
           class:wide={!mapChoice}
           aria-label={mapChoice && decision.max > 1 && selected.length
             ? `Confirm · ${selected.length}/${decision.max}`
             : undefined}
-          disabled={!preview.action || $session.pending}
-          title={preview.error || 'Confirm selection'}
-          onclick={() => preview.action && controller.submit(preview.action)}
+          disabled={!preview.action || $session.pending || (queuedExplorer && selected.length > 0)}
+          title={queuedExplorer && selected.length ? 'Wait for choice' : preview.error || 'Confirm selection'}
+          onclick={() => { if (!(queuedExplorer && selected.length) && preview.action) controller.submit(preview.action); }}
         >
-          {selected.length === 0 && !decision.fields.length && decision.min === 0 ? 'Skip' : tribalStopChoice ? 'Continue' : 'Confirm'}{#if tribalStopChoice && selected.length}<ResourceAmount pile={{ food: 1 }} compact />{/if}<Check
+          {selected.length === 0 && !decision.fields.length && decision.min === 0 ? queuedExplorer ? 'Skip exploration' : 'Skip' : tribalStopChoice ? 'Continue' : 'Confirm'}{#if tribalStopChoice && selected.length}<ResourceAmount pile={{ food: 1 }} compact />{/if}<Check
             size={16}
           />
         </button>
@@ -574,6 +587,7 @@
 </section>
 
 <style>
+  .queued-explorer-warning { padding: 12px 14px; border: 1px solid currentColor; border-radius: 8px; font-weight: 650; }
   .decision-options .exchange-option { flex-direction: column; }
   .exchange-option :global(.decision-option-content) { width: 100%; }
   .exchange-option > .exchange-selection, .exchange-option > .decision-selection { order: -1; align-self: flex-end; }
