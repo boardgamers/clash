@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { Check, Wheat, Trees, Mountain, Lightbulb, Coins, Smile, Drama, Link } from 'lucide-svelte';
+  import { Check, Wheat, Trees, Mountain, Lightbulb, Coins, Smile, Drama, Link, TriangleAlert } from 'lucide-svelte';
   import { resources, resourceNames, type Pile, type Resource } from './types';
   import { samePayment, paymentWithAmount } from './payment-options';
   import { pileText } from './model';
+  import { rewardStorageWaste } from './reward-storage';
+  import { currentLocale, translateText } from './localization';
   import ResourceAmount from './ResourceAmount.svelte';
+  import ResourceText from './ResourceText.svelte';
   let {
     options,
     value,
@@ -15,6 +18,8 @@
     variableAmount = false,
     label = 'Payment',
     minimal = false,
+    stock,
+    storageLimit,
   }: {
     options: { payment: Pile; disabled?: boolean }[];
     value: Pile;
@@ -26,6 +31,8 @@
     variableAmount?: boolean;
     label?: string;
     minimal?: boolean;
+    stock?: Pile;
+    storageLimit?: Pile;
   } = $props();
   const icons = {
     food: Wheat,
@@ -45,6 +52,8 @@
       available[0],
   );
   const allocation = $derived(selected?.payment);
+  const waste = $derived(reward && allocation ? rewardStorageWaste(allocation, stock, storageLimit) : {});
+  const hasWaste = $derived(Object.values(waste).some(Boolean));
   const emptyOption = $derived(options.find((option) => empty(option.payment)));
   const fields = $derived(
     resources
@@ -71,6 +80,9 @@
   const verb = $derived(reward ? 'Gain' : 'Pay');
   function optionLabel(payment: Pile) {
     return empty(payment) ? emptyLabel : `${verb} ${pileText(payment)}`;
+  }
+  function wasteLabel(waste: Pile, locale: string) {
+    return translateText(`${pileText(waste)} will be lost to the storage limit`, locale);
   }
   function choose(payment: Pile) {
     onChange(payment);
@@ -103,10 +115,12 @@
     aria-label={label}
   >
     {#each options as option}
+      {@const optionWaste = reward && !option.disabled ? rewardStorageWaste(option.payment, stock, storageLimit) : {}}
       <button
         class="secondary"
         class:selected={!onPay && samePayment(option.payment, value)}
-        aria-label={optionLabel(option.payment)}
+        class:has-storage-waste={Object.values(optionWaste).some(Boolean)}
+        aria-label={`${optionLabel(option.payment)}${Object.values(optionWaste).some(Boolean) ? ` · ${wasteLabel(optionWaste, $currentLocale)}` : ''}`}
         aria-pressed={onPay ? undefined : samePayment(option.payment, value)}
         disabled={pending || option.disabled || (!onPay && options.length === 1)}
         onclick={() => (onPay ? onPay(option.payment) : choose(option.payment))}
@@ -117,6 +131,7 @@
             compact={costOnly || Object.values(option.payment).filter(Boolean).length > 1}
           />
         {/if}
+        {#if Object.values(optionWaste).some(Boolean)}<small class="reward-option-waste" aria-hidden="true"><TriangleAlert size={13} /><ResourceText text={`${pileText(optionWaste)} will be lost to the storage limit`} /></small>{/if}
         {#if !onPay && samePayment(option.payment, value)}<Check size={14} />{/if}
       </button>
     {:else}{#if !minimal}<p class="inline-error">No affordable payment available.</p>{/if}{/each}
@@ -179,3 +194,29 @@
     {:else if !minimal}<p class="inline-error">No affordable payment available.</p>{/if}
   </div>
 {/if}
+{#if options.length > 4 && hasWaste}<p class="reward-storage-warning" role="status"><TriangleAlert size={15} aria-hidden="true" /><ResourceText text="Storage limit:" /> <ResourceText text={`${pileText(waste)} will be lost to the storage limit`} /></p>{/if}
+
+<style>
+  .reward-storage-warning {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 5px 0;
+    font-size: 0.8rem;
+    color: var(--warning, var(--ink));
+  }
+  .has-storage-waste { flex-wrap: wrap; }
+  .reward-option-waste {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    flex: 0 0 100%;
+    font-size: 0.72rem;
+    text-align: center;
+    white-space: normal;
+    color: var(--warning, var(--ink));
+  }
+  .reward-option-waste :global(svg) { flex-shrink: 0; }
+</style>

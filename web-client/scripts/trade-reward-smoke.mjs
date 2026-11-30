@@ -21,6 +21,7 @@ try {
  for (const [width,height] of [[1400,900],[390,740]]) {
   const initial=await fixture('advances/trade_routes_with_currency');
   initial.players[1].civilization='India';
+  initial.players[1].resources.food=width===1400 ? 1 : 2; // Reward: 2 food, cap: 2 (partial/full loss).
   const state=JSON.parse(engine.tryMove(JSON.stringify(initial), JSON.stringify({Playing:'EndTurn'}),0));
   const page=await browser.newPage({viewport:{width,height}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -32,17 +33,23 @@ try {
   });
   await page.goto('http://clash.test');
   await page.evaluate(state=>{window.host=clash3d.launch('#app');window.sent=[];host.on('move',a=>sent.push(a));host.emit('player',{index:1});host.emit('theme',{dark:true});host.emit('preferences',{sound:false});host.emit('state',state)},engine.stripSecret(JSON.stringify(state),1));
+  const warning=page.getByRole('status').filter({hasText:'Storage limit:'});
+  await warning.waitFor();
+  assert.match(await warning.innerText(),new RegExp(`Storage limit:[\\s\\S]*${width===1400 ? 1 : 2}\\s*Food[\\s\\S]*will be lost`,'i'));
   const food=page.getByRole('combobox',{name:/Food amount/});
   const mood=page.getByRole('combobox',{name:/Mood.*amount/});
   const gold=page.getByRole('combobox',{name:/Gold amount/});
   await food.selectOption('2');
+  assert.match(await warning.innerText(),new RegExp(`${width===1400 ? 1 : 2}\\s*food`,'i'));
   assert.equal(await mood.locator('option[value="2"]').isDisabled(),false);
   await mood.selectOption('2');
+  await warning.waitFor({state:'hidden'});
   assert.equal(await food.inputValue(),'0');
   assert.equal(await mood.inputValue(),'2');
   await gold.selectOption('1');
   assert.equal(await mood.inputValue(),'1');
   await food.selectOption('2');
+  assert.match(await warning.innerText(),new RegExp(`${width===1400 ? 1 : 2}\\s*food`,'i'));
   assert.equal(await mood.inputValue(),'0');
   assert.equal(await gold.inputValue(),'0');
   await mood.selectOption('2');
@@ -54,6 +61,24 @@ try {
   const after=JSON.parse(engine.tryMove(JSON.stringify(state),typeof action==='string'?action:JSON.stringify(action),1));
   assert.equal(after.players[1].resources.mood_tokens,state.players[1].resources.mood_tokens+2);
   assert.equal(after.players[1].resources.food,state.players[1].resources.food);
+  assert.deepEqual(errors,[]);
+  // The engine also presents a three-choice reward: warn on every compact
+  // option immediately, not just the selected default or after submission.
+  const compact=await fixture('advances/trade_routes_with_currency.outcome');
+  compact.players[1].resources.gold=7;
+  compact.players[1].resources.food=0;
+  await page.evaluate(state=>{window.sent=[];host.emit('state',state)},engine.stripSecret(JSON.stringify(compact),1));
+  const fullLoss=page.getByRole('button',{name:/^Gain 2 Gold.*2 gold will be lost/i});
+  const partialLoss=page.getByRole('button',{name:/^Gain 1 food \+ 1 gold.*1 gold will be lost/i});
+  await fullLoss.waitFor();
+  await partialLoss.waitFor();
+  const safe=page.getByRole('button',{name:/^Gain 2 food$/i});
+  await safe.waitFor();
+  await safe.click();
+  await page.waitForFunction(()=>sent.length===1);
+  const [safeAction]=await page.evaluate(()=>sent);
+  const compactAfter=JSON.parse(engine.tryMove(JSON.stringify(compact),typeof safeAction==='string'?safeAction:JSON.stringify(safeAction),1));
+  assert.equal(compactAfter.players[1].resources.food,2);
   assert.deepEqual(errors,[]);
   await page.close();
  }

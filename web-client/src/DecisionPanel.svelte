@@ -11,7 +11,7 @@
   import { printedCardName } from './card-names';
   import { onDestroy } from 'svelte';
   import { untrack } from 'svelte';
-  import { Check, Sparkles, Layers, BookOpen, ChevronRight, ArrowLeft, X, Zap, Wheat } from 'lucide-svelte';
+  import { Check, Sparkles, Layers, BookOpen, ChevronRight, ArrowLeft, X, Zap, Wheat, TriangleAlert } from 'lucide-svelte';
   import type { Controller } from './controller';
   import type { Decision, Move, Pile, UnitKind } from './types';
   import { unitInfo } from './city';
@@ -20,6 +20,8 @@
   import InfluenceFlow from './InfluenceFlow.svelte';
   import PaymentPicker from './PaymentPicker.svelte';
   import { samePayment } from './payment-options';
+  import { pileText } from './model';
+  import { combinedRewardStorageWaste } from './reward-storage';
   import ResourceText from './ResourceText.svelte';
   import TerrainIcon from './TerrainIcon.svelte';
   import DecisionOptionContent from './DecisionOptionContent.svelte';
@@ -40,6 +42,7 @@
   let announcedRulesOpen = $state(false);
   const panelId = $props.id();
   const selected = $derived($session.decisionSelection);
+  const rewardPlayer = $derived($session.game?.players.find((player) => player.id === $session.seat));
   const opponentTactics = $derived(opponentTacticsLabel(decision));
   const resourceChoice = $derived(decision.reward && decision.name === 'Select a resource to gain');
   const title = $derived(resourceChoice ? 'Gain resources' : printedCardName(decision.name));
@@ -151,6 +154,13 @@
       return { action: null, error: String(error) };
     }
   });
+  // The picker handles a single legal choice; other decisions may gain from
+  // multiple fields simultaneously, so show their combined waste at Confirm.
+  const footerWaste = $derived(
+    decision.reward && preview.action && (decision.fields.length > 1 || decision.fields.some((f) => !f.choices))
+      ? combinedRewardStorageWaste(payments, rewardPlayer?.resources, rewardPlayer?.resource_limit)
+      : {},
+  );
   const count = $derived(
     decision.min === decision.max ? `Choose ${decision.max}` : `Choose ${decision.min}–${decision.max}`,
   );
@@ -443,6 +453,8 @@
         pending={$session.pending}
         optional={field.optional}
         reward={decision.reward}
+        stock={rewardPlayer?.resources}
+        storageLimit={rewardPlayer?.resource_limit}
         variableAmount={field.variableAmount}
         label={field.name}
       />
@@ -465,6 +477,8 @@
             pending={$session.pending}
             optional={field.optional}
             reward={decision.reward}
+            stock={decision.fields.length === 1 ? rewardPlayer?.resources : undefined}
+            storageLimit={decision.fields.length === 1 ? rewardPlayer?.resource_limit : undefined}
             variableAmount={field.variableAmount}
             label={field.name}
           />
@@ -514,6 +528,7 @@
     {#if (decision.tacticsSelection || decision.name === 'Siegecraft') && preview.action}
       <CombatEstimate {controller} action={preview.action} />
     {/if}
+    {#if Object.values(footerWaste).some(Boolean)}<p class="decision-storage-warning" role="status"><TriangleAlert size={15} aria-hidden="true" /><ResourceText text="Storage limit:" /> <ResourceText text={`${pileText(footerWaste)} will be lost to the storage limit`} /></p>{/if}
     <div class="decision-footer" class:objective-exchange-footer={decision.objectiveExchange} class:map-decision-footer={mapChoice}>
       {#if razeChoice}
         <RazeActions selected={selected.length ? decision.options[selected[0]].position : null} pending={$session.pending}
@@ -587,6 +602,7 @@
 </section>
 
 <style>
+  .decision-storage-warning { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 5px 0; font-size: .8rem; color: var(--warning, var(--ink)); }
   .queued-explorer-warning { padding: 12px 14px; border: 1px solid currentColor; border-radius: 8px; font-weight: 650; }
   .decision-options .exchange-option { flex-direction: column; }
   .exchange-option :global(.decision-option-content) { width: 100%; }

@@ -91,6 +91,7 @@ jobs:
               node scripts/explorer-queue-smoke.mjs &&
               node scripts/map-guide-smoke.mjs &&
               node scripts/trade-routes-smoke.mjs &&
+              node scripts/trade-reward-smoke.mjs &&
               node scripts/raiders-smoke.mjs &&
               node scripts/influence-bubble-smoke.mjs
     steps:
