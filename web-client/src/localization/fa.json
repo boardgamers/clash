@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "پیش از کاوش منطقهٔ پنهان، منتظر انتخاب قبلی بمانید",
   "Objective ready": "هدف آماده",
   "units aboard a ship cannot embark onto another ship": "واحدهای سوار بر کشتی نمی‌توانند سوار کشتی دیگری شوند",
-  "start turn action can't be undone": "اقدام شروع نوبت قابل واگردانی نیست"
+  "start turn action can't be undone": "اقدام شروع نوبت قابل واگردانی نیست",
+  "Cargo: {p0} / {p1}": "بار: {p0} / {p1}",
+  "Invalid sea transport assignment": "تخصیص نامعتبر حمل‌ونقل دریایی",
+  "Remaining ships cannot carry the unit left behind": "کشتی‌های باقی‌مانده نمی‌توانند واحد به‌جامانده را حمل کنند",
+  "Remaining ships cannot carry the units left behind": "کشتی‌های باقی‌مانده نمی‌توانند واحدهای به‌جامانده را حمل کنند",
+  "Remaining ships cannot carry the {p0} units left behind": "کشتی‌های باقی‌مانده نمی‌توانند {p0} واحد به‌جامانده را حمل کنند",
+  "Selected ships can carry at most {p0} units": "کشتی‌های انتخاب‌شده حداکثر می‌توانند {p0} واحد را حمل کنند",
+  "Selected ships cannot carry that many units": "کشتی‌های انتخاب‌شده نمی‌توانند این تعداد واحد را حمل کنند"
 }

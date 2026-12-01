@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "छिपे हुए क्षेत्र की खोज से पहले पिछले चयन की प्रतीक्षा करें",
   "Objective ready": "लक्ष्य तैयार",
   "units aboard a ship cannot embark onto another ship": "जहाज पर सवार इकाइयाँ दूसरे जहाज पर नहीं चढ़ सकतीं",
-  "start turn action can't be undone": "बारी शुरू करने की क्रिया को पूर्ववत नहीं किया जा सकता"
+  "start turn action can't be undone": "बारी शुरू करने की क्रिया को पूर्ववत नहीं किया जा सकता",
+  "Cargo: {p0} / {p1}": "भार: {p0} / {p1}",
+  "Invalid sea transport assignment": "अमान्य समुद्री परिवहन आवंटन",
+  "Remaining ships cannot carry the unit left behind": "शेष जहाज़ पीछे छोड़ी गई इकाई को नहीं ले जा सकते",
+  "Remaining ships cannot carry the units left behind": "शेष जहाज़ पीछे छोड़ी गई इकाइयों को नहीं ले जा सकते",
+  "Remaining ships cannot carry the {p0} units left behind": "शेष जहाज़ पीछे छोड़ी गई {p0} इकाइयों को नहीं ले जा सकते",
+  "Selected ships can carry at most {p0} units": "चयनित जहाज़ अधिकतम {p0} इकाइयाँ ले जा सकते हैं",
+  "Selected ships cannot carry that many units": "चयनित जहाज़ इतनी अधिक इकाइयाँ नहीं ले जा सकते"
 }

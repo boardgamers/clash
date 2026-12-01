@@ -42,6 +42,8 @@ pub struct MoveUnits {
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub embark_carrier_id: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_units: Option<Vec<u32>>,
     #[serde(default)]
     #[serde(skip_serializing_if = "ResourcePile::is_empty")]
     pub payment: ResourcePile,
@@ -63,6 +65,7 @@ impl MoveUnits {
             units,
             destination,
             embark_carrier_id,
+            transport_units: None,
             payment,
         }
     }
@@ -343,6 +346,116 @@ pub fn possible_move_routes(
         .collect_vec())
 }
 
+fn assign_sea_cargo_to_ships(player: &mut Player, ships: &[u32], cargo: &[u32], cap: usize) {
+    if cargo.is_empty() {
+        return;
+    }
+    let mut ordered_ships: Vec<u32> = ships.to_vec();
+    ordered_ships.sort_by_key(|&id| (!player.get_unit(id).pirate, id));
+    let mut counts = vec![0usize; ordered_ships.len()];
+    let mut cargo_iter = cargo.iter().copied();
+    // Put at least one unit onto any departing pirate ship first so Carthage
+    // guard_moves sees an escorted pirate when moving pirates alone.
+    for (i, &ship_id) in ordered_ships.iter().enumerate() {
+        if !player.get_unit(ship_id).pirate || counts[i] >= cap {
+            continue;
+        }
+        if let Some(unit_id) = cargo_iter.next() {
+            player.get_unit_mut(unit_id).carrier_id = Some(ship_id);
+            counts[i] += 1;
+        }
+    }
+    let mut ship_idx = 0;
+    for unit_id in cargo_iter {
+        while counts[ship_idx] >= cap {
+            ship_idx += 1;
+        }
+        let ship_id = ordered_ships[ship_idx];
+        player.get_unit_mut(unit_id).carrier_id = Some(ship_id);
+        counts[ship_idx] += 1;
+    }
+}
+
+/// Reassigns `carrier_id` for all transported land units in a sea space so `ships`
+/// carry `cargo` and staying ships carry the remaining transported land units.
+///
+/// # Errors
+///
+/// Returns `Err` if `ships` or `cargo` are invalid, duplicate, not at the same
+/// sea tile, or exceed departing/staying ship capacity.
+pub fn reassign_sea_cargo(
+    game: &mut Game,
+    player: usize,
+    ships: &[u32],
+    cargo: &[u32],
+) -> Result<(), String> {
+    let invalid = || "Invalid sea transport assignment".to_string();
+    if ships.is_empty() {
+        return Err(invalid());
+    }
+    let p = game.player(player);
+    let start = p.try_get_unit(ships[0]).ok_or_else(invalid)?.position;
+    if !game.map.is_sea(start) {
+        return Err(invalid());
+    }
+    let mut ship_set = HashSet::with_capacity(ships.len());
+    for &id in ships {
+        let u = p.try_get_unit(id).ok_or_else(invalid)?;
+        if !ship_set.insert(id) || !u.is_ship() || u.position != start {
+            return Err(invalid());
+        }
+    }
+    let mut cargo_set = HashSet::with_capacity(cargo.len());
+    for &id in cargo {
+        let u = p.try_get_unit(id).ok_or_else(invalid)?;
+        if !cargo_set.insert(id) || u.position != start || !u.is_land_based() || !u.is_transported()
+        {
+            return Err(invalid());
+        }
+    }
+    let cap = usize::from(ship_capacity(p));
+    let departing_cap = ships.len() * cap;
+    let staying_ships: Vec<u32> = p
+        .units
+        .iter()
+        .filter(|u| u.is_ship() && u.position == start && !ship_set.contains(&u.id))
+        .map(|u| u.id)
+        .collect();
+    let staying_cap = staying_ships.len() * cap;
+    let all_land: Vec<u32> = p
+        .units
+        .iter()
+        .filter(|u| u.position == start && u.is_land_based() && u.is_transported())
+        .map(|u| u.id)
+        .collect();
+    if cargo.len() > departing_cap {
+        return Err("Selected ships cannot carry that many units".into());
+    }
+    if all_land.len() - cargo.len() > staying_cap {
+        return Err("Remaining ships cannot carry the units left behind".into());
+    }
+    let remaining: Vec<u32> = all_land
+        .into_iter()
+        .filter(|id| !cargo_set.contains(id))
+        .collect();
+    let p_mut = game.player_mut(player);
+    assign_sea_cargo_to_ships(p_mut, ships, cargo, cap);
+    assign_sea_cargo_to_ships(p_mut, &staying_ships, &remaining, cap);
+    Ok(())
+}
+
+pub(crate) fn validate_transport_move_fields(m: &MoveUnits) -> Result<(), String> {
+    if m.embark_carrier_id.is_some()
+        || m.embark_pirate.is_some()
+        || !m.boarding.is_empty()
+        || m.city.is_some()
+        || m.attack_pirates
+    {
+        return Err("Invalid sea transport assignment".into());
+    }
+    Ok(())
+}
+
 pub(crate) fn execute_movement_action(
     game: &mut Game,
     action: MovementAction,
@@ -351,6 +464,11 @@ pub(crate) fn execute_movement_action(
     if let Move(m) = &action {
         if !m.boarding.is_empty() {
             return execute_boarding(game, player_index, m);
+        }
+        if let Some(cargo) = &m.transport_units {
+            validate_transport_move_fields(m)?;
+            let mut preview = game.clone();
+            reassign_sea_cargo(&mut preview, player_index, &m.units, cargo)?;
         }
     }
     let player = EventPlayer::new(player_index, move_event_origin());
@@ -399,6 +517,31 @@ pub(crate) fn execute_movement_action(
     Ok(())
 }
 
+fn can_pirate_ship_sail_with_pool(game: &Game, player: &Player, ship: &Unit) -> bool {
+    if !ship.is_ship() || !ship.pirate || !game.map.is_sea(ship.position) {
+        return false;
+    }
+    let Some(land) = player
+        .units
+        .iter()
+        .find(|u| u.position == ship.position && u.is_land_based() && u.is_transported())
+    else {
+        return false;
+    };
+    let mut preview = game.clone();
+    if reassign_sea_cargo(&mut preview, player.index, &[ship.id], &[land.id]).is_err() {
+        return false;
+    }
+    possible_move_routes(
+        preview.player(player.index),
+        &preview,
+        &[ship.id],
+        ship.position,
+        None,
+    )
+    .is_ok_and(|r| !r.is_empty())
+}
+
 fn has_any_moves_left(game: &mut Game) -> bool {
     if let Movement(state) = &game.state {
         let p = game.player(game.current_player_index);
@@ -414,7 +557,9 @@ fn has_any_moves_left(game: &mut Game) -> bool {
         crate::content::civilizations::huns::has_city_moves_left(game, p)
             || p.units.iter().any(|unit| {
                 let result = possible_move_routes(p, game, &[unit.id], unit.position, None);
-                result.is_ok_and(|r| !r.is_empty()) || can_embark(game, p, unit)
+                result.is_ok_and(|r| !r.is_empty())
+                    || can_embark(game, p, unit)
+                    || can_pirate_ship_sail_with_pool(game, p, unit)
             })
     } else {
         false
@@ -429,6 +574,7 @@ fn execute_boarding(game: &mut Game, player: usize, m: &MoveUnits) -> Result<(),
         || m.attack_pirates
         || m.embark_pirate.is_some()
         || m.embark_carrier_id.is_some()
+        || m.transport_units.is_some()
         || !m.payment.is_empty()
         || m.units.is_empty()
     {
@@ -447,6 +593,7 @@ fn execute_boarding(game: &mut Game, player: usize, m: &MoveUnits) -> Result<(),
         if !group.boarding.is_empty()
             || group.city.is_some()
             || group.attack_pirates
+            || group.transport_units.is_some()
             || !group.payment.is_empty()
             || group.destination != m.destination
             || group.units.is_empty()
@@ -524,32 +671,75 @@ fn execute_boarding(game: &mut Game, player: usize, m: &MoveUnits) -> Result<(),
 }
 
 fn execute_move_action(game: &mut Game, player: &EventPlayer, m: &MoveUnits) -> Result<(), String> {
-    let p = player.get(game);
-    let starting_position =
-        p.get_unit(*m.units.first().expect(
-            "instead of providing no units to move a stop movement actions should be done",
-        ))
-        .position;
-    let destinations =
-        move_units_destinations(p, game, &m.units, starting_position, m.embark_carrier_id)?;
-
-    let (dest, result) = destinations
-        .iter()
-        .find(|(route, result)| {
-            route.destination == m.destination
-                && result.is_ok()
-                && route.cost.is_valid_payment(&m.payment)
-        })
-        .map_or_else(
-            || {
-                Err(format!(
-                    "destination {} not found in {:?}",
-                    m.destination, destinations
-                ))
-            },
-            |(dest, r)| Ok((dest, r.clone())),
+    let (starting_position, dest) = if let Some(cargo) = &m.transport_units {
+        validate_transport_move_fields(m)?;
+        let mut preview = game.clone();
+        reassign_sea_cargo(&mut preview, player.index, &m.units, cargo)?;
+        let preview_p = preview.player(player.index);
+        if preview_p.event_info.contains_key("Navigator active")
+            && !preview_p
+                .units
+                .iter()
+                .find(|u| u.unit_type == UnitType::Leader(crate::leader::Leader::Hanno))
+                .is_some_and(|h| cargo.contains(&h.id))
+        {
+            return Err("Navigator must move ships from Hanno's sea space".into());
+        }
+        let starting_position = preview_p.get_unit(m.units[0]).position;
+        let destinations = move_units_destinations(
+            preview_p,
+            &preview,
+            &m.units,
+            starting_position,
+            m.embark_carrier_id,
         )?;
-    result?;
+        let (dest, result) = destinations
+            .iter()
+            .find(|(route, result)| {
+                route.destination == m.destination
+                    && result.is_ok()
+                    && route.cost.is_valid_payment(&m.payment)
+            })
+            .map_or_else(
+                || {
+                    Err(format!(
+                        "destination {} not found in {:?}",
+                        m.destination, destinations
+                    ))
+                },
+                |(dest, r)| Ok((dest.clone(), r.clone())),
+            )?;
+        result?;
+        reassign_sea_cargo(game, player.index, &m.units, cargo)?;
+        (starting_position, dest)
+    } else {
+        let p = player.get(game);
+        let starting_position = p
+            .get_unit(*m.units.first().expect(
+                "instead of providing no units to move a stop movement actions should be done",
+            ))
+            .position;
+        let destinations =
+            move_units_destinations(p, game, &m.units, starting_position, m.embark_carrier_id)?;
+        let (dest, result) = destinations
+            .iter()
+            .find(|(route, result)| {
+                route.destination == m.destination
+                    && result.is_ok()
+                    && route.cost.is_valid_payment(&m.payment)
+            })
+            .map_or_else(
+                || {
+                    Err(format!(
+                        "destination {} not found in {:?}",
+                        m.destination, destinations
+                    ))
+                },
+                |(dest, r)| Ok((dest.clone(), r.clone())),
+            )?;
+        result?;
+        (starting_position, dest)
+    };
 
     let ignore_terrain = dest.ignore_terrain_movement_restrictions;
     let c = &dest.cost;
@@ -558,7 +748,7 @@ fn execute_move_action(game: &mut Game, player: &EventPlayer, m: &MoveUnits) -> 
     } else {
         pay_cost(
             game,
-            p.index,
+            player.index,
             &PaymentRequest::mandatory(dest.cost.clone(), "move units"),
             &m.payment,
         );

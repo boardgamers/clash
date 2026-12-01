@@ -1974,3 +1974,21 @@ definitions, artwork 4, all 60 named assets, gallery, Standard options,
 settings, and preferences. Only the artwork manifest's lockfile integrity pin
 changes; no artwork is republished and no production moves, repairs, backfills,
 or historical rewrites are performed.
+
+# Viewer 0.1.251 / engine 0.4.181 — Sea-space transport pool and one-click fleet boarding
+
+Engine `0.4.181` treats co-located friendly ships in a sea space as a pooled
+transport capacity: embarking, splitting fleets, sailing with passengers, and
+disembarking redistribute passengers across eligible carriers without binding
+land units to a single ship ID, while preserving carrier capacity limits,
+Longships, Hanno's Navigator, combat estimates, and historical replay
+compatibility. The viewer simplifies fleet boarding to one-click boarding with a
+compact `Cargo: X / Y` capacity summary and localized validation messages across
+all 17 locale catalogs, removing per-ship passenger dropdown selectors.
+
+Require exact-commit Check and Web viewer CI green before publishing the frozen
+viewer `0.1.251` and engine `0.4.181` together. Preserve catalog 8 / 46
+definitions, artwork 4, all 60 named assets, gallery, Standard options,
+settings, and preferences. Only the artwork manifest's lockfile integrity pin
+changes; no artwork is republished and no production moves, repairs, backfills,
+or historical rewrites are performed.

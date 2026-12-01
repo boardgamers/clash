@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "Vent på det tidligere valg, før du udforsker et skjult område",
   "Objective ready": "Mål klar",
   "units aboard a ship cannot embark onto another ship": "enheder om bord på et skib kan ikke gå om bord på et andet skib",
-  "start turn action can't be undone": "turstart-handling kan ikke fortrydes"
+  "start turn action can't be undone": "turstart-handling kan ikke fortrydes",
+  "Cargo: {p0} / {p1}": "Last: {p0} / {p1}",
+  "Invalid sea transport assignment": "Ugyldig søtransporttildeling",
+  "Remaining ships cannot carry the unit left behind": "Tilbageværende skibe kan ikke bære den efterladte enhed",
+  "Remaining ships cannot carry the units left behind": "Tilbageværende skibe kan ikke bære de efterladte enheder",
+  "Remaining ships cannot carry the {p0} units left behind": "Tilbageværende skibe kan ikke bære de {p0} efterladte enheder",
+  "Selected ships can carry at most {p0} units": "Valgte skibe kan højst bære {p0} enheder",
+  "Selected ships cannot carry that many units": "Valgte skibe kan ikke bære så mange enheder"
 }

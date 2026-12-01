@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { boardingCarrier, boardingHasChoice } from './boarding';
+  import { seaTransportState, toggleMoveUnitSelection } from './boarding';
   import CombatEstimate from './CombatEstimate.svelte';
   import { onDestroy } from 'svelte';
   import {
@@ -49,15 +49,19 @@
   const destination = $derived(
     $session.moveDestination === null ? null : $session.moveDestinations[$session.moveDestination],
   );
-  const showBoardingAssignment = $derived(
-    !!destination?.boarding &&
-      boardingHasChoice(
-        destination.boarding.flatMap((g) => g.units),
-        units,
-        (id) => controller.boardingOptions(id, destination.position),
-        unitName,
-      ),
+  const seaTransport = $derived(
+    seaTransportState($session.selectedUnits, units, $session.view?.shipCapacity ?? 2),
   );
+  const seaCapacityWarning = $derived.by(() => {
+    if (!seaTransport || seaTransport.totalLand === 0) return null;
+    if (seaTransport.overDeparting)
+      return `Selected ships can carry at most ${seaTransport.departingCap} units`;
+    if (seaTransport.overStaying)
+      return seaTransport.leftBehind === 1
+        ? 'Remaining ships cannot carry the unit left behind'
+        : `Remaining ships cannot carry the ${seaTransport.leftBehind} units left behind`;
+    return null;
+  });
   const ownAdvances = $derived($session.view?.players.find(p => p.index === $session.seat)?.advances ?? []);
   const defender = $derived($session.game?.players.find(p => p.id !== $session.seat && (
     p.units?.some(u => u.position === destination?.position) || p.cities?.some(c => c.position === destination?.position)
@@ -75,17 +79,10 @@
     !!$session.view?.stopMovement || (!!$session.view?.canPlay && ($session.game?.actions_left ?? 0) > 0),
   );
   function select(id: number) {
-    const selected = $session.selectedUnits.includes(id)
-      ? $session.selectedUnits.filter((u) => u !== id)
-      : [
-          ...$session.selectedUnits.filter(
-            (selected) =>
-              (units.find((u) => u.id === selected)?.type === 'Ship') ===
-              (units.find((u) => u.id === id)?.type === 'Ship'),
-          ),
-          id,
-        ];
-    controller.selectUnits(selected, $session.moveTarget);
+    controller.selectUnits(
+      toggleMoveUnitSelection($session.selectedUnits, id, units),
+      $session.moveTarget,
+    );
   }
 </script>
 
@@ -155,7 +152,12 @@
           player: $session.seat!,
           position: u.position,
           name: unitName(u),
-          detail: u.carrier !== null ? 'Aboard ship · Disembark' : u.movementNotes?.join(' · '),
+          detail:
+            u.carrier !== null
+              ? seaTransport
+                ? 'Aboard ship'
+                : 'Aboard ship · Disembark'
+              : u.movementNotes?.join(' · '),
           pirate: u.pirate,
           civilization: $session.game?.players.find((p) => p.id === $session.seat)?.civilization,
         }))}
@@ -169,6 +171,17 @@
       onSelect={select}
       {onHighlight}
     />{/if}
+  {#if seaTransport && seaTransport.totalLand > 0}
+    <p
+      class="sea-transport-status"
+      class:invalid={!seaTransport.valid}
+      role={seaCapacityWarning ? 'alert' : 'status'}
+    >
+      <Ship size={14} aria-hidden="true" />
+      <span>{`Cargo: ${seaTransport.cargoIds.length} / ${seaTransport.departingCap}`}</span>
+      {#if seaCapacityWarning}<span class="sea-transport-warning">{seaCapacityWarning}</span>{/if}
+    </p>
+  {/if}
   {#if movementNotes.length}<div class="movement-notes" role="note">
       {#each movementNotes as note}<p><TriangleAlert size={14} />{note}</p>{/each}
     </div>{/if}
@@ -203,7 +216,7 @@
             onclick={() => controller.chooseMoveRoute(i)}
           >
             {#if d.pirateCarrier != null}<Ship size={16} />Allied pirate
-            {:else if d.carrier != null}<Ship size={16} />Board ship
+            {:else if d.carrier != null || d.boarding}<Ship size={16} />Board ship
             {:else if d.attack}<Swords size={16} />{Object.values(d.payment).some(Boolean) ? 'Pay' : (d.label ?? 'Attack')}
             {:else if d.terrain === 'Water' && $session.moveDestinations.some(other => other.position === d.position && other.label === 'Attack pirates')}<Ship size={16} />Sail peacefully
             {:else}<TerrainIcon terrain={d.terrain} />{d.label ?? terrainInfo(d.terrain).label}{/if}
@@ -211,7 +224,7 @@
           </button>
         {/if}{/each}
     </div>
-  {:else if !destination}
+  {:else if !destination && !seaCapacityWarning}
     <p class="movement-hint">
       {!selectedUnits.length && !$session.movingCity
         ? 'Select units, then a highlighted hex.'
@@ -268,27 +281,7 @@
   {#if settler && !$session.game?.players.some((p) => p.cities?.some((c) => c.position === settler.position))}
     <FoundCityAction {controller} {settler} />
   {/if}
-  {#if destination?.boarding && showBoardingAssignment}
-    <div class="boarding-assignment">
-      {#each destination.boarding.flatMap(g => g.units) as id (id)}
-        {@const unit = units.find(u => u.id === id)}
-        <label>
-          {unit ? unitName(unit) : ''} #{id}
-          <select disabled={$session.pending || !!$session.playback}
-            value={destination.boarding.find(g => g.units.includes(id))?.carrier}
-            onchange={e => controller.assignPassenger(id, Number(e.currentTarget.value))}>
-            {#each controller.boardingOptions(id, destination.position) as offer}
-              {@const carrier = boardingCarrier(offer)!}
-              <option value={carrier}>
-                {carrier < 0 ? 'Allied pirate' : 'Board ship'} #{carrier < 0 ? -carrier - 1 : carrier}
-                ({units.filter(u => u.carrier === carrier).length} + {destination.boarding.find(g => g.carrier === carrier)?.units.length ?? 0} / {offer.carrierCapacity ?? 2})
-              </option>
-            {/each}
-          </select>
-        </label>
-      {/each}
-    </div>
-  {/if}
+
   {#if !units.length && !$session.view?.nomadCities?.length}<p>Recruit units in a city to explore.</p>{/if}
   {#if $session.error}<p class="inline-error" role="alert">{$session.error}</p>{/if}
   </div>
@@ -316,9 +309,9 @@
 </section>
 
 <style>
-  .boarding-assignment { display: grid; gap: .5rem; margin: .5rem 0; }
-  .boarding-assignment label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
-  .boarding-assignment select { max-width: 100%; padding: .4rem; }
+  .sea-transport-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.55rem; margin: 0; font-size: 12px; color: var(--muted); }
+  .sea-transport-status.invalid { color: var(--danger, #c44536); }
+  .sea-transport-warning { font-weight: 500; }
   .movement-body { min-height: 0; overflow-y: auto; }
   .movement-heading, .settler-confirm { flex-shrink: 0; }
   .settler-confirm { border-top: 1px solid var(--line); padding-top: 0.5rem; }

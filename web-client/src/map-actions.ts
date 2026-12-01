@@ -31,8 +31,11 @@ export function passengerLandings(
   view: View | null,
   ships: number[],
   destinations: (ids: number[]) => MoveDestination[],
+  selectedCargo?: number[],
 ) {
-  const passengers = (view?.units ?? []).filter((u) => u.carrier !== null && ships.includes(u.carrier));
+  const passengers = selectedCargo?.length
+    ? (view?.units ?? []).filter((u) => u.carrier !== null && selectedCargo.includes(u.id))
+    : (view?.units ?? []).filter((u) => u.carrier !== null && ships.includes(u.carrier));
   if (!passengers.length) return [];
   const groups = [passengers.map((u) => u.id), ...passengers.map((u) => [u.id])];
   const targets = new Map<string, number[]>();

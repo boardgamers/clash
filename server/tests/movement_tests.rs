@@ -1009,3 +1009,463 @@ fn ship_to_ship_embarkation_allowed_during_replay() {
     assert_eq!(u.position, s2);
     assert_eq!(u.carrier_id, Some(101));
 }
+
+fn setup_e7_relay_game() -> (Game, Position, Position, Position) {
+    use server::{
+        advance::Advance,
+        game::GameState,
+        leader::Leader,
+        map::Terrain,
+        movement::MoveState,
+        unit::{Unit, UnitType},
+    };
+
+    let mut game = JSON.load_game("movement");
+    let e7 = Position::from_offset("E7");
+    let f7 = Position::from_offset("F7");
+    let f8 = Position::from_offset("F8");
+    let g8 = Position::from_offset("G8");
+    let shore = Position::from_offset("H8");
+    assert!(e7.is_neighbor(f7));
+    assert!(f7.is_neighbor(g8) || f8.is_neighbor(g8));
+    assert!(g8.is_neighbor(shore));
+
+    game.map.tiles.clear();
+    for sea in [e7, f7, f8, g8] {
+        game.map.tiles.insert(sea, Terrain::Water);
+    }
+    game.map.tiles.insert(shore, Terrain::Fertile);
+    for p in &mut game.players {
+        p.units.clear();
+        p.cities.clear();
+    }
+
+    let civ = game.cache.get_civilization("Phoenicia");
+    let p0 = game.player_mut(0);
+    p0.civilization = civ;
+    p0.advances.insert(Advance::Tactics);
+    p0.advances.insert(Advance::Navigation);
+    p0.units = vec![
+        Unit::new(0, e7, UnitType::Ship, 1),
+        Unit::new(0, e7, UnitType::Ship, 2),
+        Unit::new(0, e7, UnitType::Ship, 10),
+        Unit::new(0, e7, UnitType::Ship, 14),
+    ];
+    let mut u3 = Unit::new(0, e7, UnitType::Infantry, 3);
+    u3.carrier_id = Some(10);
+    let mut u5 = Unit::new(0, e7, UnitType::Infantry, 5);
+    u5.carrier_id = Some(10);
+    let mut u12 = Unit::new(0, e7, UnitType::Infantry, 12);
+    u12.carrier_id = Some(14);
+    let mut u13 = Unit::new(0, e7, UnitType::Leader(Leader::Pygmalion), 13);
+    u13.carrier_id = Some(14);
+    let mut u7 = Unit::new(0, e7, UnitType::Settler, 7);
+    u7.carrier_id = Some(2);
+    p0.units.extend([u3, u5, u12, u13, u7]);
+    p0.next_unit_id = 30;
+
+    let mut move_state = MoveState::new();
+    move_state.movement_actions_left = 2;
+    move_state.moved_units = vec![10, 14];
+    game.state = GameState::Movement(move_state);
+    game.actions_left = 2;
+    (game, e7, g8, shore)
+}
+
+#[test]
+fn sea_transport_pool_e7_to_g8_relay_and_subsequent_disembark() {
+    use server::{action::try_execute_action, game::GameState, web_view};
+
+    let (game, e7, g8, shore) = setup_e7_relay_game();
+
+    let query = web_view::query(
+        &game,
+        0,
+        serde_json::json!({
+            "kind": "movement",
+            "units": [1, 2],
+            "transport_units": [3, 5, 12, 13],
+        }),
+    )
+    .unwrap();
+    let offer = query["destinations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["position"] == g8.to_string())
+        .expect("G8 must be offered for relay sail");
+    assert_eq!(
+        offer["action"]["Movement"]["Move"]["transport_units"],
+        serde_json::json!([3, 5, 12, 13])
+    );
+
+    let mut m = MoveUnits::new(vec![1, 2], g8, None, ResourcePile::empty());
+    m.transport_units = Some(vec![3, 5, 12, 13]);
+    let after = try_execute_action(game, Action::Movement(Move(m)), 0).unwrap();
+
+    for id in [1, 2, 3, 5, 12, 13] {
+        assert_eq!(after.player(0).get_unit(id).position, g8);
+    }
+    for id in [3, 5, 12, 13] {
+        let carrier = after.player(0).get_unit(id).carrier_id.unwrap();
+        assert!(carrier == 1 || carrier == 2);
+    }
+    let settler = after.player(0).get_unit(7);
+    assert_eq!(settler.position, e7);
+    assert!(settler.carrier_id == Some(10) || settler.carrier_id == Some(14));
+
+    let GameState::Movement(ref ms) = after.state else {
+        panic!("expected Movement state with 1 group move left");
+    };
+    assert_eq!(ms.movement_actions_left, 1);
+    assert_eq!(ms.moved_units, vec![10, 14, 1, 2]);
+    for id in [3, 5, 12, 13] {
+        assert!(!ms.moved_units.contains(&id));
+    }
+
+    // 3rd move: relayed army units are unmoved and can disembark ashore at H8.
+    let landed = try_execute_action(after, move_action(vec![3, 5, 12, 13], shore), 0).unwrap();
+    for id in [3, 5, 12, 13] {
+        let u = landed.player(0).get_unit(id);
+        assert_eq!(u.position, shore);
+        assert_eq!(u.carrier_id, None);
+    }
+}
+
+#[test]
+fn sea_transport_pool_sail_empty_leaves_cargo_on_staying_ship() {
+    use server::{
+        action::try_execute_action,
+        advance::Advance,
+        game::GameState,
+        map::Terrain,
+        unit::{Unit, UnitType},
+    };
+
+    let mut game = JSON.load_game("movement");
+    game.state = GameState::Playing;
+    game.actions_left = 3;
+    let s1 = Position::from_offset("D8");
+    let s2 = Position::from_offset("E8");
+    game.map.tiles.clear();
+    game.map.tiles.insert(s1, Terrain::Water);
+    game.map.tiles.insert(s2, Terrain::Water);
+    for p in &mut game.players {
+        p.units.clear();
+        p.cities.clear();
+    }
+    let p0 = game.player_mut(0);
+    p0.advances.insert(Advance::Tactics);
+    p0.units.push(Unit::new(0, s1, UnitType::Ship, 1));
+    p0.units.push(Unit::new(0, s1, UnitType::Ship, 2));
+    let mut inf = Unit::new(0, s1, UnitType::Infantry, 3);
+    inf.carrier_id = Some(1);
+    p0.units.push(inf);
+
+    let mut m = MoveUnits::new(vec![1], s2, None, ResourcePile::empty());
+    m.transport_units = Some(vec![]);
+    let after = try_execute_action(game, Action::Movement(Move(m)), 0).unwrap();
+    assert_eq!(after.player(0).get_unit(1).position, s2);
+    assert_eq!(after.player(0).get_unit(2).position, s1);
+    let inf_after = after.player(0).get_unit(3);
+    assert_eq!(inf_after.position, s1);
+    assert_eq!(inf_after.carrier_id, Some(2));
+}
+
+#[test]
+fn sea_transport_pool_rejections_are_atomic_with_zero_state_mutation() {
+    use server::{
+        action::execute_without_undo,
+        map::Terrain,
+        unit::{Unit, UnitType},
+    };
+
+    let (mut base, e7, g8, shore) = setup_e7_relay_game();
+    // Add an untransported land unit on shore and a unit on another sea tile for validation tests.
+    let f7 = Position::from_offset("F7");
+    base.player_mut(0)
+        .units
+        .push(Unit::new(0, shore, UnitType::Infantry, 20));
+    base.player_mut(0)
+        .units
+        .push(Unit::new(0, f7, UnitType::Ship, 21));
+    let mut remote_inf = Unit::new(0, f7, UnitType::Infantry, 22);
+    remote_inf.carrier_id = Some(21);
+    base.player_mut(0).units.push(remote_inf);
+    base.map.tiles.insert(shore, Terrain::Fertile);
+
+    let carrier_snapshot = |g: &Game| -> Vec<(u32, Option<u32>, Position)> {
+        let mut v: Vec<_> = g
+            .player(0)
+            .units
+            .iter()
+            .map(|u| (u.id, u.carrier_id, u.position))
+            .collect();
+        v.sort_by_key(|(id, _, _)| *id);
+        v
+    };
+    let expected_carriers = carrier_snapshot(&base);
+
+    let cases: Vec<(&str, MoveUnits)> = vec![
+        ("exceeds departing capacity (3 on 1 cap-2 ship)", {
+            let mut m = MoveUnits::new(vec![1], g8, None, ResourcePile::empty());
+            m.transport_units = Some(vec![3, 5, 12]);
+            m
+        }),
+        (
+            "strands units behind (leaves 5 behind with only 2 staying cap-2 ships)",
+            {
+                let mut m = MoveUnits::new(vec![1, 2], g8, None, ResourcePile::empty());
+                m.transport_units = Some(vec![]);
+                m
+            },
+        ),
+        ("non-transported unit in transport_units", {
+            let mut m = MoveUnits::new(vec![1, 2], g8, None, ResourcePile::empty());
+            m.transport_units = Some(vec![20]);
+            m
+        }),
+        ("unit on wrong sea tile", {
+            let mut m = MoveUnits::new(vec![1, 2], g8, None, ResourcePile::empty());
+            m.transport_units = Some(vec![22]);
+            m
+        }),
+        ("duplicate unit ID in transport_units", {
+            let mut m = MoveUnits::new(vec![1, 2], g8, None, ResourcePile::empty());
+            m.transport_units = Some(vec![3, 3]);
+            m
+        }),
+        ("embark_carrier_id combined with transport_units", {
+            let mut m = MoveUnits::new(vec![1, 2], g8, Some(10), ResourcePile::empty());
+            m.transport_units = Some(vec![3, 5]);
+            m
+        }),
+        ("embark_pirate combined with transport_units", {
+            let mut m = MoveUnits::new(vec![1, 2], g8, None, ResourcePile::empty());
+            m.embark_pirate = Some(10);
+            m.transport_units = Some(vec![3, 5]);
+            m
+        }),
+        ("attack_pirates combined with transport_units", {
+            let mut m = MoveUnits::new(vec![1, 2], g8, None, ResourcePile::empty());
+            m.attack_pirates = true;
+            m.transport_units = Some(vec![3, 5]);
+            m
+        }),
+        ("city combined with transport_units", {
+            let mut m = MoveUnits::new(vec![1, 2], g8, None, ResourcePile::empty());
+            m.city = Some(e7);
+            m.transport_units = Some(vec![3, 5]);
+            m
+        }),
+        ("boarding combined with transport_units", {
+            let mut m = MoveUnits::new(vec![1, 2], g8, None, ResourcePile::empty());
+            m.boarding = vec![MoveUnits::new(
+                vec![20],
+                f7,
+                Some(21),
+                ResourcePile::empty(),
+            )];
+            m.transport_units = Some(vec![3, 5]);
+            m
+        }),
+        (
+            "moved ship fails destination validation without mutating carriers",
+            {
+                let mut m = MoveUnits::new(vec![10, 14], g8, None, ResourcePile::empty());
+                m.transport_units = Some(vec![7]);
+                m
+            },
+        ),
+    ];
+
+    for (label, m) in cases {
+        let mut g = base.clone();
+        let res = execute_without_undo(&mut g, Action::Movement(Move(m.clone())), 0);
+        assert!(res.is_err(), "expected rejection for case: {label}");
+        assert_eq!(
+            carrier_snapshot(&g),
+            expected_carriers,
+            "carrier_ids mutated on rejected case: {label}"
+        );
+        let res2 = server::action::try_execute_action(base.clone(), Action::Movement(Move(m)), 0);
+        assert!(
+            res2.is_err(),
+            "expected try_execute_action rejection: {label}"
+        );
+    }
+}
+
+#[test]
+fn sea_transport_pool_carthage_allied_pirates_escort_and_retention() {
+    use server::{
+        action::try_execute_action,
+        advance::Advance,
+        game::GameState,
+        map::Terrain,
+        player::Player,
+        unit::{Unit, UnitType},
+    };
+
+    let mut game = JSON.load_game("movement");
+    game.state = GameState::Playing;
+    game.actions_left = 3;
+    let s1 = Position::from_offset("D8");
+    let s2 = Position::from_offset("E8");
+    game.map.tiles.clear();
+    game.map.tiles.insert(s1, Terrain::Water);
+    game.map.tiles.insert(s2, Terrain::Water);
+    for p in &mut game.players {
+        p.units.clear();
+        p.cities.clear();
+    }
+    if !game.players.iter().any(|p| p.civilization.is_pirates()) {
+        let idx = game.players.len();
+        game.players
+            .push(Player::new(game.cache.get_civilization("Pirates"), idx));
+    }
+
+    let civ = game.cache.get_civilization("Carthage");
+    let p0 = game.player_mut(0);
+    p0.civilization = civ;
+    p0.advances.insert(Advance::Tactics);
+    p0.advances.insert(Advance::Navigation);
+    p0.special_advances
+        .insert(serde_json::from_value(serde_json::json!("PirateAllies")).unwrap());
+    let mut pirate_a = Unit::new(0, s1, UnitType::Ship, 1);
+    pirate_a.pirate = true;
+    let mut pirate_b = Unit::new(0, s1, UnitType::Ship, 2);
+    pirate_b.pirate = true;
+    let colored_ship = Unit::new(0, s1, UnitType::Ship, 3);
+    let mut inf_a = Unit::new(0, s1, UnitType::Infantry, 4);
+    inf_a.carrier_id = Some(3);
+    let mut inf_b = Unit::new(0, s1, UnitType::Infantry, 5);
+    inf_b.carrier_id = Some(3);
+    p0.units = vec![pirate_a, pirate_b, colored_ship, inf_a, inf_b];
+
+    // 1. Empty allied Pirate Ship #1 sails alone by taking colored Infantry #4 from the sea space.
+    let mut m1 = MoveUnits::new(vec![1], s2, None, ResourcePile::empty());
+    m1.transport_units = Some(vec![4]);
+    let after1 = try_execute_action(game.clone(), Action::Movement(Move(m1)), 0).unwrap();
+    assert_eq!(after1.player(0).get_unit(1).position, s2);
+    assert!(after1.player(0).get_unit(1).pirate);
+    assert_eq!(after1.player(0).get_unit(4).position, s2);
+    assert_eq!(after1.player(0).get_unit(4).carrier_id, Some(1));
+
+    // 2. Colored Ship #3 sails empty leaving Pirate Ship #1 & #2 behind with Infantry #4 & #5:
+    // staying pirate ships stay allied because colored Infantry remains in S1.
+    let mut m2 = MoveUnits::new(vec![3], s2, None, ResourcePile::empty());
+    m2.transport_units = Some(vec![]);
+    let after2 = try_execute_action(game, Action::Movement(Move(m2)), 0).unwrap();
+    assert_eq!(after2.player(0).get_unit(3).position, s2);
+    assert!(after2.player(0).try_get_unit(1).is_some());
+    assert!(after2.player(0).try_get_unit(2).is_some());
+    for id in [4, 5] {
+        let u = after2.player(0).get_unit(id);
+        assert_eq!(u.position, s1);
+        assert!(u.carrier_id == Some(1) || u.carrier_id == Some(2));
+    }
+}
+
+#[test]
+fn sea_transport_pool_viking_longships_capacity_three() {
+    use server::{
+        action::try_execute_action,
+        advance::Advance,
+        game::GameState,
+        map::Terrain,
+        unit::{Unit, UnitType},
+    };
+
+    let mut game = JSON.load_game("movement");
+    game.state = GameState::Playing;
+    game.actions_left = 3;
+    let s1 = Position::from_offset("D8");
+    let s2 = Position::from_offset("E8");
+    game.map.tiles.clear();
+    game.map.tiles.insert(s1, Terrain::Water);
+    game.map.tiles.insert(s2, Terrain::Water);
+    for p in &mut game.players {
+        p.units.clear();
+        p.cities.clear();
+    }
+    let civ = game.cache.get_civilization("Vikings");
+    let p0 = game.player_mut(0);
+    p0.civilization = civ;
+    p0.advances.insert(Advance::Tactics);
+    p0.advances.insert(Advance::WarShips);
+    p0.special_advances
+        .insert(serde_json::from_value(serde_json::json!("Longships")).unwrap());
+    p0.units = vec![
+        Unit::new(0, s1, UnitType::Ship, 1),
+        Unit::new(0, s1, UnitType::Ship, 2),
+    ];
+    for id in 10..16 {
+        let mut u = Unit::new(0, s1, UnitType::Infantry, id);
+        u.carrier_id = Some(if id < 13 { 1 } else { 2 });
+        p0.units.push(u);
+    }
+
+    // 3 units on 1 Longship succeeds, leaving 3 on the staying Longship.
+    let mut ok_move = MoveUnits::new(vec![1], s2, None, ResourcePile::empty());
+    ok_move.transport_units = Some(vec![10, 13, 14]);
+    let after = try_execute_action(game.clone(), Action::Movement(Move(ok_move)), 0).unwrap();
+    for id in [10, 13, 14] {
+        assert_eq!(after.player(0).get_unit(id).position, s2);
+        assert_eq!(after.player(0).get_unit(id).carrier_id, Some(1));
+    }
+    for id in [11, 12, 15] {
+        assert_eq!(after.player(0).get_unit(id).position, s1);
+        assert_eq!(after.player(0).get_unit(id).carrier_id, Some(2));
+    }
+
+    // 4 units on 1 Longship is rejected.
+    let mut too_many = MoveUnits::new(vec![1], s2, None, ResourcePile::empty());
+    too_many.transport_units = Some(vec![10, 11, 13, 14]);
+    assert!(try_execute_action(game.clone(), Action::Movement(Move(too_many)), 0).is_err());
+
+    // Leaving 4 units behind for 1 staying Longship is rejected.
+    let mut strand = MoveUnits::new(vec![1], s2, None, ResourcePile::empty());
+    strand.transport_units = Some(vec![10, 11]);
+    assert!(try_execute_action(game, Action::Movement(Move(strand)), 0).is_err());
+}
+
+#[test]
+fn sea_transport_pool_undo_redo_and_legacy_none_compatibility() {
+    use server::{action::try_execute_action, unit::UnitType};
+
+    let snapshot = |g: &Game| -> Vec<(u32, UnitType, Position, Option<u32>)> {
+        let mut v: Vec<_> = g
+            .player(0)
+            .units
+            .iter()
+            .map(|u| (u.id, u.unit_type, u.position, u.carrier_id))
+            .collect();
+        v.sort_by_key(|(id, _, _, _)| *id);
+        v
+    };
+
+    let (game, e7, g8, _shore) = setup_e7_relay_game();
+    let original_units = snapshot(&game);
+
+    // 1. Legacy transport_units: None moves only Ship #2's own Settler #7.
+    let legacy = MoveUnits::new(vec![1, 2], g8, None, ResourcePile::empty());
+    assert_eq!(legacy.transport_units, None);
+    let after_legacy = try_execute_action(game.clone(), Action::Movement(Move(legacy)), 0).unwrap();
+    assert_eq!(after_legacy.player(0).get_unit(7).position, g8);
+    for id in [3, 5, 12, 13] {
+        assert_eq!(after_legacy.player(0).get_unit(id).position, e7);
+    }
+
+    // 2. transport_units: Some(...) undoes and redoes cleanly back to exact carrier_ids.
+    let mut m = MoveUnits::new(vec![1, 2], g8, None, ResourcePile::empty());
+    m.transport_units = Some(vec![3, 5, 12, 13]);
+    let after = try_execute_action(game, Action::Movement(Move(m)), 0).unwrap();
+    let moved_units = snapshot(&after);
+
+    let undone = try_execute_action(after, Action::Undo, 0).unwrap();
+    assert_eq!(snapshot(&undone), original_units);
+
+    let redone = try_execute_action(undone, Action::Redo, 0).unwrap();
+    assert_eq!(snapshot(&redone), moved_units);
+}

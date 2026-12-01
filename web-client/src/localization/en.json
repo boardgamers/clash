@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "Wait for the earlier choice before exploring a hidden region",
   "Objective ready": "Objective ready",
   "units aboard a ship cannot embark onto another ship": "units aboard a ship cannot embark onto another ship",
-  "start turn action can't be undone": "start turn action can't be undone"
+  "start turn action can't be undone": "start turn action can't be undone",
+  "Cargo: {p0} / {p1}": "Cargo: {p0} / {p1}",
+  "Invalid sea transport assignment": "Invalid sea transport assignment",
+  "Remaining ships cannot carry the unit left behind": "Remaining ships cannot carry the unit left behind",
+  "Remaining ships cannot carry the units left behind": "Remaining ships cannot carry the units left behind",
+  "Remaining ships cannot carry the {p0} units left behind": "Remaining ships cannot carry the {p0} units left behind",
+  "Selected ships can carry at most {p0} units": "Selected ships can carry at most {p0} units",
+  "Selected ships cannot carry that many units": "Selected ships cannot carry that many units"
 }

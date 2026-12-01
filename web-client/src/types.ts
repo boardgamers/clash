@@ -360,6 +360,7 @@ export interface View {
     action: Move;
   }[];
   units?: UnitView[];
+  shipCapacity?: number;
   movementLeft?: number;
   nomadCities?: string[];
   tradeRoutes?: {

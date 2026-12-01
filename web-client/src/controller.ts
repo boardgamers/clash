@@ -2,7 +2,12 @@ import { ActionQueue } from './action-queue';
 import { liveActionMessages } from './live-actions';
 import { eventNotices, liveEventNotices } from './event-notices';
 import { publicActions } from './replay-actions';
-import { boardingCarrier, boardingPlan } from './boarding';
+import {
+  boardingCarrier,
+  boardingPlan,
+  expandShipSelectionWithCargo,
+  seaTransportState,
+} from './boarding';
 import { activeInfluence, influenceKey, influenceDestinationKey, influenceDestinations, influenceMapPick, influencePaymentMatches } from './influence';
 import { defaultCity, type CollectionPotential } from './default-city';
 import { nextCollectionSelection } from './collection-yield';
@@ -1289,11 +1294,23 @@ export class Controller {
     if (s.mode === 'settlers' && s.landingTargets?.includes(position) &&
       !s.moveDestinations.some((d) => d.position === position)) {
       const ships = s.selectedUnits.filter((id) => s.view?.units?.find((u) => u.id === id)?.type === 'Ship');
-      const landing = passengerLandings(s.view, ships, (ids) => this.movementDestinations(ids)).find(
-        (d) => d.position === position,
-      );
+      const cargo = s.selectedUnits.filter((id) => s.view?.units?.find((u) => u.id === id)?.carrier !== null);
+      const landing = passengerLandings(
+        s.view,
+        ships,
+        (ids) => this.movementDestinations(ids),
+        cargo,
+      ).find((d) => d.position === position);
       if (landing) {
-        this.patch({ disembarkCarriers: ships });
+        const carriers = [
+          ...new Set([
+            ...ships,
+            ...landing.units
+              .map((id) => s.view?.units?.find((u) => u.id === id)?.carrier)
+              .filter((c): c is number => c != null),
+          ]),
+        ];
+        this.patch({ disembarkCarriers: carriers });
         this.selectUnits(landing.units);
         this.chooseMoveDestination(position);
         return;
@@ -1423,12 +1440,14 @@ export class Controller {
     const preferred = units.find((u) => u.id === preferredUnit);
     const ships = units.filter((u) => u.type === 'Ship').map((u) => u.id);
     const land = units.filter((u) => u.type !== 'Ship').map((u) => u.id);
-    // Ships carry their passengers automatically. Never put both in one move payload.
     const ids = preferred ? (preferred.type === 'Ship' ? ships : land) : ships.length ? ships : land;
     // Keep groups together when an escort or leader makes movement possible.
-    if (this.movementDestinations(ids).length) return ids;
-    const movable = ids.filter((id) => this.movementDestinations([id]).length);
-    return movable.length ? movable : ids;
+    let picked = ids;
+    if (!this.movementDestinations(ids).length) {
+      const movable = ids.filter((id) => this.movementDestinations([id]).length);
+      if (movable.length) picked = movable;
+    }
+    return expandShipSelectionWithCargo(picked, units);
   }
   focusUnitPosition(position: string, preferredUnit?: number) {
     const s = get(this.session);
@@ -1457,6 +1476,7 @@ export class Controller {
     if (!destination) return;
     if (destination.boarding) {
       this.patch({ moveTarget: destination.position, moveDestination: index });
+      this.boardSelectedUnits();
       return;
     }
     const selection = this.raw + JSON.stringify(destination.action);
@@ -1469,10 +1489,19 @@ export class Controller {
     this.movePreviewSelection = null;
     this.submit(destination.action);
   }
-  private rawMovementDestinations(ids: number[], city: string | null = null) {
+  private rawMovementDestinations(
+    ids: number[],
+    city: string | null = null,
+    transportUnits?: number[],
+  ) {
     const s = get(this.session);
     if ((!ids.length && !city) || !canMoveOnMap(s.view, s.game)) return [];
-    const key = (city ?? '') + [...ids].sort((a, b) => a - b).join(',');
+    const key =
+      (city ?? '') +
+      [...ids].sort((a, b) => a - b).join(',') +
+      (transportUnits !== undefined
+        ? ':t:' + [...transportUnits].sort((a, b) => a - b).join(',')
+        : '');
     let destinations = this.moveCache.get(key);
     if (!destinations) {
       try {
@@ -1480,6 +1509,7 @@ export class Controller {
           kind: 'movement',
           city,
           units: ids,
+          ...(transportUnits !== undefined ? { transport_units: transportUnits } : {}),
         }).destinations;
       } catch {
         destinations = [];
@@ -1488,10 +1518,23 @@ export class Controller {
     }
     return destinations;
   }
-  movementDestinations(ids: number[], city: string | null = null) {
-    const destinations = this.rawMovementDestinations(ids, city);
+  movementDestinations(ids: number[], city: string | null = null, explicitSeaCargo = false) {
     const s = get(this.session);
-    if (city || !ids.length || ids.some(id => { const u = s.view?.units?.find(u => u.id === id); return !u || u.type === 'Ship' || u.carrier != null; })) return destinations;
+    const units = s.view?.units ?? [];
+    if (!city && ids.length) {
+      const hasShip = ids.some((id) => units.find((u) => u.id === id)?.type === 'Ship');
+      const hasCargo = ids.some((id) => {
+        const u = units.find((u) => u.id === id);
+        return u != null && u.carrier !== null;
+      });
+      if (hasShip && (explicitSeaCargo || hasCargo)) {
+        const sea = seaTransportState(ids, units, s.view?.shipCapacity ?? 2);
+        if (!sea || !sea.valid) return [];
+        return this.rawMovementDestinations(sea.shipIds, null, sea.transportUnits);
+      }
+    }
+    const destinations = this.rawMovementDestinations(ids, city);
+    if (city || !ids.length || ids.some(id => { const u = units.find(u => u.id === id); return !u || u.type === 'Ship' || u.carrier != null; })) return destinations;
     const positions = new Set(this.rawMovementDestinations([ids[0]]).filter(d => boardingCarrier(d) != null).map(d => d.position));
     const extra: Session['moveDestinations'] = [];
     for (const position of positions) {
@@ -1502,17 +1545,6 @@ export class Controller {
       if (boarding && offer) extra.push({ ...offer, boarding, carrier: null });
     }
     return [...destinations.filter(d => !(boardingCarrier(d) != null && extra.some(e => e.position === d.position))), ...extra];
-  }
-  boardingOptions(unit: number, position: string) {
-    return this.rawMovementDestinations([unit]).filter(d => d.position === position && boardingCarrier(d) != null);
-  }
-  assignPassenger(unit: number, carrier: number) {
-    const s = get(this.session), index = s.moveDestination;
-    if (s.pending || s.playback || index == null) return;
-    const destination = s.moveDestinations[index];
-    const ids = destination.boarding?.flatMap(g => g.units) ?? [];
-    const boarding = boardingPlan(ids, destination.position, units => this.rawMovementDestinations(units), {unit, carrier}, destination.boarding);
-    if (boarding) this.patch({moveDestinations: s.moveDestinations.map((d,i) => i === index ? {...d, boarding} : d)});
   }
   boardSelectedUnits() {
     const s = get(this.session), destination = s.moveDestination == null ? null : s.moveDestinations[s.moveDestination];
@@ -1526,7 +1558,8 @@ export class Controller {
     return moveOrigins(s.view, s.game, position, (ids) => this.movementDestinations(ids));
   }
   openUnits(ids: number[], target: string | null = null) {
-    if (get(this.session).pending) return;
+    const s = get(this.session);
+    if (s.pending) return;
     this.closeActivity();
     this.patch({
       movingCity: null,
@@ -1539,7 +1572,7 @@ export class Controller {
       abilitiesOpen: false,
       error: '',
     });
-    this.selectUnits(ids);
+    this.selectUnits(expandShipSelectionWithCargo(ids, s.view?.units ?? []));
     if (target) this.chooseMoveDestination(target);
   }
   selectCollectionTile(position: string) {
@@ -1879,16 +1912,20 @@ export class Controller {
         ? s.movingCity
         : null;
     const ships = selectedUnits.filter((id) => s.view?.units?.find((u) => u.id === id)?.type === 'Ship');
+    const cargo = selectedUnits.filter((id) => s.view?.units?.find((u) => u.id === id)?.carrier !== null);
     this.patch({
-      landingTargets: passengerLandings(s.view, ships, (ids) => this.movementDestinations(ids)).map(
-        (d) => d.position,
-      ),
+      landingTargets: passengerLandings(
+        s.view,
+        ships,
+        (ids) => this.movementDestinations(ids),
+        cargo,
+      ).map((d) => d.position),
       disembarkCarriers: ships.length ? undefined : s.disembarkCarriers,
       movingCity: city,
       selectedUnits,
       unitPosition:
         city ?? s.view?.units?.find((u) => selectedUnits.includes(u.id))?.position ?? s.unitPosition,
-      moveDestinations: this.movementDestinations(selectedUnits, city),
+      moveDestinations: this.movementDestinations(selectedUnits, city, true),
       moveDestination: null,
       moveTarget: null,
     });

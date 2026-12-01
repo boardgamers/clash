@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "Așteaptă alegerea anterioară înainte de a explora o regiune ascunsă",
   "Objective ready": "Obiectiv pregătit",
   "units aboard a ship cannot embark onto another ship": "unitățile aflate la bordul unei nave nu se pot îmbarca pe o altă navă",
-  "start turn action can't be undone": "acțiunea de început de tură nu poate fi anulată"
+  "start turn action can't be undone": "acțiunea de început de tură nu poate fi anulată",
+  "Cargo: {p0} / {p1}": "Încărcătură: {p0} / {p1}",
+  "Invalid sea transport assignment": "Alocare invalidă a transportului maritim",
+  "Remaining ships cannot carry the unit left behind": "Navele rămase nu pot transporta unitatea lăsată în urmă",
+  "Remaining ships cannot carry the units left behind": "Navele rămase nu pot transporta unitățile lăsate în urmă",
+  "Remaining ships cannot carry the {p0} units left behind": "Navele rămase nu pot transporta cele {p0} unități lăsate în urmă",
+  "Selected ships can carry at most {p0} units": "Navele selectate pot transporta cel mult {p0} unități",
+  "Selected ships cannot carry that many units": "Navele selectate nu pot transporta atâtea unități"
 }

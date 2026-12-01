@@ -25,7 +25,12 @@ pub(super) fn estimate(game: &Game, seat: usize, input: &Value) -> Result<Value,
     }
     match &action {
         Action::Movement(MovementAction::Move(m)) => {
-            let legal = super::actions::movement(game, seat, m.units.clone())?;
+            let legal = super::actions::movement(
+                game,
+                seat,
+                m.units.clone(),
+                m.transport_units.as_deref(),
+            )?;
             if !legal["destinations"].as_array().is_some_and(|ds| {
                 ds.iter()
                     .any(|d| d["attack"] == true && d["action"] == input["action"])

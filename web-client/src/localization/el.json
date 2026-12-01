@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "Περίμενε την προηγούμενη επιλογή πριν εξερευνήσεις κρυφή περιοχή",
   "Objective ready": "Στόχος έτοιμος",
   "units aboard a ship cannot embark onto another ship": "οι μονάδες που βρίσκονται σε πλοίο δεν μπορούν να επιβιβαστούν σε άλλο πλοίο",
-  "start turn action can't be undone": "η ενέργεια έναρξης γύρου δεν μπορεί να αναιρεθεί"
+  "start turn action can't be undone": "η ενέργεια έναρξης γύρου δεν μπορεί να αναιρεθεί",
+  "Cargo: {p0} / {p1}": "Φορτίο: {p0} / {p1}",
+  "Invalid sea transport assignment": "Μη έγκυρη ανάθεση θαλάσσιας μεταφοράς",
+  "Remaining ships cannot carry the unit left behind": "Τα εναπομείναντα πλοία δεν μπορούν να μεταφέρουν τη μονάδα που μένει πίσω",
+  "Remaining ships cannot carry the units left behind": "Τα εναπομείναντα πλοία δεν μπορούν να μεταφέρουν τις μονάδες που μένουν πίσω",
+  "Remaining ships cannot carry the {p0} units left behind": "Τα εναπομείναντα πλοία δεν μπορούν να μεταφέρουν τις {p0} μονάδες που μένουν πίσω",
+  "Selected ships can carry at most {p0} units": "Τα επιλεγμένα πλοία μπορούν να μεταφέρουν το πολύ {p0} μονάδες",
+  "Selected ships cannot carry that many units": "Τα επιλεγμένα πλοία δεν μπορούν να μεταφέρουν τόσες μονάδες"
 }

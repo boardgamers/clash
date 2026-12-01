@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "Warte auf die vorherige Entscheidung, bevor du eine verborgene Region erkundest",
   "Objective ready": "Ziel bereit",
   "units aboard a ship cannot embark onto another ship": "Einheiten an Bord eines Schiffes können nicht auf ein anderes Schiff einschiffen",
-  "start turn action can't be undone": "Zugbeginn-Aktion kann nicht rückgängig gemacht werden"
+  "start turn action can't be undone": "Zugbeginn-Aktion kann nicht rückgängig gemacht werden",
+  "Cargo: {p0} / {p1}": "Ladung: {p0} / {p1}",
+  "Invalid sea transport assignment": "Ungültige Seetransport-Zuweisung",
+  "Remaining ships cannot carry the unit left behind": "Verbleibende Schiffe können die zurückgelassene Einheit nicht tragen",
+  "Remaining ships cannot carry the units left behind": "Verbleibende Schiffe können die zurückgelassenen Einheiten nicht tragen",
+  "Remaining ships cannot carry the {p0} units left behind": "Verbleibende Schiffe können die {p0} zurückgelassenen Einheiten nicht tragen",
+  "Selected ships can carry at most {p0} units": "Ausgewählte Schiffe können höchstens {p0} Einheiten tragen",
+  "Selected ships cannot carry that many units": "Ausgewählte Schiffe können nicht so viele Einheiten tragen"
 }

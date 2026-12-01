@@ -233,8 +233,12 @@ fn terrain_notes(
     notes
 }
 
-pub fn movement(game: &Game, seat: usize, units: Vec<u32>) -> Result<Value, String> {
-    let p = game.player(seat);
+pub fn movement(
+    game: &Game,
+    seat: usize,
+    units: Vec<u32>,
+    transport_units: Option<&[u32]>,
+) -> Result<Value, String> {
     if seat != game.active_player() || !game.events.is_empty() {
         return Err("Finish the current decision first".into());
     }
@@ -244,18 +248,43 @@ pub fn movement(game: &Game, seat: usize, units: Vec<u32>) -> Result<Value, Stri
     if units.is_empty() {
         return Ok(json!({"destinations":[]}));
     }
+    let preview_game = if let Some(cargo) = transport_units {
+        let mut preview = game.clone();
+        crate::movement::reassign_sea_cargo(&mut preview, seat, &units, cargo)?;
+        let preview_p = preview.player(seat);
+        if preview_p.event_info.contains_key("Navigator active")
+            && !preview_p
+                .units
+                .iter()
+                .find(|u| u.unit_type == UnitType::Leader(crate::leader::Leader::Hanno))
+                .is_some_and(|h| cargo.contains(&h.id))
+        {
+            return Err("Navigator must move ships from Hanno's sea space".into());
+        }
+        Some(preview)
+    } else {
+        None
+    };
+    let game = preview_game.as_ref().unwrap_or(game);
+    let p = game.player(seat);
     if units.iter().any(|id| !p.units.iter().any(|u| u.id == *id))
         || units.iter().collect::<std::collections::HashSet<_>>().len() != units.len()
     {
         return Err("Choose your units".into());
     }
     let start = p.get_unit(units[0]).position;
-    let carriers = std::iter::once(None).chain(
-        p.units
-            .iter()
-            .filter(|u| u.is_ship() && !units.contains(&u.id))
-            .map(|u| Some(u.id)),
-    );
+    let carriers: Vec<Option<u32>> = if transport_units.is_some() {
+        vec![None]
+    } else {
+        std::iter::once(None)
+            .chain(
+                p.units
+                    .iter()
+                    .filter(|u| u.is_ship() && !units.contains(&u.id))
+                    .map(|u| Some(u.id)),
+            )
+            .collect()
+    };
     let mut destinations = vec![];
     for carrier in carriers {
         let routes = possible_move_routes(p, game, &units, start, carrier).unwrap_or_default();
@@ -297,8 +326,11 @@ pub fn movement(game: &Game, seat: usize, units: Vec<u32>) -> Result<Value, Stri
                         .contains(&crate::events::EventOrigin::Incident(
                             crate::content::incidents::great_diplomat::DIPLOMAT_ID,
                         ));
+                let mut move_units =
+                    MoveUnits::new(units.clone(), route.destination, carrier, payment.clone());
+                move_units.transport_units = transport_units.map(<[u32]>::to_vec);
                 let offer = json!({"position":route.destination,"terrain":game.map.get(route.destination),"terrainNotes":if route.ignore_terrain_movement_restrictions { vec!["Roads: ignores Mountain and Forest penalties. These units can move again in a new Move action unless they fight a battle."] } else { terrain_notes(game,p,&units,route.destination) },"payment":payment,"carrier":carrier,"carrierCapacity":crate::unit::ship_capacity(p),"attack":game.enemy_player(seat,route.destination).is_some(),"breaksDiplomacy":breaks_diplomacy,
-                    "action":Action::Movement(MovementAction::Move(MoveUnits::new(units.clone(),route.destination,carrier,payment)))});
+                    "action":Action::Movement(MovementAction::Move(move_units))});
                 let mut offer = offer;
                 if carrier.is_none()
                     && units.iter().any(|id| p.get_unit(*id).is_ship())
@@ -317,7 +349,9 @@ pub fn movement(game: &Game, seat: usize, units: Vec<u32>) -> Result<Value, Stri
             }
         }
     }
-    if p.has_special_advance(crate::special_advance::SpecialAdvance::PirateAllies) {
+    if transport_units.is_none()
+        && p.has_special_advance(crate::special_advance::SpecialAdvance::PirateAllies)
+    {
         let pirates = crate::content::civilizations::carthage::pirate_player(game);
         if units.iter().all(|id| !p.get_unit(*id).is_ship())
             && (game.context == crate::game::GameContext::Replay

@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "Wacht op de eerdere keuze voordat je een verborgen gebied verkent",
   "Objective ready": "Doel gereed",
   "units aboard a ship cannot embark onto another ship": "eenheden aan boord van een schip kunnen niet op een ander schip inschepen",
-  "start turn action can't be undone": "beurtstart-actie kan niet ongedaan worden gemaakt"
+  "start turn action can't be undone": "beurtstart-actie kan niet ongedaan worden gemaakt",
+  "Cargo: {p0} / {p1}": "Lading: {p0} / {p1}",
+  "Invalid sea transport assignment": "Ongeldige zeetransporttoewijzing",
+  "Remaining ships cannot carry the unit left behind": "Overblijvende schepen kunnen de achtergelaten eenheid niet dragen",
+  "Remaining ships cannot carry the units left behind": "Overblijvende schepen kunnen de achtergelaten eenheden niet dragen",
+  "Remaining ships cannot carry the {p0} units left behind": "Overblijvende schepen kunnen de {p0} achtergelaten eenheden niet dragen",
+  "Selected ships can carry at most {p0} units": "Geselecteerde schepen kunnen hoogstens {p0} eenheden dragen",
+  "Selected ships cannot carry that many units": "Geselecteerde schepen kunnen niet zoveel eenheden dragen"
 }

@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "探索隐藏区域前，请等待之前的选择完成",
   "Objective ready": "目标就绪",
   "units aboard a ship cannot embark onto another ship": "船上的单位无法登上另一艘船",
-  "start turn action can't be undone": "回合开始行动无法撤销"
+  "start turn action can't be undone": "回合开始行动无法撤销",
+  "Cargo: {p0} / {p1}": "运载：{p0} / {p1}",
+  "Invalid sea transport assignment": "无效的海上运输分配",
+  "Remaining ships cannot carry the unit left behind": "留下的船只无法运载被留下的单位",
+  "Remaining ships cannot carry the units left behind": "留下的船只无法运载被留下的单位",
+  "Remaining ships cannot carry the {p0} units left behind": "留下的船只无法运载被留下的 {p0} 个单位",
+  "Selected ships can carry at most {p0} units": "所选船只最多可运载 {p0} 个单位",
+  "Selected ships cannot carry that many units": "所选船只无法运载这么多单位"
 }

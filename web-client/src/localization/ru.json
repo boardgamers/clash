@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "Дождитесь предыдущего выбора, прежде чем исследовать скрытую область",
   "Objective ready": "Цель готова",
   "units aboard a ship cannot embark onto another ship": "отряды на борту корабля не могут погрузиться на другой корабль",
-  "start turn action can't be undone": "действие начала хода нельзя отменить"
+  "start turn action can't be undone": "действие начала хода нельзя отменить",
+  "Cargo: {p0} / {p1}": "Груз: {p0} / {p1}",
+  "Invalid sea transport assignment": "Недопустимое распределение морского транспорта",
+  "Remaining ships cannot carry the unit left behind": "Оставшиеся корабли не могут вместить оставленную единицу",
+  "Remaining ships cannot carry the units left behind": "Оставшиеся корабли не могут вместить оставленные единицы",
+  "Remaining ships cannot carry the {p0} units left behind": "Оставшиеся корабли не могут вместить {p0} оставленных единиц",
+  "Selected ships can carry at most {p0} units": "Выбранные корабли могут перевозить не более {p0} единиц",
+  "Selected ships cannot carry that many units": "Выбранные корабли не могут перевозить столько единиц"
 }

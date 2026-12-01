@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "Attendez le choix précédent avant d’explorer une région cachée",
   "Objective ready": "Objectif prêt",
   "units aboard a ship cannot embark onto another ship": "les unités à bord d’un navire ne peuvent pas embarquer sur un autre navire",
-  "start turn action can't be undone": "l’action de début de tour ne peut pas être annulée"
+  "start turn action can't be undone": "l’action de début de tour ne peut pas être annulée",
+  "Cargo: {p0} / {p1}": "Cargaison : {p0} / {p1}",
+  "Invalid sea transport assignment": "Affectation de transport maritime invalide",
+  "Remaining ships cannot carry the unit left behind": "Les navires restants ne peuvent pas transporter l’unité laissée sur place",
+  "Remaining ships cannot carry the units left behind": "Les navires restants ne peuvent pas transporter les unités laissées sur place",
+  "Remaining ships cannot carry the {p0} units left behind": "Les navires restants ne peuvent pas transporter les {p0} unités laissées sur place",
+  "Selected ships can carry at most {p0} units": "Les navires sélectionnés peuvent transporter au maximum {p0} unités",
+  "Selected ships cannot carry that many units": "Les navires sélectionnés ne peuvent pas transporter autant d’unités"
 }

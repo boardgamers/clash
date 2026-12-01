@@ -5322,5 +5322,12 @@
   "Wait for the earlier choice before exploring a hidden region": "Chờ lựa chọn trước đó rồi mới khám phá vùng chưa biết",
   "Objective ready": "Mục tiêu sẵn sàng",
   "units aboard a ship cannot embark onto another ship": "đơn vị đang ở trên tàu không thể lên một con tàu khác",
-  "start turn action can't be undone": "không thể hoàn tác hành động bắt đầu lượt"
+  "start turn action can't be undone": "không thể hoàn tác hành động bắt đầu lượt",
+  "Cargo: {p0} / {p1}": "Chở: {p0} / {p1}",
+  "Invalid sea transport assignment": "Phân bổ vận tải đường biển không hợp lệ",
+  "Remaining ships cannot carry the unit left behind": "Các tàu còn lại không thể chở đơn vị bị bỏ lại",
+  "Remaining ships cannot carry the units left behind": "Các tàu còn lại không thể chở các đơn vị bị bỏ lại",
+  "Remaining ships cannot carry the {p0} units left behind": "Các tàu còn lại không thể chở {p0} đơn vị bị bỏ lại",
+  "Selected ships can carry at most {p0} units": "Các tàu đã chọn chỉ có thể chở tối đa {p0} đơn vị",
+  "Selected ships cannot carry that many units": "Các tàu đã chọn không thể chở nhiều đơn vị đến vậy"
 }

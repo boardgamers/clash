@@ -429,7 +429,8 @@ pub(crate) fn navigator_can_move_with(p: &Player, ids: &[u32]) -> bool {
 }
 
 pub(crate) fn prepare_move(game: &mut Game, p: usize, m: &mut MoveUnits) -> Result<(), String> {
-    if game.player(p).event_info.contains_key("Navigator active")
+    if m.transport_units.is_none()
+        && game.player(p).event_info.contains_key("Navigator active")
         && navigator_can_move_with(game.player(p), &m.units)
     {
         let hanno = game

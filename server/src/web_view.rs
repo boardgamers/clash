@@ -48,11 +48,20 @@ pub fn query(game: &Game, seat: usize, input: Value) -> Result<Value, String> {
             serde_json::from_value(input["city"].clone()).map_err(|e| e.to_string())?,
             serde_json::from_value(input["units"].clone()).map_err(|e| e.to_string())?,
         ),
-        Some("movement") => actions::movement(
-            game,
-            seat,
-            serde_json::from_value(input["units"].clone()).map_err(|e| e.to_string())?,
-        ),
+        Some("movement") => {
+            let transport_units: Option<Vec<u32>> = match input.get("transport_units") {
+                Some(v) if !v.is_null() => {
+                    Some(serde_json::from_value(v.clone()).map_err(|e| e.to_string())?)
+                }
+                _ => None,
+            };
+            actions::movement(
+                game,
+                seat,
+                serde_json::from_value(input["units"].clone()).map_err(|e| e.to_string())?,
+                transport_units.as_deref(),
+            )
+        }
         Some("recruit") => actions::recruit_extended(game, seat, &input),
         Some("happiness") => actions::happiness_preview(game, seat, &input),
         Some("collectionPotential") => Ok(collection_potential::potentials(
@@ -469,6 +478,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
     result["activeEffects"] = json!(active_effects);
     result["combatSummary"] = combat_summary::describe(game);
     result["earlyChoices"] = json!(early_offers);
+    result["shipCapacity"] = json!(crate::unit::ship_capacity(p));
     result
 }
 

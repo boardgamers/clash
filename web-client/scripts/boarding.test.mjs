@@ -110,3 +110,68 @@ test('Navigator cannot be used to embark fresh land passengers', () => {
   state.state = {Movement:{movement_actions_left:1,unit_only:true}};
   assert.throws(()=>move(JSON.stringify(state),assignment(false)));
 });
+
+test('sea-space transport pool relays cargo via WASM webQuery and tryMove with Undo/Redo', () => {
+  const state = fixture(false, 0);
+  state.state = { Movement: { movement_actions_left: 2, moved_units: [10, 14] } };
+  state.actions_left = 2;
+  state.players[0].civilization = 'Phoenicia';
+  state.players[0].units = [
+    { id: 1, position: 'E7', unit_type: 'Ship' },
+    { id: 2, position: 'E7', unit_type: 'Ship', carried_units: [{ id: 7, unit_type: 'Settler' }] },
+    {
+      id: 10,
+      position: 'E7',
+      unit_type: 'Ship',
+      carried_units: [
+        { id: 3, unit_type: 'Infantry' },
+        { id: 5, unit_type: 'Infantry' },
+      ],
+    },
+    {
+      id: 14,
+      position: 'E7',
+      unit_type: 'Ship',
+      carried_units: [
+        { id: 12, unit_type: 'Infantry' },
+        { id: 13, unit_type: { Leader: 'Pygmalion' } },
+      ],
+    },
+  ];
+  state.map.tiles = state.map.tiles.map(([p]) => [
+    p,
+    ['E7', 'F7', 'F8', 'G8'].includes(p) ? 'Water' : 'Fertile',
+  ]);
+  for (const [pos, terrain] of [['F8', 'Water'], ['G8', 'Water'], ['H8', 'Fertile']]) {
+    if (!state.map.tiles.some(([p]) => p === pos)) state.map.tiles.push([pos, terrain]);
+  }
+  const raw = JSON.stringify(state);
+  const queried = JSON.parse(
+    engine.webQuery(raw, 0, JSON.stringify({ kind: 'movement', units: [1, 2], transport_units: [3, 5, 12, 13] })),
+  );
+  const g8Offer = queried.destinations.find(d => d.position === 'G8');
+  assert.ok(g8Offer, 'G8 must be offered for relay sail');
+  assert.deepEqual(g8Offer.action.Movement.Move.transport_units, [3, 5, 12, 13]);
+
+  const afterRaw = move(raw, g8Offer.action);
+  const after = JSON.parse(afterRaw);
+  assert.deepEqual(after.state.Movement.moved_units, [10, 14, 1, 2]);
+  assert.deepEqual(
+    after.players[0].units
+      .filter(u => u.position === 'G8')
+      .flatMap(u => (u.carried_units ?? []).map(c => c.id))
+      .sort((a, b) => a - b),
+    [3, 5, 12, 13],
+  );
+  assert.deepEqual(
+    after.players[0].units
+      .filter(u => u.position === 'E7')
+      .flatMap(u => (u.carried_units ?? []).map(c => c.id)),
+    [7],
+  );
+  // Undo / Redo roundtrip preserves exact carrier_ids.
+  const undone = JSON.parse(move(afterRaw, 'Undo'));
+  assert.deepEqual(undone.players[0].units, JSON.parse(raw).players[0].units);
+  const redone = JSON.parse(move(move(afterRaw, 'Undo'), 'Redo'));
+  assert.deepEqual(redone.players[0].units, after.players[0].units);
+});

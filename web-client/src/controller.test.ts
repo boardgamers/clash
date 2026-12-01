@@ -202,8 +202,7 @@ test('movement group defaults exclude blocked units and keep ship passengers abo
     c.focusUnitPosition('C2');
     assert.deepEqual(app.session().selectedUnits, [1, 2, 3, 5, 6, 7]);
     c.focusUnitPosition('C3');
-    assert.deepEqual(app.session().selectedUnits, [8, 10]);
-    assert(!app.session().selectedUnits.includes(9));
+    assert.deepEqual(app.session().selectedUnits, [8, 10, 9]);
     assert.deepEqual(app.sent, []);
   } finally {
     app.close();
@@ -2709,10 +2708,7 @@ for (const predictions of [true, false]) test(`boarding across two ships spends 
     assert(destination?.boarding);
     assert.equal(destination.boarding.length,2);
     c.chooseMoveDestination('C3');
-    assert.equal(app.sent.length,0,'Destination opens assignment before the existing confirmation');
-    c.assignPassenger(0,8);
-    c.boardSelectedUnits();
-    assert.equal(app.sent.length,1,'The whole fleet is submitted atomically');
+    assert.equal(app.sent.length,1,'One-click fleet boarding submits atomically without dropdowns');
     raw = engine.tryMove(raw,app.sent[0],0);
     await c.load(engine.stripSecret(raw,0));
     assert.equal(app.sent.length,1,'No queued follow-up with stale carrier IDs');
@@ -2720,6 +2716,79 @@ for (const predictions of [true, false]) test(`boarding across two ships spends 
     assert.equal(after.state.Movement.movement_actions_left,g.state.Movement.movement_actions_left-1);
     assert.equal(after.players[0].units.filter((u:any) => u.unit_type==='Ship').flatMap((u:any)=>u.carried_units??[]).length,3);
   } finally {app.close();}
+});
+
+test('sea-space transport pool relays cargo onto unmoved ships and submits transport_units', async () => {
+  const app = paymentController(), c = app.controller;
+  try {
+    const g = JSON.parse(fixture('movement/ship_navigation_unit_test'));
+    g.current_player_index = 0;
+    g.actions_left = 2;
+    g.state = { Movement: { movement_actions_left: 2, moved_units: [10, 14] } };
+    g.map.tiles = g.map.tiles.map(([p]: [string, unknown]) => [
+      p,
+      ['E7', 'F7', 'F8', 'G8'].includes(p) ? 'Water' : 'Fertile',
+    ]);
+    for (const [pos, terrain] of [['F8', 'Water'], ['G8', 'Water'], ['H8', 'Fertile']] as const) {
+      if (!g.map.tiles.some(([p]: [string, unknown]) => p === pos)) g.map.tiles.push([pos, terrain]);
+    }
+    for (const p of g.players) { p.units = []; p.cities = []; }
+    g.players[0].civilization = 'Phoenicia';
+    g.players[0].advances = ['Tactics', 'Navigation'];
+    g.players[0].units = [
+      { id: 1, position: 'E7', unit_type: 'Ship', carried_units: [] },
+      { id: 2, position: 'E7', unit_type: 'Ship', carried_units: [{ id: 7, unit_type: 'Settler' }] },
+      {
+        id: 10,
+        position: 'E7',
+        unit_type: 'Ship',
+        carried_units: [
+          { id: 3, unit_type: 'Infantry' },
+          { id: 5, unit_type: 'Infantry' },
+        ],
+      },
+      {
+        id: 14,
+        position: 'E7',
+        unit_type: 'Ship',
+        carried_units: [
+          { id: 12, unit_type: 'Infantry' },
+          { id: 13, unit_type: { Leader: 'Pygmalion' } },
+        ],
+      },
+    ];
+    c.setPlayer(0);
+    let raw = JSON.stringify(g);
+    await c.load(engine.stripSecret(raw, 0));
+
+    c.openSettlers();
+    assert.deepEqual([...app.session().selectedUnits].sort((a, b) => a - b), [1, 2, 7]);
+    assert.ok(app.session().moveDestinations.some(d => d.position === 'G8'));
+
+    // Swap Settler #7 for the 4 army units arrived on moved ships #10 and #14.
+    c.selectUnits([1, 2, 3, 5, 12, 13]);
+    assert.ok(app.session().moveDestinations.some(d => d.position === 'G8'));
+    c.chooseMoveDestination('G8');
+    assert.equal(app.sent.length, 1);
+    const move = JSON.parse(app.sent[0]).Movement.Move;
+    assert.deepEqual(move.units, [1, 2]);
+    assert.equal(move.destination, 'G8');
+    assert.deepEqual(move.transport_units, [3, 5, 12, 13]);
+
+    raw = engine.tryMove(raw, app.sent[0], 0);
+    const after = JSON.parse(raw);
+    const g8Ships = after.players[0].units.filter((u: any) => u.position === 'G8');
+    assert.deepEqual(g8Ships.map((u: any) => u.id).sort((a: number, b: number) => a - b), [1, 2]);
+    assert.deepEqual(
+      g8Ships.flatMap((u: any) => (u.carried_units ?? []).map((p: any) => p.id)).sort((a: number, b: number) => a - b),
+      [3, 5, 12, 13],
+    );
+    const e7Carried = after.players[0].units
+      .filter((u: any) => u.position === 'E7')
+      .flatMap((u: any) => (u.carried_units ?? []).map((p: any) => p.id));
+    assert.deepEqual(e7Carried, [7]);
+    assert.deepEqual(after.state.Movement.moved_units, [10, 14, 1, 2]);
+  } finally { app.close(); }
 });
 
 
