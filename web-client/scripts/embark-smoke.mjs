@@ -47,9 +47,8 @@ try {
   await page.screenshot({path:`/tmp/clash-embark-before-${width}.png`});
   assert.match(await panel.innerText(), /3 selected/);
   await tap('C3');
-  assert.equal(await panel.getByRole('button',{name:/Board all/}).count(),0);
-  assert.equal(await page.evaluate(() => sent.length),0,'destination only opens passenger assignments');
-  await panel.getByRole('button',{name:/^Board ship/}).click();
+  assert.equal(await panel.locator('.boarding-assignment').count(), 0);
+  await page.waitForFunction(() => sent.length === 1);
   let raw=JSON.stringify(state);
   for(let i=0;i<1;i++) {
     await page.waitForFunction(i=>sent.length>i,i);
