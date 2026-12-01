@@ -456,6 +456,15 @@ pub(crate) fn prepare_move(game: &mut Game, p: usize, m: &mut MoveUnits) -> Resu
         {
             return Err("Requires Pirate Allies".into());
         }
+        if game.context != crate::game::GameContext::Replay
+            && m.units.iter().any(|u_id| {
+                game.player(p)
+                    .try_get_unit(*u_id)
+                    .is_some_and(|u| u.is_transported() || !game.map.is_land(u.position))
+            })
+        {
+            return Err("units aboard a ship cannot embark onto another ship".to_string());
+        }
         let pirates = pirate_player(game);
         if game
             .player(pirates)

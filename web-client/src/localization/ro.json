@@ -5319,5 +5319,8 @@
   "Explore after choice": "Explorează după alegere",
   "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Explorarea unei regiuni ascunse nu poate fi pusă în așteptare în siguranță. Explorează după alegere salvează local selecția pentru tura ta; atunci trebuie s-o confirmi. Omite explorarea doar dacă nu vrei să explorezi.",
   "Skip exploration": "Omite explorarea",
-  "Wait for the earlier choice before exploring a hidden region": "Așteaptă alegerea anterioară înainte de a explora o regiune ascunsă"
+  "Wait for the earlier choice before exploring a hidden region": "Așteaptă alegerea anterioară înainte de a explora o regiune ascunsă",
+  "Objective ready": "Obiectiv pregătit",
+  "units aboard a ship cannot embark onto another ship": "unitățile aflate la bordul unei nave nu se pot îmbarca pe o altă navă",
+  "start turn action can't be undone": "acțiunea de început de tură nu poate fi anulată"
 }

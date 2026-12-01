@@ -5319,5 +5319,8 @@
   "Explore after choice": "选择后探索",
   "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "探索隐藏区域无法安全排队。选择后探索会在本地保存所选区域，等到你的回合仍需确认。只有不想探索时才跳过探索。",
   "Skip exploration": "跳过探索",
-  "Wait for the earlier choice before exploring a hidden region": "探索隐藏区域前，请等待之前的选择完成"
+  "Wait for the earlier choice before exploring a hidden region": "探索隐藏区域前，请等待之前的选择完成",
+  "Objective ready": "目标就绪",
+  "units aboard a ship cannot embark onto another ship": "船上的单位无法登上另一艘船",
+  "start turn action can't be undone": "回合开始行动无法撤销"
 }

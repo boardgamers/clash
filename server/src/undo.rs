@@ -5,7 +5,7 @@ use crate::movement::execute_movement_action;
 use json_patch::{PatchOperation, patch};
 use serde_json::Value;
 
-const IGNORE_PATHS: [&str; 14] = [
+const IGNORE_PATHS: [&str; 15] = [
     "/calendar_knowledge",
     "/log/",
     "/log_index",
@@ -13,6 +13,7 @@ const IGNORE_PATHS: [&str; 14] = [
     "/early_choice_update",
     "/action_plan",
     "/time_increments",
+    "/messages",
     // A format boundary describes retained history, not reversible gameplay.
     // Once a new branch replaces old actions, undo must not restore their switch
     // point and accidentally make redo execute a newly recorded battle as legacy.
@@ -50,6 +51,7 @@ pub(crate) fn undo(mut game: Game) -> Result<Game, String> {
     match &item.action {
         Action::Undo => return Err("undo action can't be undone".to_string()),
         Action::Redo => return Err("redo action can't be undone".to_string()),
+        Action::StartTurn => return Err("start turn action can't be undone".to_string()),
         _ => {}
     }
 
@@ -84,4 +86,46 @@ pub fn redo(game: &mut Game, player_index: usize) -> Result<(), String> {
     }?;
     after_action(game, player_index);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{clean_patch, undo};
+    use crate::game_setup::{GameSetupBuilder, setup_game};
+    use crate::log::{add_start_turn_action_if_needed, current_turn_log_mut};
+
+    #[test]
+    fn clean_patch_ignores_messages_paths() {
+        let patch: Vec<json_patch::PatchOperation> = serde_json::from_value(serde_json::json!([
+            {"op": "remove", "path": "/messages/0"},
+            {"op": "replace", "path": "/messages", "value": []},
+            {"op": "replace", "path": "/actions_left", "value": 3}
+        ]))
+        .expect("valid json patch");
+        let cleaned = clean_patch(patch);
+        assert_eq!(cleaned.len(), 1);
+        assert_eq!(cleaned[0].path().as_str(), "/actions_left");
+    }
+
+    #[test]
+    fn undo_rejects_start_turn_even_with_stale_patch() {
+        let mut game = setup_game(
+            &GameSetupBuilder::new(2)
+                .seed("start-turn-undo-guard".into())
+                .build(),
+        );
+        add_start_turn_action_if_needed(&mut game, 0);
+        game.messages.clear();
+        game.log_index = 1;
+        game.undo_limit = 0;
+        current_turn_log_mut(&mut game).actions[0].undo =
+            serde_json::from_value(serde_json::json!([
+                {"op": "remove", "path": "/messages/0"}
+            ]))
+            .expect("valid json patch");
+        let Err(err) = undo(game) else {
+            panic!("StartTurn must not be undone");
+        };
+        assert_eq!(err, "start turn action can't be undone");
+    }
 }

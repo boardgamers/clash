@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { boardingCarrier } from './boarding';
+  import { boardingCarrier, boardingHasChoice } from './boarding';
   import CombatEstimate from './CombatEstimate.svelte';
   import { onDestroy } from 'svelte';
   import {
@@ -48,6 +48,15 @@
           ?.name ?? u.type.Leader);
   const destination = $derived(
     $session.moveDestination === null ? null : $session.moveDestinations[$session.moveDestination],
+  );
+  const showBoardingAssignment = $derived(
+    !!destination?.boarding &&
+      boardingHasChoice(
+        destination.boarding.flatMap((g) => g.units),
+        units,
+        (id) => controller.boardingOptions(id, destination.position),
+        unitName,
+      ),
   );
   const ownAdvances = $derived($session.view?.players.find(p => p.index === $session.seat)?.advances ?? []);
   const defender = $derived($session.game?.players.find(p => p.id !== $session.seat && (
@@ -259,11 +268,12 @@
   {#if settler && !$session.game?.players.some((p) => p.cities?.some((c) => c.position === settler.position))}
     <FoundCityAction {controller} {settler} />
   {/if}
-  {#if destination?.boarding}
+  {#if destination?.boarding && showBoardingAssignment}
     <div class="boarding-assignment">
       {#each destination.boarding.flatMap(g => g.units) as id (id)}
+        {@const unit = units.find(u => u.id === id)}
         <label>
-          {units.find(u => u.id === id)?.type} #{id}
+          {unit ? unitName(unit) : ''} #{id}
           <select disabled={$session.pending || !!$session.playback}
             value={destination.boarding.find(g => g.units.includes(id))?.carrier}
             onchange={e => controller.assignPassenger(id, Number(e.currentTarget.value))}>

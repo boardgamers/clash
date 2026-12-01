@@ -5319,5 +5319,8 @@
   "Explore after choice": "Odkryj po wyborze",
   "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Odkrywania ukrytego regionu nie można bezpiecznie dodać do kolejki. Odkryj po wyborze zapisuje wybór lokalnie na twoją turę; wtedy musisz go potwierdzić. Pomiń odkrywanie tylko wtedy, gdy nie chcesz odkrywać.",
   "Skip exploration": "Pomiń odkrywanie",
-  "Wait for the earlier choice before exploring a hidden region": "Poczekaj na wcześniejszy wybór przed odkryciem ukrytego regionu"
+  "Wait for the earlier choice before exploring a hidden region": "Poczekaj na wcześniejszy wybór przed odkryciem ukrytego regionu",
+  "Objective ready": "Cel gotowy",
+  "units aboard a ship cannot embark onto another ship": "jednostki na pokładzie statku nie mogą wejść na pokład innego statku",
+  "start turn action can't be undone": "akcji rozpoczęcia tury nie można cofnąć"
 }

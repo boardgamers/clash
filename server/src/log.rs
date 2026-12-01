@@ -522,6 +522,7 @@ pub(crate) fn add_start_turn_action_if_needed(game: &mut Game, player: usize) {
         p.actions
             .push(ActionLogAction::new(Action::StartTurn, player, None, 0));
         game.log_index += 1;
+        game.lock_undo();
     }
 }
 

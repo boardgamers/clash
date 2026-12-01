@@ -844,3 +844,59 @@ test('objective progress uses current resources, research and changing opponents
   assert.deepEqual(JSON.parse(engine.webView(privateState, other)).objectiveCards, []);
   assert.deepEqual(JSON.parse(engine.webView(engine.stripSecret(JSON.stringify(game)))).objectiveCards, []);
 });
+
+test('Determine First Player choosing self with Trade Routes never exposes broken StartTurn undo after draining messages', () => {
+  const fixture = JSON.parse(
+    readFileSync(
+      new URL('../../server/tests/test_games/status_phase/determine_first_player.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  fixture.players[0].advances.push('TradeRoutes', 'Currency');
+  fixture.players[1].cities[0].mood_state = 'Neutral';
+  fixture.players[1].cities[0].city_pieces = { market: 1 };
+
+  const afterSelect = engine.tryMove(
+    JSON.stringify(fixture),
+    JSON.stringify({ Response: { SelectPlayer: 0 } }),
+    0,
+  );
+  // Drain messages the same way BGS does out-of-band.
+  const drained = engine.messages(afterSelect).data;
+  const parsed = JSON.parse(drained);
+  const currentTurn = parsed.log.at(-1).rounds.at(-1).turns.at(-1);
+  assert.equal(currentTurn.actions.length, 1);
+  assert.equal(currentTurn.actions[0].action, 'StartTurn');
+  assert.deepEqual(currentTurn.actions[0].undo ?? [], []);
+
+  const view: View = JSON.parse(engine.webView(engine.stripSecret(drained, 0), 0));
+  assert.equal(view.choiceDecision?.name, 'Collect trade routes reward');
+  assert.equal(view.canUndo, false);
+  assert.throws(() => engine.tryMove(drained, JSON.stringify('Undo'), 0), /can't be undone/i);
+
+  // Also verify an already-saved broken live state heals cleanly without panicking.
+  const broken = structuredClone(parsed);
+  broken.messages = [];
+  broken.log_index = 1;
+  broken.undo_limit = 0;
+  broken.log.at(-1).rounds.at(-1).turns.at(-1).actions[0].undo = [
+    { op: 'remove', path: '/messages/0' },
+  ];
+  const brokenRaw = JSON.stringify(broken);
+  const brokenView: View = JSON.parse(engine.webView(engine.stripSecret(brokenRaw, 0), 0));
+  assert.equal(brokenView.canUndo, false);
+  assert.throws(() => engine.tryMove(brokenRaw, JSON.stringify('Undo'), 0), /can't be undone/i);
+
+  // Executing the Trade Routes reward and undoing it works cleanly back to StartTurn and stops there.
+  const afterReward = engine.tryMove(
+    brokenRaw,
+    JSON.stringify({ Response: { ResourceReward: { food: 1 } } }),
+    0,
+  );
+  assert.equal(JSON.parse(engine.webView(engine.stripSecret(afterReward, 0), 0)).canUndo, true);
+  const undone = engine.tryMove(afterReward, JSON.stringify('Undo'), 0);
+  const undoneView: View = JSON.parse(engine.webView(engine.stripSecret(undone, 0), 0));
+  assert.equal(undoneView.canUndo, false);
+  assert.equal(undoneView.choiceDecision?.name, 'Collect trade routes reward');
+  assert.throws(() => engine.tryMove(undone, JSON.stringify('Undo'), 0), /can't be undone/i);
+});

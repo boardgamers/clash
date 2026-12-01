@@ -6255,6 +6255,9 @@ small {
   line-height: 1.4;
   color: var(--muted);
 }
+.waiting-objectives {
+  color: var(--gold);
+}
 .score-category-link {
   padding: 0;
   text-align: left;

@@ -5319,5 +5319,8 @@
   "Explore after choice": "Verken na keuze",
   "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Het verkennen van een verborgen gebied kan niet veilig in de wachtrij. Verken na keuze bewaart je selectie lokaal voor je beurt; je moet die dan bevestigen. Sla verkennen alleen over als je niet wilt verkennen.",
   "Skip exploration": "Verkennen overslaan",
-  "Wait for the earlier choice before exploring a hidden region": "Wacht op de eerdere keuze voordat je een verborgen gebied verkent"
+  "Wait for the earlier choice before exploring a hidden region": "Wacht op de eerdere keuze voordat je een verborgen gebied verkent",
+  "Objective ready": "Doel gereed",
+  "units aboard a ship cannot embark onto another ship": "eenheden aan boord van een schip kunnen niet op een ander schip inschepen",
+  "start turn action can't be undone": "beurtstart-actie kan niet ongedaan worden gemaakt"
 }

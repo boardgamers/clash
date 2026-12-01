@@ -113,3 +113,42 @@ test('unfinished combat tactics do not offer a continuation queue', () => {
   assert.equal(planning(game), null);
   assert.ok(game.events.some(e => e.event_type.CombatRoundStart));
 });
+
+test('attacker Warlord projects immediately during Place Settler and replays across defender objective handoff', () => {
+  const base = JSON.parse(require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../server/tests/test_games/tactics_cards/heavy_resistance.json')));
+  for (const p of base.players) { p.objective_cards = []; p.action_cards = []; p.advances = ['Farming', 'Mining', 'Tactics']; }
+  base.players[0].objective_cards = [5]; // General (Warlord)
+  base.players[1].objective_cards = [27]; // Resistance (Defiance)
+  base.players[0].units = Array.from({ length: 4 }, (_, id) => ({ id, position: 'C2', unit_type: 'Infantry' }));
+  base.players[0].units.push({ id: 30, position: 'C2', unit_type: 'Settler' });
+  base.players[0].next_unit_id = 31;
+  base.players[1].units = Array.from({ length: 3 }, (_, id) => ({ id, position: 'C1', unit_type: 'Infantry' }));
+  base.players[1].next_unit_id = 10;
+  for (const position of ['B1', 'B3']) base.players[1].cities.push({ position, mood_state: 'Neutral' });
+  base.dice_roll_outcomes = [5, 5, 5, 11, 11, 11];
+  let game = move(base, { Movement: { Move: { units: [0, 1, 2, 3], destination: 'C1', payment: {} } } }, 0);
+
+  const info = planning(game);
+  assert.ok(info);
+  assert.equal(info.label, 'Placing a settler');
+  const view = JSON.parse(engine.webView(info.projected, 0));
+  assert.equal(view.objectiveDecision?.name, 'General');
+
+  // Legacy saved plan without leading SelectHandCards must not throw in webPlanning.
+  const legacy = structuredClone(game);
+  legacy.action_plan = { player: 0, key: info.key, actions: [stop], waiting: false };
+  const legacyInfo = planning(legacy);
+  assert.deepEqual(legacyInfo.actions, []);
+  assert.equal(legacyInfo.projected, legacyInfo.base);
+
+  // Queue Warlord claim + Stop; defender places settler -> Warlord claims, pauses for defender Defiance, then replays Stop.
+  game = move(game, { QueueMoves: { key: info.key, actions: [response([5]), stop], waiting: false } }, 0);
+  game = move(game, { Response: { SelectPositions: ['B1'] } }, 1);
+  assert.equal(game.events[0].player, 1);
+  assert.equal(game.players[0].completed_objectives[0].name, 'General');
+  assert.deepEqual(game.action_plan.actions, [stop]);
+  game = move(game, response([27]), 1);
+  assert.equal(game.state, 'Playing');
+  assert.equal(game.action_plan, undefined);
+  assert.equal(game.players[1].completed_objectives[0].name, 'Resistance');
+});

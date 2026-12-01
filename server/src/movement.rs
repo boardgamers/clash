@@ -692,7 +692,7 @@ fn move_units_destinations(
                     || player.has_special_advance(SpecialAdvance::Terracing)
                         && (unit.is_settler() || unit.unit_type.is_leader())))
         }));
-        check_can_move(player, start, embark_carrier_id, unit)?;
+        check_can_move(game, player, start, embark_carrier_id, unit)?;
         if unit.is_army_unit() {
             stack_size += 1;
         }
@@ -884,6 +884,7 @@ fn is_move_restricted(
 }
 
 fn check_can_move(
+    game: &Game,
     player: &Player,
     start: Position,
     embark_carrier_id: Option<u32>,
@@ -895,6 +896,11 @@ fn check_can_move(
     if let Some(embark_carrier_id) = embark_carrier_id {
         if !unit.is_land_based() {
             return Err("the unit should be land-based to embark".to_string());
+        }
+        if game.context != GameContext::Replay
+            && (unit.is_transported() || !game.map.is_land(start))
+        {
+            return Err("units aboard a ship cannot embark onto another ship".to_string());
         }
         let carrier = player.get_unit(embark_carrier_id);
         if !carrier.is_ship() {
@@ -952,7 +958,10 @@ fn terrain_movement_restriction(
 
 #[must_use]
 fn can_embark(game: &Game, player: &Player, unit: &Unit) -> bool {
-    if !unit.is_land_based() {
+    if !unit.is_land_based()
+        || (game.context != GameContext::Replay
+            && (unit.is_transported() || !game.map.is_land(unit.position)))
+    {
         return false;
     }
     if player.units.iter().filter(|u| u.is_ship()).any(|ship| {

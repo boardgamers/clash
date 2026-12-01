@@ -5319,5 +5319,8 @@
   "Explore after choice": "کاوش پس از انتخاب",
   "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "کاوش یک منطقهٔ پنهان را نمی‌توان با اطمینان در صف گذاشت. کاوش پس از انتخاب انتخاب شما را برای نوبتتان به‌صورت محلی ذخیره می‌کند؛ آن زمان باید تأییدش کنید. فقط اگر نمی‌خواهید کاوش کنید، از کاوش بگذرید.",
   "Skip exploration": "رد کردن کاوش",
-  "Wait for the earlier choice before exploring a hidden region": "پیش از کاوش منطقهٔ پنهان، منتظر انتخاب قبلی بمانید"
+  "Wait for the earlier choice before exploring a hidden region": "پیش از کاوش منطقهٔ پنهان، منتظر انتخاب قبلی بمانید",
+  "Objective ready": "هدف آماده",
+  "units aboard a ship cannot embark onto another ship": "واحدهای سوار بر کشتی نمی‌توانند سوار کشتی دیگری شوند",
+  "start turn action can't be undone": "اقدام شروع نوبت قابل واگردانی نیست"
 }

@@ -1955,3 +1955,22 @@ definitions, artwork 4, all 60 named assets, gallery, Standard options,
 settings, and preferences. Only the artwork manifest's lockfile integrity pin
 changes; no artwork is republished and no production moves, repairs, backfills,
 or historical rewrites are performed.
+
+# Viewer 0.1.250 / engine 0.4.180 — Async earned objectives, boarding clarity, adjacent-sea embarkation guard, and StartTurn Undo fix
+
+Engine `0.4.180` lets players continue asynchronous planning immediately after
+earning an instant objective during a turn and surfaces a private waiting hint
+in the viewer (`App.svelte` / `SettlerPanel.svelte`, translated across all 17
+localization catalogs). Boarding displays the leader's name instead of a generic
+label and hides redundant ship-selector dropdowns when only a single ship
+assignment applies. Adjacent-sea ship-to-ship embarkation is blocked outside
+historical replay (preserving legacy replay compatibility), and `Action::StartTurn`
+/ `/messages` Undo no longer panics when rolling back across turn-start
+boundaries.
+
+Require exact-commit Check and Web viewer CI green before publishing the frozen
+viewer `0.1.250` and engine `0.4.180` together. Preserve catalog 8 / 46
+definitions, artwork 4, all 60 named assets, gallery, Standard options,
+settings, and preferences. Only the artwork manifest's lockfile integrity pin
+changes; no artwork is republished and no production moves, repairs, backfills,
+or historical rewrites are performed.

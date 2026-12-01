@@ -396,18 +396,41 @@ pub fn web_query(data: String, player: usize, query: String) -> Result<String, J
     serde_json::to_string(&result).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
+pub fn web_planning_json(game: &Game, player: usize) -> Result<String, String> {
+    let Some((key, label)) = crate::action_queue::offer(game, player) else {
+        return Ok("null".into());
+    };
+    let plan = game
+        .action_plan
+        .as_ref()
+        .filter(|p| p.player == player && p.key == key);
+    let mut actions = plan.map(|p| p.actions.clone()).unwrap_or_default();
+    let waiting = plan.is_some_and(|p| p.waiting);
+    let base = crate::action_queue::project(game, player, &[])?;
+    let projected = match crate::action_queue::project(game, player, &actions) {
+        Ok(projected) => projected,
+        Err(_)
+            if !actions.is_empty() && !game.player(player).objective_opportunities.is_empty() =>
+        {
+            actions.clear();
+            base.clone()
+        }
+        Err(error) => return Err(error),
+    };
+    serde_json::to_string(&serde_json::json!({
+        "key": key,
+        "label": label,
+        "other": game.player(game.active_player()).civilization.name,
+        "pendingPlayer": game.active_player(),
+        "actions": actions,
+        "waiting": waiting,
+        "base": from_game(crate::game_api::strip_secret(base, Some(player))),
+        "projected": from_game(crate::game_api::strip_secret(projected, Some(player))),
+    }))
+    .map_err(|e| e.to_string())
+}
+
 #[wasm_bindgen(js_name = "webPlanning")]
 pub fn web_planning(data: String, player: usize) -> Result<String, JsValue> {
-    with_view_game(data, |game| -> Result<String,String> {
-        let Some((key,label))=crate::action_queue::offer(game,player) else {return Ok("null".into());};
-        let plan=game.action_plan.as_ref().filter(|p|p.player==player && p.key==key);
-        let actions=plan.map(|p|p.actions.clone()).unwrap_or_default();
-        let waiting=plan.is_some_and(|p|p.waiting);
-        let base=crate::action_queue::project(game,player,&[])?;
-        let projected=crate::action_queue::project(game,player,&actions)?;
-        serde_json::to_string(&serde_json::json!({"key":key,"label":label,"other":game.player(game.active_player()).civilization.name,
-            "pendingPlayer":game.active_player(),"actions":actions,"waiting":waiting,
-            "base":from_game(crate::game_api::strip_secret(base,Some(player))),
-            "projected":from_game(crate::game_api::strip_secret(projected,Some(player)))})).map_err(|e|e.to_string())
-    }).map_err(|e|JsValue::from_str(&e))
+    with_view_game(data, |game| web_planning_json(game, player)).map_err(|e| JsValue::from_str(&e))
 }

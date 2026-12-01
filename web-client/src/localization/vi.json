@@ -5319,5 +5319,8 @@
   "Explore after choice": "Khám phá sau lựa chọn",
   "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Không thể xếp hàng an toàn để khám phá vùng chưa biết. Khám phá sau lựa chọn lưu lựa chọn trên máy cho lượt của bạn; khi đó bạn phải xác nhận. Chỉ bỏ qua khám phá nếu bạn không muốn khám phá.",
   "Skip exploration": "Bỏ qua khám phá",
-  "Wait for the earlier choice before exploring a hidden region": "Chờ lựa chọn trước đó rồi mới khám phá vùng chưa biết"
+  "Wait for the earlier choice before exploring a hidden region": "Chờ lựa chọn trước đó rồi mới khám phá vùng chưa biết",
+  "Objective ready": "Mục tiêu sẵn sàng",
+  "units aboard a ship cannot embark onto another ship": "đơn vị đang ở trên tàu không thể lên một con tàu khác",
+  "start turn action can't be undone": "không thể hoàn tác hành động bắt đầu lượt"
 }

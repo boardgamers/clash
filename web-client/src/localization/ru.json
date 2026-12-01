@@ -5319,5 +5319,8 @@
   "Explore after choice": "Исследовать после выбора",
   "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Исследование скрытой области нельзя безопасно поставить в очередь. Исследовать после выбора сохранит выбор локально до вашего хода; затем его нужно подтвердить. Пропускайте исследование, только если не хотите исследовать.",
   "Skip exploration": "Пропустить исследование",
-  "Wait for the earlier choice before exploring a hidden region": "Дождитесь предыдущего выбора, прежде чем исследовать скрытую область"
+  "Wait for the earlier choice before exploring a hidden region": "Дождитесь предыдущего выбора, прежде чем исследовать скрытую область",
+  "Objective ready": "Цель готова",
+  "units aboard a ship cannot embark onto another ship": "отряды на борту корабля не могут погрузиться на другой корабль",
+  "start turn action can't be undone": "действие начала хода нельзя отменить"
 }

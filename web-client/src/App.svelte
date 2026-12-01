@@ -282,6 +282,13 @@
       ? $session.view?.waitingFor
       : null,
   );
+  const readyObjectives = $derived(
+    waiting && $session.seat !== undefined
+      ? ($session.game?.players.find((p) => p.id === $session.seat)?.objective_opportunities ?? []).map(
+          (name) => printedCardName(name, 'objective'),
+        )
+      : [],
+  );
   const journalOpen = $derived($session.activityOpen && $session.tab === 'journal');
   let journalScroll = 0;
   function journalViewport(node: HTMLDivElement) {
@@ -1291,7 +1298,9 @@
           <strong>{queueControls?.pending && queueControls.seat === 0 && !queueControls.waiting ? 'Planning ahead' : actionTitle}</strong>
           {#if waiting}<span class="waiting-action"
               >{waiting.action}{waiting.source ? ` · ${printedCardName(waiting.source)}` : ''}</span
-            >{/if}
+            >{#if readyObjectives.length}<span class="waiting-action waiting-objectives"
+                ><span>Objective ready</span>: {#each readyObjectives as name, index}{#if index}, {/if}<span>{name}</span>{/each}</span
+              >{/if}{/if}
         </div>
         {#if !$session.playback && !waiting && !objectiveDecision && !$session.view?.decision?.endOfAge && ($session.game?.round ?? 1) <= 3}<span
             class="action-markers"

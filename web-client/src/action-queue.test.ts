@@ -150,3 +150,72 @@ for (const convert of [false, true]) test(`Egypt's five-tile collection queues a
   assert.equal(resumed.players[0].cities.find((c: any) => c.position === 'D2').activations, 1);
   assert.equal(resumed.players[0].event_info.PublicEducation, 'used');
 });
+
+test('real WASM: webPlanning exposes Warlord immediately, ActionQueue claims it and tryMove replays after Place Settler', () => {
+  const g = JSON.parse(readFileSync(new URL('../../server/tests/test_games/tactics_cards/heavy_resistance.json', import.meta.url), 'utf8'));
+  g.round = 2;
+  g.actions_left = 3;
+  g.board_history = { id: 'warlord-queue-test', frames: [] };
+  g.dice_roll_outcomes = [5, 5, 5, 11, 11, 11];
+  for (const p of g.players) {
+    p.objective_cards = [];
+    p.action_cards = [];
+    p.incident_tokens = 2;
+    p.advances = ['Farming', 'Mining', 'Tactics'];
+  }
+  g.players[0].objective_cards = [5]; // General (printed: Warlord)
+  g.players[0].resources = { food: 1 };
+  g.players[0].units = [
+    { id: 0, position: 'C2', unit_type: 'Infantry' },
+    { id: 1, position: 'C2', unit_type: 'Infantry' },
+    { id: 2, position: 'C2', unit_type: 'Infantry' },
+    { id: 3, position: 'C2', unit_type: 'Infantry' },
+    { id: 30, position: 'C2', unit_type: 'Settler' },
+  ];
+  g.players[0].next_unit_id = 31;
+  g.players[1].units = [
+    { id: 0, position: 'C1', unit_type: 'Infantry' },
+    { id: 1, position: 'C1', unit_type: 'Infantry' },
+    { id: 2, position: 'C1', unit_type: 'Infantry' },
+  ];
+  g.players[1].next_unit_id = 10;
+  for (const position of ['B1', 'B3']) g.players[1].cities.push({ position, mood_state: 'Neutral' });
+
+  const afterBattle = engine.tryMove(
+    JSON.stringify(g),
+    JSON.stringify({ Movement: { Move: { units: [0, 1, 2, 3], destination: 'C1', payment: {} } } }),
+    0,
+  );
+  assert.equal(engine.currentPlayer(afterBattle), 1);
+
+  const plan = JSON.parse(engine.webPlanning(engine.stripSecret(afterBattle, 0), 0));
+  assert.equal(plan.label, 'Placing a settler');
+  const view = JSON.parse(engine.webView(plan.projected, 0));
+  assert.equal(view.objectiveDecision?.name, 'General');
+  assert.equal(view.objectiveDecision.cards[0].id, 5);
+
+  const q = new ActionQueue(engine, 0, plan.base);
+  assert.equal(q.append({ Playing: 'EndTurn' }).ok, false, 'EndTurn blocked until Warlord is answered');
+  const claim = view.objectiveDecision.cards[0].action;
+  assert.deepEqual(q.append(claim), { ok: true });
+  const stop = { Movement: 'Stop' };
+  const end = { Playing: 'EndTurn' };
+  assert.deepEqual(q.append(stop), { ok: true });
+  assert.deepEqual(q.append(collect), { ok: true });
+  assert.deepEqual(q.append(end), { ok: true });
+
+  const actions = q.entries.map(e => e.move);
+  const saved = engine.tryMove(
+    afterBattle,
+    JSON.stringify({ QueueMoves: { key: plan.key, actions, waiting: false } }),
+    0,
+  );
+  const resolved = JSON.parse(
+    engine.tryMove(saved, JSON.stringify({ Response: { SelectPositions: ['B1'] } }), 1),
+  );
+  assert.equal(resolved.action_plan, undefined);
+  assert.equal((resolved.events ?? []).length, 0);
+  assert.equal(resolved.current_player_index, 1);
+  assert.deepEqual(resolved.players[0].completed_objectives, [{ card: 5, name: 'General' }]);
+  assert.equal(resolved.players[0].resources.food, 2);
+});

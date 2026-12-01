@@ -385,7 +385,15 @@ impl Game {
     #[must_use]
     pub fn can_undo(&self) -> bool {
         self.context != GameContext::AI
-            && (self.uncommitted_calendar || self.undo_limit < self.log_index)
+            && (self.uncommitted_calendar
+                || (self.undo_limit < self.log_index
+                    && self
+                        .log
+                        .last()
+                        .and_then(|age| age.rounds.last())
+                        .and_then(|round| round.turns.last())
+                        .and_then(|turn| turn.actions.get(self.log_index - 1))
+                        .is_none_or(|a| !matches!(a.action, crate::action::Action::StartTurn))))
     }
 
     #[must_use]

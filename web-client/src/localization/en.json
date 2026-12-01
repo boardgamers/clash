@@ -5319,5 +5319,8 @@
   "Explore after choice": "Explore after choice",
   "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.",
   "Skip exploration": "Skip exploration",
-  "Wait for the earlier choice before exploring a hidden region": "Wait for the earlier choice before exploring a hidden region"
+  "Wait for the earlier choice before exploring a hidden region": "Wait for the earlier choice before exploring a hidden region",
+  "Objective ready": "Objective ready",
+  "units aboard a ship cannot embark onto another ship": "units aboard a ship cannot embark onto another ship",
+  "start turn action can't be undone": "start turn action can't be undone"
 }

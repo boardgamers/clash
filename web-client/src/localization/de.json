@@ -5319,5 +5319,8 @@
   "Explore after choice": "Nach der Wahl erkunden",
   "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Das Erkunden einer verborgenen Region kann nicht sicher vorgemerkt werden. Nach der Wahl erkunden speichert deine Auswahl lokal für deinen Zug; du musst sie dann bestätigen. Überspringe die Erkundung nur, wenn du nicht erkunden möchtest.",
   "Skip exploration": "Erkundung überspringen",
-  "Wait for the earlier choice before exploring a hidden region": "Warte auf die vorherige Entscheidung, bevor du eine verborgene Region erkundest"
+  "Wait for the earlier choice before exploring a hidden region": "Warte auf die vorherige Entscheidung, bevor du eine verborgene Region erkundest",
+  "Objective ready": "Ziel bereit",
+  "units aboard a ship cannot embark onto another ship": "Einheiten an Bord eines Schiffes können nicht auf ein anderes Schiff einschiffen",
+  "start turn action can't be undone": "Zugbeginn-Aktion kann nicht rückgängig gemacht werden"
 }

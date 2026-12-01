@@ -219,6 +219,12 @@ fn safe_step(game: Game, action: Action, player: usize) -> Result<Game, String> 
             return Err("Wait for the earlier choice before attacking".into());
         }
     }
+    let pre_step_own_objectives = game.events.len() == 1
+        && game.events[0].player.index == player
+        && matches!(
+            game.events[0].event_type,
+            PersistentEventType::SelectObjectives(_)
+        );
     let before = serde_json::to_value(game.cloned_data()).map_err(|e| e.to_string())?;
     let result = try_execute_action(game, action, player)?;
     // Exploration can draw a hidden block into a pending placement event before
@@ -231,6 +237,13 @@ fn safe_step(game: Game, action: Action, player: usize) -> Result<Game, String> 
     {
         return Err("Wait for the earlier choice before exploring a hidden region".into());
     }
+    let objective_handoff = pre_step_own_objectives
+        && result.events.len() == 1
+        && matches!(
+            &result.events[0].event_type,
+            PersistentEventType::SelectObjectives(info)
+                if info.combat_turn_owner == Some(player)
+        );
     let after = serde_json::to_value(result.cloned_data()).map_err(|e| e.to_string())?;
     if before["rng"] != after["rng"]
         || before["dice_roll_log"] != after["dice_roll_log"]
@@ -250,7 +263,7 @@ fn safe_step(game: Game, action: Action, player: usize) -> Result<Game, String> 
             < before["map"]["unexplored_blocks"]
                 .as_array()
                 .map_or(0, Vec::len)
-        || result.active_player() != player
+        || (result.active_player() != player && !objective_handoff)
     {
         return Err(
             "Wait for the earlier choice: this action reveals information or needs another player"
@@ -267,6 +280,16 @@ pub fn project(game: &Game, player: usize, actions: &[Action]) -> Result<Game, S
     let mut projected = game.clone();
     projected.events.clear();
     projected.action_plan = None;
+    for p in &mut projected.players {
+        if p.index != player {
+            p.objective_opportunities.clear();
+        }
+    }
+    if !projected.player(player).objective_opportunities.is_empty() {
+        let opportunities =
+            std::mem::take(&mut projected.player_mut(player).objective_opportunities);
+        crate::objective_card::present_objective_cards(&mut projected, player, opportunities);
+    }
     for (index, action) in actions.iter().enumerate() {
         if matches!(
             action,
@@ -325,7 +348,24 @@ pub fn resume(mut game: Game) -> Game {
     if game.dropped_players.contains(&plan.player) {
         return game;
     }
-    if plan.error.is_some() || !game.events.is_empty() || game.active_player() != plan.player {
+    if plan.error.is_none() && plan.actions.is_empty() && game.active_player() == plan.player {
+        return game;
+    }
+    let ready_to_replay = plan.error.is_none()
+        && game.active_player() == plan.player
+        && (game.events.is_empty()
+            || (game.events.len() == 1
+                && matches!(
+                    game.events[0].event_type,
+                    PersistentEventType::SelectObjectives(_)
+                )
+                && matches!(
+                    plan.actions.first(),
+                    Some(Action::Response(
+                        crate::content::persistent_events::EventResponse::SelectHandCards(_)
+                    ))
+                )));
+    if !ready_to_replay {
         game.action_plan = Some(plan);
         return game;
     }
@@ -345,6 +385,10 @@ pub fn resume(mut game: Game) -> Game {
             Ok(next) => {
                 game = next;
                 plan.actions.remove(0);
+                if !plan.actions.is_empty() && game.active_player() != plan.player {
+                    game.action_plan = Some(plan);
+                    return game;
+                }
             }
             Err(error) => {
                 plan.error = Some(error);

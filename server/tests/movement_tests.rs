@@ -837,3 +837,175 @@ fn disembark_allows_legacy_overstack_during_replay() {
         assert_eq!(after.player(0).get_unit(id).carrier_id, None);
     }
 }
+
+fn setup_ship_to_ship_game(with_carthage_pirate: bool) -> (Game, Position, Position, Position) {
+    use server::{
+        advance::Advance,
+        game::GameState,
+        map::Terrain,
+        player::Player,
+        unit::{Unit, UnitType},
+    };
+
+    let mut game = JSON.load_game("movement");
+    game.state = GameState::Playing;
+    game.actions_left = 3;
+    let s1 = Position::from_offset("D8");
+    let s2 = Position::from_offset("E8");
+    let land = Position::from_offset("C8");
+    assert!(s1.is_neighbor(s2));
+    assert!(s1.is_neighbor(land));
+    game.map.tiles.clear();
+    game.map.tiles.insert(s1, Terrain::Water);
+    game.map.tiles.insert(s2, Terrain::Water);
+    game.map.tiles.insert(land, Terrain::Barren);
+    for p in &mut game.players {
+        p.units.clear();
+        p.cities.clear();
+    }
+    game.player_mut(0).advances.insert(Advance::Tactics);
+
+    // Ship A at S1 carrying Infantry (0) and Settler (1); Ship B at S2
+    game.player_mut(0)
+        .units
+        .push(Unit::new(0, s1, UnitType::Ship, 100));
+    game.player_mut(0)
+        .units
+        .push(Unit::new(0, s2, UnitType::Ship, 101));
+    let mut inf = Unit::new(0, s1, UnitType::Infantry, 0);
+    inf.carrier_id = Some(100);
+    let mut settler = Unit::new(0, s1, UnitType::Settler, 1);
+    settler.carrier_id = Some(100);
+    game.player_mut(0).units.push(inf);
+    game.player_mut(0).units.push(settler);
+    game.player_mut(0).next_unit_id = 200;
+
+    if with_carthage_pirate {
+        game.player_mut(0).civilization = game.cache.get_civilization("Carthage");
+        game.player_mut(0).advances.insert(Advance::Navigation);
+        game.player_mut(0)
+            .special_advances
+            .insert(serde_json::from_value(serde_json::json!("PirateAllies")).unwrap());
+        let pirate_index = if let Some(idx) = game
+            .players
+            .iter()
+            .position(|p| p.civilization.is_pirates())
+        {
+            idx
+        } else {
+            let idx = game.players.len();
+            game.players
+                .push(Player::new(game.cache.get_civilization("Pirates"), idx));
+            idx
+        };
+        game.player_mut(pirate_index)
+            .units
+            .push(Unit::new(pirate_index, s2, UnitType::Ship, 5));
+    }
+
+    (game, s1, s2, land)
+}
+
+#[test]
+fn ship_to_ship_embarkation_is_blocked_in_play_for_owned_and_pirate_ships() {
+    use server::{
+        action::try_execute_action,
+        movement::{
+            MoveDestination, MoveUnits, MovementAction::Move, possible_move_destinations,
+            possible_move_routes,
+        },
+        web_view,
+    };
+
+    // Owned ship on adjacent sea + Carthage allied pirate ship on adjacent sea
+    let (game, s1, s2, land) = setup_ship_to_ship_game(true);
+
+    // 1. Owned Ship B at S2 is neither offered nor accepted in Play
+    let err = possible_move_routes(game.player(0), &game, &[0], s1, Some(101)).unwrap_err();
+    assert!(
+        err.contains("cannot embark onto another ship"),
+        "unexpected error: {err}"
+    );
+    let dests = possible_move_destinations(&game, 0, &[0], s1);
+    assert!(
+        !dests
+            .list
+            .iter()
+            .any(|d| matches!(d, MoveDestination::Carrier(101)))
+    );
+    assert!(
+        dests
+            .list
+            .iter()
+            .any(|d| matches!(d, MoveDestination::Tile(pos, _) if *pos == land))
+    );
+
+    let view_query = web_view::query(
+        &game,
+        0,
+        serde_json::json!({"kind": "movement", "units": [0]}),
+    )
+    .unwrap();
+    let offered = view_query["destinations"].as_array().unwrap();
+    assert!(
+        !offered.iter().any(|d| d["position"] == s2.to_string()),
+        "webQuery must not offer adjacent sea ship or pirate ship for transported unit: {offered:?}"
+    );
+    assert!(
+        offered.iter().any(|d| d["position"] == land.to_string()),
+        "webQuery must still offer adjacent land disembarkation"
+    );
+
+    let embark_owned = Action::Movement(Move(MoveUnits::new(
+        vec![0],
+        s2,
+        Some(101),
+        ResourcePile::empty(),
+    )));
+    assert!(try_execute_action(game.clone(), embark_owned, 0).is_err());
+
+    // 2. Carthage allied pirate ship at S2 is rejected and never claimed
+    let mut pirate_move = MoveUnits::new(vec![0], s2, None, ResourcePile::empty());
+    pirate_move.embark_pirate = Some(5);
+    assert!(try_execute_action(game.clone(), Action::Movement(Move(pirate_move)), 0).is_err());
+    let pirate_idx = game
+        .players
+        .iter()
+        .position(|p| p.civilization.is_pirates())
+        .unwrap();
+    assert_eq!(game.player(pirate_idx).units.len(), 1);
+
+    // 3. Disembarking from Ship A to adjacent Land still works normally
+    let after = try_execute_action(game, move_action(vec![0, 1], land), 0).unwrap();
+    for id in [0, 1] {
+        let u = after.player(0).get_unit(id);
+        assert_eq!(u.position, land);
+        assert_eq!(u.carrier_id, None);
+    }
+}
+
+#[test]
+fn ship_to_ship_embarkation_allowed_during_replay() {
+    use server::{
+        action::try_execute_action,
+        game::GameContext,
+        movement::{MoveUnits, MovementAction::Move, possible_move_routes},
+    };
+
+    let (mut game, s1, s2, _land) = setup_ship_to_ship_game(false);
+    game.context = GameContext::Replay;
+
+    let routes = possible_move_routes(game.player(0), &game, &[0], s1, Some(101)).unwrap();
+    assert!(routes.iter().any(|r| r.destination == s2));
+
+    let embark = Action::Movement(Move(MoveUnits::new(
+        vec![0],
+        s2,
+        Some(101),
+        ResourcePile::empty(),
+    )));
+    let after = try_execute_action(game, embark, 0).unwrap();
+    let u = after.player(0).get_unit(0);
+    assert_eq!(u.position, s2);
+    assert_eq!(u.carrier_id, Some(101));
+}

@@ -319,7 +319,11 @@ pub fn movement(game: &Game, seat: usize, units: Vec<u32>) -> Result<Value, Stri
     }
     if p.has_special_advance(crate::special_advance::SpecialAdvance::PirateAllies) {
         let pirates = crate::content::civilizations::carthage::pirate_player(game);
-        if units.iter().all(|id| !p.get_unit(*id).is_ship()) {
+        if units.iter().all(|id| !p.get_unit(*id).is_ship())
+            && (game.context == crate::game::GameContext::Replay
+                || (game.map.is_land(start)
+                    && units.iter().all(|id| !p.get_unit(*id).is_transported())))
+        {
             for ship in &game.player(pirates).units {
                 let mut preview = game.clone();
                 let carrier = crate::content::civilizations::carthage::claim_pirate(

@@ -39,7 +39,7 @@ try {
     },engine.stripSecret(JSON.stringify(state),0));
     await page.waitForTimeout(800);
     await page.getByRole('button',{name:'Move units and found cities',exact:true}).click();
-    
+
     async function tap(position) {
       await page.locator(`.strategy-map-tile[data-position="${position}"]`).click();
       await page.waitForTimeout(200);
@@ -79,6 +79,67 @@ try {
     assert.deepEqual(errors,[]);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     console.log('Fleet boarding browser/WASM passed',{width,pirates,count});
+    await page.close();
+  }
+
+  // Leader boarding: 3 Infantry + Pygmalion onto 2 identical empty cap-2 ships
+  // has only one canonical load -> 0 dropdowns, one-click Board ship loads [2, 2].
+  // 2 Infantry + Elephant + Pygmalion onto 2 identical empty cap-2 ships has a
+  // real choice -> dropdowns appear and display "Pygmalion", never "[object Object]".
+  for (const variant of ['redundant', 'choice']) {
+    const state = fixture(false, 4), sent = [], errors = [];
+    const p = state.players[0];
+    p.civilization = 'Phoenicia';
+    p.units = p.units.filter(u => u.unit_type === 'Ship');
+    p.units.push(
+      { id: 0, position: 'F7', unit_type: 'Infantry' },
+      { id: 1, position: 'F7', unit_type: 'Infantry' },
+      { id: 2, position: 'F7', unit_type: variant === 'redundant' ? 'Infantry' : 'Elephant' },
+      { id: 3, position: 'F7', unit_type: { Leader: 'Pygmalion' } },
+    );
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
+    await page.exposeFunction('captureMove', move => sent.push(JSON.parse(move)));
+    await page.route('**/*', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/') return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="app"></div><script src="/viewer.js"></script>'});
+      if (!['/viewer.js','/server_bg.wasm'].includes(path)) return route.abort();
+      return route.fulfill({contentType:path.endsWith('.wasm') ? 'application/wasm':'text/javascript',body:await readFile(new URL('../dist'+path,import.meta.url))});
+    });
+    await page.goto('http://clash.test/');
+    await page.evaluate(raw => {
+      window.host = clash3d.launch('#app');
+      host.on('move', m => window.captureMove(m));
+      host.emit('player', { index: 0 });
+      host.emit('preferences', { sound: false, mapView: 'strategy', homeAtBottom: false });
+      host.emit('state', raw);
+    }, engine.stripSecret(JSON.stringify(state), 0));
+    await page.waitForTimeout(800);
+    await page.getByRole('button', { name: 'Move units and found cities', exact: true }).click();
+    await page.locator('.strategy-map-tile[data-position="F7"]').click();
+    await page.waitForTimeout(200);
+    await page.locator('.strategy-map-tile[data-position="F6"]').click();
+    await page.waitForTimeout(200);
+    const panel = page.getByRole('region', { name: 'Unit movement', exact: true });
+    const assignments = page.locator('.boarding-assignment select');
+    if (variant === 'redundant') {
+      assert.equal(await assignments.count(), 0, '3 Infantry + Pygmalion onto 2 identical empty ships must hide redundant dropdowns');
+    } else {
+      await assignments.first().waitFor();
+      assert.equal(await assignments.count(), 4);
+      const assignmentText = await page.locator('.boarding-assignment').innerText();
+      assert.match(assignmentText, /Pygmalion/);
+      assert.doesNotMatch(assignmentText, /\[object Object\]/);
+    }
+    await panel.getByRole('button', { name: /^Board ship/ }).click();
+    assert.equal(sent.length, 1);
+    const after = JSON.parse(engine.tryMove(JSON.stringify(state), JSON.stringify(sent[0]), 0));
+    assert.deepEqual(
+      after.players[0].units.filter(u => u.unit_type === 'Ship').map(u => u.carried_units.length),
+      [2, 2],
+    );
+    assert.deepEqual(errors, []);
+    console.log('Leader boarding browser/WASM passed', { variant });
     await page.close();
   }
 } finally { await browser.close(); }

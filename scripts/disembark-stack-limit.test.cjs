@@ -181,3 +181,70 @@ test('disembarking onto friendly army stack enforces limit for army units but al
     assert.equal(settler.position, 'C8');
   }
 });
+
+test('ship-to-ship embarkation across adjacent sea is excluded by webQuery and rejected by tryMove', () => {
+  const { g, carriedIds } = setupDisembarkFixture(['Infantry']);
+  g.map.tiles.push(['E8', 'Water']);
+  // Owned Ship B on adjacent sea E8
+  g.players[0].units.push({ id: 101, position: 'E8', unit_type: 'Ship' });
+  // Carthage with PirateAllies and neutral Pirate Ship on E8
+  g.players[0].civilization = 'Carthage';
+  g.players[0].advances.push('Navigation');
+  g.players[0].special_advances = ['PirateAllies'];
+  let pirates = g.players.find((p) => p.civilization === 'Pirates');
+  if (!pirates) {
+    pirates = {
+      id: g.players.length,
+      civilization: 'Pirates',
+      units: [],
+      next_unit_id: 10,
+    };
+    g.players.push(pirates);
+  }
+  pirates.units = [{ id: 5, position: 'E8', unit_type: 'Ship' }];
+
+  const q = queryMovement(g, carriedIds);
+  assert.ok(
+    !q.destinations.some((d) => d.position === 'E8'),
+    'webQuery must not offer adjacent sea ship or pirate ship for unit aboard Ship A',
+  );
+  assert.ok(
+    q.destinations.some((d) => d.position === 'C8'),
+    'webQuery must still offer adjacent land disembarkation',
+  );
+
+  assert.throws(
+    () =>
+      tryMove(g, {
+        Movement: {
+          Move: {
+            units: carriedIds,
+            destination: 'E8',
+            embark_carrier_id: 101,
+            payment: {},
+          },
+        },
+      }),
+    /cannot embark onto another ship|not found/i,
+  );
+
+  assert.throws(
+    () =>
+      tryMove(g, {
+        Movement: {
+          Move: {
+            units: carriedIds,
+            destination: 'E8',
+            embark_pirate: 5,
+            payment: {},
+          },
+        },
+      }),
+    /cannot embark onto another ship|not found/i,
+  );
+
+  const after = tryMove(g, moveAction(carriedIds, 'C8'));
+  const unit = after.players[0].units.find((u) => u.id === carriedIds[0]);
+  assert.equal(unit.position, 'C8');
+  assert.equal(unit.carrier_id ?? null, null);
+});

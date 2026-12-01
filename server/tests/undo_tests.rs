@@ -170,3 +170,108 @@ fn journal_slices_preserve_inclusive_end_and_handle_stale_ranges() {
     assert!(slice(usize::MAX, Some(usize::MAX)).is_empty());
     assert!(slice(2, Some(0)).is_empty());
 }
+
+fn setup_determine_first_player_trade_routes() -> Game {
+    use server::advance::Advance;
+    use server::city::MoodState;
+    use server::game::GameContext;
+
+    let mut game = JsonTest::new("status_phase").load_game("determine_first_player");
+    game.player_mut(0).advances.insert(Advance::TradeRoutes);
+    game.player_mut(0).advances.insert(Advance::Currency);
+    let city = &mut game.player_mut(1).cities[0];
+    city.mood_state = MoodState::Neutral;
+    city.pieces.market = Some(1);
+    let cache = game.cache.clone();
+    Game::from_data(game.data(), cache, GameContext::Play)
+}
+
+#[test]
+fn determine_first_player_self_with_trade_routes_cannot_undo_start_turn() {
+    use server::action::try_execute_action;
+    use server::content::persistent_events::EventResponse;
+    use server::web_view;
+
+    let game = setup_determine_first_player_trade_routes();
+    let mut game = execute_action(game, Action::Response(EventResponse::SelectPlayer(0)), 0);
+
+    // Collect trade routes reward is now open for player 0
+    assert_eq!(game.active_player(), 0);
+    let view = web_view::view(&game, Some(0));
+    assert_eq!(
+        view["choiceDecision"]["name"],
+        "Collect trade routes reward"
+    );
+
+    // Drain messages as BGS does out-of-band via game_api_wrapper::messages
+    game.messages.clear();
+
+    assert!(!game.can_undo());
+    assert_eq!(web_view::view(&game, Some(0))["canUndo"], false);
+
+    let turn_actions = &current_turn_log_mut(&mut game).actions;
+    assert_eq!(turn_actions.len(), 1);
+    assert_eq!(turn_actions[0].action, Action::StartTurn);
+    assert!(
+        turn_actions[0].undo.is_empty(),
+        "StartTurn must not record an undo patch: {:?}",
+        turn_actions[0].undo
+    );
+
+    // Undo is rejected cleanly and never panics
+    assert!(try_execute_action(game.clone(), Action::Undo, 0).is_err());
+
+    // Collecting the Trade Routes reward works and is undoable back to StartTurn
+    let after_reward = execute_action(
+        game,
+        Action::Response(EventResponse::ResourceReward(ResourcePile::food(1))),
+        0,
+    );
+    assert!(after_reward.can_undo());
+    let undone = execute_action(after_reward, Action::Undo, 0);
+    assert!(!undone.can_undo());
+    assert_eq!(web_view::view(&undone, Some(0))["canUndo"], false);
+    assert!(try_execute_action(undone, Action::Undo, 0).is_err());
+}
+
+#[test]
+fn saved_live_state_with_start_turn_messages_patch_heals_cleanly() {
+    use server::action::try_execute_action;
+    use server::content::persistent_events::EventResponse;
+    use server::web_view;
+
+    let game = setup_determine_first_player_trade_routes();
+    let mut game = execute_action(game, Action::Response(EventResponse::SelectPlayer(0)), 0);
+
+    // Simulate an already-saved broken live state produced before this fix
+    game.messages.clear();
+    game.log_index = 1;
+    game.undo_limit = 0;
+    current_turn_log_mut(&mut game).actions[0].undo = serde_json::from_value(serde_json::json!([
+        {"op": "remove", "path": "/messages/0"}
+    ]))
+    .unwrap();
+
+    assert!(!game.can_undo());
+    assert_eq!(web_view::view(&game, Some(0))["canUndo"], false);
+    assert!(try_execute_action(game.clone(), Action::Undo, 0).is_err());
+
+    // Executing the Trade Routes reward works normally
+    let after_reward = execute_action(
+        game,
+        Action::Response(EventResponse::ResourceReward(ResourcePile::food(1))),
+        0,
+    );
+    assert!(after_reward.can_undo());
+    assert_eq!(web_view::view(&after_reward, Some(0))["canUndo"], true);
+
+    // Undoing the Trade Routes reward cleanly returns to StartTurn and stops there
+    let undone = execute_action(after_reward, Action::Undo, 0);
+    assert!(!undone.can_undo());
+    assert_eq!(web_view::view(&undone, Some(0))["canUndo"], false);
+    assert_eq!(
+        web_view::view(&undone, Some(0))["choiceDecision"]["name"],
+        "Collect trade routes reward"
+    );
+    assert!(try_execute_action(undone, Action::Undo, 0).is_err());
+}

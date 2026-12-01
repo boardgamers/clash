@@ -5319,5 +5319,8 @@
   "Explore after choice": "Udforsk efter valget",
   "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Udforskning af et skjult område kan ikke sættes sikkert i kø. Udforsk efter valget gemmer dit valg lokalt til din tur; du skal bekræfte det der. Spring kun udforskning over, hvis du ikke vil udforske.",
   "Skip exploration": "Spring udforskning over",
-  "Wait for the earlier choice before exploring a hidden region": "Vent på det tidligere valg, før du udforsker et skjult område"
+  "Wait for the earlier choice before exploring a hidden region": "Vent på det tidligere valg, før du udforsker et skjult område",
+  "Objective ready": "Mål klar",
+  "units aboard a ship cannot embark onto another ship": "enheder om bord på et skib kan ikke gå om bord på et andet skib",
+  "start turn action can't be undone": "turstart-handling kan ikke fortrydes"
 }

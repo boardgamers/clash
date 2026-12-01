@@ -5319,5 +5319,8 @@
   "Explore after choice": "Εξερεύνηση μετά την επιλογή",
   "Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.": "Η εξερεύνηση μιας κρυφής περιοχής δεν μπορεί να μπει με ασφάλεια στην ουρά. Η Εξερεύνηση μετά την επιλογή αποθηκεύει την επιλογή τοπικά για τη σειρά σου· τότε πρέπει να την επιβεβαιώσεις. Παράλειψε την εξερεύνηση μόνο αν δεν θέλεις να εξερευνήσεις.",
   "Skip exploration": "Παράλειψη εξερεύνησης",
-  "Wait for the earlier choice before exploring a hidden region": "Περίμενε την προηγούμενη επιλογή πριν εξερευνήσεις κρυφή περιοχή"
+  "Wait for the earlier choice before exploring a hidden region": "Περίμενε την προηγούμενη επιλογή πριν εξερευνήσεις κρυφή περιοχή",
+  "Objective ready": "Στόχος έτοιμος",
+  "units aboard a ship cannot embark onto another ship": "οι μονάδες που βρίσκονται σε πλοίο δεν μπορούν να επιβιβαστούν σε άλλο πλοίο",
+  "start turn action can't be undone": "η ενέργεια έναρξης γύρου δεν μπορεί να αναιρεθεί"
 }

@@ -61,8 +61,24 @@ try {
   assert.equal(state.state, 'Playing');
   assert.equal(state.action_plan, undefined);
   await page.screenshot({ path: '/tmp/clash-postcombat-queue.png' });
+  // Verify private waiting hint when viewer has earned an instant objective and waits.
+  let hintState = battle('win', false, game => {
+    game.players.push({ id: 2, civilization: 'Barbarians', next_unit_id: 0 },
+      { id: 3, civilization: 'Pirates', next_unit_id: 0 });
+    game.players[0].objective_cards = [2]; // Conqueror
+  });
+  const hintKey = planning(hintState).key;
+  hintState = move(hintState, { QueueMoves: { key: hintKey, actions: [], waiting: true } }, 0);
+  await page.evaluate(raw => host.emit('state', raw), engine.stripSecret(JSON.stringify(hintState), 0));
+  await page.locator('.waiting-objectives').waitFor();
+  assert.equal((await page.locator('.waiting-objectives').innerText()).trim(), 'Objective ready: Conqueror');
+  // Opponent never sees attacker's private ready objective hint.
+  await page.evaluate(raw => { host.emit('player', { index: 1 }); host.emit('state', raw); }, engine.stripSecret(JSON.stringify(hintState), 1));
+  await page.waitForTimeout(150);
+  assert.equal(await page.locator('.waiting-objectives').count(), 0);
+
   assert.deepEqual(errors, []);
-  console.log('Real queue UI: settler → objective retains key/action; Wait submits private plan; defender claim then replays Stop.');
+  console.log('Real queue UI: settler → objective retains key/action; Wait submits private plan; defender claim then replays Stop; private Objective ready hint shown only to owner.');
 } finally {
   await browser.close();
 }
