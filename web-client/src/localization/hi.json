@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "शेष जहाज़ पीछे छोड़ी गई इकाइयों को नहीं ले जा सकते",
   "Remaining ships cannot carry the {p0} units left behind": "शेष जहाज़ पीछे छोड़ी गई {p0} इकाइयों को नहीं ले जा सकते",
   "Selected ships can carry at most {p0} units": "चयनित जहाज़ अधिकतम {p0} इकाइयाँ ले जा सकते हैं",
-  "Selected ships cannot carry that many units": "चयनित जहाज़ इतनी अधिक इकाइयाँ नहीं ले जा सकते"
+  "Selected ships cannot carry that many units": "चयनित जहाज़ इतनी अधिक इकाइयाँ नहीं ले जा सकते",
+  "Separate roll: {p0} · +1 unignorable hit": "अलग पासा फेंका: {p0} · +1 अनदेखा न किया जा सकने वाला प्रहार",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "अलग पासा फेंका: 5 या 6 · +1 अनदेखा न किया जा सकने वाला प्रहार",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "अलग पासा फेंका: {p0} (5 या 6 नहीं)। कोई अतिरिक्त प्रहार नहीं।",
+  "Separate roll: no 5 or 6. No extra hit.": "अलग पासा फेंका: कोई 5 या 6 नहीं। कोई अतिरिक्त प्रहार नहीं।",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "अलग पासा फेंका: {p0} (5 या 6 नहीं)। कोई प्रहार रद्द नहीं हुआ।",
+  "Peltasts rolls no 5 or 6 ({p0})": "पेल्टास्ट को 5 या 6 नहीं आया ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "{p0} फेंकता है और ऐसा प्रहार जोड़ता है जिसे अनदेखा नहीं कर सकते",
+  "rolls a {p0} (no 5 or 6)": "{p0} फेंकता है (5 या 6 नहीं)"
 }

@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "کشتی‌های باقی‌مانده نمی‌توانند واحدهای به‌جامانده را حمل کنند",
   "Remaining ships cannot carry the {p0} units left behind": "کشتی‌های باقی‌مانده نمی‌توانند {p0} واحد به‌جامانده را حمل کنند",
   "Selected ships can carry at most {p0} units": "کشتی‌های انتخاب‌شده حداکثر می‌توانند {p0} واحد را حمل کنند",
-  "Selected ships cannot carry that many units": "کشتی‌های انتخاب‌شده نمی‌توانند این تعداد واحد را حمل کنند"
+  "Selected ships cannot carry that many units": "کشتی‌های انتخاب‌شده نمی‌توانند این تعداد واحد را حمل کنند",
+  "Separate roll: {p0} · +1 unignorable hit": "پرتاب جداگانه: {p0} · +۱ ضربهٔ غیرقابل نادیده‌گرفتن",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "پرتاب جداگانه: ۵ یا ۶ · +۱ ضربهٔ غیرقابل نادیده‌گرفتن",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "پرتاب جداگانه: {p0} (نه ۵ و نه ۶). هیچ ضربهٔ اضافه‌ای وارد نشد.",
+  "Separate roll: no 5 or 6. No extra hit.": "پرتاب جداگانه: نه ۵ و نه ۶. هیچ ضربهٔ اضافه‌ای وارد نشد.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "پرتاب جداگانه: {p0} (نه ۵ و نه ۶). هیچ ضربه‌ای خنثی نشد.",
+  "Peltasts rolls no 5 or 6 ({p0})": "نیزه‌اندازان ۵ یا ۶ نیاوردند ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "{p0} می‌آورد و ضربه‌ای اضافه می‌کند که قابل نادیده‌گرفتن نیست",
+  "rolls a {p0} (no 5 or 6)": "{p0} می‌آورد (نه ۵ و نه ۶)"
 }

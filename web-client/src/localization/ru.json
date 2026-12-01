@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "Оставшиеся корабли не могут вместить оставленные единицы",
   "Remaining ships cannot carry the {p0} units left behind": "Оставшиеся корабли не могут вместить {p0} оставленных единиц",
   "Selected ships can carry at most {p0} units": "Выбранные корабли могут перевозить не более {p0} единиц",
-  "Selected ships cannot carry that many units": "Выбранные корабли не могут перевозить столько единиц"
+  "Selected ships cannot carry that many units": "Выбранные корабли не могут перевозить столько единиц",
+  "Separate roll: {p0} · +1 unignorable hit": "Отдельный бросок: {p0} · +1 неигнорируемое попадание",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "Отдельный бросок: 5 или 6 · +1 неигнорируемое попадание",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "Отдельный бросок: {p0} (не 5 и не 6). Дополнительного попадания нет.",
+  "Separate roll: no 5 or 6. No extra hit.": "Отдельный бросок: ни 5, ни 6. Дополнительного попадания нет.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Отдельный бросок: {p0} (не 5 и не 6). Ни одно попадание не отменено.",
+  "Peltasts rolls no 5 or 6 ({p0})": "Пельтасты не выбросили ни 5, ни 6 ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "выбрасывает {p0} и добавляет попадание, которое нельзя игнорировать",
+  "rolls a {p0} (no 5 or 6)": "выбрасывает {p0} (не 5 и не 6)"
 }

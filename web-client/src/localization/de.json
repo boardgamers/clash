@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "Verbleibende Schiffe können die zurückgelassenen Einheiten nicht tragen",
   "Remaining ships cannot carry the {p0} units left behind": "Verbleibende Schiffe können die {p0} zurückgelassenen Einheiten nicht tragen",
   "Selected ships can carry at most {p0} units": "Ausgewählte Schiffe können höchstens {p0} Einheiten tragen",
-  "Selected ships cannot carry that many units": "Ausgewählte Schiffe können nicht so viele Einheiten tragen"
+  "Selected ships cannot carry that many units": "Ausgewählte Schiffe können nicht so viele Einheiten tragen",
+  "Separate roll: {p0} · +1 unignorable hit": "Separater Wurf: {p0} · +1 nicht ignorierbarer Treffer",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "Separater Wurf: 5 oder 6 · +1 nicht ignorierbarer Treffer",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "Separater Wurf: {p0} (keine 5 oder 6). Kein zusätzlicher Treffer.",
+  "Separate roll: no 5 or 6. No extra hit.": "Separater Wurf: keine 5 oder 6. Kein zusätzlicher Treffer.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Separater Wurf: {p0} (keine 5 oder 6). Kein Treffer verhindert.",
+  "Peltasts rolls no 5 or 6 ({p0})": "Peltasten würfeln keine 5 oder 6 ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "würfelt eine {p0} und fügt einen Treffer hinzu, der nicht ignoriert werden kann",
+  "rolls a {p0} (no 5 or 6)": "würfelt eine {p0} (keine 5 oder 6)"
 }

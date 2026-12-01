@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "Os navios restantes não podem carregar as unidades deixadas para trás",
   "Remaining ships cannot carry the {p0} units left behind": "Os navios restantes não podem carregar as {p0} unidades deixadas para trás",
   "Selected ships can carry at most {p0} units": "Os navios selecionados podem carregar no máximo {p0} unidades",
-  "Selected ships cannot carry that many units": "Os navios selecionados não podem carregar tantas unidades"
+  "Selected ships cannot carry that many units": "Os navios selecionados não podem carregar tantas unidades",
+  "Separate roll: {p0} · +1 unignorable hit": "Rolagem separada: {p0} · +1 acerto inignorável",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "Rolagem separada: 5 ou 6 · +1 acerto inignorável",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "Rolagem separada: {p0} (nem 5 nem 6). Nenhum acerto extra.",
+  "Separate roll: no 5 or 6. No extra hit.": "Rolagem separada: nenhum 5 ou 6. Nenhum acerto extra.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Rolagem separada: {p0} (nem 5 nem 6). Nenhum acerto cancelado.",
+  "Peltasts rolls no 5 or 6 ({p0})": "Peltastas não obtêm 5 nem 6 ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "rola {p0} e adiciona um acerto que não pode ser ignorado",
+  "rolls a {p0} (no 5 or 6)": "rola {p0} (nem 5 nem 6)"
 }

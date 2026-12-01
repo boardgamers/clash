@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { journal } from './model.ts';
 import { combatJournal } from './combat-journal.ts';
 import { activeCombat } from './active-combat.ts';
 import type { Game, JournalEntry } from './types.ts';
+
+const engine = createRequire(import.meta.url)('../.engine/server.js');
 
 function fixture(name: string): Game {
   return JSON.parse(
@@ -92,7 +95,8 @@ test('rosters, tactics and rolls combine across payment prompts without treating
   assert.ok(combat.outcomes.some((entry) => entry.notes.includes('Gain Fortress at C1')));
   assert.ok(combat.outcomes.some((entry) => entry.tokens.some((token) => token.label === 'City C1')));
   assert.equal(output.filter((entry) => entry.title === 'Steel Weapons').length, 2);
-  assert.ok(output.some((entry) => entry.title === 'Encircled' && entry.notes.length));
+  assert.equal(combat.defender.tacticsEffect, 'Cannot do damage - opponent has fewer losses');
+  assert.ok(output.every((entry) => entry.title !== 'Encircled'));
 });
 
 test('elephant blocks, leader rerolls and unknown loss text survive formatting', () => {
@@ -292,4 +296,140 @@ for (const source of ['High Ground', 'Mighty Army']) test(`${source} marks only 
   assert(combat.attacker.dice?.every(d => !d.effect));
   assert.equal(combat.attacker.value, 18);
   assert.equal(combat.defender.diceBlockedBy, undefined);
+});
+
+test('Routing (Encircled) folds real engine hit and miss rolls under tactics without duplicate entries', () => {
+  const baseRaw = readFileSync(
+    new URL('../../server/tests/test_games/tactics_cards/encircled.json', import.meta.url),
+    'utf8',
+  );
+  for (const [outcome, expected] of [
+    [8, 'Separate roll: 5 · +1 unignorable hit'],
+    [4, 'Separate roll: 3 (no 5 or 6). No extra hit.'],
+  ] as const) {
+    const setup = JSON.parse(baseRaw);
+    setup.dice_roll_outcomes = [outcome, 11, 11, 11];
+    let raw = JSON.stringify(setup);
+    raw = engine.tryMove(
+      raw,
+      JSON.stringify({ Movement: { Move: { units: [0], destination: 'C1', payment: {} } } }),
+      0,
+    );
+    raw = engine.tryMove(
+      raw,
+      JSON.stringify({ Response: { SelectHandCards: [{ ActionCard: 2 }] } }),
+      0,
+    );
+    const after = JSON.parse(raw) as Game;
+    const view = JSON.parse(engine.webView(raw, 0));
+    for (const entries of [journal(after), journal(after, view)]) {
+      const output = combatJournal(entries);
+      const [combat] = output.flatMap((entry) => (entry.combat ? [entry.combat] : []));
+      assert.equal(combat.attacker.tactics, 'Encircled');
+      assert.equal(combat.attacker.tacticsEffect, expected);
+      assert.ok(
+        output.every((entry) => entry.title !== 'Encircled' && entry.title !== 'Routing'),
+        'Routing outcome must not remain as a stray entry outside the Battle table',
+      );
+      assert.ok(
+        combat.outcomes.every((entry) => entry.title !== 'Encircled' && entry.title !== 'Routing'),
+      );
+    }
+  }
+});
+
+test('Routing (Encircled) folds legacy roll and condition notes under tactics', () => {
+  for (const [title, note, expected] of [
+    ['Encircled', 'rolls no 5 or 6', 'Separate roll: no 5 or 6. No extra hit.'],
+    [
+      'Encircled',
+      'rolls a 5 or 6 and added a hit that cannot be ignored',
+      'Separate roll: 5 or 6 · +1 unignorable hit',
+    ],
+    ['Encircled', 'Cannot do damage - all units already die', 'Cannot do damage - all units already die'],
+    [
+      'Encircled',
+      'Cannot do damage - opponent has fewer losses',
+      'Cannot do damage - opponent has fewer losses',
+    ],
+    ['Tactics', 'rolls no 5 or 6', 'Separate roll: no 5 or 6. No extra hit.'],
+  ] as const) {
+    const entries: JournalEntry[] = [
+      {
+        id: '0-0-0-0-0',
+        age: 1,
+        round: 1,
+        kind: 'combat',
+        title: '',
+        tokens: [],
+        notes: ['Combat round 1'],
+        text: '',
+      },
+      {
+        id: '0-0-0-0-1',
+        age: 1,
+        round: 1,
+        kind: 'combat',
+        title: 'Combat',
+        player: 0,
+        civilization: 'Rome',
+        tokens: [],
+        notes: ['Attacking with 1 infantry'],
+        text: '',
+      },
+      {
+        id: '0-0-0-0-2',
+        age: 1,
+        round: 1,
+        kind: 'combat',
+        title: 'Combat',
+        player: 1,
+        civilization: 'Greece',
+        tokens: [],
+        notes: ['Defending with 2 infantry'],
+        text: '',
+      },
+      {
+        id: '0-0-0-0-3',
+        age: 1,
+        round: 1,
+        kind: 'combat',
+        title: 'Tactics',
+        player: 0,
+        civilization: 'Rome',
+        tokens: [],
+        notes: ['Reveal Tactics Card Encircled'],
+        text: '',
+      },
+      {
+        id: '0-0-0-0-4',
+        age: 1,
+        round: 1,
+        kind: 'combat',
+        title,
+        player: 0,
+        civilization: 'Rome',
+        tokens: [],
+        notes: [note],
+        text: '',
+      },
+    ];
+    const output = combatJournal(entries);
+    const [combat] = output.flatMap((entry) => (entry.combat ? [entry.combat] : []));
+    assert.equal(combat.attacker.tactics, 'Encircled');
+    assert.equal(combat.attacker.tacticsEffect, expected);
+    assert.equal(output.length, 1);
+  }
+});
+
+test('a failed Peltasts check displays rolled die values when logged', () => {
+  const entries = journal(fixture('combat_all_modifiers.outcome5'));
+  for (const entry of entries)
+    entry.notes = entry.notes.map((note) =>
+      note.replace('Peltasts rolls a 6 and ignored a hit', 'Peltasts rolls no 5 or 6 (2, 4)'),
+    );
+  const [combat] = rounds(entries);
+  assert.equal(combat.attacker.tactics, 'Peltasts');
+  assert.equal(combat.attacker.tacticsEffect, 'Separate roll: 2, 4 (no 5 or 6). No hit cancelled.');
+  assert.ok(combat.attacker.modifiers.every((m) => !m.includes('Peltasts')));
 });

@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "Tilbageværende skibe kan ikke bære de efterladte enheder",
   "Remaining ships cannot carry the {p0} units left behind": "Tilbageværende skibe kan ikke bære de {p0} efterladte enheder",
   "Selected ships can carry at most {p0} units": "Valgte skibe kan højst bære {p0} enheder",
-  "Selected ships cannot carry that many units": "Valgte skibe kan ikke bære så mange enheder"
+  "Selected ships cannot carry that many units": "Valgte skibe kan ikke bære så mange enheder",
+  "Separate roll: {p0} · +1 unignorable hit": "Separat kast: {p0} · +1 uignorerbar træffer",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "Separat kast: 5 eller 6 · +1 uignorerbar træffer",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "Separat kast: {p0} (ikke 5 eller 6). Ingen ekstra træffer.",
+  "Separate roll: no 5 or 6. No extra hit.": "Separat kast: ingen 5 eller 6. Ingen ekstra træffer.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Separat kast: {p0} (ikke 5 eller 6). Ingen træffer annulleret.",
+  "Peltasts rolls no 5 or 6 ({p0})": "Peltaster slår hverken 5 eller 6 ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "slår {p0} og tilføjer en træffer, som ikke kan ignoreres",
+  "rolls a {p0} (no 5 or 6)": "slår {p0} (ikke 5 eller 6)"
 }

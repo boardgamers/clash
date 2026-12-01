@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "Remaining ships cannot carry the units left behind",
   "Remaining ships cannot carry the {p0} units left behind": "Remaining ships cannot carry the {p0} units left behind",
   "Selected ships can carry at most {p0} units": "Selected ships can carry at most {p0} units",
-  "Selected ships cannot carry that many units": "Selected ships cannot carry that many units"
+  "Selected ships cannot carry that many units": "Selected ships cannot carry that many units",
+  "Separate roll: {p0} · +1 unignorable hit": "Separate roll: {p0} · +1 unignorable hit",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "Separate roll: 5 or 6 · +1 unignorable hit",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "Separate roll: {p0} (no 5 or 6). No extra hit.",
+  "Separate roll: no 5 or 6. No extra hit.": "Separate roll: no 5 or 6. No extra hit.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Separate roll: {p0} (no 5 or 6). No hit cancelled.",
+  "Peltasts rolls no 5 or 6 ({p0})": "Peltasts rolls no 5 or 6 ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "rolls a {p0} and added a hit that cannot be ignored",
+  "rolls a {p0} (no 5 or 6)": "rolls a {p0} (no 5 or 6)"
 }

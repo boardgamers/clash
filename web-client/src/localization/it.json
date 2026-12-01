@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "Le navi rimaste non possono trasportare le unità lasciate indietro",
   "Remaining ships cannot carry the {p0} units left behind": "Le navi rimaste non possono trasportare le {p0} unità lasciate indietro",
   "Selected ships can carry at most {p0} units": "Le navi selezionate possono trasportare al massimo {p0} unità",
-  "Selected ships cannot carry that many units": "Le navi selezionate non possono trasportare così tante unità"
+  "Selected ships cannot carry that many units": "Le navi selezionate non possono trasportare così tante unità",
+  "Separate roll: {p0} · +1 unignorable hit": "Tiro separato: {p0} · +1 colpo non ignorabile",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "Tiro separato: 5 o 6 · +1 colpo non ignorabile",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "Tiro separato: {p0} (né 5 né 6). Nessun colpo extra.",
+  "Separate roll: no 5 or 6. No extra hit.": "Tiro separato: nessun 5 o 6. Nessun colpo extra.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Tiro separato: {p0} (né 5 né 6). Nessun colpo annullato.",
+  "Peltasts rolls no 5 or 6 ({p0})": "I peltasti non ottengono né 5 né 6 ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "ottiene {p0} e aggiunge un colpo che non può essere ignorato",
+  "rolls a {p0} (no 5 or 6)": "ottiene {p0} (né 5 né 6)"
 }

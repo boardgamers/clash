@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "남은 함선이 남겨진 유닛들을 수송할 수 없습니다",
   "Remaining ships cannot carry the {p0} units left behind": "남은 함선이 남겨진 유닛 {p0}개를 수송할 수 없습니다",
   "Selected ships can carry at most {p0} units": "선택한 함선은 최대 {p0}개의 유닛만 수송할 수 있습니다",
-  "Selected ships cannot carry that many units": "선택한 함선은 그렇게 많은 유닛을 수송할 수 없습니다"
+  "Selected ships cannot carry that many units": "선택한 함선은 그렇게 많은 유닛을 수송할 수 없습니다",
+  "Separate roll: {p0} · +1 unignorable hit": "별도 굴림: {p0} · 무시할 수 없는 명중 +1",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "별도 굴림: 5 또는 6 · 무시할 수 없는 명중 +1",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "별도 굴림: {p0} (5나 6 아님). 추가 명중 없음.",
+  "Separate roll: no 5 or 6. No extra hit.": "별도 굴림: 5나 6이 나오지 않았습니다. 추가 명중 없음.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "별도 굴림: {p0} (5나 6 아님). 명중을 취소하지 못했습니다.",
+  "Peltasts rolls no 5 or 6 ({p0})": "펠타스트가 5나 6을 굴리지 못함 ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "{p0}을(를) 굴려 무시할 수 없는 명중 1회 추가",
+  "rolls a {p0} (no 5 or 6)": "{p0}을(를) 굴림 (5나 6 아님)"
 }

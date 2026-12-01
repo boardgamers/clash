@@ -1992,3 +1992,22 @@ definitions, artwork 4, all 60 named assets, gallery, Standard options,
 settings, and preferences. Only the artwork manifest's lockfile integrity pin
 changes; no artwork is republished and no production moves, repairs, backfills,
 or historical rewrites are performed.
+
+# Viewer 0.1.252 / engine 0.4.182 — Clickable Tactics rules and Routing/Peltasts die-roll visibility
+
+Engine `0.4.182` logs the exact die values rolled for Routing (internal
+`Encircled`) hits and misses (`rolls a {roll} and added a hit that cannot be
+ignored`, `rolls a {roll} (no 5 or 6)`) as well as Peltasts failed rolls
+(`Peltasts rolls no 5 or 6 ({rolls})`), building on the sea-space transport
+pool changes in `0.4.181`. The viewer makes Tactics card names in the Battle
+table clickable buttons that open a modal showing the card's printed battle
+rules, surfaces Routing and Peltasts exact die rolls inline in the Tactics
+effect row (while retaining legacy log parsing), and adds the new messages
+across all 17 locale catalogs.
+
+Require exact-commit Check and Web viewer CI green before publishing the frozen
+viewer `0.1.252` and engine `0.4.182` together. Preserve catalog 8 / 46
+definitions, artwork 4, all 60 named assets, gallery, Standard options,
+settings, and preferences. Only the artwork manifest's lockfile integrity pin
+changes; no artwork is republished and no production moves, repairs, backfills,
+or historical rewrites are performed.

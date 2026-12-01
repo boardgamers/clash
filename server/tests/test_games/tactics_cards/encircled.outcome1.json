@@ -338,7 +338,7 @@
                     },
                     {
                       "player": 0,
-                      "Text": "rolls a 5 or 6 and added a hit that cannot be ignored",
+                      "Text": "rolls a 6 and added a hit that cannot be ignored",
                       "origin": {
                         "TacticsCard": 2
                       }

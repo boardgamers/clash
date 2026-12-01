@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "Các tàu còn lại không thể chở các đơn vị bị bỏ lại",
   "Remaining ships cannot carry the {p0} units left behind": "Các tàu còn lại không thể chở {p0} đơn vị bị bỏ lại",
   "Selected ships can carry at most {p0} units": "Các tàu đã chọn chỉ có thể chở tối đa {p0} đơn vị",
-  "Selected ships cannot carry that many units": "Các tàu đã chọn không thể chở nhiều đơn vị đến vậy"
+  "Selected ships cannot carry that many units": "Các tàu đã chọn không thể chở nhiều đơn vị đến vậy",
+  "Separate roll: {p0} · +1 unignorable hit": "Lượt gieo riêng: {p0} · +1 đòn trúng không thể bỏ qua",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "Lượt gieo riêng: 5 hoặc 6 · +1 đòn trúng không thể bỏ qua",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "Lượt gieo riêng: {p0} (không có 5 hoặc 6). Không thêm đòn trúng.",
+  "Separate roll: no 5 or 6. No extra hit.": "Lượt gieo riêng: không có 5 hoặc 6. Không thêm đòn trúng.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Lượt gieo riêng: {p0} (không có 5 hoặc 6). Không hủy được đòn đánh nào.",
+  "Peltasts rolls no 5 or 6 ({p0})": "Lính phóng lao không gieo được 5 hay 6 ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "gieo được {p0} và thêm một đòn trúng không thể bỏ qua",
+  "rolls a {p0} (no 5 or 6)": "gieo được {p0} (không có 5 hoặc 6)"
 }

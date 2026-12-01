@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "Navele rămase nu pot transporta unitățile lăsate în urmă",
   "Remaining ships cannot carry the {p0} units left behind": "Navele rămase nu pot transporta cele {p0} unități lăsate în urmă",
   "Selected ships can carry at most {p0} units": "Navele selectate pot transporta cel mult {p0} unități",
-  "Selected ships cannot carry that many units": "Navele selectate nu pot transporta atâtea unități"
+  "Selected ships cannot carry that many units": "Navele selectate nu pot transporta atâtea unități",
+  "Separate roll: {p0} · +1 unignorable hit": "Aruncare separată: {p0} · +1 lovitură care nu poate fi ignorată",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "Aruncare separată: 5 sau 6 · +1 lovitură care nu poate fi ignorată",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "Aruncare separată: {p0} (nici 5, nici 6). Nicio lovitură suplimentară.",
+  "Separate roll: no 5 or 6. No extra hit.": "Aruncare separată: niciun 5 sau 6. Nicio lovitură suplimentară.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Aruncare separată: {p0} (nici 5, nici 6). Nicio lovitură anulată.",
+  "Peltasts rolls no 5 or 6 ({p0})": "Peltaștii nu obțin nici 5, nici 6 ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "obține {p0} și adaugă o lovitură care nu poate fi ignorată",
+  "rolls a {p0} (no 5 or 6)": "obține {p0} (nici 5, nici 6)"
 }

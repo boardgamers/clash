@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "Pozostałe statki nie mogą pomieścić pozostawionych jednostek",
   "Remaining ships cannot carry the {p0} units left behind": "Pozostałe statki nie mogą pomieścić {p0} pozostawionych jednostek",
   "Selected ships can carry at most {p0} units": "Wybrane statki mogą przewieźć maksymalnie {p0} jednostek",
-  "Selected ships cannot carry that many units": "Wybrane statki nie mogą przewieźć tylu jednostek"
+  "Selected ships cannot carry that many units": "Wybrane statki nie mogą przewieźć tylu jednostek",
+  "Separate roll: {p0} · +1 unignorable hit": "Osobny rzut: {p0} · +1 trafienie, którego nie można zignorować",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "Osobny rzut: 5 lub 6 · +1 trafienie, którego nie można zignorować",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "Osobny rzut: {p0} (brak 5 i 6). Brak dodatkowego trafienia.",
+  "Separate roll: no 5 or 6. No extra hit.": "Osobny rzut: brak 5 i 6. Brak dodatkowego trafienia.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Osobny rzut: {p0} (brak 5 i 6). Nie anulowano żadnego trafienia.",
+  "Peltasts rolls no 5 or 6 ({p0})": "Peltaści nie wyrzucają 5 ani 6 ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "wyrzuca {p0} i dodaje trafienie, którego nie można zignorować",
+  "rolls a {p0} (no 5 or 6)": "wyrzuca {p0} (brak 5 i 6)"
 }

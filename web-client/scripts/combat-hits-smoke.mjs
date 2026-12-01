@@ -30,6 +30,23 @@ server.middlewares.use(async (req, res, next) => {
       const session = writable({battles: []});
       mount(BattlePlayback, {target: document.querySelector('#popup'), props: {controller:{session, dismissBattles(){}}}});
       let journal;
+      const catalog = {
+        advances: [],
+        players: [],
+        cardCatalog: [
+          {
+            id: 2,
+            name: 'Quick Advance',
+            description: 'Gain 1 advance for free.',
+            free: true,
+            tactics: {
+              name: 'Encircled',
+              description:
+                'Requires your Army in the battle. If your opponent loses the same number of units as you or more: Roll a die. On a 5 or 6, add 1 hit, which cannot be ignored',
+            },
+          },
+        ],
+      };
       window.showHits = async (fighters, cancels, late, extra = 0, value = 29) => {
         const entries = [];
         const add = (player, title, notes) => entries.push({id:'0-0-0-0-'+entries.length, age:1, round:1, kind:'combat', title, player, civilization:player ? 'China' : 'Celts', notes:[notes], tokens:[], text:''});
@@ -40,9 +57,27 @@ server.middlewares.use(async (req, res, next) => {
         add(0, 'Combat', 'Hit report: value '+value+'; cancels '+cancels+'; extra '+extra+'; casualties '+Math.min(fighters, Math.max(0, Math.floor(value/5)-cancels)+extra));
         if(late) add(1, 'Tactician', 'Ignore the first hit');
         const combat = combatJournal(entries).find(e => e.combat).combat;
+        document.querySelector('#popup').style.display = '';
         if(journal) await unmount(journal);
-        journal = mount(CombatJournal, {target:document.querySelector('#journal'), props:{combat}});
+        journal = mount(CombatJournal, {target:document.querySelector('#journal'), props:{combat, researchCatalog: catalog}});
         session.set({battles:[{key:JSON.stringify(combat), roll:false, losses:[], combat}], battleAnimate:false, reducedMotion:true});
+      };
+      window.showTactics = async () => {
+        const entries = [];
+        const add = (player, title, notes) => entries.push({id:'0-0-0-0-'+entries.length, age:1, round:1, kind:'combat', title, player, civilization:player ? 'Greece' : 'Rome', notes:[notes], tokens:[], text:''});
+        add(undefined, '', 'Combat round 1');
+        add(0, 'Combat', 'Attacking with 1 infantry');
+        add(1, 'Combat', 'Defending with 2 infantry');
+        add(0, 'Tactics', 'Reveal Tactics Card Encircled');
+        add(1, 'Tactics', 'Did not play a Tactics Card');
+        add(0, 'Combat', 'Roll 6 (infantry face: +1 combat value) → combat value 7 → 1 hit against defending units');
+        add(1, 'Combat', 'Roll 6 (infantry face: +1 combat value) → combat value 7 → 1 hit against attacking units');
+        add(0, 'Encircled', 'rolls a 3 (no 5 or 6)');
+        const combat = combatJournal(entries).find(e => e.combat).combat;
+        session.set({battles:[]});
+        document.querySelector('#popup').style.display = 'none';
+        if(journal) await unmount(journal);
+        journal = mount(CombatJournal, {target:document.querySelector('#journal'), props:{combat, researchCatalog: catalog}});
       };
     </script>`,
     ),
@@ -92,10 +127,36 @@ try {
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
+    await page.evaluate(() => window.showTactics());
+    const routingButton = page.locator('#journal button.combat-tactics-link');
+    assert.equal(await routingButton.count(), 1);
+    assert.equal(await routingButton.innerText(), 'Routing');
+    assert.match(
+      await page.locator('#journal .combat-tactics-effect').innerText(),
+      /Separate roll: 3 \(no 5 or 6\)\. No extra hit\./,
+    );
+    await routingButton.click();
+    const dialog = page.getByRole('dialog', { name: 'Routing rules' });
+    await dialog.waitFor({ state: 'visible' });
+    const dialogText = await dialog.innerText();
+    assert.match(dialogText, /Routing/);
+    assert.match(dialogText, /Roll a die\. On a 5 or 6, add 1 hit, which cannot be ignored/);
+    assert.doesNotMatch(dialogText, /Quick Advance|Free action|Costs 1 action/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await routingButton.click();
+    await dialog.waitFor({ state: 'visible' });
+    await dialog.getByRole('button', { name: 'Close card rules' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    await routingButton.click();
+    await dialog.waitFor({ state: 'visible' });
+    await dialog.evaluate((el) => el.click());
+    await dialog.waitFor({ state: 'detached' });
     assert.deepEqual(errors, []);
     await page.close();
     console.log(
-      `${width}px: journal and popup show uncapped cancellations, paid changes, extras and separate casualties.`,
+      `${width}px: journal and popup show uncapped cancellations, paid changes, extras, separate casualties, and Routing tactics rules dialog.`,
     );
   }
 } finally {

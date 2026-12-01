@@ -5329,5 +5329,13 @@
   "Remaining ships cannot carry the units left behind": "Τα εναπομείναντα πλοία δεν μπορούν να μεταφέρουν τις μονάδες που μένουν πίσω",
   "Remaining ships cannot carry the {p0} units left behind": "Τα εναπομείναντα πλοία δεν μπορούν να μεταφέρουν τις {p0} μονάδες που μένουν πίσω",
   "Selected ships can carry at most {p0} units": "Τα επιλεγμένα πλοία μπορούν να μεταφέρουν το πολύ {p0} μονάδες",
-  "Selected ships cannot carry that many units": "Τα επιλεγμένα πλοία δεν μπορούν να μεταφέρουν τόσες μονάδες"
+  "Selected ships cannot carry that many units": "Τα επιλεγμένα πλοία δεν μπορούν να μεταφέρουν τόσες μονάδες",
+  "Separate roll: {p0} · +1 unignorable hit": "Ξεχωριστή ζαριά: {p0} · +1 χτύπημα που δεν μπορεί να αγνοηθεί",
+  "Separate roll: 5 or 6 · +1 unignorable hit": "Ξεχωριστή ζαριά: 5 ή 6 · +1 χτύπημα που δεν μπορεί να αγνοηθεί",
+  "Separate roll: {p0} (no 5 or 6). No extra hit.": "Ξεχωριστή ζαριά: {p0} (όχι 5 ή 6). Κανένα επιπλέον χτύπημα.",
+  "Separate roll: no 5 or 6. No extra hit.": "Ξεχωριστή ζαριά: κανένα 5 ή 6. Κανένα επιπλέον χτύπημα.",
+  "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Ξεχωριστή ζαριά: {p0} (όχι 5 ή 6). Δεν ακυρώθηκε κανένα χτύπημα.",
+  "Peltasts rolls no 5 or 6 ({p0})": "Οι Πελταστές δεν έφεραν 5 ή 6 ({p0})",
+  "rolls a {p0} and added a hit that cannot be ignored": "φέρνει {p0} και προσθέτει πλήγμα που δεν μπορεί να αγνοηθεί",
+  "rolls a {p0} (no 5 or 6)": "φέρνει {p0} (όχι 5 ή 6)"
 }

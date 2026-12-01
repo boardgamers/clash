@@ -1,12 +1,13 @@
 <script lang="ts">
   import { printedCardName } from './card-names';
-  import { RotateCcw, CircleSlash } from 'lucide-svelte';
+  import { RotateCcw, CircleSlash, Swords, X } from 'lucide-svelte';
   import type { CombatDie, CombatRound } from './combat-journal';
   import CivilizationEmblem from './CivilizationEmblem.svelte';
   import UnitIcon from './UnitIcon.svelte';
   import ResourceText from './ResourceText.svelte';
   import { researchReferences, type ResearchReference } from './research-links';
   import type { View } from './types';
+  type TacticsRule = NonNullable<NonNullable<View['cardCatalog']>[number]['tactics']>;
   let {
     combat,
     researchCatalog,
@@ -16,7 +17,13 @@
     researchCatalog?: View | null;
     onResearch?: (reference: ResearchReference) => void;
   } = $props();
+  let selectedTactics = $state<TacticsRule | null>(null);
   const sides = $derived([combat.attacker, combat.defender]);
+  const tacticsRule = (name: string | undefined): TacticsRule | null =>
+    (name && researchCatalog?.cardCatalog?.find((card) => card.tactics?.name === name)?.tactics) || null;
+  function showDialog(node: HTMLDialogElement) {
+    node.showModal();
+  }
   const dieLabel = (die: CombatDie) =>
     `${die.value} · ${die.symbol ? `${die.symbol} face · ${die.effect === 're-roll' ? 'Rerolled' : die.blockedBy ? `Ability blocked by ${die.blockedBy}` : (die.effect ?? 'No ability activated')}` : 'Face not recorded'}`;
 </script>
@@ -47,8 +54,13 @@
         >{/each}</tr
     >
     {#if sides.some((s) => s.tactics)}<tr
-        ><th scope="row">Tactics</th>{#each sides as side}<td
-            >{side.tactics ? printedCardName(side.tactics) : '—'}
+        ><th scope="row">Tactics</th>{#each sides as side}{@const tactics = tacticsRule(side.tactics)}<td
+            >{#if tactics}<button
+                type="button"
+                class="journal-research-link combat-tactics-link"
+                title={`View ${printedCardName(tactics.name)} rules`}
+                onclick={() => (selectedTactics = tactics)}>{printedCardName(tactics.name)}</button
+              >{:else}{side.tactics ? printedCardName(side.tactics) : '—'}{/if}
             {#if side.tacticsBlocked}<span class="combat-tactics-effect"
                 ><ResourceText
                   text={side.tacticsBlocked}
@@ -127,3 +139,28 @@
 </table>
 <div class="combat-dice-legend">Dice: number + face · Highlighted: ability used</div>
 {#if combat.result}<div class="combat-result">{combat.result}</div>{/if}
+{#if selectedTactics}
+  <dialog
+    class="field-guide cards-dialog combat-tactics-dialog"
+    aria-label={`${printedCardName(selectedTactics.name)} rules`}
+    use:showDialog
+    onclose={() => (selectedTactics = null)}
+    onclick={(e) => {
+      if (e.target === e.currentTarget) selectedTactics = null;
+    }}
+    onkeydown={(e) => {
+      if (e.key === 'Escape') selectedTactics = null;
+    }}
+  >
+    <button
+      type="button"
+      class="close-guide icon-button"
+      data-panel-close
+      aria-label="Close card rules"
+      onclick={() => (selectedTactics = null)}><X size={20} /></button
+    >
+    <h2><Swords size={23} />{printedCardName(selectedTactics.name)}</h2>
+    <p class="card-use-rule">Battle use</p>
+    <p><ResourceText text={selectedTactics.description} /></p>
+  </dialog>
+{/if}

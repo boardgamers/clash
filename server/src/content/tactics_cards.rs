@@ -29,6 +29,7 @@ pub(crate) fn peltasts(id: u8) -> TacticsCard {
     )
     .fighter_requirement(FighterRequirement::Army)
     .add_reveal_listener(7, |player, game, combat, s| {
+        let mut rolls = Vec::new();
         for _ in &combat.fighting_units(game, player) {
             let roll = game.next_dice_roll().value;
             if roll >= 5 {
@@ -37,8 +38,10 @@ pub(crate) fn peltasts(id: u8) -> TacticsCard {
                 s.hit_cancels += 1;
                 return;
             }
+            rolls.push(roll.to_string());
         }
-        s.roll_log.push("Pelts rolls no 5 or 6".to_string());
+        s.roll_log
+            .push(format!("Peltasts rolls no 5 or 6 ({})", rolls.join(", ")));
     })
     .build()
 }
@@ -69,11 +72,11 @@ pub(crate) fn encircled(id: u8) -> TacticsCard {
             if roll >= 5 {
                 p.log(
                     game,
-                    "rolls a 5 or 6 and added a hit that cannot be ignored",
+                    &format!("rolls a {roll} and added a hit that cannot be ignored"),
                 );
                 e.update_hits(role, true, |h| h.extra_hits += 1);
             } else {
-                p.log(game, "rolls no 5 or 6");
+                p.log(game, &format!("rolls a {roll} (no 5 or 6)"));
             }
         } else {
             p.log(game, "Cannot do damage - opponent has fewer losses");

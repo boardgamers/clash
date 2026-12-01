@@ -481,3 +481,56 @@ fn high_ground_is_not_skipped_after_attacker_flanking() {
     }
     check(&data["log"]);
 }
+
+#[test]
+fn encircled_logs_exact_die_value_on_hit_and_miss() {
+    use server::game_api;
+    for (outcome, expected) in [
+        (8, "rolls a 5 and added a hit that cannot be ignored"),
+        (11, "rolls a 6 and added a hit that cannot be ignored"),
+        (4, "rolls a 3 (no 5 or 6)"),
+        (0, "rolls a 1 (no 5 or 6)"),
+    ] {
+        let mut game = JSON.load_game("encircled");
+        // Popped from the back: 1 attacker roll (6), 2 defender rolls (6, 6), then Encircled roll.
+        game.dice_roll_outcomes = vec![outcome, 11, 11, 11];
+        let game = game_api::execute(game, move_action(vec![0], Position::from_offset("C1")), 0);
+        let game = game_api::execute(
+            game,
+            Action::Response(EventResponse::SelectHandCards(vec![HandCard::ActionCard(
+                2,
+            )])),
+            0,
+        );
+        let text = serde_json::to_value(game.cloned_data()).unwrap()["log"].to_string();
+        assert!(
+            text.contains(expected),
+            "expected log to contain {expected:?}, got {text}"
+        );
+    }
+}
+
+#[test]
+fn peltasts_logs_exact_die_values_when_no_five_or_six_is_rolled() {
+    use server::game_api;
+    let mut game = JSON.load_game("peltasts");
+    // Two attacking units: Peltasts rolls 2 then 4 (indices 2, 6), then combat rolls.
+    game.dice_roll_outcomes = vec![11, 11, 11, 11, 6, 2];
+    let game = game_api::execute(
+        game,
+        move_action(vec![0, 2], Position::from_offset("C1")),
+        0,
+    );
+    let game = game_api::execute(
+        game,
+        Action::Response(EventResponse::SelectHandCards(vec![HandCard::ActionCard(
+            1,
+        )])),
+        0,
+    );
+    let text = serde_json::to_value(game.cloned_data()).unwrap()["log"].to_string();
+    assert!(
+        text.contains("Peltasts rolls no 5 or 6 (2, 4)"),
+        "expected log to contain Peltasts failed rolls, got {text}"
+    );
+}

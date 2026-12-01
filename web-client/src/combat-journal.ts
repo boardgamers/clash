@@ -38,6 +38,22 @@ const cancelsHits = (text: string) =>
     text,
   );
 
+function routingEffect(note: string): string | null {
+  const hit = note.match(/^rolls a (\d+) and added a hit that cannot be ignored$/);
+  if (hit) return `Separate roll: ${hit[1]} · +1 unignorable hit`;
+  if (note === 'rolls a 5 or 6 and added a hit that cannot be ignored')
+    return 'Separate roll: 5 or 6 · +1 unignorable hit';
+  const miss = note.match(/^rolls a (\d+) \(no 5 or 6\)$/);
+  if (miss) return `Separate roll: ${miss[1]} (no 5 or 6). No extra hit.`;
+  if (note === 'rolls no 5 or 6') return 'Separate roll: no 5 or 6. No extra hit.';
+  if (
+    note === 'Cannot do damage - opponent has fewer losses' ||
+    note === 'Cannot do damage - all units already die'
+  )
+    return note;
+  return null;
+}
+
 function explainCancelledHits(side: CombatSide, opponent: CombatSide) {
   const reasons = [
     ...(opponent.dice
@@ -182,7 +198,26 @@ export function combatJournal(entries: JournalEntry[]): JournalEntry[] {
           if (revealed) side.tactics = revealed[1];
           else if (note === 'Did not play a Tactics Card') side.tactics = 'None';
           else if (note === 'Play an action card face down') side.tactics = 'Face down';
-          else return true;
+          else {
+            const effect = side.tactics === 'Encircled' ? routingEffect(note) : null;
+            if (!effect) return true;
+            side.tacticsEffect = effect;
+          }
+          return false;
+        });
+        if (entry.tokens.length || notes.length) output.push({ ...entry, notes });
+        latest();
+        continue;
+      }
+    }
+    if (current?.combat && ['Encircled', 'Routing'].includes(entry.title)) {
+      const side = [current.combat.attacker, current.combat.defender].find((s) => s.player === entry.player);
+      if (side) {
+        const notes = entry.notes.filter((note) => {
+          const effect = routingEffect(note);
+          if (!effect) return true;
+          side.tactics ??= 'Encircled';
+          side.tacticsEffect = effect;
           return false;
         });
         if (entry.tokens.length || notes.length) output.push({ ...entry, notes });
@@ -299,8 +334,11 @@ export function combatJournal(entries: JournalEntry[]): JournalEntry[] {
           target.tacticsBlocked = clause;
           continue;
         }
-        if (/^(?:Pelts|Peltasts) rolls no 5 or 6$/.test(clause)) {
-          target.tacticsEffect = 'Separate roll: no 5 or 6. No hit cancelled.';
+        const peltastsMiss = clause.match(/^(?:Pelts|Peltasts) rolls no 5 or 6(?: \(([^)]+)\))?$/);
+        if (peltastsMiss) {
+          target.tacticsEffect = peltastsMiss[1]
+            ? `Separate roll: ${peltastsMiss[1]} (no 5 or 6). No hit cancelled.`
+            : 'Separate roll: no 5 or 6. No hit cancelled.';
           continue;
         }
         if (/^Peltasts rolls a \d+ and ignored a hit$/.test(clause)) {
