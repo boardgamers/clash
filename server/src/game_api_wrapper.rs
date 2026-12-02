@@ -326,13 +326,13 @@ pub fn messages(game: String) -> JsValue {
 
 #[derive(Serialize, Deserialize)]
 pub struct Messages {
-    messages: Vec<String>,
+    messages: Vec<crate::game::GameMessage>,
     data: String,
 }
 
 impl Messages {
     #[must_use]
-    pub fn new(messages: Vec<String>, data: String) -> Self {
+    pub fn new(messages: Vec<crate::game::GameMessage>, data: String) -> Self {
         Self { messages, data }
     }
 }

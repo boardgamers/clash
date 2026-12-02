@@ -613,13 +613,10 @@
   "age": 1,
   "messages": [
     "The game has started",
-    "Player1 built the Great Wall"
-  ],
-  "announced_wonders": [
-    [
-      0,
-      "GreatWall"
-    ]
+    {
+      "id": "wonder-0-GreatWall",
+      "text": "Player1 built the Great Wall"
+    }
   ],
   "dice_roll_outcomes": [
     3,

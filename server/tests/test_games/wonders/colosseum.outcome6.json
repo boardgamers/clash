@@ -649,13 +649,10 @@
   "age": 1,
   "messages": [
     "The game has started",
-    "Player1 built the Great Arena"
-  ],
-  "announced_wonders": [
-    [
-      0,
-      "Colosseum"
-    ]
+    {
+      "id": "wonder-0-Colosseum",
+      "text": "Player1 built the Great Arena"
+    }
   ],
   "dice_roll_outcomes": [
     1,

@@ -2032,3 +2032,13 @@ change combat results, saved choices, or undo. This release also inventories the
 already-shipped Wonder announcement in all 17 locale catalogs (chat text remains
 untranslated) and updates the achievement-artwork lockfile integrity pin; no
 artwork is republished.
+
+# Engine 0.4.185 / viewer unchanged (0.1.253) — Keyed chat messages & replay cleanup
+
+Age, Wonder, and withdrawal chat announcements now emit keyed BGS engine
+messages (`{ id, text }`) so the platform deduplicates them per game across
+undo, redo, and rebuilds without tracking `announced_wonders` in engine state.
+Legacy saves with plain-string messages or `announced_wonders` continue to load
+cleanly. `replay` clears queued messages before returning so reconstructed
+states do not carry historical announcements. This engine-only release preserves
+the existing viewer, gallery, options, preferences, settings, and tutorial.

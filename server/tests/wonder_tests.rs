@@ -128,32 +128,38 @@ fn constructing_wonder_announces_builder_and_wonder_in_chat() {
         payment_response(ResourcePile::new(3, 5, 4, 0, 0, 0, 5)),
         0,
     );
-    assert_eq!(
-        game.messages,
-        vec![format!("{builder} built the Great Lighthouse")]
+    let expected = server::game::GameMessage::keyed(
+        "wonder-0-GreatLighthouse",
+        format!("{builder} built the Great Lighthouse"),
     );
+    assert_eq!(game.messages, vec![expected.clone()]);
     assert!(game.can_undo(), "building a wonder should remain undoable");
 
-    // BGS drains messages separately from the saved game state. Both redo and
-    // a fresh rebuild after undo must leave the existing chat entry alone.
+    // BGS drains messages separately and deduplicates by stable message id.
     let mut game = game;
     game.messages.clear();
     let game = game.clone(); // Reload the drained, saved state before undo.
     let game = server::game_api::execute(game, Action::Undo, 0);
-    assert_eq!(game.announced_wonders, vec![(0, Wonder::GreatLighthouse)]);
     assert!(game.messages.is_empty());
     let game = server::game_api::execute(game, Action::Redo, 0);
-    assert!(game.messages.is_empty(), "redo must not announce again");
+    assert_eq!(
+        game.messages,
+        vec![expected.clone()],
+        "redo emits the same stable id for platform deduplication"
+    );
     assert!(game.can_undo());
+    let mut game = game;
+    game.messages.clear();
     let game = server::game_api::execute(game, Action::Undo, 0);
     let game = server::game_api::execute(
         game,
         payment_response(ResourcePile::new(3, 5, 4, 0, 0, 0, 5)),
         0,
     );
-    assert!(
-        game.messages.is_empty(),
-        "rebuilding must not announce again"
+    assert_eq!(
+        game.messages,
+        vec![expected],
+        "rebuilding emits the same stable id for platform deduplication"
     );
 }
 

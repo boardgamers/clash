@@ -527,15 +527,10 @@ pub(crate) fn construct_wonder(
         &player.origin,
     );
     gain_wonder(game, player, wonder, city_position);
-    // Chat is delivered out of band. Keep the announcement marker across undo
-    // so redo (or rebuilding on a new branch) does not post it a second time.
-    if !game.announced_wonders.contains(&(player.index, wonder)) {
-        game.announced_wonders.push((player.index, wonder));
-        game.add_message(&format!(
-            "{} built the {wonder}",
-            game.player_name(player.index)
-        ));
-    }
+    game.add_keyed_message(
+        &format!("wonder-{}-{wonder:?}", player.index),
+        &format!("{} built the {wonder}", game.player_name(player.index)),
+    );
     game.cache
         .get_wonder(wonder)
         .listeners

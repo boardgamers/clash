@@ -359,13 +359,10 @@
   "age": 1,
   "messages": [
     "The game has started",
-    "Player1 built the Great Statue"
-  ],
-  "announced_wonders": [
-    [
-      0,
-      "GreatStatue"
-    ]
+    {
+      "id": "wonder-0-GreatStatue",
+      "text": "Player1 built the Great Statue"
+    }
   ],
   "dice_roll_outcomes": [
     1,

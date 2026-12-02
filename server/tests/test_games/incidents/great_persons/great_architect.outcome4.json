@@ -465,13 +465,10 @@
   "age": 1,
   "messages": [
     "The game has started",
-    "Player1 built the Great Pyramid"
-  ],
-  "announced_wonders": [
-    [
-      0,
-      "Pyramids"
-    ]
+    {
+      "id": "wonder-0-Pyramids",
+      "text": "Player1 built the Great Pyramid"
+    }
   ],
   "dice_roll_outcomes": [
     1,

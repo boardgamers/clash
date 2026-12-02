@@ -5,7 +5,7 @@ use crate::movement::execute_movement_action;
 use json_patch::{PatchOperation, patch};
 use serde_json::Value;
 
-const IGNORE_PATHS: [&str; 16] = [
+const IGNORE_PATHS: [&str; 15] = [
     "/calendar_knowledge",
     "/log/",
     "/log_index",
@@ -14,7 +14,6 @@ const IGNORE_PATHS: [&str; 16] = [
     "/action_plan",
     "/time_increments",
     "/messages",
-    "/announced_wonders",
     // A format boundary describes retained history, not reversible gameplay.
     // Once a new branch replaces old actions, undo must not restore their switch
     // point and accidentally make redo execute a newly recorded battle as legacy.
@@ -100,7 +99,6 @@ mod tests {
         let patch: Vec<json_patch::PatchOperation> = serde_json::from_value(serde_json::json!([
             {"op": "remove", "path": "/messages/0"},
             {"op": "replace", "path": "/messages", "value": []},
-            {"op": "remove", "path": "/announced_wonders/0"},
             {"op": "replace", "path": "/actions_left", "value": 3}
         ]))
         .expect("valid json patch");

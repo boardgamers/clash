@@ -285,5 +285,7 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         // Historical cursors are not live private disclosures.
         game.calendar_knowledge = None;
     }
+    // Replaying historical turns must not re-emit already delivered chat announcements.
+    game.messages.clear();
     Ok(game)
 }

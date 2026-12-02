@@ -105,6 +105,35 @@ pub enum VariableEnd {
     WonderfulEnding,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum GameMessage {
+    Text(String),
+    Keyed { id: String, text: String },
+}
+
+impl GameMessage {
+    #[must_use]
+    pub fn keyed(id: impl Into<String>, text: impl Into<String>) -> Self {
+        Self::Keyed {
+            id: id.into(),
+            text: text.into(),
+        }
+    }
+}
+
+impl From<String> for GameMessage {
+    fn from(text: String) -> Self {
+        Self::Text(text)
+    }
+}
+
+impl From<&str> for GameMessage {
+    fn from(text: &str) -> Self {
+        Self::Text(text.to_string())
+    }
+}
+
 #[derive(Serialize, Deserialize, PartialEq, Clone, Default)]
 pub struct GameOptions {
     // Read old saves only. Cleared on load; unrestricted undo is no longer a rule.
@@ -198,9 +227,7 @@ pub struct Game {
     pub variable_end: Option<VariableEnd>,
     pub round: u32, // starts at 1
     pub age: u32,   // starts at 1
-    pub messages: Vec<String>,
-    /// Chat announcements already sent, retained across undo and message draining.
-    pub announced_wonders: Vec<(usize, crate::wonder::Wonder)>,
+    pub messages: Vec<GameMessage>,
     pub seed: String,
     pub rng: Rng,
     pub dice_roll_outcomes: Vec<u8>, // for testing
@@ -638,7 +665,10 @@ impl Game {
         self.age += 1;
         self.round = 0;
         self.current_player_index = self.starting_player_index;
-        self.add_message(&format!("Age {} has started", self.age));
+        self.add_keyed_message(
+            &format!("age-{}", self.age),
+            &format!("Age {} has started", self.age),
+        );
         self.log.push(ActionLogAge::new(self.age));
         self.next_round();
     }
@@ -674,8 +704,8 @@ impl Game {
         COMBAT_DIE_SIDES[dice_roll as usize].clone()
     }
 
-    pub(crate) fn add_message(&mut self, message: &str) {
-        self.messages.push(message.to_string());
+    pub(crate) fn add_keyed_message(&mut self, id: &str, text: &str) {
+        self.messages.push(GameMessage::keyed(id, text));
     }
 
     /// End by withdrawal independently of points or pending choices.
@@ -689,10 +719,13 @@ impl Game {
         self.events.clear();
         if let Some(winner) = self.human_player_ids().first().copied() {
             self.current_player_index = winner;
-            self.add_message(&format!(
-                "{} wins: all other players have left the game",
-                self.player_name(winner)
-            ));
+            self.add_keyed_message(
+                &format!("drop-win-{winner}"),
+                &format!(
+                    "{} wins: all other players have left the game",
+                    self.player_name(winner)
+                ),
+            );
         }
         self.state = GameState::Finished;
         true
@@ -792,10 +825,10 @@ impl Game {
     pub(crate) fn apply_withdrawal(&mut self, player_index: usize) {
         if !self.dropped_players.contains(&player_index) {
             self.dropped_players.push(player_index);
-            self.add_message(&format!(
-                "{} has left the game",
-                self.player_name(player_index)
-            ));
+            self.add_keyed_message(
+                &format!("drop-{player_index}"),
+                &format!("{} has left the game", self.player_name(player_index)),
+            );
             if !self.log.is_empty() {
                 self.lock_undo();
             }

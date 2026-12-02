@@ -245,7 +245,10 @@
   "age": 2,
   "messages": [
     "The game has started",
-    "Age 2 has started"
+    {
+      "id": "age-2",
+      "text": "Age 2 has started"
+    }
   ],
   "dice_roll_outcomes": [
     1,

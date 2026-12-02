@@ -9,7 +9,7 @@ use crate::content::custom_actions::SpecialAction;
 use crate::content::effects::PermanentEffect;
 use crate::content::incidents::trojan::restore_missing_anarchy_cubes;
 use crate::content::persistent_events::PersistentEventState;
-use crate::game::{Game, GameContext, GameOptions, GameState, UIElement};
+use crate::game::{Game, GameContext, GameMessage, GameOptions, GameState, UIElement};
 use crate::leader::Leader;
 use crate::log::ActionLogAge;
 use crate::map::{Map, MapData};
@@ -102,9 +102,7 @@ pub struct GameData {
     variable_end: Option<crate::game::VariableEnd>,
     round: u32,
     age: u32,
-    messages: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    announced_wonders: Vec<(usize, crate::wonder::Wonder)>,
+    messages: Vec<GameMessage>,
     #[serde(default)]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     dice_roll_outcomes: Vec<u8>, // for testing purposes
@@ -202,7 +200,6 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         round: data.round,
         age: data.age,
         messages: data.messages,
-        announced_wonders: data.announced_wonders,
         seed: data.seed,
         rng: Rng::from_seed_string(&data.rng),
         dice_roll_outcomes: data.dice_roll_outcomes,
@@ -277,7 +274,6 @@ pub fn data(game: Game) -> GameData {
         round: game.round,
         age: game.age,
         messages: game.messages,
-        announced_wonders: game.announced_wonders,
         seed: game.seed,
         rng: game.rng.seed.to_string(),
         dice_roll_outcomes: game.dice_roll_outcomes,
@@ -333,7 +329,6 @@ pub fn cloned_data(game: &Game) -> GameData {
         round: game.round,
         age: game.age,
         messages: game.messages.clone(),
-        announced_wonders: game.announced_wonders.clone(),
         seed: game.seed.clone(),
         rng: game.rng.seed.to_string(),
         dice_roll_outcomes: game.dice_roll_outcomes.clone(),

@@ -900,3 +900,50 @@ test('Determine First Player choosing self with Trade Routes never exposes broke
   assert.equal(undoneView.choiceDecision?.name, 'Collect trade routes reward');
   assert.throws(() => engine.tryMove(undone, JSON.stringify('Undo'), 0), /can't be undone/i);
 });
+
+test('age and wonder chat announcements serialize as plain keyed objects and replay clears messages', async () => {
+  const statusFixture = readFileSync(
+    new URL('../../server/tests/test_games/status_phase/determine_first_player.json', import.meta.url),
+    'utf8',
+  );
+  const ageBase = engine.messages(statusFixture).data;
+  const ageNext = engine.tryMove(ageBase, JSON.stringify({ Response: { SelectPlayer: 0 } }), 0);
+  const ageDrained = engine.messages(ageNext);
+  assert.deepEqual(ageDrained.messages, [{ id: 'age-2', text: 'Age 2 has started' }]);
+  assert.equal(Object.getPrototypeOf(ageDrained.messages[0]), Object.prototype);
+  assert.deepEqual(engine.messages(ageDrained.data).messages, []);
+
+  const wonderFixture = JSON.parse(
+    readFileSync(
+      new URL('../../server/tests/test_games/wonders/lighthouse.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  // Legacy saves carrying announced_wonders and plain-string messages load cleanly.
+  wonderFixture.announced_wonders = [[0, 'Colosseum']];
+  const legacyDrained = engine.messages(JSON.stringify(wonderFixture));
+  assert.ok(legacyDrained.messages.every((m: unknown) => typeof m === 'string'));
+  const selected = engine.tryMove(
+    legacyDrained.data,
+    JSON.stringify({ Playing: { WonderCard: 'GreatLighthouse' } }),
+    0,
+  );
+  const built = engine.tryMove(
+    selected,
+    JSON.stringify({
+      Response: { Payment: [{ food: 3, wood: 5, ore: 4, culture_tokens: 5 }] },
+    }),
+    0,
+  );
+  const wonderDrained = engine.messages(built);
+  assert.deepEqual(wonderDrained.messages, [
+    { id: 'wonder-0-GreatLighthouse', text: 'Player1 built the Great Lighthouse' },
+  ]);
+  assert.equal(Object.getPrototypeOf(wonderDrained.messages[0]), Object.prototype);
+
+  // Replaying a game must not re-emit historical age messages.
+  const started = await initial();
+  const afterDrain = engine.messages(started).data;
+  const replayed = engine.replay(afterDrain, {});
+  assert.deepEqual(engine.messages(replayed).messages, []);
+});
