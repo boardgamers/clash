@@ -127,17 +127,34 @@ const browser = await chromium.launch({
 try {
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-  // 1. 3D view: Beloved protection badges, Explorer tokens (occupied + empty sea), Druidic Influence bubble, no overlaps.
+  // 1. 3D view: Beloved culture medallions inside thought bubbles, Explorer tokens (occupied + empty sea), Druidic Influence bubble, no overlaps.
   {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${baseUrl}/`);
-    await page.locator('.city-protection-badge').first().waitFor();
+    await page.locator('.city-influence-bubble[data-protection]').first().waitFor();
     await page.locator('.explorer-token-badge').first().waitFor();
     await page.waitForTimeout(450);
 
-    assert.equal(await page.locator('.city-protection-badge').count(), 2, 'D3 (2) and F4 (1) Beloved badges');
+    assert.equal(
+      await page.locator('.city-influence-bubble[data-protection] .beloved-medallion').count(),
+      2,
+      'D3 (2) and F4 (1) Beloved culture medallions inside thought bubbles',
+    );
+    assert.equal(
+      await page.locator('.city-influence-bubble[data-position="D3"] .beloved-medallion .influence-count').textContent(),
+      '2',
+    );
+    assert.equal(
+      await page.locator('.city-influence-bubble[data-position="F4"] .influence-medallion').count(),
+      2,
+      'F4 combines Vikings influence and Beloved culture token inside one thought bubble',
+    );
+    assert.equal(
+      await page.locator('.city-influence-bubble[data-position="F4"] .beloved-medallion .influence-count').textContent(),
+      '1',
+    );
     assert.equal(await page.locator('.explorer-token-badge').count(), 2, 'G3 (with ship) and G5 (empty sea) Explorer badges');
     assert.equal(await page.locator('.city-influence-bubble[data-druidic="true"]').count(), 1, 'D5 Druidic Influence bubble');
     assert.equal(
@@ -145,32 +162,40 @@ try {
       'Celts · Druidic Influence',
     );
     assert.equal(
-      await page.locator('.city-protection-badge[data-position="D3"]').getAttribute('aria-label'),
+      await page.locator('.city-influence-bubble[data-position="D3"]').getAttribute('aria-label'),
       'Beloved · 2 culture to attack',
+    );
+    assert.equal(
+      await page.locator('.city-influence-bubble[data-position="F4"]').getAttribute('title'),
+      'Influenced by Vikings · Beloved · 1 culture to attack',
     );
     assert.equal(
       await page.locator('.explorer-token-badge[data-position="G5"]').getAttribute('title'),
       'Vikings · Explorer Token',
     );
 
-    // Non-overlap check on F4 (has mood + influence bubble + Beloved protection) and G3 (ship badge + explorer token).
+    // Non-overlap check on F4/D3 (mood vs thought bubble) and G3 (ship badge vs explorer token).
     const rects = await page.evaluate(() => ({
       f4Mood: document.querySelector('.city-map-label[aria-label*="F4"]')?.getBoundingClientRect().toJSON(),
-      f4Influence: document.querySelector('.city-influence-bubble[data-position="F4"]')?.getBoundingClientRect().toJSON(),
-      f4Protection: document.querySelector('.city-protection-badge[data-position="F4"]')?.getBoundingClientRect().toJSON(),
+      f4Bubble: document.querySelector('.city-influence-bubble[data-position="F4"]')?.getBoundingClientRect().toJSON(),
       d3Mood: document.querySelector('.city-map-label[aria-label*="D3"]')?.getBoundingClientRect().toJSON(),
-      d3Protection: document.querySelector('.city-protection-badge[data-position="D3"]')?.getBoundingClientRect().toJSON(),
+      d3Bubble: document.querySelector('.city-influence-bubble[data-position="D3"]')?.getBoundingClientRect().toJSON(),
       g3Explorer: document.querySelector('.explorer-token-badge[data-position="G3"]')?.getBoundingClientRect().toJSON(),
       g3Units: document.querySelector('.unit-map-label[aria-label*="G3"]')?.getBoundingClientRect().toJSON(),
     }));
-    assert.equal(boxesOverlap(rects.f4Protection, rects.f4Mood), false, 'F4 Beloved badge must not overlap mood');
-    assert.equal(boxesOverlap(rects.f4Protection, rects.f4Influence), false, 'F4 Beloved badge must not overlap influence bubble');
-    assert.equal(boxesOverlap(rects.d3Protection, rects.d3Mood), false, 'D3 Beloved badge must not overlap mood');
+    assert.equal(boxesOverlap(rects.f4Bubble, rects.f4Mood), false, 'F4 thought bubble must not overlap mood');
+    assert.equal(boxesOverlap(rects.d3Bubble, rects.d3Mood), false, 'D3 thought bubble must not overlap mood');
     assert.equal(boxesOverlap(rects.g3Explorer, rects.g3Units), false, 'G3 Explorer token must not overlap ship badge');
 
     if (saveShots) {
       await page.screenshot({ path: '/tmp/clash-map-tokens-3d.png' });
+      await page.screenshot({ path: '/tmp/clash-map-tokens-3d-crop.png', clip: { x: 410, y: 270, width: 560, height: 430 } });
     }
+
+    // Hover over D3 Beloved bubble -> tooltip shows Beloved details.
+    await page.locator('.city-influence-bubble[data-position="D3"]').hover();
+    await page.waitForTimeout(350);
+    assert.match(await page.locator('.tile-hover').innerText(), /Beloved[\s\S]*2 culture to attack/);
 
     // Hover over G5 Explorer token -> tooltip shows Explorer Token.
     await page.locator('.explorer-token-badge[data-position="G5"]').hover();
@@ -229,8 +254,18 @@ try {
     await page.locator('.strategy-map-tile[data-position="D3"]').waitFor();
     await page.waitForTimeout(300);
 
-    assert.equal(await page.locator('.strategy-map-tile[data-position="D3"] .strategy-protection-badge').count(), 1);
-    assert.equal(await page.locator('.strategy-map-tile[data-position="F4"] .strategy-protection-badge').count(), 1);
+    assert.equal(
+      await page.locator('.strategy-map-tile[data-position="D3"] .strategy-influence-bubble .beloved-medallion').count(),
+      1,
+    );
+    assert.equal(
+      await page.locator('.strategy-map-tile[data-position="F4"] .strategy-influence-bubble .beloved-medallion').count(),
+      1,
+    );
+    assert.equal(
+      await page.locator('.strategy-map-tile[data-position="F4"] .strategy-influence-bubble .influence-medallion').count(),
+      2,
+    );
     assert.equal(await page.locator('.strategy-map-tile[data-position="G3"] .strategy-explorer-badge').count(), 1);
     assert.equal(await page.locator('.strategy-map-tile[data-position="G5"] .strategy-explorer-badge').count(), 1);
     assert.equal(await page.locator('.strategy-map-tile[data-position="D5"] .strategy-influence-bubble').count(), 1);

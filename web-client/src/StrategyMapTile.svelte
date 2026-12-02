@@ -4,7 +4,6 @@
   import { belovedSummary, druidicSummary, explorerTokenSummary } from './map-tokens';
   import BarbarianIcon from './BarbarianIcon.svelte';
   import CityInfluenceBubble from './CityInfluenceBubble.svelte';
-  import CityTokenBadge from './CityTokenBadge.svelte';
   import ExplorerTokenBadge from './ExplorerTokenBadge.svelte';
   import OwnershipSymbol from './OwnershipSymbol.svelte';
   import TerrainIcon from './TerrainIcon.svelte';
@@ -60,25 +59,25 @@
             title={occupant.city.mood_state}><Mood size={17} aria-hidden="true" /></span
           >{/if}</span
       >{/if}
-    {#if bubbleInfluencers.length}
+    {#if bubbleInfluencers.length || occupant.protection > 0}
       <span
         class="strategy-influence-bubble"
-        title={[cityInfluenceSummary(occupant.influencers), druidicSummary(occupant.druidicMarker)]
+        title={[
+          cityInfluenceSummary(occupant.influencers),
+          druidicSummary(occupant.druidicMarker),
+          belovedSummary(occupant.protection),
+        ]
           .filter(Boolean)
           .join(' · ')}
       >
         <CityInfluenceBubble
           influencers={bubbleInfluencers}
+          protection={occupant.protection}
           {colorBlind}
           {playerColors}
           {playerSymbols}
           compact
         />
-      </span>
-    {/if}
-    {#if occupant.protection > 0}
-      <span class="strategy-protection-badge" title={belovedSummary(occupant.protection)}>
-        <CityTokenBadge count={occupant.protection} compact />
       </span>
     {/if}
     {#if occupant.army || occupant.ships || occupant.settlers}<span class="strategy-forces">

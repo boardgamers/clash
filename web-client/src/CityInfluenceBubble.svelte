@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Drama } from 'lucide-svelte';
   import CivilizationEmblem from './CivilizationEmblem.svelte';
   import OwnershipSymbol from './OwnershipSymbol.svelte';
   import { emblemInkColor, type CityInfluencer } from './building-owner';
@@ -6,12 +7,14 @@
 
   let {
     influencers,
+    protection = 0,
     colorBlind = false,
     playerColors = [],
     playerSymbols = [],
     compact = false,
   }: {
     influencers: readonly CityInfluencer[];
+    protection?: number;
     colorBlind?: boolean;
     playerColors?: readonly string[];
     playerSymbols?: readonly string[];
@@ -36,4 +39,10 @@
       {/if}
     </span>
   {/each}
+  {#if protection > 0}
+    <span class="influence-medallion beloved-medallion">
+      <Drama size={compact ? 11 : 13} />
+      <span class="influence-count">{protection}</span>
+    </span>
+  {/if}
 </span>

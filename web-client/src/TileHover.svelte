@@ -1,7 +1,7 @@
 <script lang="ts">
   import { buildingInfo } from './city';
   import type { Readable } from 'svelte/store';
-  import { Skull, Landmark, Star, Ban, Shield, Compass } from 'lucide-svelte';
+  import { Skull, Landmark, Star, Ban, Shield, Drama, Compass } from 'lucide-svelte';
   import type { TileHoverData } from './tile-hover';
   import { playerColor, playerSymbol } from './types';
   import { terrainInfo } from './terrain';
@@ -38,7 +38,7 @@
     </div>
     {#if $data.city.protection > 0}
       <div class="tile-hover-token">
-        <Shield size={14} /> Beloved · {$data.city.protection} culture to attack
+        <Drama size={14} /> Beloved · {$data.city.protection} culture to attack
       </div>
     {/if}
     {#if $data.city.druidicMarker}

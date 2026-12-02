@@ -305,32 +305,32 @@
   padding: 2px 7px 2px 6px;
   border-radius: 999px;
   border: 1px solid transparent;
-  font-weight: 500;
+  font-weight: 550;
   line-height: 1.2;
 }
 .research-token-bonus svg {
   fill: currentColor;
-  fill-opacity: 0.18;
+  fill-opacity: 0.22;
 }
 .research-token-bonus[data-token='mood'] {
-  color: #8b6523;
-  background: #f3ead4;
-  border-color: #d8c49a;
+  color: #7c5612;
+  background: #f5e6bf;
+  border-color: #d3b268;
 }
 .research-token-bonus[data-token='culture'] {
-  color: #7c4e70;
-  background: #efe5ec;
-  border-color: #cfb4c8;
+  color: #723e64;
+  background: #eedce9;
+  border-color: #c59cb9;
 }
 .dark .research-token-bonus[data-token='mood'] {
-  color: #dbb17c;
-  background: color-mix(in srgb, #dbb17c 11%, transparent);
-  border-color: color-mix(in srgb, #dbb17c 28%, transparent);
+  color: #e6c184;
+  background: color-mix(in srgb, #e6c184 19%, transparent);
+  border-color: color-mix(in srgb, #e6c184 44%, transparent);
 }
 .dark .research-token-bonus[data-token='culture'] {
-  color: #c7a5ca;
-  background: color-mix(in srgb, #c7a5ca 11%, transparent);
-  border-color: color-mix(in srgb, #c7a5ca 28%, transparent);
+  color: #d5b2d9;
+  background: color-mix(in srgb, #d5b2d9 19%, transparent);
+  border-color: color-mix(in srgb, #d5b2d9 44%, transparent);
 }
 .research-wonder-hint {
   display: flex;

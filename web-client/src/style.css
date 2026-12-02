@@ -838,60 +838,9 @@ small {
   display: block;
   line-height: 1;
 }
-.city-protection-badge,
-.city-protection-badge:disabled {
-  position: absolute;
-  left: 0;
-  top: 0;
-  pointer-events: auto;
-  opacity: 1;
-  display: inline-flex;
-  align-items: center;
-  padding: 2.5px 6px 2.5px 5px;
-  border: 1.5px solid #f5e6f2;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #9d5b8d 0%, #7c426e 100%);
-  color: #fff9fd;
-  box-shadow:
-    0 2px 6px #2d142852,
-    0 1px 0 #ffffff40 inset;
-  transition:
-    box-shadow 0.12s,
-    background 0.12s;
-  line-height: 0;
-}
-.city-protection-badge:disabled {
-  pointer-events: none;
-  cursor: default;
-}
-.city-protection-badge:hover:not(:disabled) {
-  background: linear-gradient(180deg, #ac669b 0%, #8a4b7b 100%);
-  box-shadow:
-    0 2px 8px #2d142866,
-    0 0 0 1px #d7b2d488;
-}
-.city-protection-badge.selected {
-  box-shadow:
-    0 0 0 2px #b5925590,
-    0 2px 6px #2d142852;
-}
-.beloved-token-content {
-  display: inline-flex;
-  align-items: center;
-  gap: 2.5px;
-  font:
-    700 10.5px/1 'DM Sans',
-    sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-.beloved-token-content.compact {
-  gap: 2px;
-  font-size: 9.5px;
-}
-.beloved-token-content svg {
-  flex-shrink: 0;
-  fill: currentColor;
-  fill-opacity: 0.22;
+.beloved-medallion {
+  --medallion-bg: #925583;
+  --medallion-ink: #fff8fc;
 }
 .explorer-token-badge,
 .explorer-token-badge:disabled {
@@ -3443,9 +3392,6 @@ small {
   width: 11px !important;
   height: 11px !important;
 }
-.world-labels.top-down .city-protection-badge {
-  padding: 2px 5px 2px 4px;
-}
 .world-labels.top-down .explorer-medallion {
   width: 18px;
   height: 18px;
@@ -4157,7 +4103,6 @@ small {
   :is(
     .city-map-label:not(.collection-city),
     .city-influence-bubble,
-    .city-protection-badge,
     .explorer-token-badge,
     .unit-map-label
   ) {
@@ -4547,7 +4492,6 @@ small {
   pointer-events: none;
 }
 .world-labels.choosing-pieces .city-influence-bubble,
-.world-labels.choosing-pieces .city-protection-badge,
 .world-labels.choosing-pieces .explorer-token-badge {
   pointer-events: none;
 }
@@ -6208,18 +6152,6 @@ small {
   height: 2.5px;
   left: -6.5px;
   bottom: 0;
-}
-.strategy-protection-badge {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 3px;
-  padding: 2px 5px 2px 4px;
-  border: 1px solid #edd8e9;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #9d5b8d 0%, #7c426e 100%);
-  color: #fff9fd;
-  box-shadow: 0 1px 2px #2d142838;
-  line-height: 0;
 }
 .strategy-explorer-badge {
   display: inline-flex;
