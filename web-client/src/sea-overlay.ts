@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { positionXY } from './model.ts';
-import { seaArea, seaConnections, seaEdgePoint, seaExplorationConnections } from './sea-routes.ts';
+import { isSeaEdgeTile, seaArea, seaConnections, seaEdgePoint, seaExplorationConnections } from './sea-routes.ts';
 import type { Terrain } from './types';
 
 /** Read-only geography overlay. It never creates or submits game actions. */
@@ -63,22 +63,8 @@ export class SeaOverlay {
         ));
       }
     }
-    const seen = new Set<string>();
-    for (const path of paths) {
-      const from = path[0],
-        to = path[path.length - 1];
-      if (!from || !to || path.length < 3 || point(from).distanceTo(point(to)) < 1.74) continue;
-      const key = [path.join('/'), [...path].reverse().join('/')].sort()[0];
-      if (seen.has(key)) continue;
-      seen.add(key);
-      this.shortcuts.push([from, to]);
-      const outer = path.map((p) => {
-        const [x, z] = seaEdgePoint(p, tiles);
-        return new THREE.Vector3(x, 0.52, z);
-      });
-      const curve = new THREE.CatmullRomCurve3([point(from), ...outer, point(to)], false, 'centripetal');
-      const material = this.material([from, to], '#725226', 0.82, true);
-      const steps = Math.max(12, Math.ceil(curve.getLength() / 0.22));
+    const addDashedCurve = (curve: THREE.Curve<THREE.Vector3>, material: THREE.MeshBasicMaterial, minSteps = 6) => {
+      const steps = Math.max(minSteps, Math.ceil(curve.getLength() / 0.22));
       for (let i = 0; i < steps; i += 2) {
         const segment = new THREE.LineCurve3(
           curve.getPointAt(i / steps),
@@ -86,12 +72,50 @@ export class SeaOverlay {
         );
         this.group.add(new THREE.Mesh(new THREE.TubeGeometry(segment, 1, 0.033, 5, false), material));
       }
+    };
+    const outerPoint = (position: string) => {
+      const [x, z] = seaEdgePoint(position, tiles);
+      return new THREE.Vector3(x, 0.52, z);
+    };
+    const seen = new Set<string>();
+    const coastalPairs = new Set<string>();
+    const edgeWater = new Set<string>();
+    for (const path of paths) {
+      const from = path[0],
+        to = path[path.length - 1];
+      if (!from || !to) continue;
+      if (this.water.has(from) && isSeaEdgeTile(from, tiles)) edgeWater.add(from);
+      if (this.water.has(to) && isSeaEdgeTile(to, tiles)) edgeWater.add(to);
+      if (path.length === 2 && this.water.has(from) && this.water.has(to)) {
+        const pairKey = [from, to].sort().join('/');
+        if (!coastalPairs.has(pairKey)) {
+          coastalPairs.add(pairKey);
+          const material = this.material([from, to], '#725226', 0.82, false);
+          addDashedCurve(new THREE.LineCurve3(outerPoint(from), outerPoint(to)), material, 4);
+        }
+        continue;
+      }
+      if (path.length < 3 || point(from).distanceTo(point(to)) < 1.74) continue;
+      const key = [path.join('/'), [...path].reverse().join('/')].sort()[0];
+      if (seen.has(key)) continue;
+      seen.add(key);
+      this.shortcuts.push([from, to]);
+      const outer = path.map(outerPoint);
+      const curvePoints = this.water.has(to) ? outer : [...outer, point(to)];
+      const curve = new THREE.CatmullRomCurve3(curvePoints, false, 'centripetal');
+      const material = this.material([from, to], '#725226', 0.82, true);
+      addDashedCurve(curve, material, 12);
       if (!this.water.has(to)) {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.035, 5, 6), material);
         ring.rotation.x = -Math.PI / 2;
         ring.position.copy(point(to));
         this.group.add(ring);
       }
+    }
+    // Every map-edge sea tile connects directly to the outer deep-sea Navigation lane.
+    for (const position of edgeWater) {
+      const material = this.material([position], '#725226', 0.82, false);
+      addDashedCurve(new THREE.LineCurve3(point(position), outerPoint(position)), material, 4);
     }
     this.group.traverse((o) => {
       o.renderOrder = 3;

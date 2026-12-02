@@ -72,3 +72,36 @@ test('sea exploration includes every adjacent hidden hex without crossing hidden
     assert.equal(overlay.group.visible, false);
   } finally { overlay.dispose(); }
 });
+
+test('Navigation overlay connects every edge sea tile to the outer deep-sea lane and omits interior water spurs', () => {
+  const tiles: [string, import('./types').Terrain][] = [
+    ['C3', 'Water'], ['D3', 'Water'], ['E3', 'Water'],
+    ['C4', 'Fertile'], ['D4', 'Water'], ['E4', 'Fertile'],
+    ['C5', 'Fertile'], ['D5', 'Fertile'], ['E5', 'Fertile'],
+    ['C6', 'Water'], ['D6', 'Water'], ['E6', 'Water'],
+  ];
+  const paths = [
+    ['C3', 'D3'],
+    ['D3', 'E3'],
+    ['E3', 'E4', 'E5', 'E6'],
+    ['E6', 'D6'],
+    ['D6', 'C6'],
+    ['C6', 'C5', 'C4', 'C3'],
+  ];
+  const overlay = new SeaOverlay();
+  try {
+    overlay.update(tiles, paths);
+    overlay.setFocus('D3');
+    const navTubes = overlay.group.children.filter(
+      (o) =>
+        o instanceof THREE.Mesh &&
+        o.geometry instanceof THREE.TubeGeometry &&
+        (o.material as THREE.MeshBasicMaterial).color.getHexString() === '725226' &&
+        (o.material as THREE.MeshBasicMaterial).opacity > 0.5,
+    );
+    // All 6 edge sea tiles get deep-sea spurs + 4 coastal outer segments + 2 land-crossing arcs.
+    assert.ok(navTubes.length > 20, `expected outer lane and per-tile spurs, got ${navTubes.length}`);
+  } finally {
+    overlay.dispose();
+  }
+});

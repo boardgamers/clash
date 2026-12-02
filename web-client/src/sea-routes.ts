@@ -26,6 +26,22 @@ export function seaArea(start: string | null, connections: [string, string][]): 
   return area;
 }
 
+export function isSeaEdgeTile(position: string, tiles: [string, Terrain][]): boolean {
+  const [x, z] = positionXY(position);
+  const points = tiles.map(([p]) => positionXY(p));
+  for (let i = 0; i < 6; i++) {
+    const angle = Math.PI / 6 + (i * Math.PI) / 3;
+    const nx = Math.cos(angle),
+      nz = Math.sin(angle);
+    if (
+      !points.some(([px, pz]) => Math.hypot(px - x - nx * Math.sqrt(3), pz - z - nz * Math.sqrt(3)) < 0.001)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Position the guide outside the exposed edge of each perimeter hex.
 export function seaEdgePoint(position: string, tiles: [string, Terrain][]): [number, number] {
   const [x, z] = positionXY(position);
