@@ -124,15 +124,38 @@ test('ships can choose the far end of the sea area and the next area with Naviga
   assert.ok(destinations.some((d: any) => d.position === 'G7'));
   assert.ok(!destinations.some((d: any) => d.position === 'A7'));
 });
-test('sea routes stop at enemy ships and unexplored regions', () => {
+test('Navigation deep-sea routes bypass edge enemies but stop at sole exits and unexplored regions', () => {
   const g = seaFixture();
-  g.players[0].units = [{ id: 20, unit_type: 'Ship', position: 'G7' }];
+  g.map.tiles = g.map.tiles.map(([p, t]: [string, string]) => [
+    p,
+    ['B6', 'B5'].includes(p) ? 'Water' : t,
+  ]);
+  g.players[0].units = [
+    { id: 20, unit_type: 'Ship', position: 'G7' },
+    { id: 21, unit_type: 'Ship', position: 'A7' },
+  ];
   let ds = routes(JSON.stringify(g), 1, [1]);
   assert.ok(ds.some((d: any) => d.position === 'G7' && d.attack));
+  assert.ok(ds.some((d: any) => d.position === 'A7' && d.attack));
+  assert.ok(ds.some((d: any) => d.position === 'B6' && !d.attack));
+  assert.ok(ds.some((d: any) => d.position === 'B5' && !d.attack));
+
+  // Blocking the sole edge exit from an interior sea tile blocks Navigation.
+  const blocked = seaFixture();
+  blocked.map.tiles = blocked.map.tiles.map(([p]: [string, string]) => [
+    p,
+    ['E6', 'F6', 'A7'].includes(p) ? 'Water' : 'Fertile',
+  ]);
+  blocked.players[1].units = [{ id: 1, unit_type: 'Ship', position: 'E6' }];
+  blocked.players[0].units = [{ id: 20, unit_type: 'Ship', position: 'F6' }];
+  ds = routes(JSON.stringify(blocked), 1, [1]);
+  assert.ok(ds.some((d: any) => d.position === 'F6' && d.attack));
   assert.ok(!ds.some((d: any) => d.position === 'A7'));
-  g.players[0].units = [];
-  g.map.tiles = g.map.tiles.map(([p, t]: [string, string]) => [p, p === 'F7' ? 'Unexplored' : t]);
-  ds = routes(JSON.stringify(g), 1, [1]);
+
+  // Unexplored perimeter tiles still stop Navigation.
+  const fog = seaFixture();
+  fog.map.tiles = fog.map.tiles.map(([p, t]: [string, string]) => [p, p === 'F7' ? 'Unexplored' : t]);
+  ds = routes(JSON.stringify(fog), 1, [1]);
   assert.ok(ds.some((d: any) => d.position === 'F7'));
   assert.ok(!ds.some((d: any) => d.position === 'A7'));
 });

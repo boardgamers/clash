@@ -354,12 +354,9 @@ pub(crate) fn sea_routes(
             }
         }
         if !navigation && player.can_use_advance(Advance::Navigation) {
-            for path in navigation_paths(&game.map, position) {
-                if let Some(&next) = path.last() {
-                    // Adjacent seas are already reached without Navigation.
-                    if !position.is_neighbor(next) {
-                        queue.push_back((next, true));
-                    }
+            for next in navigation_destinations(&game.map, position) {
+                if next != position {
+                    queue.push_back((next, true));
                 }
             }
         }
@@ -371,6 +368,98 @@ pub(crate) fn sea_routes(
         .filter(|r| r.destination != start)
         .unique_by(|r| r.destination)
         .collect()
+}
+
+fn connected_sea_area(map: &Map, start: Position) -> std::collections::HashSet<Position> {
+    use std::collections::{HashSet, VecDeque};
+    let mut area = HashSet::new();
+    if !map.is_sea(start) {
+        return area;
+    }
+    let mut queue = VecDeque::from([start]);
+    while let Some(pos) = queue.pop_front() {
+        if !area.insert(pos) {
+            continue;
+        }
+        for next in pos.neighbors() {
+            if map.is_sea(next) && !area.contains(&next) {
+                queue.push_back(next);
+            }
+        }
+    }
+    area
+}
+
+/// Edge tiles reachable via one Navigation deep-sea passage in one perimeter direction.
+/// Exiting from any edge tile of the starting sea group bypasses enemies on other edge tiles
+/// of that group, crosses land in deep sea, and may enter the next sea group at any of its
+/// edge tiles (or stop at the first unexplored edge tile).
+fn navigation_targets_in_direction(
+    map: &Map,
+    start: Position,
+    start_area: &std::collections::HashSet<Position>,
+    perimeter_dir: impl Iterator<Item = Position>,
+) -> Vec<Position> {
+    let mut targets = Vec::new();
+    let mut left_start_area = false;
+    let mut target_area: Option<std::collections::HashSet<Position>> = None;
+
+    for tile in perimeter_dir {
+        if tile == start {
+            break;
+        }
+        if !left_start_area {
+            if start_area.contains(&tile) {
+                // Edge tiles of the starting sea group can also be re-entered from deep sea
+                // (e.g. bypassing an enemy ship along the same coast) while continuing toward
+                // the next sea group or unexplored edge tile.
+                targets.push(tile);
+                continue;
+            }
+            left_start_area = true;
+        }
+        if let Some(area) = &target_area {
+            if map.is_unexplored(tile) {
+                break;
+            }
+            if map.is_sea(tile) {
+                if area.contains(&tile) {
+                    targets.push(tile);
+                } else {
+                    break;
+                }
+            }
+        } else if map.is_unexplored(tile) {
+            targets.push(tile);
+            break;
+        } else if map.is_sea(tile) {
+            let area = connected_sea_area(map, tile);
+            targets.push(tile);
+            target_area = Some(area);
+        }
+    }
+    targets
+}
+
+/// All edge destinations reachable from `start` via one Navigation passage along the map edge.
+pub(crate) fn navigation_destinations(map: &Map, start: Position) -> Vec<Position> {
+    if !start.neighbors().iter().any(|p| map.is_outside(*p)) {
+        return vec![];
+    }
+    let perimeter = find_perimeter(map, start);
+    if perimeter.len() <= 1 {
+        return vec![];
+    }
+    let start_area = connected_sea_area(map, start);
+    let mut targets =
+        navigation_targets_in_direction(map, start, &start_area, perimeter.iter().skip(1).copied());
+    targets.extend(navigation_targets_in_direction(
+        map,
+        start,
+        &start_area,
+        perimeter.iter().skip(1).rev().copied(),
+    ));
+    targets.into_iter().unique().collect()
 }
 
 /// Visible perimeter paths, ending at the first sea or unexplored tile in each direction.

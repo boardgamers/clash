@@ -1469,3 +1469,201 @@ fn sea_transport_pool_undo_redo_and_legacy_none_compatibility() {
     let redone = try_execute_action(undone, Action::Redo, 0).unwrap();
     assert_eq!(snapshot(&redone), moved_units);
 }
+
+#[test]
+fn navigation_deep_sea_bypasses_edge_enemies_and_stops_at_sole_entrances_or_fog() {
+    use server::{
+        action::try_execute_action,
+        advance::Advance,
+        map::Terrain,
+        movement::{MoveUnits, MovementAction::Move, possible_move_routes},
+        unit::{Unit, UnitType},
+    };
+
+    let mut base = JSON.load_game("ship_navigation_unit_test");
+    for p in &mut base.players {
+        p.units.clear();
+        p.cities.clear();
+    }
+    // East sea group (3 edge tiles): F5 - F6 - G7
+    // West sea group (3 edge tiles): A7 - B6 - B5
+    // North sea group (separate, beyond both): D1
+    for (pos, terrain) in &mut base.map.tiles {
+        *terrain = if ["F5", "F6", "G7", "A7", "B6", "B5", "D1"]
+            .into_iter()
+            .map(Position::from_offset)
+            .any(|w| w == *pos)
+        {
+            Terrain::Water
+        } else {
+            Terrain::Fertile
+        };
+    }
+    base.player_mut(1).advances.insert(Advance::Navigation);
+    base.player_mut(1)
+        .units
+        .push(Unit::new(1, Position::from_offset("F6"), UnitType::Ship, 1));
+
+    let dests = |g: &Game, from: &str| -> Vec<Position> {
+        possible_move_routes(g.player(1), g, &[1], Position::from_offset(from), None)
+            .unwrap()
+            .into_iter()
+            .map(|r| r.destination)
+            .collect()
+    };
+
+    // 1. Enemy on G7 (next to our ship at F6 in middle of F5-F6-G7) AND enemy on A7 (first tile of A7-B6-A5):
+    //    Ship exits directly from F6 into deep sea, bypasses G7 and A7, and lands on B6 or A5 without fighting.
+    //    Still cannot jump past A7-B6-A5 to reach D1 in one Navigation passage? Wait: D1 is reached going CCW via F5!
+    //    Put a north-east sea zone at F2 so D1 is behind F2 on the CCW side too.
+    base.map
+        .tiles
+        .insert(Position::from_offset("F2"), Terrain::Water);
+    let mut g1 = base.clone();
+    g1.player_mut(0).units.push(Unit::new(
+        0,
+        Position::from_offset("G7"),
+        UnitType::Ship,
+        20,
+    ));
+    g1.player_mut(0).units.push(Unit::new(
+        0,
+        Position::from_offset("A7"),
+        UnitType::Ship,
+        21,
+    ));
+    let d1 = dests(&g1, "F6");
+    assert!(
+        d1.contains(&Position::from_offset("G7")),
+        "can still attack G7"
+    );
+    assert!(
+        d1.contains(&Position::from_offset("A7")),
+        "can still attack A7"
+    );
+    assert!(
+        d1.contains(&Position::from_offset("B6")),
+        "can land directly on 2nd sea tile B6"
+    );
+    assert!(
+        d1.contains(&Position::from_offset("B5")),
+        "can land directly on 3rd sea tile B5"
+    );
+    assert!(
+        d1.contains(&Position::from_offset("F2")),
+        "can navigate CCW to F2"
+    );
+    assert!(
+        !d1.contains(&Position::from_offset("D1")),
+        "cannot skip past F2 or A7-B6-A5 to reach a further sea group D1"
+    );
+
+    // Executing the move from F6 directly to B6 succeeds peacefully without combat.
+    let moved = try_execute_action(
+        g1.clone(),
+        Action::Movement(Move(MoveUnits::new(
+            vec![1],
+            Position::from_offset("B6"),
+            None,
+            ResourcePile::empty(),
+        ))),
+        1,
+    )
+    .unwrap();
+    assert_eq!(
+        moved.player(1).get_unit(1).position,
+        Position::from_offset("B6")
+    );
+    assert_eq!(moved.player(0).units.len(), 2, "no naval battle triggered");
+
+    // 2. Enemy on middle tile F6 blocks direct F5 -> G7 without Navigation,
+    //    but WITH Navigation a ship at edge F5 can bypass F6 via deep sea to reach G7 (and next zone).
+    let mut g2 = base.clone();
+    g2.player_mut(1).get_unit_mut(1).position = Position::from_offset("F5");
+    g2.player_mut(0).units.push(Unit::new(
+        0,
+        Position::from_offset("F6"),
+        UnitType::Ship,
+        20,
+    ));
+    assert!(
+        dests(&g2, "F5").contains(&Position::from_offset("G7")),
+        "with Navigation, edge F5 bypasses enemy F6 to reach edge G7"
+    );
+    assert!(
+        dests(&g2, "F5").contains(&Position::from_offset("A7")),
+        "with Navigation, edge F5 bypasses enemy F6 to reach next sea zone A7"
+    );
+    g2.player_mut(1).advances.remove(Advance::Navigation);
+    assert!(
+        !dests(&g2, "F5").contains(&Position::from_offset("G7")),
+        "without Navigation, enemy on F6 blocks G7"
+    );
+
+    // 3. Sole exit blocked: ship starts on interior sea E6 whose only edge neighbor is F6 (enemy).
+    let mut g3 = base.clone();
+    for pos in ["F5", "G7"] {
+        g3.map
+            .tiles
+            .insert(Position::from_offset(pos), Terrain::Fertile);
+    }
+    g3.map
+        .tiles
+        .insert(Position::from_offset("E6"), Terrain::Water);
+    g3.player_mut(1).get_unit_mut(1).position = Position::from_offset("E6");
+    g3.player_mut(0).units.push(Unit::new(
+        0,
+        Position::from_offset("F6"),
+        UnitType::Ship,
+        20,
+    ));
+    let d3 = dests(&g3, "E6");
+    assert!(
+        d3.contains(&Position::from_offset("F6")),
+        "can attack blocking enemy on sole exit"
+    );
+    assert!(
+        !d3.contains(&Position::from_offset("A7")),
+        "cannot exit to deep sea when sole edge exit is blocked"
+    );
+
+    // 4. Sole entrance blocked: destination sea group has sole edge entrance A7 (enemy) and interior B6?
+    //    Use C7 (interior, adjacent to B7) + B7 (sole edge entrance) so B7 is the only edge tile.
+    let mut g4 = base.clone();
+    for pos in ["A7", "B6", "B5"] {
+        g4.map
+            .tiles
+            .insert(Position::from_offset(pos), Terrain::Fertile);
+    }
+    g4.map
+        .tiles
+        .insert(Position::from_offset("B7"), Terrain::Water);
+    g4.map
+        .tiles
+        .insert(Position::from_offset("C7"), Terrain::Water);
+    g4.player_mut(0).units.push(Unit::new(
+        0,
+        Position::from_offset("B7"),
+        UnitType::Ship,
+        20,
+    ));
+    let d4 = dests(&g4, "F6");
+    assert!(
+        d4.contains(&Position::from_offset("B7")),
+        "can attack sole entrance B7"
+    );
+    assert!(
+        !d4.contains(&Position::from_offset("C7")),
+        "cannot bypass sole edge entrance B7 to reach interior water C7"
+    );
+
+    // 5. Unexplored edge tile on the way still stops Navigation.
+    let mut g5 = base.clone();
+    g5.map
+        .tiles
+        .insert(Position::from_offset("F7"), Terrain::Unexplored);
+    let d5 = dests(&g5, "F6");
+    assert!(d5.contains(&Position::from_offset("F7")));
+    assert!(!d5.contains(&Position::from_offset("A7")));
+    assert!(!d5.contains(&Position::from_offset("B6")));
+}

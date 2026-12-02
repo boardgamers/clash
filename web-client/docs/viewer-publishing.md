@@ -2042,3 +2042,14 @@ Legacy saves with plain-string messages or `announced_wonders` continue to load
 cleanly. `replay` clears queued messages before returning so reconstructed
 states do not carry historical announcements. This engine-only release preserves
 the existing viewer, gallery, options, preferences, settings, and tutorial.
+
+# Viewer 0.1.257 / engine 0.4.186 — Navigation deep-sea edge movement
+
+Ships with **Navigation** can now exit any reachable map-edge sea space directly
+into deep sea (bypassing enemies on other edge spaces of the starting sea group)
+and enter the next sea group at any of its map-edge sea spaces (bypassing an
+enemy on the first edge space). Sole edge exits from interior sea tiles, sole
+edge entrances to interior water, and unexplored perimeter tiles still block
+Navigation as required by the rules, and direct non-Navigation sea routes retain
+precedence for Cartography. Publish both the engine package and the viewer
+bundling the updated WASM bridge together.
