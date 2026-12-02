@@ -242,6 +242,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         round: 1,
         age: 0,
         messages: vec![],
+        announced_wonders: vec![],
         rng,
         dice_roll_outcomes: Vec::new(),
         dice_roll_log: Vec::new(),

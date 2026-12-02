@@ -358,7 +358,14 @@
   "round": 1,
   "age": 1,
   "messages": [
-    "The game has started"
+    "The game has started",
+    "Player1 built the Great Statue"
+  ],
+  "announced_wonders": [
+    [
+      0,
+      "GreatStatue"
+    ]
   ],
   "dice_roll_outcomes": [
     1,

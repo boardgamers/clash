@@ -199,6 +199,8 @@ pub struct Game {
     pub round: u32, // starts at 1
     pub age: u32,   // starts at 1
     pub messages: Vec<String>,
+    /// Chat announcements already sent, retained across undo and message draining.
+    pub announced_wonders: Vec<(usize, crate::wonder::Wonder)>,
     pub seed: String,
     pub rng: Rng,
     pub dice_roll_outcomes: Vec<u8>, // for testing
@@ -672,7 +674,7 @@ impl Game {
         COMBAT_DIE_SIDES[dice_roll as usize].clone()
     }
 
-    fn add_message(&mut self, message: &str) {
+    pub(crate) fn add_message(&mut self, message: &str) {
         self.messages.push(message.to_string());
     }
 

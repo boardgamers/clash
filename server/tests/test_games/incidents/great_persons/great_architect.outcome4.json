@@ -464,7 +464,14 @@
   "round": 2,
   "age": 1,
   "messages": [
-    "The game has started"
+    "The game has started",
+    "Player1 built the Great Pyramid"
+  ],
+  "announced_wonders": [
+    [
+      0,
+      "Pyramids"
+    ]
   ],
   "dice_roll_outcomes": [
     1,

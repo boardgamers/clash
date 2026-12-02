@@ -2011,3 +2011,12 @@ definitions, artwork 4, all 60 named assets, gallery, Standard options,
 settings, and preferences. Only the artwork manifest's lockfile integrity pin
 changes; no artwork is republished and no production moves, repairs, backfills,
 or historical rewrites are performed.
+
+# Engine 0.4.183 / viewer unchanged (0.1.252) — Wonder construction chat
+
+Completed Wonder construction posts the builder and Wonder name to game chat,
+like the start-of-age system message. Announcements survive message draining and
+undo: rebuilding or redoing the same Wonder by that player does not spam chat,
+while construction itself remains undoable. Chat entries already delivered to
+BGS are not removed when a Wonder is undone. This engine-only release preserves
+the existing viewer, gallery, options, preferences, settings and tutorial.
