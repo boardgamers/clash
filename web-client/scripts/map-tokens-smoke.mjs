@@ -195,8 +195,6 @@ try {
     const cultureCards = await page.locator('.research-token-bonus[data-token="culture"]').count();
     assert.ok(moodCards >= 10, `Expected Mood Token advances, got ${moodCards}`);
     assert.ok(cultureCards >= 10, `Expected Culture Token advances, got ${cultureCards}`);
-    assert.equal(await page.locator('.research-legend .token-bonus-key.mood').count(), 1);
-    assert.equal(await page.locator('.research-legend .token-bonus-key.culture').count(), 1);
 
     if (saveShots) {
       await page.screenshot({ path: '/tmp/clash-research-light.png' });

@@ -691,8 +691,6 @@
   {:else}<div class="research-legend">
       <span><Check size={14} /> Researched</span><span class="available-key">Available</span><span
         ><LockKeyhole size={13} /> Unavailable</span
-      ><span class="token-bonus-key mood"><Smile size={12} aria-hidden="true" />Mood Token</span><span
-        class="token-bonus-key culture"><Drama size={12} aria-hidden="true" />Culture Token</span
       ><span
         >{reference
           ? 'Select an advance for its full rules.'
