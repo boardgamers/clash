@@ -8,11 +8,13 @@
     Footprints,
     ArrowRight,
     Shield,
+    Compass,
     LogOut,
     Mountain,
   } from 'lucide-svelte';
   import type { Controller } from './controller';
   import { canMoveOnMap } from './map-actions';
+  import { explorerTokensAt } from './map-tokens';
   import { terrainInfo } from './terrain';
   import TerrainIcon from './TerrainIcon.svelte';
   import TerrainRules from './TerrainRules.svelte';
@@ -39,6 +41,7 @@
   );
   const publicCity = $derived(publicOwner?.cities?.find((c) => c.position === position));
   const ownCity = $derived($session.view?.cities.find((c) => c.position === position));
+  const explorerTokens = $derived(explorerTokensAt($session.game?.players ?? [], position));
   const cityMountainStop = $derived(ownCity?.size === 1 && !!publicCity?.nomad_mountain);
   const ownUnits = $derived($session.view?.units?.filter((u) => u.position === position) ?? []);
   const settler = $derived($session.view?.settlers.find((u) => u.position === position));
@@ -98,6 +101,9 @@
         {$session.view?.players.find((p) => p.index === city?.influenceMarker)?.civilization} · Druidic Influence
         · 1 VP
       </p>{/if}
+    {#each explorerTokens as token}<p class="city-rule">
+        <Compass size={16} /><span>{token.civilization}</span><span>·</span><span>Explorer Token</span>
+      </p>{/each}
     {#if ownCity}
       <div class="tile-city-actions" aria-label={`City ${position} actions`}>
         <button

@@ -421,9 +421,12 @@
                   title={`${advance.unlocks}: ${buildingInfo[advance.unlocks]?.effect ?? 'Unlocked building'}`}
                   ><Hammer size={12} />{advance.unlocks}</span
                 >{/if}{#each Object.entries(advance.bonus ?? {}) as [resource, amount]}{@const BonusIcon =
-                  resourceIcons[resource as Resource]}<span
+                  resourceIcons[resource as Resource]}{@const bonusKind =
+                  resource === 'mood_tokens' ? 'mood' : resource === 'culture_tokens' ? 'culture' : undefined}<span
+                  class:research-token-bonus={!!bonusKind}
+                  data-token={bonusKind}
                   title={`Research bonus: ${amount} ${resourceNames[resource as Resource]}`}
-                  ><BonusIcon size={12} />+{amount} {resourceNames[resource as Resource]}</span
+                  ><BonusIcon size={12} /><span>+{amount} {resourceNames[resource as Resource]}</span></span
                 >{/each}{#each advance.bonusEffects ?? [] as bonus}<span
                   title={`Gain ${pileText(bonus.pile)} from ${bonus.source}`}
                 >
@@ -688,6 +691,8 @@
   {:else}<div class="research-legend">
       <span><Check size={14} /> Researched</span><span class="available-key">Available</span><span
         ><LockKeyhole size={13} /> Unavailable</span
+      ><span class="token-bonus-key mood"><Smile size={12} aria-hidden="true" />Mood Token</span><span
+        class="token-bonus-key culture"><Drama size={12} aria-hidden="true" />Culture Token</span
       ><span
         >{reference
           ? 'Select an advance for its full rules.'

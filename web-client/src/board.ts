@@ -27,6 +27,16 @@ import { playerColor, playerSymbol } from './types';
 import { drawOwnershipSymbol } from './ownership-symbol';
 import { buildingCivilization, cityInfluencers, cityInfluenceSummary } from './building-owner';
 import CityInfluenceBubble from './CityInfluenceBubble.svelte';
+import CityTokenBadge from './CityTokenBadge.svelte';
+import ExplorerTokenBadge from './ExplorerTokenBadge.svelte';
+import {
+  allExplorerTokens,
+  belovedSummary,
+  cityBelovedProtection,
+  cityDruidicMarker,
+  druidicSummary,
+  explorerTokenSummary,
+} from './map-tokens';
 import { positionXY } from './model';
 import { terrainInfo } from './terrain';
 import { terrainDisplay, tileSurfaceHeight } from './terrain-display';
@@ -200,7 +210,16 @@ export class World {
     position: string;
     at: THREE.Vector3;
     node: HTMLButtonElement;
-    kind: 'city' | 'city-influence' | 'units' | 'destination' | 'collection' | 'strategy' | 'barbarian-city';
+    kind:
+      | 'city'
+      | 'city-influence'
+      | 'city-protection'
+      | 'explorer-token'
+      | 'units'
+      | 'destination'
+      | 'collection'
+      | 'strategy'
+      | 'barbarian-city';
     offsetX?: number;
     offsetY?: number;
     ownershipBounds?: THREE.Vector3[];
@@ -548,15 +567,24 @@ export class World {
       for (const label of this.labelPositions) {
         const v = label.at.clone().project(this.camera);
         let x = ((v.x + 1) * w) / 2 + (label.offsetX ?? 0);
-        const y = ((-v.y + 1) * h) / 2 + (label.offsetY ?? 0);
+        let y = ((-v.y + 1) * h) / 2 + (label.offsetY ?? 0);
         if (label.ownershipBounds) {
-          const projectedX = label.ownershipBounds.map(
-            (point) => ((point.clone().project(this.camera).x + 1) * w) / 2,
-          );
+          const projected = label.ownershipBounds.map((point) => {
+            const p = point.clone().project(this.camera);
+            return { x: ((p.x + 1) * w) / 2, y: ((-p.y + 1) * h) / 2 };
+          });
+          const projectedX = projected.map((p) => p.x);
           if (label.kind === 'city-influence') {
             const flagRight = Math.max(...projectedX);
             // Anchor by left edge so single- or multi-civ bubbles clear flags at every zoom and rotation.
             x = Math.max(x + 14, flagRight + (this.topDown ? 8 : 11));
+          } else if (label.kind === 'city-protection') {
+            const flagLeft = Math.min(...projectedX);
+            const flagRight = Math.max(...projectedX);
+            const flagTop = Math.min(...projected.map((p) => p.y));
+            // Center above the flag with vertical clearance above mood (left) and influence (right).
+            x = (flagLeft + flagRight) / 2;
+            y = Math.min(y - 28, flagTop - (this.topDown ? 14 : 16));
           } else {
             const flagLeft = Math.min(...projectedX);
             // Screen-space clearance keeps the mood clear of flags at every zoom and rotation.
@@ -1524,19 +1552,27 @@ export class World {
               ownershipBounds,
             });
             const influencers = cityInfluencers(city, player.id, s.game.players);
-            if (influencers.length) {
+            const druidic = cityDruidicMarker(city, s.game.players);
+            const bubbleInfluencers =
+              druidic && !influencers.some((entry) => entry.owner === druidic.owner)
+                ? [...influencers, { owner: druidic.owner, civilization: druidic.civilization, count: 1, buildings: [] }]
+                : influencers;
+            if (bubbleInfluencers.length) {
               const bubble = document.createElement('button');
               bubble.type = 'button';
               bubble.className = 'city-influence-bubble';
               bubble.dataset.position = city.position;
-              const summary = cityInfluenceSummary(influencers);
+              if (druidic) bubble.dataset.druidic = 'true';
+              const summary = [cityInfluenceSummary(influencers), druidicSummary(druidic)]
+                .filter(Boolean)
+                .join(' · ');
               bubble.setAttribute('aria-label', summary);
               bubble.title = summary;
               this.unitBadges.push(
                 mount(CityInfluenceBubble, {
                   target: bubble,
                   props: {
-                    influencers,
+                    influencers: bubbleInfluencers,
                     colorBlind: s.colorBlind,
                     playerColors: s.playerColors ?? [],
                     playerSymbols: s.playerSymbols ?? [],
@@ -1553,6 +1589,35 @@ export class World {
                 at: new THREE.Vector3(x, 1.4, z),
                 node: bubble,
                 kind: 'city-influence',
+                ownershipBounds,
+              });
+            }
+            const protection = cityBelovedProtection(player, city.position);
+            if (protection > 0) {
+              const badge = document.createElement('button');
+              badge.type = 'button';
+              badge.className = 'city-protection-badge';
+              badge.dataset.position = city.position;
+              badge.dataset.protection = String(protection);
+              badge.setAttribute('aria-label', belovedSummary(protection));
+              badge.title =
+                'Beloved: an attacking player pays these culture tokens before entering. The protection is then removed.';
+              this.unitBadges.push(
+                mount(CityTokenBadge, {
+                  target: badge,
+                  props: { count: protection },
+                }),
+              );
+              badge.onclick = () => {
+                if (this.canPick(city.position)) this.pick(city.position, { kind: 'city', player: player.id });
+              };
+              this.bindTileHover(badge, city.position);
+              this.labelHost.append(badge);
+              this.labelPositions.push({
+                position: city.position,
+                at: new THREE.Vector3(x, 1.4, z),
+                node: badge,
+                kind: 'city-protection',
                 ownershipBounds,
               });
             }
@@ -1693,6 +1758,46 @@ export class World {
               offsetY: 15 + row * 29,
             });
           }
+        }
+        const explorerByTile = new Map<string, { owner: number; civilization: string }[]>();
+        for (const token of allExplorerTokens(s.game.players)) {
+          const list = explorerByTile.get(token.position) ?? [];
+          list.push({ owner: token.owner, civilization: token.civilization });
+          explorerByTile.set(token.position, list);
+        }
+        for (const [position, tokens] of explorerByTile) {
+          if (!this.tiles.has(position)) continue;
+          const badge = document.createElement('button');
+          badge.type = 'button';
+          badge.className = 'explorer-token-badge';
+          badge.dataset.position = position;
+          const summary = explorerTokenSummary(tokens);
+          badge.setAttribute('aria-label', summary);
+          badge.title = summary;
+          this.unitBadges.push(
+            mount(ExplorerTokenBadge, {
+              target: badge,
+              props: {
+                tokens,
+                colorBlind: s.colorBlind,
+                playerColors: s.playerColors ?? [],
+                playerSymbols: s.playerSymbols ?? [],
+              },
+            }),
+          );
+          badge.onclick = () => {
+            if (this.canPick(position)) this.pick(position);
+          };
+          this.bindTileHover(badge, position);
+          const [x, z] = positionXY(position);
+          this.labelHost.append(badge);
+          this.labelPositions.push({
+            position,
+            at: new THREE.Vector3(x, 0.5, z),
+            node: badge,
+            kind: 'explorer-token',
+            offsetY: stackRows.has(position) ? -18 : 0,
+          });
         }
       } else {
         for (const tile of strategyTiles({ map: { tiles: mapTiles }, players: s.game.players })) {

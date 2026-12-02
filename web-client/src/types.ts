@@ -15,6 +15,7 @@ export interface City {
   > & { wonders?: string[] };
   activations?: number;
   nomad_mountain?: boolean;
+  influence_marker?: number;
 }
 export interface Player {
   id: number;
@@ -38,6 +39,7 @@ export interface Player {
   objective_cards?: number[];
   objective_opportunities?: string[];
   wonder_cards?: string[];
+  custom_data?: Record<string, { Number?: number; Positions?: string[] }>;
 }
 export interface PublicEffect {
   player: number;

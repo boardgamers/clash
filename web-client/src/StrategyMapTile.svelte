@@ -1,8 +1,11 @@
 <script lang="ts">
   import { Swords, Ship, Footprints, Landmark, Shield, Skull, Smile, Meh, Frown } from 'lucide-svelte';
   import { cityInfluenceSummary } from './building-owner';
+  import { belovedSummary, druidicSummary, explorerTokenSummary } from './map-tokens';
   import BarbarianIcon from './BarbarianIcon.svelte';
   import CityInfluenceBubble from './CityInfluenceBubble.svelte';
+  import CityTokenBadge from './CityTokenBadge.svelte';
+  import ExplorerTokenBadge from './ExplorerTokenBadge.svelte';
   import OwnershipSymbol from './OwnershipSymbol.svelte';
   import TerrainIcon from './TerrainIcon.svelte';
   import { terrainDisplay } from './terrain-display';
@@ -24,6 +27,18 @@
   /></span
 >
 {#each tile.occupants as occupant}
+  {@const bubbleInfluencers =
+    occupant.druidicMarker && !occupant.influencers.some((entry) => entry.owner === occupant.druidicMarker!.owner)
+      ? [
+          ...occupant.influencers,
+          {
+            owner: occupant.druidicMarker.owner,
+            civilization: occupant.druidicMarker.civilization,
+            count: 1,
+            buildings: [],
+          },
+        ]
+      : occupant.influencers}
   <span class="strategy-owner" style={`--owner:${playerColor(occupant.player.id, colorBlind, playerColors)}`}>
     {#if colorBlind && !['Barbarians', 'Pirates'].includes(occupant.player.civilization)}{@const symbol = playerSymbol(
         occupant.player.id,
@@ -45,15 +60,25 @@
             title={occupant.city.mood_state}><Mood size={17} aria-hidden="true" /></span
           >{/if}</span
       >{/if}
-    {#if occupant.influencers.length}
-      <span class="strategy-influence-bubble" title={cityInfluenceSummary(occupant.influencers)}>
+    {#if bubbleInfluencers.length}
+      <span
+        class="strategy-influence-bubble"
+        title={[cityInfluenceSummary(occupant.influencers), druidicSummary(occupant.druidicMarker)]
+          .filter(Boolean)
+          .join(' · ')}
+      >
         <CityInfluenceBubble
-          influencers={occupant.influencers}
+          influencers={bubbleInfluencers}
           {colorBlind}
           {playerColors}
           {playerSymbols}
           compact
         />
+      </span>
+    {/if}
+    {#if occupant.protection > 0}
+      <span class="strategy-protection-badge" title={belovedSummary(occupant.protection)}>
+        <CityTokenBadge count={occupant.protection} compact />
       </span>
     {/if}
     {#if occupant.army || occupant.ships || occupant.settlers}<span class="strategy-forces">
@@ -76,3 +101,14 @@
       </span>{/if}
   </span>
 {/each}
+{#if tile.explorerTokens.length}
+  <span class="strategy-explorer-badge" title={explorerTokenSummary(tile.explorerTokens)}>
+    <ExplorerTokenBadge
+      tokens={tile.explorerTokens}
+      {colorBlind}
+      {playerColors}
+      {playerSymbols}
+      compact
+    />
+  </span>
+{/if}

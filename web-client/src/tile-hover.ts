@@ -5,6 +5,12 @@ import { tileUnitStacks } from './tile-units';
 import TileHover from './TileHover.svelte';
 import { pirateBlockade } from './pirate-blockade';
 import { foreignBuildingCivilization } from './building-owner';
+import {
+  cityBelovedProtection,
+  cityDruidicMarker,
+  explorerTokensAt,
+  type MapTokenOwner,
+} from './map-tokens';
 
 export interface TileHoverData {
   position: string;
@@ -16,7 +22,10 @@ export interface TileHoverData {
     mood: string;
     buildings: { name: string; civilization?: string }[];
     wonders: string[];
+    protection: number;
+    druidicMarker: MapTokenOwner | null;
   };
+  explorerTokens: MapTokenOwner[];
   stacks: ReturnType<typeof tileUnitStacks>;
   colorBlind: boolean;
   playerColors?: string[];
@@ -108,10 +117,13 @@ export class TileTooltip {
                       wonders: (city.city_pieces?.wonders ?? []).map(
                         (id) => session.view?.wonderCatalog?.find((w) => w.id === id)?.name ?? id,
                       ),
+                      protection: cityBelovedProtection(player, this.position!),
+                      druidicMarker: cityDruidicMarker(city, session.game!.players),
                     },
                   ]
                 : [];
             })[0],
+      explorerTokens: terrain === 'Unexplored' ? [] : explorerTokensAt(session.game.players, this.position),
       stacks: terrain === 'Unexplored' ? [] : tileUnitStacks(session.game.players, this.position),
       colorBlind: session.colorBlind,
       playerColors: session.playerColors,

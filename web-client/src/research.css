@@ -208,6 +208,7 @@
   border: 2px solid #648eaa;
   background: #e7f0f5;
 }
+
 .government-locked .ability-granted .research-pick {
   opacity: 1;
 }
@@ -299,6 +300,43 @@
 .research-effects svg,
 .research-node-cost svg {
   flex-shrink: 0;
+}
+.research-token-bonus,
+.token-bonus-key {
+  padding: 2px 7px 2px 6px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.research-token-bonus svg,
+.token-bonus-key svg {
+  fill: currentColor;
+  fill-opacity: 0.24;
+}
+.research-token-bonus[data-token='mood'],
+.token-bonus-key.mood {
+  background: #fbeaa2;
+  border-color: #d6a622;
+  color: #614500;
+}
+.research-token-bonus[data-token='culture'],
+.token-bonus-key.culture {
+  background: #f1dff0;
+  border-color: #b473a8;
+  color: #672f5d;
+}
+.dark .research-token-bonus[data-token='mood'],
+.dark .token-bonus-key.mood {
+  background: #4b3d12;
+  border-color: #c89f2e;
+  color: #ffe37d;
+}
+.dark .research-token-bonus[data-token='culture'],
+.dark .token-bonus-key.culture {
+  background: #432840;
+  border-color: #b780b3;
+  color: #e6c3e8;
 }
 .research-wonder-hint {
   display: flex;

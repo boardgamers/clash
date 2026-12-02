@@ -1,7 +1,7 @@
 <script lang="ts">
   import { buildingInfo } from './city';
   import type { Readable } from 'svelte/store';
-  import { Skull, Landmark, Star, Ban } from 'lucide-svelte';
+  import { Skull, Landmark, Star, Ban, Shield, Compass } from 'lucide-svelte';
   import type { TileHoverData } from './tile-hover';
   import { playerColor, playerSymbol } from './types';
   import { terrainInfo } from './terrain';
@@ -36,7 +36,23 @@
       {/each}
       {#each $data.city.wonders as name}<span><Star size={14} />{name}</span>{/each}
     </div>
+    {#if $data.city.protection > 0}
+      <div class="tile-hover-token">
+        <Shield size={14} /> Beloved · {$data.city.protection} culture to attack
+      </div>
+    {/if}
+    {#if $data.city.druidicMarker}
+      <div class="tile-hover-token">
+        <Shield size={14} />
+        {$data.city.druidicMarker.civilization} · Druidic Influence · 1 VP
+      </div>
+    {/if}
   {/if}
+  {#each $data.explorerTokens as token}
+    <div class="tile-hover-token">
+      <Compass size={14} /><span>{token.civilization}</span><span>·</span><span>Explorer Token</span>
+    </div>
+  {/each}
   {#if $data.pirateBlockade}
     <div class="tile-hover-blockade">
       <strong><Ban size={15} />Pirate blockade</strong>

@@ -93,7 +93,8 @@ jobs:
               node scripts/trade-routes-smoke.mjs &&
               node scripts/trade-reward-smoke.mjs &&
               node scripts/raiders-smoke.mjs &&
-              node scripts/influence-bubble-smoke.mjs
+              node scripts/influence-bubble-smoke.mjs &&
+              node scripts/map-tokens-smoke.mjs
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

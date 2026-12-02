@@ -1,4 +1,12 @@
 import { cityInfluencers, cityInfluenceSummary } from './building-owner.ts';
+import {
+  belovedSummary,
+  cityBelovedProtection,
+  cityDruidicMarker,
+  druidicSummary,
+  explorerTokensAt,
+  explorerTokenSummary,
+} from './map-tokens.ts';
 import type { Game, Player } from './types.ts';
 
 export function militarySummary(player: Player, position?: string) {
@@ -41,9 +49,12 @@ export function strategyTiles(game: Pick<Game, 'map' | 'players'>) {
             )
           : 0;
         const influencers = city ? cityInfluencers(city, player.id, game.players) : [];
-        return [{ player, city, size, influencers, ...forces }];
+        const druidicMarker = city ? cityDruidicMarker(city, game.players) : null;
+        const protection = city ? cityBelovedProtection(player, position) : 0;
+        return [{ player, city, size, influencers, druidicMarker, protection, ...forces }];
       });
-      return { position, terrain, occupants };
+      const explorerTokens = explorerTokensAt(game.players, position);
+      return { position, terrain, occupants, explorerTokens };
     });
 }
 export type StrategyTile = ReturnType<typeof strategyTiles>[number];
@@ -59,6 +70,8 @@ export function strategyDescription(tile: StrategyTile) {
         o.city ? (o.city.city_pieces?.fortress != null ? `city size ${o.size}, Fortress` : `city size ${o.size}`) : '',
         o.city?.mood_state ?? '',
         cityInfluenceSummary(o.influencers),
+        druidicSummary(o.druidicMarker),
+        belovedSummary(o.protection),
         o.army ? (o.aboard ? `${o.army} army (${o.aboard} aboard)` : `${o.army} army`) : '',
         o.ships ? `${o.ships} ships` : '',
         o.settlers ? `${o.settlers} settlers` : '',
@@ -66,5 +79,8 @@ export function strategyDescription(tile: StrategyTile) {
         .filter(Boolean)
         .join(' · '),
     ),
-  ].join(' · ');
+    explorerTokenSummary(tile.explorerTokens),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
