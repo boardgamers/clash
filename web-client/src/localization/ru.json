@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Отдельный бросок: {p0} (не 5 и не 6). Ни одно попадание не отменено.",
   "Peltasts rolls no 5 or 6 ({p0})": "Пельтасты не выбросили ни 5, ни 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "выбрасывает {p0} и добавляет попадание, которое нельзя игнорировать",
-  "rolls a {p0} (no 5 or 6)": "выбрасывает {p0} (не 5 и не 6)"
+  "rolls a {p0} (no 5 or 6)": "выбрасывает {p0} (не 5 и не 6)",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }

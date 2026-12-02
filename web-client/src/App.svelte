@@ -107,6 +107,7 @@
   import EarlyChoices from './EarlyChoices.svelte';
   import EarlyChoiceBadge from './EarlyChoiceBadge.svelte';
   import CombatJournal from './CombatJournal.svelte';
+  import CombatEstimate from './CombatEstimate.svelte';
   import { combatJournal } from './combat-journal';
   import ActionCardsDialog from './ActionCardsDialog.svelte';
   import { activeCityAbility } from './abilities';
@@ -1591,6 +1592,13 @@
                 {#each choiceDecision.preview.rules as rule}<p><ResourceText text={rule} /></p>{/each}
               {/if}
             </section>
+          {/if}
+          {#if choiceDecision.name === 'Do you want to retreat?'}
+            {@const continueAction = choiceDecision.choices.find((choice) => choice.name === 'Continue battle')?.action}
+            {#if continueAction}
+              <p><strong>Continue battle</strong> · <span>Battle estimate</span></p>
+              <CombatEstimate {controller} action={continueAction} />
+            {/if}
           {/if}
           <div
             class="collection-choices"

@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Tiro separato: {p0} (né 5 né 6). Nessun colpo annullato.",
   "Peltasts rolls no 5 or 6 ({p0})": "I peltasti non ottengono né 5 né 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "ottiene {p0} e aggiunge un colpo che non può essere ignorato",
-  "rolls a {p0} (no 5 or 6)": "ottiene {p0} (né 5 né 6)"
+  "rolls a {p0} (no 5 or 6)": "ottiene {p0} (né 5 né 6)",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }

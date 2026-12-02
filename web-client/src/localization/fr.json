@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Jet séparé : {p0} (ni 5 ni 6). Aucune touche annulée.",
   "Peltasts rolls no 5 or 6 ({p0})": "Les peltastes n’obtiennent ni 5 ni 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "obtient {p0} et ajoute un coup qui ne peut pas être ignoré",
-  "rolls a {p0} (no 5 or 6)": "obtient {p0} (ni 5 ni 6)"
+  "rolls a {p0} (no 5 or 6)": "obtient {p0} (ni 5 ni 6)",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }

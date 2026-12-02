@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Aruncare separată: {p0} (nici 5, nici 6). Nicio lovitură anulată.",
   "Peltasts rolls no 5 or 6 ({p0})": "Peltaștii nu obțin nici 5, nici 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "obține {p0} și adaugă o lovitură care nu poate fi ignorată",
-  "rolls a {p0} (no 5 or 6)": "obține {p0} (nici 5, nici 6)"
+  "rolls a {p0} (no 5 or 6)": "obține {p0} (nici 5, nici 6)",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }

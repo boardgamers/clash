@@ -62,6 +62,21 @@ test('naval estimates handle passengers and do not use them as fighting dice', (
   assert.ok(result.ownLosses > without.ownLosses);
   assert.ok(result.enemyLosses > without.enemyLosses);
 });
+test('retreat prompt estimates continuing from surviving forces, not the finished round', () => {
+  const raw = engine.stripSecret(fixture('retreat_no.outcome'), 0);
+  const view = JSON.parse(engine.webView(raw, 0));
+  assert.equal(view.choiceDecision?.name, 'Do you want to retreat?');
+  const continueAction = view.choiceDecision.choices.find((choice: any) => choice.name === 'Continue battle').action;
+  const retreatAction = view.choiceDecision.choices.find((choice: any) => choice.name === 'Retreat').action;
+  const result = estimate(raw, continueAction);
+  assert.equal(result.wins + result.draws + result.losses, 64);
+  assert.deepEqual(result, estimate(raw, continueAction));
+  assert.throws(() => estimate(raw, retreatAction), /Choose an attack or combat option/);
+  const otherSeat = JSON.parse(raw);
+  otherSeat.events.at(-1).handler.origin = { Ability: 'Something else' };
+  assert.throws(() => estimate(JSON.stringify(otherSeat), continueAction), /Choose an attack or combat option/);
+});
+
 test('batch totals and displayed percentages preserve all outcomes', () => {
   const e = { samples: 3, wins: 1, draws: 1, losses: 1, ownLosses: 4, enemyLosses: 2, cost: {} };
   assert.equal(

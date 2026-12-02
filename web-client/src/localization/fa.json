@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "پرتاب جداگانه: {p0} (نه ۵ و نه ۶). هیچ ضربه‌ای خنثی نشد.",
   "Peltasts rolls no 5 or 6 ({p0})": "نیزه‌اندازان ۵ یا ۶ نیاوردند ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "{p0} می‌آورد و ضربه‌ای اضافه می‌کند که قابل نادیده‌گرفتن نیست",
-  "rolls a {p0} (no 5 or 6)": "{p0} می‌آورد (نه ۵ و نه ۶)"
+  "rolls a {p0} (no 5 or 6)": "{p0} می‌آورد (نه ۵ و نه ۶)",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }

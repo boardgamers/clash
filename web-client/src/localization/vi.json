@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Lượt gieo riêng: {p0} (không có 5 hoặc 6). Không hủy được đòn đánh nào.",
   "Peltasts rolls no 5 or 6 ({p0})": "Lính phóng lao không gieo được 5 hay 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "gieo được {p0} và thêm một đòn trúng không thể bỏ qua",
-  "rolls a {p0} (no 5 or 6)": "gieo được {p0} (không có 5 hoặc 6)"
+  "rolls a {p0} (no 5 or 6)": "gieo được {p0} (không có 5 hoặc 6)",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }

@@ -38,6 +38,17 @@ pub(super) fn estimate(game: &Game, seat: usize, input: &Value) -> Result<Value,
                 return Err("Choose a legal attack".into());
             }
         }
+        Action::Response(EventResponse::Bool(false))
+            if game.events.last().is_some_and(|e| {
+                matches!(e.event_type, PersistentEventType::CombatRoundEnd(_))
+                    && matches!(&e.player.handler, Some(h)
+                        if matches!(&h.origin, crate::events::EventOrigin::Ability(name) if name == "Retreat")
+                        && matches!(h.request, Request::BoolRequest(_)))
+            }) =>
+        {
+            // From the retreat prompt, estimate the outcome of continuing the
+            // *remaining* battle, not the already-resolved first round.
+        }
         Action::Response(_)
             if game.events.iter().any(|e| {
                 matches!(

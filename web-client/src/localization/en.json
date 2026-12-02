@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Separate roll: {p0} (no 5 or 6). No hit cancelled.",
   "Peltasts rolls no 5 or 6 ({p0})": "Peltasts rolls no 5 or 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "rolls a {p0} and added a hit that cannot be ignored",
-  "rolls a {p0} (no 5 or 6)": "rolls a {p0} (no 5 or 6)"
+  "rolls a {p0} (no 5 or 6)": "rolls a {p0} (no 5 or 6)",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }

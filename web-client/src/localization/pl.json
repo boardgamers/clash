@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Osobny rzut: {p0} (brak 5 i 6). Nie anulowano żadnego trafienia.",
   "Peltasts rolls no 5 or 6 ({p0})": "Peltaści nie wyrzucają 5 ani 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "wyrzuca {p0} i dodaje trafienie, którego nie można zignorować",
-  "rolls a {p0} (no 5 or 6)": "wyrzuca {p0} (brak 5 i 6)"
+  "rolls a {p0} (no 5 or 6)": "wyrzuca {p0} (brak 5 i 6)",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }

@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Rolagem separada: {p0} (nem 5 nem 6). Nenhum acerto cancelado.",
   "Peltasts rolls no 5 or 6 ({p0})": "Peltastas não obtêm 5 nem 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "rola {p0} e adiciona um acerto que não pode ser ignorado",
-  "rolls a {p0} (no 5 or 6)": "rola {p0} (nem 5 nem 6)"
+  "rolls a {p0} (no 5 or 6)": "rola {p0} (nem 5 nem 6)",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }

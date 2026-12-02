@@ -2020,3 +2020,15 @@ undo: rebuilding or redoing the same Wonder by that player does not spam chat,
 while construction itself remains undoable. Chat entries already delivered to
 BGS are not removed when a Wonder is undone. This engine-only release preserves
 the existing viewer, gallery, options, preferences, settings and tutorial.
+
+# Viewer 0.1.253 / engine 0.4.184 — Retreat decision odds
+
+At the attacker's retreat prompt, show approximate win/draw/loss percentages for
+**Continue battle**, using surviving forces after the resolved round. The existing
+worker simulates the remaining combat with public state and a separate random
+stream; the Retreat choice does not receive odds. Preserve the existing estimate
+assumptions (hidden tactics excluded, optional abilities declined), and never
+change combat results, saved choices, or undo. This release also inventories the
+already-shipped Wonder announcement in all 17 locale catalogs (chat text remains
+untranslated) and updates the achievement-artwork lockfile integrity pin; no
+artwork is republished.

@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "Aparte worp: {p0} (geen 5 of 6). Geen treffer geannuleerd.",
   "Peltasts rolls no 5 or 6 ({p0})": "Peltasten werpen geen 5 of 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "werpt {p0} en voegt een treffer toe die niet kan worden genegeerd",
-  "rolls a {p0} (no 5 or 6)": "werpt {p0} (geen 5 of 6)"
+  "rolls a {p0} (no 5 or 6)": "werpt {p0} (geen 5 of 6)",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }

@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "별도 굴림: {p0} (5나 6 아님). 명중을 취소하지 못했습니다.",
   "Peltasts rolls no 5 or 6 ({p0})": "펠타스트가 5나 6을 굴리지 못함 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "{p0}을(를) 굴려 무시할 수 없는 명중 1회 추가",
-  "rolls a {p0} (no 5 or 6)": "{p0}을(를) 굴림 (5나 6 아님)"
+  "rolls a {p0} (no 5 or 6)": "{p0}을(를) 굴림 (5나 6 아님)",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }

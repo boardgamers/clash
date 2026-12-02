@@ -5337,5 +5337,6 @@
   "Separate roll: {p0} (no 5 or 6). No hit cancelled.": "獨立擲骰：{p0}（非 5 或 6），未取消任何命中。",
   "Peltasts rolls no 5 or 6 ({p0})": "輕盾兵未擲出 5 或 6（{p0}）",
   "rolls a {p0} and added a hit that cannot be ignored": "擲出 {p0}，增加一次不可忽略的命中",
-  "rolls a {p0} (no 5 or 6)": "擲出 {p0}（非 5 或 6）"
+  "rolls a {p0} (no 5 or 6)": "擲出 {p0}（非 5 或 6）",
+  "{p0} built the {p1}": "{p0} built the {p1}"
 }
