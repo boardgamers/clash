@@ -39,6 +39,7 @@ export interface Player {
   objective_cards?: number[];
   objective_opportunities?: string[];
   wonder_cards?: string[];
+  destroyed_structures?: { cities?: number };
   custom_data?: Record<string, { Number?: number; Positions?: string[] }>;
 }
 export interface PublicEffect {

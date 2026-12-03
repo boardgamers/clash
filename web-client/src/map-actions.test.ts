@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { canMoveOnMap, moveOrigins } from './map-actions.ts';
+import { canMoveOnMap, cityRazeWarning, moveOrigins } from './map-actions.ts';
 import { movementBonus } from './movement-bonus.ts';
 import { collectionYield } from './collection-yield.ts';
 import { journal } from './journal.ts';
@@ -182,4 +182,27 @@ test('Expansion moves are separate from a paid Move action, and exploration pres
   assert.ok(routes(0).length, 'Another group can still move as part of this action');
   move(routes(0)[0].action);
   assert.equal(JSON.parse(state).actions_left, 1, 'Moving another group does not spend another action');
+});
+
+test('cityRazeWarning warns only when attacking an enemy city with no available city centers', () => {
+  const cities = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ position: `A${i + 1}`, mood_state: 'Neutral' }));
+  const enemyCity = {
+    position: 'D4',
+    mood_state: 'Neutral',
+    city_pieces: { academy: 1, temple: 1, wonders: ['Pyramids'] },
+  };
+  const makeGame = (ownCities: number, destroyed = 0) => ({
+    players: [
+      { id: 0, civilization: 'Rome', cities: cities(ownCities), destroyed_structures: destroyed ? { cities: destroyed } : undefined },
+      { id: 1, civilization: 'Egypt', cities: [enemyCity] },
+      { id: 2, civilization: 'Barbarians', cities: [{ position: 'E5', mood_state: 'Neutral', city_pieces: {} }] },
+    ],
+  });
+  assert.equal(cityRazeWarning(makeGame(6), 0, { position: 'D4', attack: true }), null);
+  assert.deepEqual(cityRazeWarning(makeGame(7), 0, { position: 'D4', attack: true }), { goldReward: 4 });
+  assert.deepEqual(cityRazeWarning(makeGame(6, 1), 0, { position: 'D4', attack: true }), { goldReward: 4 });
+  assert.deepEqual(cityRazeWarning(makeGame(7), 0, { position: 'E5', attack: true }), { goldReward: 1 });
+  assert.equal(cityRazeWarning(makeGame(7), 0, { position: 'D5', attack: true }), null);
+  assert.equal(cityRazeWarning(makeGame(7), 0, { position: 'D4', attack: false }), null);
 });

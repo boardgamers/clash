@@ -5339,5 +5339,7 @@
   "rolls a {p0} and added a hit that cannot be ignored": "gieo được {p0} và thêm một đòn trúng không thể bỏ qua",
   "rolls a {p0} (no 5 or 6)": "gieo được {p0} (không có 5 hoặc 6)",
   "{p0} built the {p1}": "{p0} built the {p1}",
-  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "Trận chiến trên bộ tiếp theo giữa người chơi sẽ kết thúc sau vòng đầu tiên (rút lui nếu chưa xong). Người thắng nhận 1 điểm chiến thắng (người phòng thủ nếu hòa)."
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "Trận chiến trên bộ tiếp theo giữa người chơi sẽ kết thúc sau vòng đầu tiên (rút lui nếu chưa xong). Người thắng nhận 1 điểm chiến thắng (người phòng thủ nếu hòa).",
+  "City will be razed": "Thành phố sẽ bị san phẳng",
+  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Bạn không còn trung tâm thành phố nào. Chiếm thành phố này sẽ san phẳng nó và thay vào đó nhận {p0} vàng."
 }

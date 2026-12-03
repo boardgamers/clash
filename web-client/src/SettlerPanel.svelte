@@ -25,6 +25,7 @@
   import FoundCityAction from './FoundCityAction.svelte';
   import { terrainInfo } from './terrain';
   import { movementBonus } from './movement-bonus';
+  import { cityRazeWarning } from './map-actions';
   let {
     controller,
     onHighlight,
@@ -49,6 +50,7 @@
   const destination = $derived(
     $session.moveDestination === null ? null : $session.moveDestinations[$session.moveDestination],
   );
+  const razeWarning = $derived(cityRazeWarning($session.game, $session.seat, destination));
   const seaTransport = $derived(
     seaTransportState($session.selectedUnits, units, $session.view?.shipCapacity ?? 2),
   );
@@ -271,6 +273,16 @@
       notes={destination.terrainNotes}
       showHeading={false}
     /></details>{/if}
+  {#if razeWarning}
+    <div class="diplomacy-warning" role="alert">
+      <strong><TriangleAlert size={16} />City will be razed</strong>
+      <p>
+        <ResourceText
+          text={`You have no city centers left. Capturing this city will raze it and grant ${razeWarning.goldReward} gold instead.`}
+        />
+      </p>
+    </div>
+  {/if}
   {#if destination?.breaksDiplomacy}
     <div class="diplomacy-warning" role="alert">
       <strong><TriangleAlert size={16} />Great Diplomat</strong>
@@ -324,9 +336,9 @@
   .movement-leader-info { border-top: 1px solid var(--line); padding-top: 0.6rem; }
   .movement-leader-info :global(.tile-leader) { border: 0; padding: 0; }
   .movement-leader-info :global(.combat-estimate) { border: 0; margin-top: 0.4rem; padding-top: 0; }
-  .movement-defenders { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.75rem; }
+  .movement-defenders { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.75rem; margin-bottom: 0.35rem; }
   .defenders-label { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 11px; color: var(--muted); }
-  .movement-defenders :global(.tile-unit-stack) { margin: 0; }
+  .movement-defenders :global(.tile-unit-stack) { margin: 0; padding: 0; }
 
   .movement-terrain { font-size: 12px; }
   .movement-terrain summary { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }

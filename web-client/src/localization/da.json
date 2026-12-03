@@ -5339,5 +5339,7 @@
   "rolls a {p0} and added a hit that cannot be ignored": "slår {p0} og tilføjer en træffer, som ikke kan ignoreres",
   "rolls a {p0} (no 5 or 6)": "slår {p0} (ikke 5 eller 6)",
   "{p0} built the {p1}": "{p0} built the {p1}",
-  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "Det næste landslag mellem spillere slutter efter første runde (træk dig tilbage, hvis ikke afsluttet). Vinderen får 1 sejrspoint (forsvareren ved uafgjort)."
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "Det næste landslag mellem spillere slutter efter første runde (træk dig tilbage, hvis ikke afsluttet). Vinderen får 1 sejrspoint (forsvareren ved uafgjort).",
+  "City will be razed": "Byen vil blive jævnet med jorden",
+  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Du har ingen bycentre tilbage. Erobring af denne by vil jævne den med jorden og give {p0} guld i stedet."
 }

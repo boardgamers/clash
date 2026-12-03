@@ -5339,5 +5339,7 @@
   "rolls a {p0} and added a hit that cannot be ignored": "ottiene {p0} e aggiunge un colpo che non può essere ignorato",
   "rolls a {p0} (no 5 or 6)": "ottiene {p0} (né 5 né 6)",
   "{p0} built the {p1}": "{p0} built the {p1}",
-  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "La prossima battaglia terrestre tra giocatori terminerà dopo il primo round (ritirata se non conclusa). Il vincitore ottiene 1 punto vittoria (il difensore in caso di pareggio)."
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "La prossima battaglia terrestre tra giocatori terminerà dopo il primo round (ritirata se non conclusa). Il vincitore ottiene 1 punto vittoria (il difensore in caso di pareggio).",
+  "City will be razed": "La città sarà rasa al suolo",
+  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Non hai più centri cittadini disponibili. Conquistare questa città la raderà al suolo e ti darà {p0} oro."
 }

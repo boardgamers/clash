@@ -5339,5 +5339,7 @@
   "rolls a {p0} and added a hit that cannot be ignored": "{p0} می‌آورد و ضربه‌ای اضافه می‌کند که قابل نادیده‌گرفتن نیست",
   "rolls a {p0} (no 5 or 6)": "{p0} می‌آورد (نه ۵ و نه ۶)",
   "{p0} built the {p1}": "{p0} built the {p1}",
-  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "نبرد زمینی بعدی بین بازیکنان پس از دور اول تمام می‌شود؛ اگر تمام نشده عقب‌نشینی کنید. برنده ۱ امتیاز پیروزی می‌گیرد؛ در تساوی مدافع."
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "نبرد زمینی بعدی بین بازیکنان پس از دور اول تمام می‌شود؛ اگر تمام نشده عقب‌نشینی کنید. برنده ۱ امتیاز پیروزی می‌گیرد؛ در تساوی مدافع.",
+  "City will be razed": "شهر ویران خواهد شد",
+  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "مرکز شهر دیگری ندارید. تصرف این شهر آن را ویران می‌کند و به‌جای آن {p0} طلا می‌دهد."
 }

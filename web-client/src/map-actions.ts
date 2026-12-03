@@ -46,3 +46,29 @@ export function passengerLandings(
     }
   return [...targets].map(([position, units]) => ({ position, units }));
 }
+
+const CITY_LIMIT = 7;
+
+/** Return raze info when attacking an enemy city with no available city centers left. */
+export function cityRazeWarning(
+  game: Pick<Game, 'players'> | null | undefined,
+  seat: number | undefined,
+  destination: Pick<MoveDestination, 'position' | 'attack'> | null | undefined,
+): { goldReward: number } | null {
+  if (!game || seat === undefined || !destination?.attack) return null;
+  const attacker = game.players.find((p) => p.id === seat);
+  if (!attacker) return null;
+  const cityLimit = CITY_LIMIT - (attacker.destroyed_structures?.cities ?? 0);
+  if ((attacker.cities?.length ?? 0) < cityLimit) return null;
+  const targetCity = game.players
+    .filter((p) => p.id !== seat)
+    .flatMap((p) => p.cities ?? [])
+    .find((c) => c.position === destination.position);
+  if (!targetCity) return null;
+  const pieces = Object.entries(targetCity.city_pieces ?? {}).reduce<number>(
+    (count, [key, value]) =>
+      count + (key === 'wonders' ? (Array.isArray(value) ? value.length : 0) : typeof value === 'number' ? 1 : 0),
+    0,
+  );
+  return { goldReward: 1 + pieces };
+}
