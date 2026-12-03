@@ -5342,5 +5342,8 @@
   "{p0} built the {p1}": "{p0} built the {p1}",
   "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "Următoarea bătălie terestră între jucători se va încheia după prima rundă (retragere dacă nu s-a terminat). Câștigătorul câștigă 1 punct de victorie (apărătorul la egalitate).",
   "City will be razed": "Orașul va fi ras de pe fața pământului",
-  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Nu mai ai centre de oraș disponibile. Capturarea acestui oraș îl va distruge și îți va oferi {p0} aur în schimb."
+  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Nu mai ai centre de oraș disponibile. Capturarea acestui oraș îl va distruge și îți va oferi {p0} aur în schimb.",
+  "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Include opțiunea selectată; fără tactici suplimentare/ascunse. Doar Arme de oțel dacă pot fi plătite; fără retragere voluntară.",
+  "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Ordinea pierderilor: infanterie, cavalerie, elefanți, lideri. Retragere forțată: apărătorul câștigă.",
+  "{p0} simulations{p1}": "{p0} simulări{p1}"
 }

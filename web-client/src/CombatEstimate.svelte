@@ -54,8 +54,13 @@
     }
     let worker: Worker | undefined;
     const timer = setTimeout(() => {
-      try { worker = new EstimateWorker(); }
-      catch { errors = ['Background simulation is unavailable in this browser.']; done = true; return; }
+      try {
+        worker = new EstimateWorker();
+      } catch {
+        errors = ['Background simulation is unavailable in this browser.'];
+        done = true;
+        return;
+      }
       worker.onmessage = ({ data }) => {
         results = data.results ?? [];
         errors = data.errors ?? [data.error];
@@ -87,36 +92,35 @@
 
 <div class="combat-estimate" aria-label="Estimated combat outcome">
   <div class="estimate-overview">
-  {#if results[0] && results[0].samples >= 256}
-    {@const odds = percentages(results[0])}
-    <div class="estimate-summary">
-      <strong>Win ≈{odds[0]}%</strong><span>Draw {odds[1]}%</span><span>Loss {odds[2]}%</span>
-    </div>
-  {:else if done}<span class="estimate-losses" title={errors[0]}
-      >{errors[0] === 'No battle to estimate'
-        ? 'Undefended capture · no battle'
-        : 'Estimate unavailable for this battle.'}</span
+    {#if results[0] && results[0].samples >= 256}
+      {@const odds = percentages(results[0])}
+      <div class="estimate-summary">
+        <strong>Win ≈{odds[0]}%</strong><span>Draw {odds[1]}%</span><span>Loss {odds[2]}%</span>
+      </div>
+    {:else if done}<span class="estimate-losses" title={errors[0]}>Estimate unavailable for this battle.</span
+      >
+    {:else}<span class="estimate-losses">Estimating battle…</span>{/if}
+    <button
+      class="estimate-details"
+      onclick={() => (expanded = !expanded)}
+      aria-expanded={expanded}
+      title="Assumptions & options"
+      >{expanded ? 'Hide' : 'Details'}{!done && (results[0]?.samples ?? 0) >= 256
+        ? ' · refining…'
+        : ''}</button
     >
-  {:else}<span class="estimate-losses">Estimating battle…</span>{/if}
-  <button class="estimate-details" onclick={() => (expanded = !expanded)} aria-expanded={expanded} title="Assumptions & options"
-    >{expanded ? 'Hide' : 'Details'}{!done && (results[0]?.samples ?? 0) >= 256
-      ? ' · refining…'
-      : ''}</button
-  >
   </div>
   {#if expanded}
     {#if results[0] && results[0].samples >= 256}
-    <div class="estimate-losses">
-      Average losses: you {(results[0].ownLosses / results[0].samples).toFixed(1)} · enemy {(
-        results[0].enemyLosses / results[0].samples
-      ).toFixed(1)}
-    </div>
+      <div class="estimate-losses">
+        Average losses: you {(results[0].ownLosses / results[0].samples).toFixed(1)} · enemy {(
+          results[0].enemyLosses / results[0].samples
+        ).toFixed(1)}
+      </div>
     {/if}
     {#if errors[0]}<p>{errors[0]}</p>{/if}
-    <p>
-      Selected option included. No retreat or additional tactics; hidden tactics ignored. Steel Weapons when
-      affordable. Other optional abilities declined. Infantry lost before cavalry, elephants and leaders.
-    </p>
+    <p>Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.</p>
+    <p>Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.</p>
     {#if scenarios.length > 1}
       <div class="estimate-options">
         {#each scenarios as scenario, i}
@@ -133,10 +137,9 @@
       </div>
       <p>Costs shown are Steel Weapons and Siegecraft payments. Comparisons do not select or spend them.</p>
     {/if}
-    <p>
-      {results[0]?.samples ?? 0} simulations{done ? '' : ' · refining'} · Estimates depend on choices; losses from
-      this choice include passengers.
-    </p>
+    {#if results[0]?.samples}
+      <p>{results[0].samples} simulations{done ? '' : ' · refining'}</p>
+    {/if}
   {/if}
 </div>
 

@@ -5342,5 +5342,8 @@
   "{p0} built the {p1}": "{p0} built the {p1}",
   "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "La prochaine bataille terrestre entre joueurs se terminera après le premier tour de combat (retraite si non terminée). Le vainqueur gagne 1 point de victoire (le défenseur en cas d'égalité).",
   "City will be razed": "La ville sera rasée",
-  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Vous n’avez plus de centres-villes disponibles. Capturer cette ville la rasera et vous rapportera {p0} or à la place."
+  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Vous n’avez plus de centres-villes disponibles. Capturer cette ville la rasera et vous rapportera {p0} or à la place.",
+  "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Choix sélectionné inclus ; aucune tactique supplémentaire/cachée. Armes en acier seulement si abordables ; aucune retraite volontaire.",
+  "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Ordre des pertes : infanterie, cavalerie, éléphants, dirigeants. Retraite forcée : victoire du défenseur.",
+  "{p0} simulations{p1}": "{p0} simulations{p1}"
 }

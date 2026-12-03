@@ -144,7 +144,7 @@ pub(super) fn estimate(game: &Game, seat: usize, input: &Value) -> Result<Value,
                 result = Some(stats.clone());
                 break;
             }
-            let event = sim.events.last().ok_or("No battle to estimate")?;
+            let event = sim.events.last().ok_or("Battle did not finish")?;
             if matches!(event.event_type, PersistentEventType::CombatEnd(_)) {
                 return Err("Battle already ended".into());
             }

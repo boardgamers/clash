@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
+import { steelBattle, paidSteel } from './combat-estimate-fixture.mjs';
 const engine = createRequire(import.meta.url)('../.engine/server.js');
 const npcs = JSON.parse(await engine.init(2, [], {}, 'estimate-ui', {})).players.slice(2);
 function withNpcs(game) {
@@ -100,6 +101,68 @@ try {
     assert.equal(await page.evaluate(() => window.sent.length), 0);
     assert.deepEqual(errors, []);
     await page.screenshot({ path: `/tmp/combat-attack-estimate-${width}.png` });
+    // The reported 4-dice vs 3-dice live battle, including the first-round
+    // forced-retreat path that previously lost its completed simulation.
+    let live = steelBattle(true);
+    for (const seat of [0, 1]) {
+      await page.reload();
+      await page.evaluate(
+        ({ state, seat }) => {
+          window.sent = [];
+          window.host = clash3d.launch('#app');
+          host.on('move', (a) => window.sent.push(a));
+          host.emit('player', { index: seat });
+          host.emit('theme', { dark: true });
+          host.emit('preferences', { sound: false });
+          host.emit('state', state);
+        },
+        { state: engine.stripSecret(JSON.stringify(withNpcs(JSON.parse(live))), seat), seat },
+      );
+      const steelPanel = page.getByRole('region', { name: 'Steel Weapons', exact: true });
+      await steelPanel.locator('.estimate-summary').waitFor({ timeout: 60000 });
+      assert.doesNotMatch(
+        await steelPanel.innerText(),
+        /No battle|Undefended|simulations|Selected choice included/,
+      );
+      await page.screenshot({ path: `/tmp/combat-steel-live-${seat}-${width}.png` });
+      await steelPanel.getByTitle('Assumptions & options', { exact: true }).click();
+      await steelPanel.getByText('2048 simulations', { exact: true }).waitFor({ timeout: 60000 });
+      assert.match(await steelPanel.innerText(), /Average losses: you/);
+      assert.doesNotMatch(await steelPanel.innerText(), /0 simulations|No battle|Undefended/);
+      assert.equal(await page.evaluate(() => window.sent.length), 0);
+      assert.ok(await steelPanel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+      await page.screenshot({ path: `/tmp/combat-steel-details-${seat}-${width}.png` });
+      const paidOdds = await steelPanel.locator('.estimate-summary').innerText();
+      await steelPanel.getByRole('button', { name: 'Decline', exact: true }).click();
+      await steelPanel.getByText('2048 simulations', { exact: true }).waitFor({ timeout: 60000 });
+      assert.notEqual(await steelPanel.locator('.estimate-summary').innerText(), paidOdds,
+        'changing the selected payment recomputes the estimate');
+      assert.equal(await page.evaluate(() => window.sent.length), 0);
+      live = engine.tryMove(live, JSON.stringify(paidSteel), seat);
+    }
+    // Even an older engine's missing-result error must never claim a capture.
+    await page.addInitScript(() => {
+      window.Worker = class {
+        postMessage() {
+          setTimeout(() => this.onmessage?.({ data: { errors: ['No battle to estimate'], done: true } }), 0);
+        }
+        terminate() {}
+      };
+    });
+    await page.reload();
+    await page.evaluate((state) => {
+      window.host = clash3d.launch('#app');
+      host.emit('player', { index: 0 });
+      host.emit('preferences', { sound: false });
+      host.emit('state', state);
+    }, state);
+    await page.getByText('Estimate unavailable for this battle.', { exact: true }).waitFor();
+    await page.getByTitle('Assumptions & options', { exact: true }).click();
+    assert.doesNotMatch(
+      await page.locator('.combat-estimate').innerText(),
+      /Undefended capture|0 simulations/,
+    );
+    assert.deepEqual(errors, []);
     console.log('Combat estimate UI passed:', width);
     await page.close();
   }

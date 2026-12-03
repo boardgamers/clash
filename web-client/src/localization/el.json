@@ -5342,5 +5342,8 @@
   "{p0} built the {p1}": "{p0} built the {p1}",
   "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "Η επόμενη χερσαία μάχη μεταξύ παικτών θα τελειώσει μετά τον πρώτο γύρο (υποχώρηση αν δεν ολοκληρωθεί). Ο νικητής κερδίζει 1 πόντο νίκης (ο αμυνόμενος σε ισοπαλία).",
   "City will be razed": "Η πόλη θα ισοπεδωθεί",
-  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Δεν έχεις άλλα κέντρα πόλεων. Η κατάληψη αυτής της πόλης θα την ισοπεδώσει και θα σου δώσει {p0} χρυσό αντ’ αυτού."
+  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Δεν έχεις άλλα κέντρα πόλεων. Η κατάληψη αυτής της πόλης θα την ισοπεδώσει και θα σου δώσει {p0} χρυσό αντ’ αυτού.",
+  "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Περιλαμβάνεται η επιλογή· χωρίς επιπλέον/κρυφές τακτικές. Μόνο Ατσάλινα Όπλα αν επαρκούν οι πόροι· χωρίς εθελοντική υποχώρηση.",
+  "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Σειρά απωλειών: Πεζικό, Ιππικό, Ελέφαντες, ηγέτες. Αναγκαστική υποχώρηση: νίκη αμυνόμενου.",
+  "{p0} simulations{p1}": "{p0} προσομοιώσεις{p1}"
 }

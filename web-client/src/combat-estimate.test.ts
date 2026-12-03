@@ -66,7 +66,9 @@ test('retreat prompt estimates continuing from surviving forces, not the finishe
   const raw = engine.stripSecret(fixture('retreat_no.outcome'), 0);
   const view = JSON.parse(engine.webView(raw, 0));
   assert.equal(view.choiceDecision?.name, 'Do you want to retreat?');
-  const continueAction = view.choiceDecision.choices.find((choice: any) => choice.name === 'Continue battle').action;
+  const continueAction = view.choiceDecision.choices.find(
+    (choice: any) => choice.name === 'Continue battle',
+  ).action;
   const retreatAction = view.choiceDecision.choices.find((choice: any) => choice.name === 'Retreat').action;
   const result = estimate(raw, continueAction);
   assert.equal(result.wins + result.draws + result.losses, 64);
@@ -74,7 +76,10 @@ test('retreat prompt estimates continuing from surviving forces, not the finishe
   assert.throws(() => estimate(raw, retreatAction), /Choose an attack or combat option/);
   const otherSeat = JSON.parse(raw);
   otherSeat.events.at(-1).handler.origin = { Ability: 'Something else' };
-  assert.throws(() => estimate(JSON.stringify(otherSeat), continueAction), /Choose an attack or combat option/);
+  assert.throws(
+    () => estimate(JSON.stringify(otherSeat), continueAction),
+    /Choose an attack or combat option/,
+  );
 });
 
 test('batch totals and displayed percentages preserve all outcomes', () => {
@@ -168,4 +173,40 @@ test('pirate battle estimates resolve round rewards, including zero gold, withou
   assert.equal(view.decision.name, 'Tactics');
   const fromTactics = estimate(before, { Response: { SelectHandCards: [] } });
   assert.equal(fromTactics.wins + fromTactics.draws + fromTactics.losses, 64);
+});
+
+test('defended live Steel Weapons estimates both seats, including forced round-one retreat', async () => {
+  const { steelBattle, paidSteel, skippedSteel } = await import('../scripts/combat-estimate-fixture.mjs');
+  for (const eclipse of [false, true]) {
+    let raw = steelBattle(eclipse);
+    for (const seat of [0, 1]) {
+      const visible = engine.stripSecret(raw, seat);
+      assert.equal(engine.currentPlayer(raw), seat);
+      assert.equal(JSON.parse(engine.webView(visible, seat)).decision.name, 'Steel Weapons');
+      const query = (state: string, action: unknown) =>
+        JSON.parse(
+          engine.webQuery(state, seat, JSON.stringify({ kind: 'combatEstimate', action, samples: 64 })),
+        );
+      const before = engine.tryMove(raw, JSON.stringify(paidSteel), seat);
+      const paid = query(visible, paidSteel);
+      assert.equal(paid.samples, 64);
+      assert.equal(paid.wins + paid.draws + paid.losses, 64);
+      assert.ok(paid.ownLosses > 0 && paid.enemyLosses > 0);
+      assert.deepEqual(query(raw, paidSteel), paid, 'full and private states agree');
+      assert.deepEqual(query(visible, paidSteel), paid, 'deterministic');
+      assert.notDeepEqual(query(visible, skippedSteel), paid, 'selected payment changes odds');
+      assert.equal(engine.tryMove(raw, JSON.stringify(paidSteel), seat), before, 'live game unchanged');
+      const changed = JSON.parse(visible);
+      changed.seed = 'do-not-use-live-randomness';
+      changed.dice_roll_outcomes = [0, 0, 0, 0];
+      changed.dice_roll_log = [11, 11];
+      assert.deepEqual(query(JSON.stringify(changed), paidSteel), paid);
+      assert.throws(
+        () =>
+          engine.webQuery(visible, 1 - seat, JSON.stringify({ kind: 'combatEstimate', action: paidSteel })),
+        /Not your decision/,
+      );
+      raw = before;
+    }
+  }
 });

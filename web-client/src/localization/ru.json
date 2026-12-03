@@ -5342,5 +5342,8 @@
   "{p0} built the {p1}": "{p0} built the {p1}",
   "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "Следующая сухопутная битва между игроками закончится после первого раунда (отступление, если не завершена). Победитель получает 1 победное очко (защитник при ничьей).",
   "City will be razed": "Город будет разрушен",
-  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "У вас не осталось центров городов. Захват этого города разрушит его и вместо этого принесёт {p0} золота."
+  "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "У вас не осталось центров городов. Захват этого города разрушит его и вместо этого принесёт {p0} золота.",
+  "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Выбранный вариант учтён; без дополнительных/скрытых тактик. Только доступное по цене стальное оружие; без добровольного отступления.",
+  "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Порядок потерь: пехота, конница, слоны, лидеры. Вынужденное отступление: победа защитника.",
+  "{p0} simulations{p1}": "{p0} симуляций{p1}"
 }

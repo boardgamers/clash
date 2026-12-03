@@ -456,6 +456,13 @@ pub(crate) fn combat_round_end(game: &mut Game, r: CombatRoundEnd) -> Option<Com
         }
         None
     } else if matches!(e.combat.retreat, CombatRetreatState::EndAfterCurrentRound) {
+        if game.context == crate::game::GameContext::CombatPreview {
+            // A forced retreat (notably Solar Eclipse) finishes a real battle
+            // without a victory event in live play. Record the defender holding
+            // for the estimator only; do not grant live combat-win rewards or
+            // change historical logs/replay semantics.
+            end_combat_and_store_stats(game, CombatEnd::new(CombatResult::DefenderWins, e.combat));
+        }
         None
     } else {
         let mut c = e.combat;
