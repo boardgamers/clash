@@ -93,7 +93,7 @@ fn solar_eclipse() -> Incident {
     Incident::builder(
         41,
         "Solar Eclipse",
-        "The next land battle will end after the first round (retreat if not finished). \
+        "The next land battle between players will end after the first round (retreat if not finished). \
         The winner gains 1 victory point (defender if draw).",
         IncidentBaseEffect::PiratesSpawnAndRaid,
     )
@@ -115,6 +115,8 @@ pub(crate) fn solar_eclipse_end_combat() -> Ability {
                     .position(|e| matches!(e, PermanentEffect::SolarEclipse))
                     && r.combat.first_round()
                     && r.combat.is_land_battle(game)
+                    && game.player(r.combat.attacker()).is_human()
+                    && game.player(r.combat.defender()).is_human()
                 {
                     game.permanent_effects.remove(p);
                     r.combat.retreat = CombatRetreatState::EndAfterCurrentRound;

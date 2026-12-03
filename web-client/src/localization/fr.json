@@ -5338,5 +5338,6 @@
   "Peltasts rolls no 5 or 6 ({p0})": "Les peltastes n’obtiennent ni 5 ni 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "obtient {p0} et ajoute un coup qui ne peut pas être ignoré",
   "rolls a {p0} (no 5 or 6)": "obtient {p0} (ni 5 ni 6)",
-  "{p0} built the {p1}": "{p0} built the {p1}"
+  "{p0} built the {p1}": "{p0} built the {p1}",
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "La prochaine bataille terrestre entre joueurs se terminera après le premier tour de combat (retraite si non terminée). Le vainqueur gagne 1 point de victoire (le défenseur en cas d'égalité)."
 }

@@ -5338,5 +5338,6 @@
   "Peltasts rolls no 5 or 6 ({p0})": "पेल्टास्ट को 5 या 6 नहीं आया ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "{p0} फेंकता है और ऐसा प्रहार जोड़ता है जिसे अनदेखा नहीं कर सकते",
   "rolls a {p0} (no 5 or 6)": "{p0} फेंकता है (5 या 6 नहीं)",
-  "{p0} built the {p1}": "{p0} built the {p1}"
+  "{p0} built the {p1}": "{p0} built the {p1}",
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "खिलाड़ियों के बीच अगला भूमि युद्ध पहले दौर के बाद समाप्त होगा (यदि समाप्त नहीं हुआ तो पीछे हटें)। विजेता को 1 विजय अंक मिलता है (बराबरी पर रक्षक)।"
 }

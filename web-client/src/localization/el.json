@@ -5338,5 +5338,6 @@
   "Peltasts rolls no 5 or 6 ({p0})": "Οι Πελταστές δεν έφεραν 5 ή 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "φέρνει {p0} και προσθέτει πλήγμα που δεν μπορεί να αγνοηθεί",
   "rolls a {p0} (no 5 or 6)": "φέρνει {p0} (όχι 5 ή 6)",
-  "{p0} built the {p1}": "{p0} built the {p1}"
+  "{p0} built the {p1}": "{p0} built the {p1}",
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "Η επόμενη χερσαία μάχη μεταξύ παικτών θα τελειώσει μετά τον πρώτο γύρο (υποχώρηση αν δεν ολοκληρωθεί). Ο νικητής κερδίζει 1 πόντο νίκης (ο αμυνόμενος σε ισοπαλία)."
 }

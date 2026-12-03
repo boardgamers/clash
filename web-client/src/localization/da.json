@@ -5338,5 +5338,6 @@
   "Peltasts rolls no 5 or 6 ({p0})": "Peltaster slår hverken 5 eller 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "slår {p0} og tilføjer en træffer, som ikke kan ignoreres",
   "rolls a {p0} (no 5 or 6)": "slår {p0} (ikke 5 eller 6)",
-  "{p0} built the {p1}": "{p0} built the {p1}"
+  "{p0} built the {p1}": "{p0} built the {p1}",
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "Det næste landslag mellem spillere slutter efter første runde (træk dig tilbage, hvis ikke afsluttet). Vinderen får 1 sejrspoint (forsvareren ved uafgjort)."
 }

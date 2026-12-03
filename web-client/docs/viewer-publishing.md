@@ -2053,3 +2053,10 @@ edge entrances to interior water, and unexplored perimeter tiles still block
 Navigation as required by the rules, and direct non-Navigation sea routes retain
 precedence for Cartography. Publish both the engine package and the viewer
 bundling the updated WASM bridge together.
+
+# Viewer 0.1.260 / engine 0.4.187 — Solar Eclipse player-vs-player only
+
+**Solar Eclipse** now triggers only in land battles between human players (never
+against Barbarians or other NPCs) and remains active until the next PvP land
+battle. Updated its rules text across all 17 viewer locales. Publish both the
+engine package and the viewer bundling the updated WASM bridge together.

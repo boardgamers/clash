@@ -582,6 +582,141 @@ fn test_solar_eclipse() {
 }
 
 #[test]
+fn solar_eclipse_only_triggers_in_player_vs_player_land_battles() {
+    use server::action::try_execute_action;
+    use server::content::effects::PermanentEffect;
+    use server::content::persistent_events::EventResponse;
+    use server::events::EventOrigin;
+    use server::unit::{Unit, UnitType};
+
+    let mut game = TROJAN.load_game("solar_eclipse");
+    game.permanent_effects.push(PermanentEffect::SolarEclipse);
+    // Clear existing units/cards to make deterministic Barbarian and PvP battles.
+    for p in &mut game.players {
+        p.units.clear();
+        p.action_cards.clear();
+    }
+    let barb_idx = if let Some(p) = game.players.iter().find(|p| p.civilization.is_barbarian()) {
+        p.index
+    } else {
+        let idx = game.players.len();
+        let civ = game.cache.get_civilization("Barbarians");
+        game.players.push(server::player::Player::new(civ, idx));
+        idx
+    };
+    let start = Position::from_offset("B2");
+    let barb_pos = Position::from_offset("C2");
+    let pvp_pos = Position::from_offset("B1");
+    game.player_mut(0).advances.insert(Advance::Tactics);
+    game.player_mut(0)
+        .units
+        .push(Unit::new(0, start, UnitType::Infantry, 1));
+    game.player_mut(0)
+        .units
+        .push(Unit::new(0, start, UnitType::Infantry, 2));
+    game.player_mut(0)
+        .units
+        .push(Unit::new(0, start, UnitType::Infantry, 3));
+    game.player_mut(barb_idx)
+        .units
+        .push(Unit::new(barb_idx, barb_pos, UnitType::Infantry, 50));
+    game.player_mut(barb_idx)
+        .units
+        .push(Unit::new(barb_idx, barb_pos, UnitType::Infantry, 51));
+    game.player_mut(1)
+        .units
+        .push(Unit::new(1, pvp_pos, UnitType::Infantry, 60));
+    game.player_mut(1)
+        .units
+        .push(Unit::new(1, pvp_pos, UnitType::Infantry, 61));
+
+    let vp_before_0 = game.player(0).special_victory_points.len();
+    let vp_before_barb = game.player(barb_idx).special_victory_points.len();
+
+    // 1. Human attacks Barbarians: Solar Eclipse must NOT trigger or be consumed.
+    let after_barb = try_execute_action(game, move_action(vec![1, 2, 3], barb_pos), 0).unwrap();
+    assert!(
+        after_barb
+            .permanent_effects
+            .iter()
+            .any(|e| matches!(e, PermanentEffect::SolarEclipse)),
+        "Solar Eclipse must remain active after a battle against Barbarians"
+    );
+    assert_eq!(
+        after_barb.player(0).special_victory_points.len(),
+        vp_before_0,
+        "Human must not gain Solar Eclipse VP from Barbarians"
+    );
+    assert_eq!(
+        after_barb.player(barb_idx).special_victory_points.len(),
+        vp_before_barb,
+        "Barbarians must not gain Solar Eclipse VP"
+    );
+
+    // 2. Player vs Player land battle: Solar Eclipse triggers, is consumed, and awards 1 VP.
+    let mut pvp = TROJAN.load_game("solar_eclipse");
+    pvp.permanent_effects.push(PermanentEffect::SolarEclipse);
+    for p in &mut pvp.players {
+        p.units.clear();
+        p.action_cards.clear();
+    }
+    pvp.player_mut(0).advances.insert(Advance::Tactics);
+    pvp.player_mut(0)
+        .units
+        .push(Unit::new(0, start, UnitType::Infantry, 1));
+    pvp.player_mut(0)
+        .units
+        .push(Unit::new(0, start, UnitType::Infantry, 2));
+    pvp.player_mut(1)
+        .units
+        .push(Unit::new(1, pvp_pos, UnitType::Infantry, 60));
+    pvp.player_mut(1)
+        .units
+        .push(Unit::new(1, pvp_pos, UnitType::Infantry, 61));
+    let mut after_pvp = try_execute_action(pvp, move_action(vec![1, 2], pvp_pos), 0).unwrap();
+    // Resolve any casualty selection prompts until combat concludes.
+    for _ in 0..4 {
+        if after_pvp.events.is_empty() {
+            break;
+        }
+        let actor = after_pvp.active_player();
+        let unit_ids: Vec<u32> = after_pvp
+            .player(actor)
+            .units
+            .iter()
+            .take(1)
+            .map(|u| u.id)
+            .collect();
+        if let Ok(next) = try_execute_action(
+            after_pvp.clone(),
+            Action::Response(EventResponse::SelectUnits(unit_ids)),
+            actor,
+        ) {
+            after_pvp = next;
+        } else {
+            break;
+        }
+    }
+    assert!(
+        !after_pvp
+            .permanent_effects
+            .iter()
+            .any(|e| matches!(e, PermanentEffect::SolarEclipse)),
+        "Solar Eclipse must be consumed by a PvP land battle"
+    );
+    let total_eclipse_vp: f32 = [0, 1]
+        .into_iter()
+        .flat_map(|i| &after_pvp.player(i).special_victory_points)
+        .filter(|vp| vp.origin == EventOrigin::Incident(41))
+        .map(|vp| vp.points)
+        .sum();
+    assert_eq!(
+        total_eclipse_vp, 1.0,
+        "PvP land battle must award 1 Solar Eclipse VP"
+    );
+}
+
+#[test]
 fn test_anarchy() {
     TROJAN.test(
         "anarchy",

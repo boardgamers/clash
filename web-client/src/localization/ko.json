@@ -5338,5 +5338,6 @@
   "Peltasts rolls no 5 or 6 ({p0})": "펠타스트가 5나 6을 굴리지 못함 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "{p0}을(를) 굴려 무시할 수 없는 명중 1회 추가",
   "rolls a {p0} (no 5 or 6)": "{p0}을(를) 굴림 (5나 6 아님)",
-  "{p0} built the {p1}": "{p0} built the {p1}"
+  "{p0} built the {p1}": "{p0} built the {p1}",
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "플레이어 간의 다음 지상전은 첫 라운드 후에 끝납니다(끝나지 않으면 후퇴). 승자는 승점 1점을 얻습니다(무승부 시 방어자)."
 }

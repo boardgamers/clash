@@ -5338,5 +5338,6 @@
   "Peltasts rolls no 5 or 6 ({p0})": "輕盾兵未擲出 5 或 6（{p0}）",
   "rolls a {p0} and added a hit that cannot be ignored": "擲出 {p0}，增加一次不可忽略的命中",
   "rolls a {p0} (no 5 or 6)": "擲出 {p0}（非 5 或 6）",
-  "{p0} built the {p1}": "{p0} built the {p1}"
+  "{p0} built the {p1}": "{p0} built the {p1}",
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "下一場玩家之間的陸戰將在第一輪後結束（若未結束則撤退）。勝者獲得1點勝利點數（平局時由防守方獲得）。"
 }

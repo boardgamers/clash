@@ -5338,5 +5338,6 @@
   "Peltasts rolls no 5 or 6 ({p0})": "Peltasten würfeln keine 5 oder 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "würfelt eine {p0} und fügt einen Treffer hinzu, der nicht ignoriert werden kann",
   "rolls a {p0} (no 5 or 6)": "würfelt eine {p0} (keine 5 oder 6)",
-  "{p0} built the {p1}": "{p0} built the {p1}"
+  "{p0} built the {p1}": "{p0} built the {p1}",
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "Die nächste Landschlacht zwischen Spielern endet nach der ersten Runde (Rückzug, falls nicht beendet). Der Sieger erhält 1 Siegpunkt (bei Gleichstand der Verteidiger)."
 }

@@ -5338,5 +5338,6 @@
   "Peltasts rolls no 5 or 6 ({p0})": "Пельтасты не выбросили ни 5, ни 6 ({p0})",
   "rolls a {p0} and added a hit that cannot be ignored": "выбрасывает {p0} и добавляет попадание, которое нельзя игнорировать",
   "rolls a {p0} (no 5 or 6)": "выбрасывает {p0} (не 5 и не 6)",
-  "{p0} built the {p1}": "{p0} built the {p1}"
+  "{p0} built the {p1}": "{p0} built the {p1}",
+  "The next land battle between players will end after the first round (retreat if not finished). The winner gains 1 victory point (defender if draw).": "Следующая сухопутная битва между игроками закончится после первого раунда (отступление, если не завершена). Победитель получает 1 победное очко (защитник при ничьей)."
 }
