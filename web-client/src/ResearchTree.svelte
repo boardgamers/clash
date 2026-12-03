@@ -58,7 +58,7 @@
     reference?: { target: ResearchReference; view: View };
     onDismiss?: () => void;
   } = $props();
-  const session = $derived(controller.session);
+  const session = $derived(controller.panelSession);
   const view = $derived(reference?.view ?? $session.view);
   const early = $derived(!reference && !$session.playback ? view?.earlyChoices?.find((o) => o.key.endsWith('/advance')) : undefined);
   const choice = $derived(early ? { name: 'Free advance', description: '', advanceMode: 'free', endOfAge: true } : !reference && !$session.playback && researchDecision(view) ? view!.decision : null);
@@ -150,7 +150,7 @@
     view?.players.find(
       (p) =>
         p.index ===
-        (reference ? (reference.target.player ?? $session.seat ?? view?.activePlayer) : $session.seat),
+        (reference ? (reference.target.player ?? $session.seat ?? view?.activePlayer) : ($session.inspection?.subject ?? $session.seat)),
     ),
   );
   let civilizationAdvances = $derived(player?.civilizationAdvances ?? []);
@@ -307,7 +307,7 @@
       value={statusFilter}
       onchange={(event) => setStatusFilter(event.currentTarget.value)}
     >
-      <option value="available">Available</option><option value="all">All</option><option value="owned"
+      <option value="available" disabled={!!$session.inspection}>Available</option><option value="all">All</option><option value="owned"
         >Researched</option
       >
     </select>
@@ -341,7 +341,7 @@
             >
           {:else if lockedGovernment}<LockKeyhole size={13} aria-label="Government unavailable" />{/if}
         </h3>
-        {#if group === currentGovernment && !reference && !$session.playback}<label class="keep-government"><input type="checkbox" checked={$session.keepGovernment} disabled={$session.pending} onchange={e => controller.setKeepGovernment(e.currentTarget.checked)} />Always keep this government</label>{/if}
+        {#if group === currentGovernment && !reference && !$session.playback}<label class="keep-government"><input type="checkbox" checked={$session.keepGovernment} disabled={!!$session.inspection || $session.pending} onchange={e => controller.setKeepGovernment(e.currentTarget.checked)} />Always keep this government</label>{/if}
         {#each (view?.actionCards ?? []).filter(card => card.name === 'Synergies' && advances.some(a => a.group === group && cardHints(a).includes(card))) as card}
           <div class="research-card-hint">
             <button class="research-advance-link" disabled={$session.pending}
@@ -505,7 +505,7 @@
             {/each}
             {#each abilityHints(advance) as ability}
               <div class="research-card-hint">
-                <button class="research-advance-link" disabled={$session.pending}
+                <button class="research-advance-link" disabled={!ability.action || $session.pending}
                   title={ability.description}
                   onclick={() => controller.submit(ability.action, ability.cost)}>
                   <Lightbulb size={13} /><span>Use {ability.name}{#if ability.freeResearch}<small>No research resource cost</small>{/if}</span>
@@ -594,7 +594,7 @@
               </div>
             {/each}
             {#each abilityHints(selected) as ability}
-              <button class="secondary research-source" disabled={$session.pending}
+              <button class="secondary research-source" disabled={!ability.action || $session.pending}
                 title={ability.description} onclick={() => controller.submit(ability.action, ability.cost)}>
                 <span><Lightbulb size={15} />Use {ability.name}</span>
                 <span class="research-source-cost">
@@ -630,7 +630,7 @@
           {#if selectedAqueduct}
             <button
               class="secondary"
-              disabled={!!selectedAqueduct.reason || $session.pending}
+              disabled={!selectedAqueduct.action || !!selectedAqueduct.reason || $session.pending}
               title={selectedAqueduct.reason ? actionReason(selectedAqueduct.reason) : undefined}
               onclick={() => controller.submit(selectedAqueduct!.action, selectedAqueduct!.cost)}
             >Advance · Sanitation · free action

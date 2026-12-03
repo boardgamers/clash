@@ -337,7 +337,7 @@ test('cultural influence, tactics cards and civilization abilities resolve engin
       state = execute(state, v.influence[0].action);
     } else if (name.startsWith('advances/')) {
       const offer = v.specialActions?.find((a) => a.name.toLowerCase() === name.split('/')[1]);
-      assert.ok(offer, name);
+      assert.ok(offer?.action, name);
       state = execute(state, offer.action);
     } else if (name.includes('ship_construction')) {
       const destination = v

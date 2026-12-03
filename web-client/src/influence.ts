@@ -1,6 +1,26 @@
 import type { MapPick, Pile, Session, View } from './types.ts';
 import { structureKey } from './decision-controls.ts';
-export type InfluenceOffer = NonNullable<View['influence']>[number];
+type PlayableInfluence = NonNullable<View['influence']>[number];
+export type InfluenceOffer = Omit<PlayableInfluence, 'action' | 'origins'> & {
+  action?: PlayableInfluence['action'];
+  mapTarget?: { kind: 'structure'; structure: string } | { kind: 'unit'; player: number; unit: number };
+  origins?: (Omit<NonNullable<PlayableInfluence['origins']>[number], 'action'> & { action?: PlayableInfluence['action'] })[];
+};
+/** Public origin quotes only; never manufacture an executable attempt payload. */
+export function influenceOffers(s: Session): InfluenceOffer[] {
+  if (!s.inspection) return s.view?.influence ?? [];
+  const rows = s.view?.publicInspection?.find(p => p.subject === s.inspection!.subject)?.sections.influence ?? [];
+  return rows.filter(r => !r.reason && r.position && r.origins?.some(o => !o.reason)).map(r => {
+    const origins = r.origins!.filter(o => !o.reason).map(o => ({
+      position: o.position, payment: o.payment ?? {}, rollBonus: o.rollBonus,
+      preventBoost: o.preventBoost, settlers: !!o.settlers, reroll: false,
+    }));
+    return { name: r.name, position: r.position!, origin: origins[0].position, origins,
+      variant: 'Influence', payment: origins[0].payment, actionPayment: r.payment ?? {},
+      mapTarget: { kind: 'structure', structure: r.structure ? structureKey(r.structure) : (r.name === 'City center' ? 'CityCenter' : `Building:${r.name}`) },
+    };
+  });
+}
 export function influenceUpfrontCost(actionPayment: Pile = {}, rangePayment: Pile = {}) {
   const total: Pile = { ...actionPayment };
   for (const [resource, amount] of Object.entries(rangePayment)) {
@@ -73,6 +93,7 @@ export function influenceDestinations(offers: InfluenceOffer[]) {
 
 /** The board model an offer targets: a structure key or an army unit. */
 export function influenceTarget(offer: InfluenceOffer) {
+  if (offer.mapTarget) return offer.mapTarget;
   const action = offer.action as { Playing?: { InfluenceCultureAttempt?: Attempt } } | null;
   const attempt = action?.Playing?.InfluenceCultureAttempt;
   if (attempt?.target_unit) return { kind: 'unit' as const, ...attempt.target_unit };
@@ -101,12 +122,10 @@ export function activeInfluence(s: Session) {
     !s.influenceMode ||
     !s.abilitiesOpen ||
     s.mode !== 'overview' ||
-    !s.view?.canPlay ||
-    s.view.decision ||
-    !s.view.influence?.length
+    (!s.inspection && (!s.view?.canPlay || s.view.decision || !s.view.influence?.length))
   )
     return;
-  const offers = s.view.influence;
+  const offers = influenceOffers(s);
   const target = offers.find((offer) => influenceKey(offer) === s.influenceTarget) ?? null;
   const origin =
     target?.origins?.find((o) => o.position === s.influenceOrigin) ??
@@ -121,6 +140,7 @@ export function activeInfluence(s: Session) {
   const origins = (target?.origins ?? []).map((o) => o.position).filter((p) => !targets.includes(p));
   return {
     offers,
+    readOnly: !!s.inspection,
     target,
     origin,
     source,

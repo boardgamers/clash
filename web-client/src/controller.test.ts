@@ -546,6 +546,34 @@ test('inspecting journal research keeps the current decision, selection, seat an
   }
 });
 
+test('spectator references and submit stay public and read-only without querying a player view', async () => {
+  const app = paymentController(), c = app.controller;
+  try {
+    const raw = fixture('movement/movement');
+    await c.load(engine.stripSecret(raw, undefined));
+    const before = app.session();
+    assert.equal(before.seat, undefined);
+    // Trap any attempt to generate a participant view or execute a move.
+    const bridge = (c as any).engine;
+    (c as any).engine = new Proxy(bridge, {
+      get(target, key) {
+        if (['webView', 'webQuery', 'tryMove'].includes(String(key)))
+          return () => { throw new Error(`Unexpected spectator call: ${String(key)}`); };
+        return target[key];
+      },
+    });
+    assert.equal(c.researchReferenceView(), before.view);
+    assert.equal(c.researchReferenceView(0), before.view);
+    assert.equal(c.researchReferenceView(1), before.view);
+    assert.throws(() => c.query({ kind: 'happiness' }), /Choose a player/);
+    for (const move of ['Undo', 'Redo', { Playing: 'EndTurn' }, { Response: { SelectPositions: [] } }])
+      c.submit(move);
+    assert.equal(app.session(), before);
+    assert.deepEqual(app.sent, []);
+    assert.deepEqual(app.preferences, []);
+  } finally { app.close(); }
+});
+
 test('Mass Production from Collect adds two tiles and keeps the chosen city, tiles and Free Economy', async () => {
   const app = paymentController(),
     c = app.controller;
@@ -3658,5 +3686,120 @@ test('queued Response is discarded on outbox mismatch when server has a differen
     } finally {
       app.close();
     }
+  }
+});
+
+
+test('public inspectors share spectator/waiting DTOs without querying or submitting, ignoring available-only', async () => {
+  for (const seat of [undefined, 1]) {
+    const app = paymentController(), c = app.controller;
+    try {
+      const game = JSON.parse(fixture('advances/trade_routes'));
+      game.current_player_index = 0;
+      c.setPlayer(seat);
+      await c.load(engine.stripSecret(JSON.stringify(game), seat));
+      c.patch({ availableOnly: true });
+      const before = app.session();
+      const bridge = (c as any).engine;
+      (c as any).engine = new Proxy(bridge, {
+        get(target, key) {
+          if (['webView', 'webQuery', 'tryMove', 'webRecruitPreview', 'webCollectPreview'].includes(String(key)))
+            return () => { throw new Error(`Unexpected inspection engine call: ${String(key)}`); };
+          return target[key];
+        },
+      });
+      for (const section of ['collect','advances','cities','recruit','happiness','move','influence','abilities'] as const) {
+        c.inspect(section);
+        assert.deepEqual(app.session().inspection, { subject: seat ?? 0, section });
+        assert.equal(app.session().seat, seat);
+        assert.equal(app.session().view, before.view);
+        assert.equal(app.session().availableOnly, true);
+        let display!: Session;
+        c.panelSession.subscribe(value => { display = value; })();
+        assert.equal(display.seat, seat);
+        assert.equal(display.availableOnly, false, 'public rules are not filtered by executable availability');
+        assert.equal(display.view!.canPlay, false);
+        assert.equal(display.mode, ({collect:'collect', advances:'research', cities:'city', recruit:'city', happiness:'happiness', move:'settlers', influence:'overview', abilities:'overview'} as const)[section]);
+        assert(display.view!.advances.every(a => a.action === null && a.payments.length === 0));
+        assert(display.view!.cityActions.every(c => c.buildings.every(b => b.choices.length === 0)));
+        assert(display.view!.specialActions!.every(a => a.action === null));
+        assert.deepEqual(display.view!.actionCards, []);
+        assert.deepEqual(display.view!.objectiveCards, []);
+        assert.deepEqual(display.view!.wonderCards, []);
+        if (section === 'recruit') {
+          c.setRecruits({ settlers: 1 });
+          assert.equal(app.session().recruitPreview?.action, null);
+          assert.equal(app.session().recruitPreview?.payment.food, 2);
+        }
+        if (section === 'collect') {
+          const choice = display.view!.cities.find(c => c.position === display.city)?.choices[0];
+          if (choice) { c.toggleChoice(choice); assert.equal(app.session().preview?.action, null); }
+        }
+        for (const move of ['Undo','Redo',{ Playing: 'EndTurn' },{ Response: { SelectPositions: [] } }]) c.submit(move);
+        assert.deepEqual(app.sent, []);
+      }
+      (c as any).engine = bridge;
+      game.current_player_index = 1;
+      await c.load(engine.stripSecret(JSON.stringify(game),seat));
+      assert.equal(app.session().inspection, null, 'close when spectator subject changes or waiting seat becomes active');
+      c.setPlayer(undefined);
+      c.inspect('recruit');
+      assert.equal(app.session().inspection?.subject, 1);
+      c.closeActivity();
+      assert.equal(app.session().inspection, null);
+      assert.deepEqual(app.sent, []);
+    } finally { app.close(); }
+  }
+});
+
+
+test('public influence uses normal map selection and payment state without a seat or executable offers', async () => {
+  for (const seat of [undefined, 0]) {
+    const app = paymentController(), c = app.controller;
+    try {
+      const g = JSON.parse(fixture('base/cultural_influence_instant'));
+      g.current_player_index = seat === undefined ? 0 : 1;
+      g.players[1].cities[0].city_pieces = { temple: 1, academy: 1 };
+      g.players[0].cities = [{ position: 'A1', mood_state: 'Happy' }];
+      g.players[0].resources.culture_tokens = 7;
+      c.setPlayer(seat);
+      await c.load(engine.stripSecret(JSON.stringify(g), seat));
+      const originalView = app.session().view;
+      const bridge = (c as any).engine;
+      (c as any).engine = new Proxy(bridge, {
+        get(target, key) {
+          if (['webView', 'webQuery', 'tryMove', 'webRecruitPreview', 'webCollectPreview'].includes(String(key)))
+            return () => { throw new Error(`Unexpected public inspection engine call: ${String(key)}`); };
+          return target[key];
+        },
+      });
+      c.chooseInfluence();
+      assert.equal(app.session().mode, 'overview');
+      assert.equal(app.session().influenceMode, true);
+      assert.equal(app.session().abilitiesOpen, true);
+      assert.equal(app.session().inspection?.subject, 0);
+      c.selectTile('C1', { kind: 'city', player: 1 });
+      assert.equal(app.session().influencePosition, 'C1');
+      assert.equal(app.session().influenceTarget, null, 'choose between the actual structures');
+      c.selectTile('C1', { kind: 'city', player: 1, structure: 'Building:Temple' });
+      assert.equal(app.session().influenceTarget, 'C1/Temple/Influence');
+      c.selectInfluenceOrigin('A1');
+      const model = activeInfluence(app.session())!;
+      assert.equal(model.readOnly, true);
+      assert(model.offers.every(o => o.action === undefined && o.origins?.every(origin => origin.action === undefined)));
+      assert.deepEqual(model.target?.mapTarget, {kind:'structure', structure:'Building:Temple'});
+      c.patch({ influencePaymentStep: true });
+      assert.equal(app.session().influencePaymentStep, true);
+      c.startInfluence({Playing: 'EndTurn'}, {}, {});
+      c.submit({Playing: 'EndTurn'});
+      assert.deepEqual(app.sent, []);
+      assert.equal(app.session().seat, seat);
+      assert.equal(app.session().view, originalView, 'do not replace authoritative eligibility data');
+      assert(c.backInfluence());
+      assert.equal(app.session().influencePaymentStep, false);
+      assert(c.backInfluence());
+      assert.equal(app.session().influenceTarget, null);
+      (c as any).engine = bridge;
+    } finally { app.close(); }
   }
 });

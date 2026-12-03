@@ -2060,3 +2060,14 @@ bundling the updated WASM bridge together.
 against Barbarians or other NPCs) and remains active until the next PvP land
 battle. Updated its rules text across all 17 viewer locales. Publish both the
 engine package and the viewer bundling the updated WASM bridge together.
+
+# Viewer 0.1.262 / engine 0.4.188 — Public spectator inspection
+
+Spectators follow the active player's public resources, storage limits and hand
+counts, with a compact “Spectating” header and the regular player toolbar.
+Eye buttons reuse the existing panels in read-only mode; Influence is also
+inspectable while waiting for another player. No private hands, private choice
+eligibility or executable actions are exposed by the public inspection DTO.
+Reference recruitment costs retain mandatory transformations, and influence
+range references are independent of another player's turn-use restriction.
+Publish the engine and viewer together with the rebuilt WASM bridge.

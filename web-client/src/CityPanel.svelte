@@ -28,7 +28,7 @@
   import AvailabilityFilter from './AvailabilityFilter.svelte';
   import { requiredRecruitDiscards, recruitLeaderToDiscard } from './recruit-discards';
   let { controller }: { controller: Controller } = $props();
-  const session = $derived(controller.session);
+  const session = $derived(controller.panelSession);
   let tab = $derived($session.cityTab);
   let building = $state<string | null>(null);
   let paymentIndex = $state(-1);
@@ -40,6 +40,7 @@
     content?.scrollTo(0, 0);
   });
   function submitBuild(action: Move) {
+    if ($session.inspection) return;
     // Card-request builds select the city first; their payment decision follows.
     const chosen = structuredClone(action) as { Playing?: { Construct: { payment: Pile } } };
     if (buildPayment && chosen.Playing) chosen.Playing.Construct.payment = buildPayment;
@@ -91,7 +92,7 @@
   const discardedLeader = $derived(recruitLeaderToDiscard($session.view, $session.recruits));
   const discardedLeaderName = $derived(
     $session.view?.players
-      .find((p) => p.index === $session.seat)
+      .find((p) => p.index === ($session.inspection?.subject ?? $session.seat))
       ?.leaders?.find((l) => l.unit === discardedLeader?.id)?.name ?? 'Your current leader',
   );
   function abilityIcon(text: string) {
@@ -164,7 +165,7 @@
         <small>Available</small><ResourceAmount
           pile={{
             mood_tokens:
-              $session.game?.players.find((p) => p.id === $session.seat)?.resources?.mood_tokens ?? 0,
+              $session.game?.players.find((p) => p.id === ($session.inspection?.subject ?? $session.seat))?.resources?.mood_tokens ?? 0,
           }}
           showZero
         />
@@ -391,7 +392,8 @@
           label={`Payment for ${selected.name}`}
         />{/if}
       <div class="port-choices">
-        {#if selected.name === 'Port' && selected.choices.length > 1}
+        {#if $session.inspection}<button class="primary" disabled>Construct {selected.name}</button>
+        {:else if selected.name === 'Port' && selected.choices.length > 1}
           <button class="primary" disabled={!!$session.playback || $session.pending}
             onclick={() => controller.choosePortOnMap(buildPayment ?? selected!.payment)}>Choose port location on map</button>
         {:else}{#each selected.choices as choice}<button
@@ -425,7 +427,7 @@
         />{/if}
       <button
         class="primary"
-        disabled={!!$session.playback || !$session.recruitPreview || $session.pending}
+        disabled={!!$session.inspection || !!$session.playback || !$session.recruitPreview || $session.pending}
         onclick={() => $session.recruitPreview && controller.submit($session.recruitPreview.action)}
         >{$session.pending
           ? 'Confirming…'

@@ -225,6 +225,8 @@ export interface CivilizationAdvance extends PublicAdvance {
   prerequisites: { id: string; name: string }[];
 }
 export interface PlayerView {
+  /** Public hand sizes; identities remain secret, including after stripSecret. */
+  handCounts?: { action: number; objective: number; wonder: number };
   completedObjectives?: { name: string; description: string; points: number }[];
   civilizationLeaders?: {
     id: string;
@@ -300,7 +302,41 @@ export interface PublicCombatBonus {
   effects: string[];
   inactive: string[];
 }
+export type InspectionSection = 'collect' | 'advances' | 'cities' | 'recruit' | 'happiness' | 'move' | 'influence' | 'abilities';
+/** Public reference DTO: deliberately contains no executable Move or preview payload. */
+export interface PublicInspectionRow {
+  id?: string | number;
+  structure?: string | { Building: string } | { Wonder: string };
+  abilities?: { name: string; description: string }[];
+  maxPerTile?: number;
+  maxRange2?: number;
+  group?: string;
+  order?: number;
+  required?: string | null;
+  bonus?: Pile | null;
+  unlocks?: string | null;
+  name: string;
+  description?: string;
+  position?: string;
+  target?: string;
+  payment?: Pile;
+  requirement?: string;
+  owned?: boolean;
+  available?: number;
+  limit?: number;
+  steps?: number;
+  capacity?: number;
+  free?: boolean;
+  reason?: string | null;
+  origins?: { position: string; payment?: Pile; reason?: string; rollBonus?: number; preventBoost?: boolean; settlers?: boolean }[];
+}
+export interface PublicInspection {
+  subject: number;
+  cityDetails?: Pick<CityView, 'position' | 'capacity' | 'canActivate' | 'activationMood' | 'activationCapacity'>[];
+  sections: Record<InspectionSection, PublicInspectionRow[]>;
+}
 export interface View {
+  publicInspection?: PublicInspection[];
   combatSummary?: { round: number; attacker: PublicCombatBonus; defender: PublicCombatBonus } | null;
   earlyChoices?: { key: string; title: string; options: { label: string; description: string; response: unknown }[]; selected: unknown | null }[];
   activeEffects?: ActiveEffect[];
@@ -332,7 +368,7 @@ export interface View {
     name: string;
     description: string;
     position: string | null;
-    action: Move;
+    action: Move | null;
     cost?: Pile;
     free?: boolean;
     activatesCity?: string | null;
@@ -427,7 +463,7 @@ export interface View {
   endTurnTradeWarning?: { waste: Pile; routes: number } | null;
 }
 export interface CollectionPreview {
-  action: Move;
+  action: Move | null;
   total: Pile;
   waste: Pile;
   effects?: { source: string; description: string }[];
@@ -502,7 +538,7 @@ export interface RecruitPreview {
   payment: Pile;
   basePayment?: Pile;
   costOptions?: string[];
-  action: Move;
+  action: Move | null;
   moodWillDecrease: boolean;
 }
 export interface JournalToken {
@@ -574,6 +610,7 @@ export interface EventInfo {
   targets: ('all' | 'active' | 'selected')[];
 }
 export interface Session {
+  inspection?: { subject: number; section: InspectionSection } | null;
   failedPlan?: {key: string; actions: Move[]; error: string};
   planning?: { queued: number; ended: boolean; waiting: boolean; other: string; label: string; pendingPlayer: number };
   earlyRaze?: { key: string; positions: string[]; selected: string | null };

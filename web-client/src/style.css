@@ -229,10 +229,6 @@ small {
   border-top: 1px solid var(--line);
   gap: 14px;
 }
-.spectating .masthead {
-  grid-template-rows: 56px;
-  grid-template-areas: 'brand ages actions';
-}
 .tiny-label {
   font-size: 8px;
   font-weight: 600;
@@ -3610,10 +3606,6 @@ small {
     padding: 0 8px;
     column-gap: 6px;
   }
-  .spectating .masthead {
-    grid-template-rows: 48px;
-    grid-template-areas: 'brand actions';
-  }
   .brand {
     flex-direction: column;
     align-items: flex-start;
@@ -3789,10 +3781,6 @@ small {
 }
 
 @media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
-  .spectating .resource-bar,
-  .spectating .board-actions {
-    display: none;
-  }
   .tile-inspector {
     width: 200px;
     z-index: 7;
@@ -3876,10 +3864,6 @@ small {
     grid-template-columns: repeat(var(--resource-count, 7), minmax(0, 1fr));
     border-top: 0;
     gap: 8px;
-  }
-  .spectating .masthead {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'brand ages actions';
   }
 }
 
@@ -7045,10 +7029,6 @@ button.age-step.current {
   .masthead {
     grid-template-rows: 58px auto 44px;
     grid-template-areas: 'brand actions' 'ages ages' 'resources resources';
-  }
-  .spectating .masthead {
-    grid-template-rows: 48px auto;
-    grid-template-areas: 'brand actions' 'ages ages';
   }
   .age-track {
     display: flex;

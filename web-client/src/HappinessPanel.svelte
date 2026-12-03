@@ -12,7 +12,7 @@
     controller,
     onHighlight,
   }: { controller: Controller; onHighlight: (position: string | null) => void } = $props();
-  const session = $derived(controller.session);
+  const session = $derived(controller.panelSession);
   onDestroy(() => onHighlight(null));
   const steps = $derived($session.happinessSteps ?? {});
   const choices = $derived($session.view?.happinessActions ?? []);
@@ -24,7 +24,7 @@
     focused ? happinessTargets($session, (input) => controller.query(input), focused.position) : [],
   );
   const basePreview = $derived(happinessPreview($session, (input) => controller.query(input), undefined, undefined, undefined, true));
-  const selectionKey = $derived(JSON.stringify([steps, $session.happinessLawgiver, variant, $session.game?.players.find((p) => p.id === $session.seat)?.resources]));
+  const selectionKey = $derived(JSON.stringify([steps, $session.happinessLawgiver, variant, $session.game?.players.find((p) => p.id === ($session.inspection?.subject ?? $session.seat))?.resources]));
   let chosen = $state<{ key: string; payment: Pile } | null>(null);
   const payment = $derived(chosen?.key === selectionKey ? chosen.payment : basePreview.payment);
   const preview = $derived(chosen?.key === selectionKey
@@ -53,7 +53,7 @@
       <ResourceAmount
         pile={{
           mood_tokens:
-            $session.game?.players.find((p) => p.id === $session.seat)?.resources?.mood_tokens ?? 0,
+            $session.game?.players.find((p) => p.id === ($session.inspection?.subject ?? $session.seat))?.resources?.mood_tokens ?? 0,
         }}
         showZero
       />
@@ -109,7 +109,7 @@
           <button
             class:selected={isSelected}
             aria-pressed={isSelected}
-            disabled={!target.action || $session.pending}
+            disabled={(!$session.inspection && !target.action) || $session.pending}
             title={target.reason ??
               (target.lawgiver
                 ? 'Lawgiver: make Hammurabi’s city happy for 1 culture token'
@@ -143,7 +143,7 @@
     {:else}
       <div class="payment-amounts">
         {#each field.resources as resource}
-          {@const available = $session.game?.players.find((p) => p.id === $session.seat)?.resources?.[resource] ?? 0}
+          {@const available = $session.game?.players.find((p) => p.id === ($session.inspection?.subject ?? $session.seat))?.resources?.[resource] ?? 0}
           <label><span>{resourceNames[resource]}</span>
             <select aria-label={resourceNames[resource]} value={payment[resource] ?? 0}
               disabled={!!$session.playback || $session.pending}

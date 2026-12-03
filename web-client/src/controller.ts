@@ -8,10 +8,11 @@ import {
   expandShipSelectionWithCargo,
   seaTransportState,
 } from './boarding';
-import { activeInfluence, influenceKey, influenceDestinationKey, influenceDestinations, influenceMapPick, influencePaymentMatches } from './influence';
+import { activeInfluence, influenceOffers, influenceKey, influenceDestinationKey, influenceDestinations, influenceMapPick, influencePaymentMatches } from './influence';
 import { defaultCity, type CollectionPotential } from './default-city';
 import { nextCollectionSelection } from './collection-yield';
-import { get, writable } from 'svelte/store';
+import { derived, get, writable } from 'svelte/store';
+import { inspectionSession } from './inspection';
 import { ChatController } from '@boardgamers/protocol/chat';
 import type { ViewerCommands } from '@boardgamers/protocol/viewer';
 import type { Bridge, Choice, Game, Move, RecruitSelection, Session, View, MapPick, Pile } from './types';
@@ -98,6 +99,7 @@ export class Controller {
   });
   readonly chat = new ChatController();
   readonly audio = new GameAudio();
+  readonly panelSession = derived(this.session, inspectionSession);
   private cardDraws = new CardDrawTracker();
   private submittedMove: Move | null = null;
   private quotedFreeEducation: Pile | null = null;
@@ -177,6 +179,13 @@ export class Controller {
     this.session.update((s) => {
       const next = { ...s, ...patch };
       if (next.mode !== 'port') next.portPlacement = undefined;
+      if (next.inspection && (next.inspection.subject !== (next.seat ?? next.view?.activePlayer)
+        || next.view?.civilizationDraft || next.view?.canPlay
+        || next.cardsOpen || next.scorePlayer !== null
+        || (next.mode === 'overview' && !next.abilitiesOpen)
+        || !next.view?.publicInspection?.some(p => p.subject === next.inspection!.subject))) {
+        next.inspection = null;
+      }
       if ('scorePlayer' in patch && patch.scorePlayer !== s.scorePlayer) {
         next.scoreTab = patch.scoreTab ?? 'score';
         next.scoreObjective = patch.scoreObjective ?? null;
@@ -1233,6 +1242,24 @@ export class Controller {
   }
   selectTile(position: string, pick: MapPick = { kind: 'tile' }) {
     const s = get(this.session);
+    if (s.inspection) {
+      const display = inspectionSession(s);
+      const influence = activeInfluence(display);
+      if (influence) {
+        const offer = influenceMapPick(influence.offers, position, influence.position === position ? pick : { kind: 'tile' });
+        if (influence.targets.includes(position)) {
+          if (offer) this.selectInfluenceTarget(influenceKey(offer));
+          else this.patch({ influencePosition: position, influenceTarget: null, influenceOrigin: null });
+        } else if (influence.origins.includes(position)) this.selectInfluenceOrigin(position);
+      } else if (s.mode === 'collect') {
+        if (display.view?.cities.some(c => c.position === position)) this.switchCollectionCity(position);
+        else this.selectCollectionTile(position);
+      } else if (s.mode === 'happiness') this.toggleHappinessCity(position);
+      else if (s.mode === 'settlers') {
+        this.patch({ unitPosition: position, selectedUnits: display.view?.units?.filter(u => u.position === position).map(u => u.id) ?? [] });
+      }
+      return;
+    }
     if (s.playback || s.seat == null) {
       this.inspectTile(position);
       return;
@@ -1371,9 +1398,31 @@ export class Controller {
       error: '',
     });
   }
+  /** Open the normal panels using a public, action-free display context. */
+  inspect(section: import('./types').InspectionSection) {
+    const s = get(this.session);
+    const subject = s.seat ?? s.view?.activePlayer;
+    if (subject === undefined || s.view?.canPlay || s.view?.civilizationDraft
+      || !s.view?.publicInspection?.some(p => p.subject === subject)) return;
+    this.closeActivity();
+    const city = s.view.players.find(p => p.index === subject)?.cities[0]?.position ?? null;
+    const mode = section === 'cities' || section === 'recruit' ? 'city'
+      : section === 'advances' ? 'research' : section === 'move' ? 'settlers'
+      : section === 'influence' || section === 'abilities' ? 'overview' : section;
+    this.patch({ inspection: { subject, section }, mode, city, focus: city ?? s.focus,
+      cityTab: section === 'recruit' ? 'recruit' : 'build', tilePanel: false,
+      abilitiesOpen: section === 'influence' || section === 'abilities',
+      influenceMode: section === 'influence', influencePaymentStep: false,
+      influencePosition: null, influenceTarget: null, influenceOrigin: null,
+      cardsOpen: false, scorePlayer: null, wondersOpen: false, objectivesOpen: false,
+      selectedUnits: [], unitPosition: null, moveDestinations: [], moveDestination: null,
+      recruits: {}, recruitPreview: null, selection: [], preview: null,
+      happinessSteps: {}, happinessCity: null, error: '' });
+  }
   chooseInfluence() {
     const s = get(this.session);
-    if (s.pending || !s.view?.canPlay || !s.view.influence?.length) return;
+    if (!s.view?.canPlay) { this.inspect('influence'); return; }
+    if (s.pending || !s.view.influence?.length) return;
     this.closeActivity();
     this.patch({
       abilitiesOpen: true,
@@ -1406,8 +1455,8 @@ export class Controller {
   }
   selectInfluenceTarget(key: string | null) {
     const s = get(this.session);
-    const offer = s.view?.influence?.find((o) => influenceKey(o) === key);
-    const previous = s.view?.influence?.find((o) => influenceKey(o) === s.influenceTarget);
+    const offer = influenceOffers(s).find((o) => influenceKey(o) === key);
+    const previous = influenceOffers(s).find((o) => influenceKey(o) === s.influenceTarget);
     const keepSource = offer && previous &&
       influenceDestinationKey(offer) === influenceDestinationKey(previous) &&
       offer.origins?.some((o) => o.position === s.influenceOrigin);
@@ -1457,7 +1506,12 @@ export class Controller {
     return expandShipSelectionWithCargo(picked, units);
   }
   focusUnitPosition(position: string, preferredUnit?: number) {
-    const s = get(this.session);
+    const s = inspectionSession(get(this.session));
+    if (s.inspection) {
+      const units = s.view?.units?.filter(u => u.position === position) ?? [];
+      if (units.length) this.patch({ unitPosition: position, selectedUnits: preferredUnit === undefined ? units.map(u => u.id) : [preferredUnit] });
+      return;
+    }
     if (s.pending || s.playback || !s.view?.units?.some((u) => u.position === position)) return;
     this.patch({ unitPosition: position, movingCity: null, disembarkCarriers: undefined });
     this.selectUnits(this.defaultMovementGroup(position, preferredUnit));
@@ -1583,7 +1637,7 @@ export class Controller {
     if (target) this.chooseMoveDestination(target);
   }
   selectCollectionTile(position: string) {
-    const s = get(this.session);
+    const s = inspectionSession(get(this.session));
     if (s.pending) return;
     const city = s.view?.cities.find((c) => c.position === s.city);
     const choices = city?.choices.filter((c) => c.position === position) ?? [];
@@ -1758,7 +1812,7 @@ export class Controller {
     }
   }
   switchCollectionCity(position: string) {
-    const s = get(this.session);
+    const s = inspectionSession(get(this.session));
     if (s.pending || s.city === position || !s.view?.cities.some((c) => c.position === position)) return;
     this.patch({
       city: position,
@@ -1774,6 +1828,11 @@ export class Controller {
     this.preselectCollectionTiles();
   }
   openCities(position?: string, cityTab: Session['cityTab'] = 'build') {
+    if (get(this.session).inspection) {
+      this.inspect(cityTab === 'happiness' ? 'happiness' : cityTab === 'recruit' ? 'recruit' : 'cities');
+      if (position) this.patch({ city: position, focus: position });
+      return;
+    }
     if (cityTab === 'happiness') {
       this.beginHappiness(position);
       return;
@@ -1798,6 +1857,11 @@ export class Controller {
     });
   }
   beginHappiness(position?: string, preferFree = true) {
+    if (get(this.session).inspection) {
+      this.inspect('happiness');
+      if (position) this.toggleHappinessCity(position);
+      return;
+    }
     const s = get(this.session);
     if (s.pending || s.seat === undefined) return;
     this.closeActivity();
@@ -1823,7 +1887,7 @@ export class Controller {
     if (position) this.toggleHappinessCity(position);
   }
   toggleHappinessCity(position: string) {
-    const s = get(this.session);
+    const s = inspectionSession(get(this.session));
     if (
       s.pending ||
       s.playback ||
@@ -1834,17 +1898,17 @@ export class Controller {
     this.patch({ happinessCity: position, focus: position });
     if (s.happinessSteps?.[position]) this.setHappinessCity(position, 0);
     else {
-      const target = happinessTargets(s, (input) => this.query(input), position).find((t) => t.action);
+      const target = happinessTargets(s, (input) => this.query(input), position).find((t) => s.inspection || t.action);
       if (target) this.setHappinessCity(position, target.steps, target.lawgiver);
     }
   }
   setHappinessCity(position: string, steps: number, lawgiver = false) {
-    const s = get(this.session);
+    const s = inspectionSession(get(this.session));
     if (s.pending || s.playback || s.mode !== 'happiness') return;
     if (
       steps &&
       !happinessTargets(s, (input) => this.query(input), position).some(
-        (t) => t.steps === steps && !!t.lawgiver === lawgiver && t.action,
+        (t) => t.steps === steps && !!t.lawgiver === lawgiver && (s.inspection || t.action),
       )
     )
       return;
@@ -1888,7 +1952,7 @@ export class Controller {
   }
   query<T>(input: unknown): T {
     const s = get(this.session);
-    if (!this.engine || s.seat === undefined) throw new Error('Choose a player');
+    if (!this.engine || s.seat === undefined || s.inspection) throw new Error('Choose a player');
     return JSON.parse(this.engine.webQuery(this.raw, s.seat, JSON.stringify(input))) as T;
   }
   openNomadCity(position: string) {
@@ -1911,7 +1975,11 @@ export class Controller {
   }
   selectUnits(selectedUnits: number[], target: string | null = null) {
     this.movePreviewSelection = null;
-    const s = get(this.session);
+    const s = inspectionSession(get(this.session));
+    if (s.inspection) {
+      this.patch({ selectedUnits, unitPosition: s.view?.units?.find(u => selectedUnits.includes(u.id))?.position ?? s.unitPosition });
+      return;
+    }
     const city =
       s.movingCity &&
       s.view?.nomadCities?.includes(s.movingCity) &&
@@ -1979,7 +2047,21 @@ export class Controller {
     this.setRecruits(get(this.session).recruits);
   }
   setRecruits(recruits: RecruitSelection, payment?: Pile) {
-    const s = get(this.session);
+    const s = inspectionSession(get(this.session));
+    if (s.inspection) {
+      const options = s.view?.cityActions.find(c => c.position === s.city);
+      const total: Pile = {};
+      for (const [key, count] of Object.entries(recruits)) {
+        const pile = key === 'leader' ? options?.leaders?.find(l => l.id === count)?.payment
+          : options?.recruits.find(u => ({ Settler: 'settlers', Infantry: 'infantry', Cavalry: 'cavalry', Elephant: 'elephants', Ship: 'ships' })[u.type] === key)?.payment;
+        for (const [resource, value] of Object.entries(pile ?? {})) {
+          const r = resource as keyof Pile;
+          total[r] = (total[r] ?? 0) + (value ?? 0) * (typeof count === 'number' ? count : 1);
+        }
+      }
+      this.patch({ recruits, recruitPreview: { payment: total, action: null, moodWillDecrease: false } });
+      return;
+    }
     if (s.pending || s.seat === undefined || !s.city || !this.engine) return;
     const replacements = recruitDiscardSelection(s.view, s.city, recruits, s.replacements);
     this.patch({ recruits, replacements, recruitPreview: null, error: '' });
@@ -2022,7 +2104,20 @@ export class Controller {
     this.setRecruits(s.recruits);
   }
   toggleChoice(choice: Choice) {
-    const s = get(this.session);
+    const s = inspectionSession(get(this.session));
+    if (s.inspection) {
+      const city = s.view?.cities.find(c => c.position === s.city);
+      if (!city || !city.choices.some(c => c.position === choice.position && JSON.stringify(c.pile) === JSON.stringify(choice.pile))) return;
+      const selection = nextCollectionSelection(choice, s.selection, city, 0);
+      if (!selection) return;
+      const total: Pile = {};
+      for (const chosen of selection) for (const [resource, value] of Object.entries(chosen.pile)) {
+        const r = resource as keyof Pile;
+        total[r] = (total[r] ?? 0) + (value ?? 0) * chosen.times;
+      }
+      this.patch({ selection, preview: { action: null, total, waste: {}, effects: [], after: {}, moodWillDecrease: false } });
+      return;
+    }
     if (s.pending || !s.view?.canPlay || s.seat === undefined || !s.city || !this.engine) return;
     const city = s.view.cities.find((c) => c.position === s.city)!;
     const extraCapacity = Number(!!s.ballcourts && !!city.ballcourts);
@@ -2051,7 +2146,7 @@ export class Controller {
   }
   startInfluence(move: Move, actionPayment: Pile, rangePayment: Pile) {
     const s = get(this.session);
-    if (s.pending || s.playback || !s.view?.canPlay) return;
+    if (s.pending || s.playback || s.inspection || s.seat === undefined || !s.view?.canPlay) return;
     this.influenceAttemptPending = true;
     this.quotedInfluenceRangePayment = { ...rangePayment };
     this.submit(move, actionPayment);
@@ -2075,7 +2170,9 @@ export class Controller {
       : null;
     this.submit(action, quotedPayment);
   }
-  submit(move: Move, quotedPayment?: Pile) {
+  submit(move: Move | null, quotedPayment?: Pile) {
+    // Spectators remain read-only, including local undo and queued-plan paths.
+    if (!move || get(this.session).seat === undefined || get(this.session).inspection) return;
     if (move === 'Undo' && this.backInfluence()) return;
     const s = get(this.session);
     if (this.deferredExplorer && typeof move === 'object' && move !== null && 'Response' in move &&
@@ -2312,15 +2409,18 @@ export class Controller {
   }
   closeActivity() {
     this.chat.setOpen(false);
-    this.patch({ activityOpen: false });
+    this.patch({ activityOpen: false, inspection: null });
   }
   researchReferenceView(player?: number): View | null {
     if (!this.engine || !this.raw) return null;
     // The browser only has the server-filtered state. Inspecting public research
     // must not change the viewer's seat, decision, selection, or available filter.
     const s = get(this.session);
+    // Public advances already live in the spectator's player overview. Never
+    // manufacture another seat's action offers, even from a filtered snapshot.
+    if (s.seat === undefined) return s.view;
     return JSON.parse(
-      this.engine.webView(this.raw, player ?? s.seat ?? s.game?.current_player_index),
+      this.engine.webView(this.raw, player ?? s.seat),
     ) as View;
   }
   notify(toast: string) {

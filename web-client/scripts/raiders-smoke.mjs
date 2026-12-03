@@ -12,8 +12,9 @@ try {
     await page.locator('.player-card').first().waitFor();
     if (spectator) {
       await page.locator('.game-shell.spectating').waitFor();
-      assert.equal(await page.locator('.board-actions').count(), 0);
-      assert.equal(await page.locator('.cards-button, .wonders-button, .objectives-button').count(), 0);
+      assert.equal(await page.locator('.board-actions.spectator-actions').count(), 1);
+      assert(await page.locator('.board-actions.spectator-actions').isVisible());
+      assert.equal(await page.locator('button.cards-button, button.wonders-button, button.objectives-button').count(), 0);
       assert.doesNotMatch(await page.locator('.player-list').textContent(), /You/);
     }
     for (const name of ['Show regions', 'Show all sea routes', 'Show trade routes', 'Show pirate spawn positions', 'Show barbarian spawn and movement', 'Strategy map', 'Zoom in', 'Zoom out']) {

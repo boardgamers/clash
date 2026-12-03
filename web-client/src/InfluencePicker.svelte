@@ -17,7 +17,7 @@
     controller,
     onHighlight,
   }: { controller: Controller; onHighlight: (position: string | null) => void } = $props();
-  const session = $derived(controller.session);
+  const session = $derived(controller.panelSession);
   const influence = $derived(activeInfluence($session));
   const offers = $derived(influence?.offers ?? []);
   const target = $derived(influence?.target ?? null);
@@ -34,14 +34,17 @@
     confirmedSource = null;
   });
   function roll(method: InfluenceOffer) {
+    if (influence?.readOnly) return;
     const from = method.origins?.find(o => o.position === origin?.position);
     if (cheaper && confirmedSource !== attemptKey) {
       confirmedSource = attemptKey;
       return;
     }
-    controller.startInfluence(from?.action ?? method.action, from?.actionPayment ?? method.actionPayment ?? {}, from?.payment ?? method.payment);
+    const action = from?.action ?? method.action;
+    if (!action) return;
+    controller.startInfluence(action, from?.actionPayment ?? method.actionPayment ?? {}, from?.payment ?? method.payment);
   }
-  const culture = $derived($session.game?.players[$session.seat ?? 0]?.resources?.culture_tokens ?? 0);
+  const culture = $derived($session.game?.players[$session.inspection?.subject ?? $session.seat ?? 0]?.resources?.culture_tokens ?? 0);
   const rangePayment = $derived(origin?.payment ?? target?.payment ?? {});
   // A city clicked on the map narrows the list to its own candidates.
   const groups = $derived(influence?.position ? [influence.position] : []);
@@ -69,7 +72,7 @@
     {/each}
   </ol>
   {#if !target}
-    <p class="movement-hint">{influence?.position ? 'Choose a building in this hex, on the map or below.' : 'Choose a highlighted hex on the map.'}</p>
+    <p class="movement-hint">{!offers.length ? 'No eligible targets.' : influence?.position ? 'Choose a building in this hex, on the map or below.' : 'Choose a highlighted hex on the map.'}</p>
     {#if influence?.position}<div class="influence-targets">
       {#each groups as position}<div class="influence-target-group">
           <strong>At {position}</strong>
@@ -184,7 +187,7 @@
           {@const from = method.origins?.find(o => o.position === origin?.position)}
           {@const cost = influenceUpfrontCost(from?.actionPayment ?? method.actionPayment, from?.payment ?? method.payment)}
           {@const maxBoost = origin?.position === target.position || (from?.preventBoost ?? method.preventBoost) ? 0 : Math.min(Math.max(0, 4 - (from?.rollBonus ?? method.rollBonus ?? 0)), Math.max(0, culture - (cost.culture_tokens ?? 0)))}
-          <button class="primary" disabled={$session.pending} onclick={() => roll(method)}>
+          <button class="primary" disabled={influence?.readOnly || $session.pending} onclick={() => roll(method)}>
             <span class="method-title">{method.variant === 'Arts' ? 'Arts' : 'Influence'}
               <ResourceAmount pile={cost} compact /><span class="influence-action-cost" aria-label={(from?.free ?? method.free) ? 'Free action' : 'Costs 1 action'} title={(from?.free ?? method.free) ? 'Free action' : 'Costs 1 action'}>{(from?.free ?? method.free) ? 0 : 1}<Zap size={13} /></span>
             </span>

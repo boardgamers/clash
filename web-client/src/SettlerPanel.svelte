@@ -31,7 +31,7 @@
     onHighlight,
   }: { controller: Controller; onHighlight: (position: string | null) => void } = $props();
   onDestroy(() => onHighlight(null));
-  const session = $derived(controller.session);
+  const session = $derived(controller.panelSession);
   const units = $derived($session.view?.units ?? []);
   const bonus = $derived(movementBonus($session.game));
   const movesLeft = $derived($session.view?.movementLeft ?? 0);
@@ -45,7 +45,7 @@
   const unitName = (u: (typeof units)[number]) =>
     typeof u.type === 'string'
       ? u.type
-      : ($session.view?.players.find((p) => p.index === $session.seat)?.leaders?.find((l) => l.unit === u.id)
+      : ($session.view?.players.find((p) => p.index === ($session.inspection?.subject ?? $session.seat))?.leaders?.find((l) => l.unit === u.id)
           ?.name ?? u.type.Leader);
   const destination = $derived(
     $session.moveDestination === null ? null : $session.moveDestinations[$session.moveDestination],
@@ -64,7 +64,7 @@
         : `Remaining ships cannot carry the ${seaTransport.leftBehind} units left behind`;
     return null;
   });
-  const ownAdvances = $derived($session.view?.players.find(p => p.index === $session.seat)?.advances ?? []);
+  const ownAdvances = $derived($session.view?.players.find(p => p.index === ($session.inspection?.subject ?? $session.seat))?.advances ?? []);
   const defender = $derived($session.game?.players.find(p => p.id !== $session.seat && (
     p.units?.some(u => u.position === destination?.position) || p.cities?.some(c => c.position === destination?.position)
   )));
@@ -151,7 +151,7 @@
         .map((u) => ({
           id: u.id,
           type: u.type,
-          player: $session.seat!,
+          player: ($session.inspection?.subject ?? $session.seat)!,
           position: u.position,
           name: unitName(u),
           detail:
@@ -164,7 +164,7 @@
             u.carrier === null &&
             !!u.movementNotes?.some((note) => note.startsWith('Already moved')),
           pirate: u.pirate,
-          civilization: $session.game?.players.find((p) => p.id === $session.seat)?.civilization,
+          civilization: $session.game?.players.find((p) => p.id === ($session.inspection?.subject ?? $session.seat))?.civilization,
         }))}
       selected={$session.selectedUnits}
       position={origin}
@@ -193,7 +193,7 @@
   {#if selectedUnits.some((u) => typeof u.type !== 'string')}
     <div class="movement-leader-info">
       {#each $session.view?.players
-        .find((p) => p.index === $session.seat)
+        .find((p) => p.index === ($session.inspection?.subject ?? $session.seat))
         ?.leaders?.filter((l) => $session.selectedUnits.includes(l.unit)) ?? [] as leader}
         <LeaderDetails
           {leader}
@@ -261,7 +261,7 @@
         {/each}
       {/each}
       <CombatEstimate {controller} action={destination.action}
-        siege={!!$session.view?.players.find(p => p.index === $session.seat)?.advances.some(a => a.id === 'Siegecraft') && !!$session.game?.players.some(p => p.cities?.some(c => c.position === destination.position && c.city_pieces?.fortress != null))}
+        siege={!!$session.view?.players.find(p => p.index === ($session.inspection?.subject ?? $session.seat))?.advances.some(a => a.id === 'Siegecraft') && !!$session.game?.players.some(p => p.cities?.some(c => c.position === destination.position && c.city_pieces?.fortress != null))}
         steel={canDeclineSteel} />
     </div>
   {/if}

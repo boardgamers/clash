@@ -35,8 +35,8 @@
       {#if action && onUse}
         <button
           class="primary wide"
-          disabled={pending || !!action.reason}
-          onclick={() => onUse?.(action.action, action.cost)}
+          disabled={!action.action || pending || !!action.reason}
+          onclick={() => action.action && onUse?.(action.action, action.cost)}
         >
           Use {ability.name}<ArrowRight size={16} />
         </button>

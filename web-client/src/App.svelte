@@ -132,7 +132,7 @@
   import AgeTrack from './AgeTrack.svelte';
   import { roundProgress, personalRoundLabel } from './round-progress';
   let { controller, concurrentPreview }: { controller: Controller; concurrentPreview?: { pending: boolean; waiting: boolean; seat: number; other: string; label?: string; pendingPlayer?: number; queued: number; ended: boolean; onUndo: () => void; onWait: () => void } } = $props();
-  const session = $derived(controller.session);
+  const session = $derived(controller.panelSession);
   const queueControls = $derived(concurrentPreview ?? ($session.planning ? {
     ...$session.planning,pending:true,seat:0,onUndo:()=>controller.undoQueuedAction(),onWait:()=>controller.waitForChoice(),
   } : undefined));
@@ -236,9 +236,14 @@
     card: Layers,
     event: ScrollText,
   };
-  let current = $derived($session.game?.players.find((p) => p.id === $session.seat));
+  let current = $derived($session.game?.players.find((p) => p.id === ($session.inspection?.subject ?? $session.seat)));
+  // Resource piles and storage limits survive stripSecret unchanged. Select only
+  // the public active player for spectators; never request that player's seat view.
+  const resourcePlayer = $derived(seat === undefined
+    ? $session.game?.players.find((p) => p.id === spectatedPlayer?.index)
+    : current);
   const visibleResources = $derived(
-    resources.filter((r) => r !== 'captives' || !!current?.resources?.captives),
+    resources.filter((r) => r !== 'captives' || !!resourcePlayer?.resources?.captives),
   );
   let city = $derived($session.view?.cities.find((c) => c.position === $session.city));
   const collectionVariant = $derived(
@@ -258,6 +263,18 @@
       .join(' · '),
   );
   let identity = $derived($session.view?.players.find((p) => p.index === $session.seat));
+  // Public overview only: never borrow the active seat's webView or decisions.
+  const spectatedPlayer = $derived(seat === undefined && !view?.civilizationDraft
+    ? view?.players.find((p) => p.index === view.activePlayer)
+    : undefined);
+  const inspectToolbar = $derived(!view?.canPlay && !view?.stopMovement);
+  const inspectionSubject = $derived(seat ?? spectatedPlayer?.index);
+  const inspectionData = $derived(view?.publicInspection?.find(p => p.subject === inspectionSubject));
+  function inspectPublic(section: import('./types').InspectionSection) {
+    confirmEnd = false;
+    earlyPanel = null;
+    controller.inspect(section);
+  }
   const playerTurns = $derived(
     roundProgress(
       $session.playback || $session.view?.civilizationDraft ? null : $session.game,
@@ -302,6 +319,11 @@
     view && (view.advances.length ? view : controller.researchReferenceView()),
   );
   function showJournalResearch(target: ResearchReference) {
+    if (seat === undefined) {
+      const player = target.player ?? spectatedPlayer?.index;
+      if (player !== undefined) controller.patch({ scorePlayer: player, scoreTab: 'advances', scoreObjective: null });
+      return;
+    }
     const view = controller.researchReferenceView(target.player);
     if (view) researchReference = { target, view };
   }
@@ -350,7 +372,7 @@
       ),
   );
   let recruitAvailable = $derived(
-    !$session.playback &&
+    !$session.inspection && !$session.playback &&
       $session.view?.cityActions.some(
         (c) =>
           c.recruits.some((r) => !r.reason && r.available > 0) || c.leaders?.some((l) => l.reason === null),
@@ -363,7 +385,7 @@
         (!!$session.view?.units?.length || !!$session.view?.nomadCities?.length)),
   );
   let abilitiesAvailable = $derived(
-    !replaying &&
+    !$session.inspection && !replaying &&
       !pending &&
       (!!view?.specialActions?.length ||
         !!(view && controller.shogunateDraftOffers().length)),
@@ -376,10 +398,10 @@
       ? 'Replay · Browse game details'
       : $session.pending
         ? 'Confirming…'
-        : waiting
-          ? `Waiting for ${$session.view?.players.find((p) => p.index === waiting.player)?.civilization ?? 'another player'}`
-          : $session.seat === undefined
-            ? 'Spectating'
+        : $session.seat === undefined
+          ? 'Spectating'
+          : waiting
+            ? `Waiting for ${$session.view?.players.find((p) => p.index === waiting.player)?.civilization ?? 'another player'}`
             : $session.game?.state === 'Finished'
               ? 'Game over'
               : $session.view?.decision
@@ -891,15 +913,29 @@
           ><Target size={17} /> Objectives
           <span class="card-count">{$session.view?.objectiveCards?.length ?? 0}</span></button
         >
+      {:else if spectatedPlayer?.handCounts}
+        <!-- Count-only public summary. These are not controls for opening hands. -->
+        <span class="text-button cards-button public-hand-count" role="img"
+          aria-label={`Action cards: ${spectatedPlayer.handCounts.action}`}>
+          <Layers size={17} /><span>Cards</span><span class="card-count">{spectatedPlayer.handCounts.action}</span>
+        </span>
+        <span class="text-button wonders-button public-hand-count" role="img"
+          aria-label={`Wonders: ${spectatedPlayer.handCounts.wonder} ${spectatedPlayer.handCounts.wonder === 1 ? 'card' : 'cards'}`}>
+          <Landmark size={17} /> Wonders <span class="card-count">{spectatedPlayer.handCounts.wonder}</span>
+        </span>
+        <span class="text-button objectives-button public-hand-count" role="img"
+          aria-label={`Objectives: ${spectatedPlayer.handCounts.objective} ${spectatedPlayer.handCounts.objective === 1 ? 'card' : 'cards'}`}>
+          <Target size={17} /> Objectives <span class="card-count">{spectatedPlayer.handCounts.objective}</span>
+        </span>
       {/if}
       <button class="text-button" aria-label="How to play" onclick={() => controller.patch({ help: true })}
         ><BookOpen size={17} /> How to play</button
       >
     </nav>
-    {#if current}
+    {#if resourcePlayer}
       <section
         class="resource-bar"
-        aria-label="Your resources"
+        aria-label={spectatedPlayer ? translate(spectatedPlayer.civilization) : 'Your resources'}
         style={`--resource-count:${visibleResources.length}`}
       >
         {#each visibleResources as resource}{@const Icon = icons[resource]}{@const limit = [
@@ -909,17 +945,17 @@
             'ideas',
             'gold',
           ].includes(resource)
-            ? current.resource_limit?.[resource]
+            ? resourcePlayer.resource_limit?.[resource]
             : undefined}
           <div
             class="resource"
             role="img"
-            aria-label={`${translate(resourceNames[resource])}: ${current.resources?.[resource] ?? 0}${limit !== undefined ? translate(`, storage limit ${limit}`) : ''}`}
+            aria-label={`${translate(resourceNames[resource])}: ${resourcePlayer.resources?.[resource] ?? 0}${limit !== undefined ? translate(`, storage limit ${limit}`) : ''}`}
             title={`${translate(resourceNames[resource])}${limit !== undefined ? translate(` · Storage limit ${limit}`) : ''}`}
           >
             <span class="resource-icon {resource}"><Icon size={20} strokeWidth={1.8} /></span><span
               ><strong
-                >{current.resources?.[resource] ?? 0}{#if limit !== undefined}<em> / {limit}</em>{/if}</strong
+                >{resourcePlayer.resources?.[resource] ?? 0}{#if limit !== undefined}<em> / {limit}</em>{/if}</strong
               ></span
             >
           </div>{/each}
@@ -1296,7 +1332,7 @@
             class="turn-light"
           ></span>{/if}
         <div class="turn-copy">
-          <strong>{queueControls?.pending && queueControls.seat === 0 && !queueControls.waiting ? 'Planning ahead' : actionTitle}</strong>
+          <strong><span>{queueControls?.pending && queueControls.seat === 0 && !queueControls.waiting ? 'Planning ahead' : actionTitle}</span>{#if spectatedPlayer}{' '}<span class="spectated-player">{translate(spectatedPlayer.civilization)}</span>{/if}</strong>
           {#if waiting}<span class="waiting-action"
               >{waiting.action}{waiting.source ? ` · ${printedCardName(waiting.source)}` : ''}</span
             >{#if readyObjectives.length}<span class="waiting-action waiting-objectives"
@@ -1328,33 +1364,36 @@
           >
         {/if}
       </div>
-      {#if $session.seat !== undefined}
-      <nav class="board-actions" aria-label="Actions">
+      <!-- Public inspection opens the same panels without borrowing a player seat. -->
+      {#if seat !== undefined || spectatedPlayer}
+      <nav class="board-actions" class:spectator-actions={seat === undefined} aria-label="Actions">
         <button
-          class:active={$session.mode === 'collect'}
-          title={collectAvailable
+          class:active={$session.mode === 'collect' || $session.inspection?.section === 'collect'}
+          class:inspect-only={inspectToolbar}
+          title={inspectToolbar ? 'Collect' : collectAvailable
             ? ($session.view?.collectActions?.find((offer) => offer.free)?.name ??
               'Collect resources · 1 action')
             : (city?.reason ?? 'No city can collect resources')}
           data-tutorial="collect"
           aria-label="Collect resources"
-          disabled={$session.playback
+          disabled={inspectToolbar && seat === undefined ? !inspectionData : ($session.playback
             ? !city
-            : !$session.view?.canPlay || !collectAvailable || $session.pending}
+            : !$session.view?.canPlay || !collectAvailable || $session.pending)}
           onclick={() => {
             confirmEnd = false;
+            if (inspectToolbar && seat === undefined) { inspectPublic('collect'); return; }
             controller.beginCollect(undefined, true);
-          }}><Wheat size={21} /><span>Collect</span></button
+          }}><Wheat size={21} /><span>Collect</span>{#if inspectToolbar}<Eye class="action-inspect" size={10} aria-hidden="true"/>{/if}</button
         >
         <button
-          class:active={$session.mode === 'research'}
+          class:active={$session.mode === 'research' || $session.inspection?.section === 'advances'}
           class:inspect-only={!researchAvailable}
           class:early-available={!!earlyAdvance}
           title={earlyAdvance ? (earlyAdvance.selected ? 'Free advance saved · Click to edit' : 'Choose your free advance ahead of your turn') : 'Advances'}
           data-tutorial="research"
           aria-label="Advances"
-          disabled={$session.seat === undefined}
-          onclick={openResearch}
+          disabled={seat === undefined && !spectatedPlayer}
+          onclick={() => inspectToolbar && seat === undefined && !earlyAdvance ? inspectPublic('advances') : openResearch()}
           ><GraduationCap size={21} /><span>Advance</span>{#if earlyAdvance}<EarlyChoiceBadge saved={earlyAdvance.selected != null} />{:else if !researchAvailable}<Eye
               class="action-inspect"
               size={10}
@@ -1362,15 +1401,16 @@
             />{/if}</button
         >
         <button
-          class:active={$session.mode === 'city' && $session.cityTab === 'build'}
+          class:active={($session.mode === 'city' && $session.cityTab === 'build') || $session.inspection?.section === 'cities'}
           class:inspect-only={!cityActionsAvailable && !earlyCities.length}
           class:early-available={!!earlyCities.length}
           aria-label="Manage cities"
-          title={earlyCities.length ? 'Choose city razing ahead of your turn' : cityActionsAvailable
+          title={seat === undefined ? 'Cities' : earlyCities.length ? 'Choose city razing ahead of your turn' : cityActionsAvailable
             ? 'Construct, recruit and improve happiness'
             : 'View cities · Browse buildings, units and costs'}
-          disabled={!city && !earlyCities.length}
+          disabled={seat === undefined ? !spectatedPlayer : !city && !earlyCities.length}
           onclick={() => {
+            if (inspectToolbar && seat === undefined && !earlyCities.length) { inspectPublic('cities'); return; }
             if (earlyCities.length) { openEarly('cities'); return; }
             earlyPanel = null;
             confirmEnd = false;
@@ -1384,16 +1424,17 @@
         >
         <button
           class="desktop-action"
-          class:active={$session.mode === 'city' && $session.cityTab === 'recruit'}
+          class:active={($session.mode === 'city' && $session.cityTab === 'recruit') || $session.inspection?.section === 'recruit'}
           class:inspect-only={!recruitAvailable}
           data-tutorial="recruit"
           aria-label="Recruit units"
           title={recruitAvailable
             ? 'Recruit units · 1 action'
             : 'View cities · Browse buildings, units and costs'}
-          disabled={!city}
+          disabled={inspectToolbar ? !inspectionData : !city}
           onclick={() => {
             confirmEnd = false;
+            if (inspectToolbar && seat === undefined) { inspectPublic('recruit'); return; }
             controller.openCities(undefined, 'recruit');
           }}
           ><Users size={21} /><span>Recruit</span>{#if !recruitAvailable}<Eye
@@ -1404,14 +1445,15 @@
         >
         <button
           class="desktop-action"
-          class:active={$session.mode === 'happiness'}
+          class:active={$session.mode === 'happiness' || $session.inspection?.section === 'happiness'}
           class:inspect-only={!happinessAvailable}
           data-tutorial="happiness"
           aria-label="Increase happiness"
-          title="Increase happiness · Select cities on the map"
-          disabled={!city || $session.pending}
+          title={inspectToolbar ? 'Happiness' : 'Increase happiness · Select cities on the map'}
+          disabled={inspectToolbar ? !inspectionData : !city || $session.pending}
           onclick={() => {
             confirmEnd = false;
+            if (inspectToolbar && seat === undefined) { inspectPublic('happiness'); return; }
             controller.beginHappiness(undefined, true);
           }}><Smile size={21} /><span>Happiness</span>{#if !happinessAvailable}<Eye
               class="action-inspect"
@@ -1420,7 +1462,7 @@
             />{/if}</button
         >
         <button
-          class:active={$session.mode === 'settlers' || !!$session.view?.stopMovement}
+          class:active={$session.mode === 'settlers' || !!$session.view?.stopMovement || $session.inspection?.section === 'move'}
           class:movement-in-progress={!!$session.view?.stopMovement}
           class:inspect-only={!settlersAvailable}
           data-tutorial="movement"
@@ -1428,9 +1470,10 @@
           title={$session.view?.nomadCities?.length
             ? 'Move units or Nomad cities · Found cities'
             : 'Move armies, settlers and ships · Found cities'}
-          disabled={$session.seat === undefined}
+          disabled={inspectToolbar && !inspectionData}
           onclick={() => {
             confirmEnd = false;
+            if (inspectToolbar && seat === undefined) { inspectPublic('move'); return; }
             controller.openSettlers();
           }}
           ><Footprints size={21} /><span>Move</span>{#if !settlersAvailable}<Eye
@@ -1442,24 +1485,24 @@
 
         <button
           aria-label="Cultural influence"
-          title="Cultural influence · Choose a destination"
-          class:active={$session.abilitiesOpen && $session.influenceMode}
-          disabled={replaying || pending || !view?.canPlay || !view?.influence?.length}
+          title={inspectToolbar ? 'Cultural influence' : 'Cultural influence · Choose a destination'}
+          class:inspect-only={inspectToolbar}
+          class:active={($session.abilitiesOpen && $session.influenceMode) || $session.inspection?.section === 'influence'}
+          disabled={inspectToolbar ? !inspectionData : replaying || pending || !view?.canPlay || !view?.influence?.length}
           data-tutorial="influence"
-          onclick={() => { confirmEnd = false; controller.chooseInfluence(); }}
-        ><Drama size={21} /><span>Influence</span></button>
+          onclick={() => { confirmEnd = false; if (inspectToolbar) inspectPublic('influence'); else controller.chooseInfluence(); }}
+        ><Drama size={21} /><span>Influence</span>{#if inspectToolbar}<Eye class="action-inspect" size={10} aria-hidden="true"/>{/if}</button>
 
         <button
-          title={earlyAbilities.length ? 'Choose ahead · Events and objectives' : abilitiesAvailable
-            ? 'Abilities'
-            : 'No abilities available'}
+          title={earlyAbilities.length ? 'Choose ahead · Events and objectives' : 'Abilities'}
           aria-label="Abilities"
-          class:active={$session.abilitiesOpen && !$session.influenceMode}
+          class:active={($session.abilitiesOpen && !$session.influenceMode) || $session.inspection?.section === 'abilities'}
           class:inspect-only={!abilitiesAvailable && !earlyAbilities.length}
           class:early-available={!!earlyAbilities.length}
-          disabled={!$session.view}
+          disabled={inspectToolbar ? !inspectionData : !$session.view}
           onclick={() => {
             if (earlyAbilities.length) { openEarly('abilities'); return; }
+            if (inspectToolbar && seat === undefined) { inspectPublic('abilities'); return; }
             earlyPanel = null;
             controller.closeActivity();
             controller.patch({ mode: 'overview', tilePanel: false, abilitiesOpen: !$session.abilitiesOpen });
@@ -1470,8 +1513,8 @@
               aria-hidden="true"
             />{/if}</button
         >
-        <UndoControl canUndo={planningQueue ? !!queueControls?.queued : !!$session.view?.canUndo || !!activeInfluence($session)} canRedo={!planningQueue && !!$session.view?.canRedo}
-          blocked={!!$session.playback || $session.pending} submit={action => {
+        <UndoControl canUndo={planningQueue ? !!queueControls?.queued : !!$session.view?.canUndo || !!activeInfluence($session)} canRedo={seat !== undefined && !planningQueue && !!$session.view?.canRedo}
+          blocked={seat === undefined || !!$session.inspection || !!$session.playback || $session.pending} submit={action => {
             if (planningQueue && action === 'Undo') queueControls!.onUndo();
             else controller.submit(action);
           }}/>
@@ -1481,7 +1524,7 @@
           title="End turn"
           data-tutorial="end"
           aria-label="End turn"
-          disabled={!!$session.playback || !canEndTurn || $session.pending}
+          disabled={seat === undefined || !!$session.inspection || !!$session.playback || !canEndTurn || $session.pending}
           onclick={() => {
             controller.closeActivity();
             controller.patch({ mode: 'overview', tilePanel: false });
@@ -1852,7 +1895,7 @@
               </div>{/if}
             <button
               class="primary wide collect-submit"
-              disabled={!!$session.playback || !$session.preview || $session.pending}
+              disabled={!!$session.inspection || !!$session.playback || !$session.preview || $session.pending}
               title={`${collectionCostLabel} · Activates this city`}
               aria-label={`Collect resources${$session.preview ? `: ${pileText($session.preview.total)}` : ''} · ${collectionCostLabel}`}
               aria-describedby={Object.values($session.preview?.waste ?? {}).some(Boolean)

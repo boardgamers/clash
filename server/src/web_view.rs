@@ -28,6 +28,7 @@ mod combat_estimate;
 mod combat_summary;
 mod decisions;
 mod effects;
+mod inspection;
 mod journal;
 mod research;
 mod turn;
@@ -243,6 +244,9 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         "index": p.index, "name": game.player_name(p.index), "civilization": p.civilization.name, "capital":crate::map::capital_city_position(game,p),
         "score": p.victory_points(game),
         "eventTokens": p.incident_tokens,
+        // strip_secret preserves hand lengths using 0/Hidden placeholders.
+        // Publish counts only, never the identities of another player's hand.
+        "handCounts": {"action":p.action_cards.len(),"objective":p.objective_cards.len(),"wonder":p.wonder_cards.len()},
         "advances": game.cache.get_advances().keys().filter(|a| p.can_use_advance(**a)).map(|a| {
             let mut item = advance_description(game, *a);
             item["borrowed"] = json!(!p.has_advance(*a));
@@ -286,10 +290,12 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         })).collect::<Vec<_>>(),
         "cities": p.cities.iter().map(|c| json!({"position": c.position, "size": c.size(), "capacity": c.mood_modified_size(p), "mood": c.mood_state, "activations": c.activations,"protection":crate::content::civilizations::egypt::protection(p,c.position),"independentPort":crate::content::civilizations::phoenicia::independent_port(game,c.pieces.port),"influenceMarker":c.influence_marker})).collect::<Vec<_>>()
     })).collect::<Vec<_>>();
+    let public_inspection = inspection::describe(game);
     let Some(seat) = seat else {
         let mut result = json!({"logOriginNames":log_origin_names,"builtWonders":built_wonders,"cardCatalog":card_catalog,"eventCatalog":event_catalog,"activeEffects":active_effects,"combatSummary":combat_summary::describe(game),"pendingEvent":pending_event,"civilizationDraft":civilization_draft,"waitingFor":waiting_for,"activePlayers":active_players,"activePlayer": active, "canPlay": false, "supportedPhase": supported_phase, "players": players, "cities": [], "advances": [], "objectiveCards": [], "wonderCards": [], "wonderCatalog":wonder_catalog, "objectiveDecision": null, "cityActions": [], "settlers": [], "stopMovement": null, "canUndo": false, "canEndTurn": false, "barbarianGuide":barbarian_guide,"pirateSpawns":pirate_spawns,"seaRoutes":sea_routes});
         result["tradeRoutes"] = json!(trade_routes);
         result["regions"] = json!(regions);
+        result["publicInspection"] = json!(public_inspection);
         return result;
     };
     let p = game.player(seat);
@@ -469,6 +475,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         "canUndo":seat == active && game.can_undo(),"canRedo":seat == active && game.can_redo(),"canEndTurn":can_play && PlayingActionType::EndTurn.is_available(game, seat).is_ok()});
     result["tradeRoutes"] = json!(trade_routes);
     result["regions"] = json!(regions);
+    result["publicInspection"] = json!(public_inspection);
     result["unavailableSpecialActions"] = json!(
         special_actions
             .iter()

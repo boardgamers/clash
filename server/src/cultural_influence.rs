@@ -395,6 +395,51 @@ pub fn influence_culture_boost_cost_from(
     target_player: usize,
     starting_position: Option<Position>,
 ) -> Result<InfluenceCultureAttemptInfo, String> {
+    influence_cost_from(
+        game,
+        player_index,
+        selected,
+        action_type,
+        add_action_cost,
+        barbarian_takeover,
+        target_player,
+        starting_position,
+        false,
+    )
+}
+
+/// Standard public rule reference, independent of turn use and available payment.
+pub(crate) fn influence_reference_cost_from(
+    game: &Game,
+    player: usize,
+    selected: &SelectedStructure,
+    starting_position: Option<Position>,
+) -> Result<InfluenceCultureAttemptInfo, String> {
+    influence_cost_from(
+        game,
+        player,
+        selected,
+        &PlayingActionType::InfluenceCultureAttempt,
+        false,
+        false,
+        game.get_any_city(selected.position).player_index,
+        starting_position,
+        true,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn influence_cost_from(
+    game: &Game,
+    player_index: usize,
+    selected: &SelectedStructure,
+    action_type: &PlayingActionType,
+    add_action_cost: bool,
+    barbarian_takeover: bool,
+    target_player: usize,
+    starting_position: Option<Position>,
+    reference: bool,
+) -> Result<InfluenceCultureAttemptInfo, String> {
     let target_city_position = selected.position;
     let structure = &selected.structure;
     let target_city = game.get_any_city(target_city_position);
@@ -419,7 +464,7 @@ pub fn influence_culture_boost_cost_from(
         return Err("City Independence protects this Port".into());
     }
 
-    if game.successful_cultural_influence {
+    if !reference && game.successful_cultural_influence {
         return Err("Cultural influence already used".to_string());
     }
 
@@ -435,13 +480,14 @@ pub fn influence_culture_boost_cost_from(
 
     let target_player_index = target_city.player_index;
 
-    let (start, range_boost) = affordable_start_position(
+    let (start, range_boost) = start_position_cost(
         game,
         player_index,
         target_city,
         action_type,
         add_action_cost,
         starting_position,
+        reference,
     )?;
 
     let origin = influence_event_origin(action_type, attacker);
@@ -521,7 +567,7 @@ pub fn available_influence_culture(
         .collect_vec()
 }
 
-fn structures(city: &City) -> Vec<SelectedStructure> {
+pub(crate) fn structures(city: &City) -> Vec<SelectedStructure> {
     let mut structures: Vec<SelectedStructure> =
         vec![SelectedStructure::new(city.position, Structure::CityCenter)];
     for b in city.pieces.buildings(None) {
@@ -686,6 +732,26 @@ fn affordable_start_position(
     add_action_cost: bool,
     selected: Option<Position>,
 ) -> Result<(Position, u8), String> {
+    start_position_cost(
+        game,
+        player_index,
+        target_city,
+        action_type,
+        add_action_cost,
+        selected,
+        false,
+    )
+}
+
+fn start_position_cost(
+    game: &Game,
+    player_index: usize,
+    target_city: &City,
+    action_type: &PlayingActionType,
+    add_action_cost: bool,
+    selected: Option<Position>,
+    reference: bool,
+) -> Result<(Position, u8), String> {
     // Preserve self-targeting as the default, but allow another eligible origin
     // to reclaim an influenced building using normal range and roll boosts.
     if target_city.player_index == player_index
@@ -715,9 +781,13 @@ fn affordable_start_position(
             } else {
                 0
             };
-        let tokens = tokens
-            .checked_sub(fee)
-            .ok_or("Cannot afford influence action")?;
+        let tokens = if reference {
+            u16::MAX
+        } else {
+            tokens
+                .checked_sub(fee)
+                .ok_or("Cannot afford influence action")?
+        };
 
         let start = influence_start_positions(game, player);
         start
@@ -734,6 +804,9 @@ fn affordable_start_position(
                 }
 
                 let distance = influence_distance(game, position, target_city.position);
+                if distance == u8::MAX {
+                    return None;
+                }
                 let boost_cost = distance.saturating_sub(size as u8);
                 if u16::from(boost_cost) > tokens {
                     return None;

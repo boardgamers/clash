@@ -5,7 +5,7 @@
   import { contextualCards, activeCollectionCard, type CardContext } from './contextual-cards';
   import ResourceAmount from './ResourceAmount.svelte';
   let { controller, context }: { controller: Controller; context: CardContext } = $props();
-  const session = $derived(controller.session);
+  const session = $derived(controller.panelSession);
   const offers = $derived(contextualCards($session.view, context));
   const active = $derived(context === 'collect' ? activeCollectionCard($session.game) : null);
 </script>

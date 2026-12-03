@@ -11,6 +11,17 @@ export function happinessPreview(
   includePayments = false,
 ): HappinessPreview {
   const cities = Object.entries(steps).filter(([, n]) => n > 0);
+  if (session.inspection) {
+    const total: Pile = {};
+    for (const [position, count] of cities) {
+      const quote = session.view?.cityActions.find(c => c.position === position)?.happiness.find(h => h.steps === count);
+      for (const [resource, value] of Object.entries(quote?.payment ?? {})) {
+        const key = resource as keyof Pile;
+        total[key] = (total[key] ?? 0) + (value ?? 0);
+      }
+    }
+    return { action: null, payment: total, reason: null };
+  }
   const variant = session.view?.happinessActions?.[session.happinessVariant ?? 0];
   if (!cities.length || !variant) return { action: null, payment: {}, reason: null };
   try {

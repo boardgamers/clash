@@ -12,7 +12,7 @@
     controller,
     onHighlight,
   }: { controller: Controller; onHighlight: (position: string | null) => void } = $props();
-  const session = $derived(controller.session);
+  const session = $derived(controller.panelSession);
   const drafts = $derived($session.view && controller.shogunateDraftOffers());
   const groups = $derived(
     groupAbilities([
@@ -61,8 +61,8 @@
       {:else}<span class="movement-hint">Choose a highlighted city.</span>{/if}
       <button
         class="primary"
-        disabled={!!$session.playback || !selected || $session.pending}
-        onclick={() => selected && controller.submit(selected.action, selected.cost)}
+        disabled={!!$session.inspection || !!$session.playback || !selected || $session.pending}
+        onclick={() => selected?.action && controller.submit(selected.action, selected.cost)}
       >
         Use {active.offer.name}
         {#if selected?.cost && Object.values(selected.cost).some(Boolean)}<ResourceAmount
@@ -96,11 +96,11 @@
         {#if city && city.activations > 0}<ActivationStatus {city} warning />{/if}
         <button
           class="primary wide"
-          disabled={!!action.reason || !!$session.playback || $session.pending}
+          disabled={!!$session.inspection || !!action.reason || !!$session.playback || $session.pending}
           onclick={() =>
             action.position
               ? controller.chooseAbility(group.key)
-              : controller.submit(action.action, action.cost)}
+              : action.action && controller.submit(action.action, action.cost)}
           >{action.position ? 'Choose city' : `Use ${action.name}`}
           <span class="ability-cost">
             {#if action.cost && Object.values(action.cost).some(Boolean)}<ResourceAmount

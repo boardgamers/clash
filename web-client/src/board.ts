@@ -1208,7 +1208,7 @@ export class World {
       position,
       overlay.get(position) ?? terrain,
     ]);
-    this.selectable = s.seat == null ? null : exploration
+    this.selectable = s.seat == null && !s.inspection ? null : exploration
       ? new Set()
       : s.view?.decision
         ? new Set(decisionPositions)

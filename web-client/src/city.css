@@ -377,6 +377,33 @@
 .board-toolbar .board-actions button {
   min-width: 0;
 }
+.spectating .board-toolbar .turn-banner {
+  height: auto;
+  min-height: 35px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+/* Keep identity on line one and any public waiting context on line two. */
+.spectating .board-toolbar .turn-copy {
+  flex: 1;
+  overflow: hidden;
+}
+.spectating .board-toolbar .turn-banner .turn-copy strong,
+.spectating .board-toolbar .waiting-action {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spectating .board-toolbar .turn-banner .turn-copy strong {
+  line-height: 1.4;
+}
+.public-hand-count {
+  cursor: default;
+}
+.public-hand-count > svg {
+  flex-shrink: 0;
+}
+
 .dark .city-tabs button.active,
 .dark .city-picker button.active {
   color: var(--ink);

@@ -323,6 +323,36 @@ pub fn recruit_cost_without_replaced(
     recruit_cost_options(game, player, units, city_position, execute, false, false)
 }
 
+// Public rule price only: no activation, supply, stack or affordability checks.
+// This still applies mandatory price transformations such as Warbeasts.
+pub(crate) fn recruit_reference_cost(
+    game: &Game,
+    player: &Player,
+    units: &Units,
+    city_position: Position,
+) -> CostInfo {
+    player.trigger_cost_event(
+        |e| &e.recruit_cost,
+        recruit_base_cost(player, units, city_position),
+        units,
+        game,
+        CostTrigger::NoModifiers,
+    )
+}
+
+fn recruit_base_cost(player: &Player, units: &Units, city_position: Position) -> CostInfo {
+    let mut cost = CostInfo::new(
+        player,
+        PaymentOptions::resources(
+            player,
+            recruit_event_origin(),
+            units.clone().to_vec().iter().map(UnitType::cost).sum(),
+        ),
+    );
+    cost.city_position = Some(city_position);
+    cost
+}
+
 fn recruit_cost_options(
     game: &Game,
     player: &Player,
@@ -412,15 +442,7 @@ fn recruit_cost_options_excluding(
     if !city.can_activate() {
         return Err("City cannot be activated".to_string());
     }
-    let mut base_cost = CostInfo::new(
-        player,
-        PaymentOptions::resources(
-            player,
-            recruit_event_origin(),
-            units.clone().to_vec().iter().map(UnitType::cost).sum(),
-        ),
-    );
-    base_cost.city_position = Some(city_position);
+    let mut base_cost = recruit_base_cost(player, units, city_position);
     let mut cost = if excluded.is_empty() {
         player.trigger_cost_event(|e| &e.recruit_cost, base_cost, units, game, execute)
     } else {

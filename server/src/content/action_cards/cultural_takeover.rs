@@ -174,7 +174,10 @@ pub(crate) fn is_barbarian_takeover(game: &Game, c: &InfluenceCultureAttemptInfo
         return false;
     }
     let city = game.get_any_city(c.position);
-    city.player_index == get_barbarians_player(game).index
+    // Legacy/public inspection snapshots may omit the NPC seat entirely.
+    game.players
+        .iter()
+        .any(|p| p.index == city.player_index && p.civilization.is_barbarian())
         && city.size() == 1
         && game
             .permanent_effects

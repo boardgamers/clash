@@ -3,6 +3,7 @@ import type { Session, View } from './types.ts';
 type Offer = NonNullable<View['specialActions']>[number];
 export function abilityKey(offer: Offer) {
   // A city-bound action is one ability with several legal targets.
+  if (!offer.action) return JSON.stringify([offer.name]);
   return JSON.stringify(offer.action, (key, value) => (key === 'city' ? undefined : value));
 }
 export function groupAbilities(offers: Offer[] = []) {
