@@ -774,7 +774,14 @@ export class Controller {
           : old.selectedUnits.filter((id) => view.units?.some((u) => u.id === id)),
     );
     if (view.stopMovement && !get(this.session).moveDestinations.length) {
-      const next = view.units?.find((unit) => this.movementDestinations([unit.id]).length);
+      const currentPos = get(this.session).unitPosition;
+      const movable = (unit: NonNullable<View['units']>[number]) =>
+        this.movementDestinations([unit.id]).length > 0;
+      const next =
+        view.units?.find((u) => u.position === currentPos && u.carrier === null && movable(u)) ??
+        view.units?.find((u) => u.position === currentPos && movable(u)) ??
+        view.units?.find((u) => u.carrier === null && movable(u)) ??
+        view.units?.find(movable);
       if (next) this.focusUnitPosition(next.position, next.id);
     }
     if (quiet) {

@@ -7,6 +7,7 @@
     position: string;
     name: string;
     detail?: string;
+    muted?: boolean;
     pirate?: boolean;
     civilization?: string;
   }
@@ -66,6 +67,7 @@
       <button
         class="unit-choice"
         class:selected={selected.includes(unit.id)}
+        class:muted={!!unit.muted && !selected.includes(unit.id)}
         aria-label={`${unit.name}${unit.detail ? ` · ${unit.detail}` : ''}`}
         aria-pressed={selected.includes(unit.id)}
         disabled={pending ||

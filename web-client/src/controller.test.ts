@@ -2762,6 +2762,19 @@ test('sea-space transport pool relays cargo onto unmoved ships and submits trans
     await c.load(engine.stripSecret(raw, 0));
 
     c.openSettlers();
+    const viewUnits = app.session().view?.units ?? [];
+    for (const id of [10, 14]) {
+      assert.ok(
+        viewUnits.find((u) => u.id === id)?.movementNotes?.some((n) => n.startsWith('Already moved')),
+        `moved ship #${id} reports Already moved`,
+      );
+    }
+    for (const id of [1, 2]) {
+      assert.ok(
+        !viewUnits.find((u) => u.id === id)?.movementNotes?.some((n) => n.startsWith('Already moved')),
+        `unmoved ship #${id} does not report Already moved`,
+      );
+    }
     assert.deepEqual([...app.session().selectedUnits].sort((a, b) => a - b), [1, 2, 7]);
     assert.ok(app.session().moveDestinations.some(d => d.position === 'G8'));
 

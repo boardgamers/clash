@@ -158,6 +158,9 @@
                 ? 'Aboard ship'
                 : 'Aboard ship · Disembark'
               : u.movementNotes?.join(' · '),
+          muted:
+            u.carrier === null &&
+            !!u.movementNotes?.some((note) => note.startsWith('Already moved')),
           pirate: u.pirate,
           civilization: $session.game?.players.find((p) => p.id === $session.seat)?.civilization,
         }))}

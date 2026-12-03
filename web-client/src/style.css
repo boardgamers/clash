@@ -5046,11 +5046,16 @@ small {
 .game-shell .selection-tray .unit-choice strong {
   font-size: 11px;
 }
+.game-shell .selection-tray .unit-choice.muted {
+  opacity: 0.62;
+}
 .game-shell .selection-tray .unit-choice small {
   max-width: 64px;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.15;
   font-size: 9px;
 }
 .game-shell .selection-tray .unit-portrait {

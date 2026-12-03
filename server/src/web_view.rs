@@ -521,9 +521,12 @@ fn movement_notes(
         notes.push("Requires Tactics to move");
     }
     if let GameState::Movement(movement) = &game.state {
+        let continuing_fleet = matches!(
+            &movement.current_move,
+            crate::movement::CurrentMove::Fleet { units } if units.contains(&unit.id)
+        );
         if player.index == game.current_player_index
-            && unit.is_land_based()
-            && movement.current_move.is_none()
+            && !continuing_fleet
             && movement.moved_units.contains(&unit.id)
         {
             notes.push(
