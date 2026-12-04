@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Nie masz już dostępnych centrów miast. Zdobycie tego miasta zburzy je i zamiast tego da ci {p0} złota.",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Uwzględnia wybraną opcję; bez dodatkowych/ukrytych taktyk. Tylko stalowa broń, jeśli stać na nią gracza; bez dobrowolnego odwrotu.",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Kolejność strat: piechota, kawaleria, słonie, przywódcy. Wymuszony odwrót: wygrywa obrońca.",
-  "{p0} simulations{p1}": "{p0} symulacji{p1}"
+  "{p0} simulations{p1}": "{p0} symulacji{p1}",
+  "Gold if city is captured": "Złoto w razie zdobycia miasta",
+  "Base reward: {p0} gold": "Podstawowa nagroda: {p0} złota",
+  "You have no city centers left.": "Nie masz już dostępnych centrów miast.",
+  "Capture: {p0} gold · Razing: {p1} gold": "Zdobycie: {p0} złota · Zburzenie: {p1} złota",
+  "Defeating barbarian units may grant another 1 gold.": "Pokonanie jednostek barbarzyńców może dać dodatkowo 1 złoto.",
+  "Before other rewards and resource limits.": "Przed innymi nagrodami i limitami zasobów.",
+  "if city is captured": "w razie zdobycia miasta"
 }

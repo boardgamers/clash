@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "У вас не осталось центров городов. Захват этого города разрушит его и вместо этого принесёт {p0} золота.",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Выбранный вариант учтён; без дополнительных/скрытых тактик. Только доступное по цене стальное оружие; без добровольного отступления.",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Порядок потерь: пехота, конница, слоны, лидеры. Вынужденное отступление: победа защитника.",
-  "{p0} simulations{p1}": "{p0} симуляций{p1}"
+  "{p0} simulations{p1}": "{p0} симуляций{p1}",
+  "Gold if city is captured": "Золото при захвате города",
+  "Base reward: {p0} gold": "Базовая награда: {p0} золота",
+  "You have no city centers left.": "У вас не осталось доступных центров городов.",
+  "Capture: {p0} gold · Razing: {p1} gold": "Захват: {p0} золота · Разрушение: {p1} золота",
+  "Defeating barbarian units may grant another 1 gold.": "Победа над отрядами варваров может принести ещё 1 золото.",
+  "Before other rewards and resource limits.": "До других наград и ограничений ресурсов.",
+  "if city is captured": "при захвате города"
 }

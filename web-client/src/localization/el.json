@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Δεν έχεις άλλα κέντρα πόλεων. Η κατάληψη αυτής της πόλης θα την ισοπεδώσει και θα σου δώσει {p0} χρυσό αντ’ αυτού.",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Περιλαμβάνεται η επιλογή· χωρίς επιπλέον/κρυφές τακτικές. Μόνο Ατσάλινα Όπλα αν επαρκούν οι πόροι· χωρίς εθελοντική υποχώρηση.",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Σειρά απωλειών: Πεζικό, Ιππικό, Ελέφαντες, ηγέτες. Αναγκαστική υποχώρηση: νίκη αμυνόμενου.",
-  "{p0} simulations{p1}": "{p0} προσομοιώσεις{p1}"
+  "{p0} simulations{p1}": "{p0} προσομοιώσεις{p1}",
+  "Gold if city is captured": "Χρυσός αν καταληφθεί η πόλη",
+  "Base reward: {p0} gold": "Βασική ανταμοιβή: {p0} χρυσός",
+  "You have no city centers left.": "Δεν σου απομένουν κέντρα πόλεων.",
+  "Capture: {p0} gold · Razing: {p1} gold": "Κατάληψη: {p0} χρυσός · Ισοπέδωση: {p1} χρυσός",
+  "Defeating barbarian units may grant another 1 gold.": "Η νίκη επί βαρβαρικών μονάδων μπορεί να δώσει επιπλέον 1 χρυσό.",
+  "Before other rewards and resource limits.": "Πριν από άλλες ανταμοιβές και όρια πόρων.",
+  "if city is captured": "αν καταληφθεί η πόλη"
 }

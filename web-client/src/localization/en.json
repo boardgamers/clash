@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.",
-  "{p0} simulations{p1}": "{p0} simulations{p1}"
+  "{p0} simulations{p1}": "{p0} simulations{p1}",
+  "Gold if city is captured": "Gold if city is captured",
+  "Base reward: {p0} gold": "Base reward: {p0} gold",
+  "You have no city centers left.": "You have no city centers left.",
+  "Capture: {p0} gold · Razing: {p1} gold": "Capture: {p0} gold · Razing: {p1} gold",
+  "Defeating barbarian units may grant another 1 gold.": "Defeating barbarian units may grant another 1 gold.",
+  "Before other rewards and resource limits.": "Before other rewards and resource limits.",
+  "if city is captured": "if city is captured"
 }

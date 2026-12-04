@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Bạn không còn trung tâm thành phố nào. Chiếm thành phố này sẽ san phẳng nó và thay vào đó nhận {p0} vàng.",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Tính lựa chọn đã chọn; không dùng chiến thuật bổ sung/ẩn. Chỉ dùng Vũ khí thép nếu đủ tài nguyên; không tự nguyện rút lui.",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Thứ tự tổn thất: Bộ binh, Kỵ binh, Voi, Lãnh tụ. Buộc rút lui: bên phòng thủ thắng.",
-  "{p0} simulations{p1}": "{p0} lần mô phỏng{p1}"
+  "{p0} simulations{p1}": "{p0} lần mô phỏng{p1}",
+  "Gold if city is captured": "Vàng nếu chiếm được thành phố",
+  "Base reward: {p0} gold": "Phần thưởng cơ bản: {p0} vàng",
+  "You have no city centers left.": "Bạn không còn trung tâm thành phố nào.",
+  "Capture: {p0} gold · Razing: {p1} gold": "Chiếm đóng: {p0} vàng · San phẳng: {p1} vàng",
+  "Defeating barbarian units may grant another 1 gold.": "Đánh bại đơn vị man rợ có thể nhận thêm 1 vàng.",
+  "Before other rewards and resource limits.": "Chưa tính các phần thưởng khác và giới hạn tài nguyên.",
+  "if city is captured": "nếu chiếm được thành phố"
 }

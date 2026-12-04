@@ -11,9 +11,9 @@ use crate::content::persistent_events::{
     EventResponse, PersistentEventRequest, PersistentEventType,
 };
 use crate::game::{Game, GameState};
-use crate::objective_card::ObjectiveType;
+use crate::objective_card::{Objective, ObjectiveType};
 use crate::payment::PaymentOptions;
-use crate::player::CostTrigger;
+use crate::player::{CostTrigger, Player};
 use crate::playing_actions::{PlayingAction, PlayingActionType};
 use crate::position::Position;
 use crate::resource::ResourceType;
@@ -315,17 +315,8 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         .filter(|id| **id != 0)
         .map(|id| {
             let card = game.cache.get_objective_card(*id);
-            json!({"id": card.id, "objectives": card.objectives.iter().map(|objective| json!({
-            "name": objective.name,
-            "description": objective.description,
-            "progress": objective.progress.as_ref().map(|progress| progress(game, p)).unwrap_or_default(),
-            "conditionMet": objective.status_phase_check.as_ref().is_some_and(|check| check(game, p)),
-            "scoringAge": game.age + u32::from(crate::status_phase::get_status_phase(game).is_some_and(|phase| !matches!(phase, crate::status_phase::StatusPhaseState::CompleteObjectives))),
-            "timing": match objective.get_type() {
-                ObjectiveType::Instant => "Instant",
-                ObjectiveType::StatusPhase => "Status phase",
-            }
-        })).collect::<Vec<_>>()})
+            json!({"id": card.id, "objectives": card.objectives.iter()
+                .map(|objective| objective_description(game, objective, Some(p))).collect::<Vec<_>>()})
         })
         .collect::<Vec<_>>();
     let collect_type = PlayingActionType::Collect;
@@ -693,6 +684,23 @@ fn choice_decision(game: &Game, seat: usize) -> Option<Value> {
         }
         _ => None,
     }
+}
+
+// Shared by the private hand and authorized card choices. These are the rules'
+// current-state counters, not a reconstruction of past instant-objective events:
+// drawing a card does not retroactively activate its event listeners.
+fn objective_description(game: &Game, objective: &Objective, player: Option<&Player>) -> Value {
+    json!({
+        "name": objective.name,
+        "description": objective.description,
+        "progress": player.and_then(|p| objective.progress.as_ref().map(|progress| progress(game, p))).unwrap_or_default(),
+        "conditionMet": player.is_some_and(|p| objective.status_phase_check.as_ref().is_some_and(|check| check(game, p))),
+        "scoringAge": game.age + u32::from(crate::status_phase::get_status_phase(game).is_some_and(|phase| !matches!(phase, crate::status_phase::StatusPhaseState::CompleteObjectives))),
+        "timing": match objective.get_type() {
+            ObjectiveType::Instant => "Instant",
+            ObjectiveType::StatusPhase => "Status phase",
+        }
+    })
 }
 
 fn objective_decision(game: &Game, seat: usize) -> Option<Value> {

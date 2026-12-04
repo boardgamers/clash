@@ -7,7 +7,6 @@ use crate::content::custom_actions::CustomActionType;
 use crate::content::persistent_events::*;
 use crate::events::EventOrigin;
 use crate::game::Game;
-use crate::objective_card::ObjectiveType;
 use crate::payment::PaymentOptions;
 use crate::resource_pile::ResourcePile;
 use crate::status_phase::{ChangeGovernment, government_advances};
@@ -624,15 +623,13 @@ pub(super) fn describe(game: &Game, seat: usize) -> Option<Value> {
                     choice["card"] = match card {
                         HandCard::ObjectiveCard(id) => {
                             let info = game.cache.get_objective_card(*id);
-                            json!({"kind":"objective", "objectives":info.objectives.iter().map(|o| json!({
-                                "name":o.name, "description":o.description,
-                                "progress":owner.and_then(|owner| o.progress.as_ref().map(|progress| progress(game, owner))).unwrap_or_default(),
-                                "conditionMet":owner.is_some_and(|owner| o.status_phase_check.as_ref().is_some_and(|check| check(game, owner))),
-                                "timing":match o.get_type() {
-                                    ObjectiveType::Instant => "Instant",
-                                    ObjectiveType::StatusPhase => "Status phase",
-                                }
-                            })).collect::<Vec<_>>()})
+                            // New Plans' drawn cards are offered before they enter the
+                            // chooser's hand. Evaluate them for the chooser without
+                            // inventing an owner or installing objective listeners.
+                            // Other hand choices (notably Spies) keep their real owner.
+                            let progress_player = owner.or_else(|| objective_exchange.then(|| game.player(seat)));
+                            json!({"kind":"objective", "objectives":info.objectives.iter()
+                                .map(|o| super::objective_description(game, o, progress_player)).collect::<Vec<_>>()})
                         }
                         HandCard::ActionCard(id) => {
                             let info = game.cache.get_action_card(*id);

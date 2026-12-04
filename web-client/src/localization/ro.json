@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Nu mai ai centre de oraș disponibile. Capturarea acestui oraș îl va distruge și îți va oferi {p0} aur în schimb.",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Include opțiunea selectată; fără tactici suplimentare/ascunse. Doar Arme de oțel dacă pot fi plătite; fără retragere voluntară.",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Ordinea pierderilor: infanterie, cavalerie, elefanți, lideri. Retragere forțată: apărătorul câștigă.",
-  "{p0} simulations{p1}": "{p0} simulări{p1}"
+  "{p0} simulations{p1}": "{p0} simulări{p1}",
+  "Gold if city is captured": "Aur dacă orașul este capturat",
+  "Base reward: {p0} gold": "Recompensă de bază: {p0} aur",
+  "You have no city centers left.": "Nu mai ai centre de oraș disponibile.",
+  "Capture: {p0} gold · Razing: {p1} gold": "Capturare: {p0} aur · Distrugere: {p1} aur",
+  "Defeating barbarian units may grant another 1 gold.": "Înfrângerea unităților barbare poate aduce încă 1 aur.",
+  "Before other rewards and resource limits.": "Înainte de alte recompense și de limitele resurselor.",
+  "if city is captured": "dacă orașul este capturat"
 }

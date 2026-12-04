@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "आपके पास कोई शहर केंद्र शेष नहीं है। इस शहर पर कब्ज़ा करने से यह नष्ट हो जाएगा और इसके बजाय {p0} सोना मिलेगा।",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "चुना विकल्प शामिल; कोई अतिरिक्त/छिपी रणनीति नहीं। भुगतान संभव हो तो केवल इस्पात हथियार; स्वैच्छिक पीछे हटना नहीं।",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "हानि क्रम: पैदल सेना, घुड़सवार, हाथी, नेता। मजबूर पीछे हटना: रक्षक की जीत।",
-  "{p0} simulations{p1}": "{p0} सिमुलेशन{p1}"
+  "{p0} simulations{p1}": "{p0} सिमुलेशन{p1}",
+  "Gold if city is captured": "शहर पर कब्ज़ा होने पर सोना",
+  "Base reward: {p0} gold": "मूल पुरस्कार: {p0} सोना",
+  "You have no city centers left.": "आपके पास कोई नगर केंद्र नहीं बचा है।",
+  "Capture: {p0} gold · Razing: {p1} gold": "कब्ज़ा: {p0} सोना · विनाश: {p1} सोना",
+  "Defeating barbarian units may grant another 1 gold.": "बर्बर इकाइयों को हराने पर 1 सोना और मिल सकता है।",
+  "Before other rewards and resource limits.": "अन्य पुरस्कारों और संसाधन सीमाओं से पहले।",
+  "if city is captured": "शहर पर कब्ज़ा होने पर"
 }

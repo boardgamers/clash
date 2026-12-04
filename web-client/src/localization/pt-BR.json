@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Você não tem mais centros de cidade disponíveis. Capturar esta cidade irá arrasá-la e conceder {p0} ouro em vez disso.",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Inclui a escolha selecionada; sem táticas adicionais/ocultas. Apenas Armas de Aço se houver recursos; sem retirada voluntária.",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Ordem das perdas: infantaria, cavalaria, elefantes, líderes. Retirada forçada: vitória do defensor.",
-  "{p0} simulations{p1}": "{p0} simulações{p1}"
+  "{p0} simulations{p1}": "{p0} simulações{p1}",
+  "Gold if city is captured": "Ouro se a cidade for capturada",
+  "Base reward: {p0} gold": "Recompensa básica: {p0} ouro",
+  "You have no city centers left.": "Você não tem mais centros de cidade disponíveis.",
+  "Capture: {p0} gold · Razing: {p1} gold": "Captura: {p0} ouro · Arrasamento: {p1} ouro",
+  "Defeating barbarian units may grant another 1 gold.": "Derrotar unidades bárbaras pode render mais 1 ouro.",
+  "Before other rewards and resource limits.": "Antes de outras recompensas e dos limites de recursos.",
+  "if city is captured": "se a cidade for capturada"
 }

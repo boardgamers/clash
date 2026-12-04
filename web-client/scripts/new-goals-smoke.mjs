@@ -18,7 +18,10 @@ try {
     const seat = engine.currentPlayer(JSON.stringify(game));
     game.players[seat].action_cards = [id];
     game.players[seat].resources.culture_tokens = 5;
-    game.players[seat].objective_cards.push(game.objective_cards_left.pop());
+    // The reported new cards: Focused/Daring and Dominion/Military Might.
+    game.players[seat].objective_cards = [1, 2];
+    game.players[1 - seat].objective_cards = [3];
+    game.objective_cards_left = [16, 26, ...game.objective_cards_left.filter(c => ![1, 2, 3, 16, 26].includes(c))];
     const move = (state, action) => engine.tryMove(state, typeof action === 'string' ? action : JSON.stringify(action), seat);
     const initial = move(move(JSON.stringify(game), {Playing:{ActionCard:id}}), {Response:{Payment:[{culture_tokens:1}]}});
     let state = initial, sent = [];
@@ -39,6 +42,22 @@ try {
     const exchange=panel.locator('.objective-exchange-footer .primary'), keep=panel.locator('.objective-exchange-footer .secondary');
     assert.equal(await panel.locator('.decision-card-group').count(),2);
     assert.equal(await panel.locator('.decision-card-face').count(),8);
+    // New cards render the exact same counters as the engine's hand DTO.
+    const decision = JSON.parse(engine.webView(engine.stripSecret(state, seat), seat)).decision;
+    for (let i = 0; i < 2; i++) {
+      const objectives = decision.options.filter(o => o.exchangeRole === 'keep')[i].card.objectives;
+      for (let half = 0; half < objectives.length; half++) {
+        const face = options.nth(i).locator('.decision-card-face').nth(half);
+        const progress = objectives[half].progress;
+        assert.equal(await face.locator('meter').count(), progress.length);
+        for (let row = 0; row < progress.length; row++) {
+          const {current, target} = progress[row];
+          assert.equal(await face.locator('.objective-progress-row strong').nth(row).innerText(), `${current}/${target}`);
+        }
+      }
+    }
+    assert.equal(await options.nth(0).locator('meter').count(), 1, 'Focused has progress; Daring remains an event condition');
+    assert.equal(await options.nth(1).locator('meter').count(), 2, 'Both new end-of-age objectives have progress');
     assert.equal(await panel.locator('.decision-count').count(),0);
     assert.equal(await exchange.isEnabled(),false);
     assert.equal(await keep.isEnabled(),true);

@@ -25,7 +25,7 @@
   import FoundCityAction from './FoundCityAction.svelte';
   import { terrainInfo } from './terrain';
   import { movementBonus } from './movement-bonus';
-  import { cityRazeWarning } from './map-actions';
+  import { cityCaptureReward } from './map-actions';
   let {
     controller,
     onHighlight,
@@ -50,7 +50,7 @@
   const destination = $derived(
     $session.moveDestination === null ? null : $session.moveDestinations[$session.moveDestination],
   );
-  const razeWarning = $derived(cityRazeWarning($session.game, $session.seat, destination));
+  const captureReward = $derived(cityCaptureReward($session.game, $session.view, $session.seat, destination));
   const seaTransport = $derived(
     seaTransportState($session.selectedUnits, units, $session.view?.shipCapacity ?? 2),
   );
@@ -273,14 +273,15 @@
       notes={destination.terrainNotes}
       showHeading={false}
     /></details>{/if}
-  {#if razeWarning}
-    <div class="diplomacy-warning" role="alert">
-      <strong><TriangleAlert size={16} />City will be razed</strong>
-      <p>
-        <ResourceText
-          text={`You have no city centers left. Capturing this city will raze it and grant ${razeWarning.goldReward} gold instead.`}
-        />
-      </p>
+  {#if captureReward}
+    <div class="diplomacy-warning capture-reward" role="status">
+      <strong title="Before other rewards and resource limits.">
+        <ResourceAmount pile={{ gold: captureReward.totalGold }} compact={false} showZero />
+        <span>if city is captured</span>
+      </strong>
+      {#if captureReward.razeGold}
+        <strong title="You have no city centers left."><TriangleAlert size={16} />City will be razed</strong>
+      {/if}
     </div>
   {/if}
   {#if destination?.breaksDiplomacy}

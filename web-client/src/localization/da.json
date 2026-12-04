@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Du har ingen bycentre tilbage. Erobring af denne by vil jævne den med jorden og give {p0} guld i stedet.",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Valgt mulighed medregnet; ingen ekstra/skjulte taktikker. Kun stålvåben, hvis prisen kan betales; ingen frivillig tilbagetrækning.",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Tabsrækkefølge: infanteri, kavaleri, elefanter, ledere. Tvungen tilbagetrækning: forsvareren vinder.",
-  "{p0} simulations{p1}": "{p0} simuleringer{p1}"
+  "{p0} simulations{p1}": "{p0} simuleringer{p1}",
+  "Gold if city is captured": "Guld ved erobring af byen",
+  "Base reward: {p0} gold": "Grundbelønning: {p0} guld",
+  "You have no city centers left.": "Du har ingen bycentre tilbage.",
+  "Capture: {p0} gold · Razing: {p1} gold": "Erobring: {p0} guld · Nedrivning: {p1} guld",
+  "Defeating barbarian units may grant another 1 gold.": "At besejre barbariske enheder kan give yderligere 1 guld.",
+  "Before other rewards and resource limits.": "Før andre belønninger og ressourcegrænser.",
+  "if city is captured": "hvis byen erobres"
 }

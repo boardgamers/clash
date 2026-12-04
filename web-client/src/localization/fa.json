@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "مرکز شهر دیگری ندارید. تصرف این شهر آن را ویران می‌کند و به‌جای آن {p0} طلا می‌دهد.",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "انتخاب لحاظ شده؛ بدون تاکتیک اضافی/پنهان. فقط جنگ‌افزار فولادی در صورت توان پرداخت؛ بدون عقب‌نشینی داوطلبانه.",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "ترتیب تلفات: پیاده‌نظام، سواره‌نظام، فیل‌ها، رهبران. عقب‌نشینی اجباری: پیروزی مدافع.",
-  "{p0} simulations{p1}": "{p0} شبیه‌سازی{p1}"
+  "{p0} simulations{p1}": "{p0} شبیه‌سازی{p1}",
+  "Gold if city is captured": "طلا در صورت فتح شهر",
+  "Base reward: {p0} gold": "پاداش پایه: {p0} طلا",
+  "You have no city centers left.": "دیگر مرکز شهر در اختیار ندارید.",
+  "Capture: {p0} gold · Razing: {p1} gold": "فتح: {p0} طلا · ویرانی: {p1} طلا",
+  "Defeating barbarian units may grant another 1 gold.": "شکست دادن واحدهای بربر ممکن است 1 طلا دیگر بدهد.",
+  "Before other rewards and resource limits.": "پیش از سایر پاداش‌ها و محدودیت منابع.",
+  "if city is captured": "در صورت فتح شهر"
 }

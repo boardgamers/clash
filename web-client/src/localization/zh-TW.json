@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "你已沒有剩餘的城市中心。佔領此城市會將其夷平，改為獲得 {p0} 黃金。",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "包含所選選項；無額外或隱藏戰術。僅在可支付時使用鋼鐵武器；不主動撤退。",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "損失順序：步兵、騎兵、戰象、領袖。被迫撤退：防守方獲勝。",
-  "{p0} simulations{p1}": "{p0} 次模擬{p1}"
+  "{p0} simulations{p1}": "{p0} 次模擬{p1}",
+  "Gold if city is captured": "佔領城市可獲得的黃金",
+  "Base reward: {p0} gold": "基本獎勵：{p0} 黃金",
+  "You have no city centers left.": "你已沒有可用的城市中心。",
+  "Capture: {p0} gold · Razing: {p1} gold": "佔領：{p0} 黃金 · 夷平：{p1} 黃金",
+  "Defeating barbarian units may grant another 1 gold.": "擊敗蠻族單位可能額外獲得 1 黃金。",
+  "Before other rewards and resource limits.": "未計入其他獎勵和資源上限。",
+  "if city is captured": "若佔領城市"
 }

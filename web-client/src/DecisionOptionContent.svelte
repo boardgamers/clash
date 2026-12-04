@@ -26,8 +26,8 @@
           </span>
         </span>
         <span class="decision-rule"><ResourceText text={objective.description} /></span>
-        {#if objective.conditionMet}<span class="objective-ready">Condition met · End of age</span>{/if}
-        {#if objective.progress?.length}<span class="objective-progress" aria-label="Owner’s current progress">
+        {#if objective.timing === 'Status phase' && objective.conditionMet}<span class="objective-ready">Condition met · End of age</span>{/if}
+        {#if objective.progress?.length}<span class="objective-progress" aria-label="Current progress">
           {#each objective.progress as progress}<span class="objective-progress-row" class:met={progress.current >= progress.target}>
             <span>{progress.label}</span><strong>{progress.current}/{progress.target}</strong>
             <meter min="0" max={Math.max(1,progress.target)} value={Math.min(progress.current,progress.target)} aria-label={progress.label}></meter>

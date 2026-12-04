@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "남은 도시 중심부가 없습니다. 이 도시를 점령하면 도시가 파괴되고 대신 금 {p0}개를 얻습니다.",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "선택한 옵션 포함; 추가/비공개 전술 제외. 감당 가능한 강철 무기만 사용; 자발적 후퇴 없음.",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "손실 순서: 보병, 기병, 코끼리, 지도자. 강제 후퇴: 방어자 승리.",
-  "{p0} simulations{p1}": "시뮬레이션 {p0}회{p1}"
+  "{p0} simulations{p1}": "시뮬레이션 {p0}회{p1}",
+  "Gold if city is captured": "도시 점령 시 골드",
+  "Base reward: {p0} gold": "기본 보상: {p0} 골드",
+  "You have no city centers left.": "남은 도시 중심지가 없습니다.",
+  "Capture: {p0} gold · Razing: {p1} gold": "점령: {p0} 골드 · 파괴: {p1} 골드",
+  "Defeating barbarian units may grant another 1 gold.": "야만인 유닛을 물리치면 1 골드를 추가로 얻을 수 있습니다.",
+  "Before other rewards and resource limits.": "기타 보상 및 자원 한도 적용 전입니다.",
+  "if city is captured": "도시 점령 시"
 }

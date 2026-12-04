@@ -5345,5 +5345,12 @@
   "You have no city centers left. Capturing this city will raze it and grant {p0} gold instead.": "Je hebt geen stadscentra meer over. Het veroveren van deze stad verwoest haar en levert in plaats daarvan {p0} goud op.",
   "Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.": "Gekozen optie inbegrepen; geen extra/verborgen tactieken. Alleen betaalbare stalen wapens; geen vrijwillige terugtrekking.",
   "Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.": "Verliesvolgorde: infanterie, cavalerie, olifanten, leiders. Gedwongen terugtrekking: verdediger wint.",
-  "{p0} simulations{p1}": "{p0} simulaties{p1}"
+  "{p0} simulations{p1}": "{p0} simulaties{p1}",
+  "Gold if city is captured": "Goud bij verovering van de stad",
+  "Base reward: {p0} gold": "Basisbeloning: {p0} goud",
+  "You have no city centers left.": "Je hebt geen stadscentra meer over.",
+  "Capture: {p0} gold · Razing: {p1} gold": "Verovering: {p0} goud · Verwoesting: {p1} goud",
+  "Defeating barbarian units may grant another 1 gold.": "Het verslaan van barbaarse eenheden kan nog 1 goud opleveren.",
+  "Before other rewards and resource limits.": "Vóór andere beloningen en grondstoffenlimieten.",
+  "if city is captured": "bij verovering van de stad"
 }
