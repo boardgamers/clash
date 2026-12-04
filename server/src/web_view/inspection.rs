@@ -105,9 +105,11 @@ fn player(game: &Game, subject: usize) -> Value {
                 _ => crate::city::MoodState::Angry,
             };
         }
-        city_details.push(json!({"position":city.position,"capacity":info.max_selection,
+        city_details.push(
+            json!({"position":city.position,"capacity":info.max_selection,
             "canActivate":city.can_activate(),"activationMood":after.mood_state,
-            "activationCapacity":after.mood_modified_size(p)}));
+            "activationCapacity":after.mood_modified_size(p)}),
+        );
         let mut choices = info.choices.iter().flat_map(|(position,piles)| piles.iter().map(move |pile|
             json!({"name":"Collect","position":city.position,"target":position,"payment":pile,"capacity":info.max_selection,"maxPerTile":info.max_per_tile,"maxRange2":info.max_range2_tiles})
         )).collect::<Vec<_>>();
