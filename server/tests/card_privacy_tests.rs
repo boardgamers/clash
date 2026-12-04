@@ -521,3 +521,109 @@ fn public_card_transfers_keep_their_identity_for_every_viewer() {
         }
     }
 }
+
+#[test]
+fn actual_bartering_discards_are_public_and_persist_without_guessing_legacy_piles() {
+    use server::content::custom_actions::{CustomAction, CustomActionType};
+    for card in [
+        HandCard::ActionCard(1),
+        HandCard::ObjectiveCard(1),
+        HandCard::Wonder(Wonder::GreatGardens),
+    ] {
+        let mut game = fixture("advances/bartering");
+        game.players[0].action_cards = vec![1];
+        game.players[0].objective_cards = vec![1];
+        game.players[0].wonder_cards = vec![Wonder::GreatGardens];
+        let game = game.clone(); // initialize objective listeners
+        assert!(game.objective_cards_discarded.is_empty());
+        assert!(game.wonders_discarded.is_empty());
+        let game = game_api::execute(
+            game,
+            Action::Playing(PlayingAction::Custom(CustomAction::new(
+                CustomActionType::Bartering,
+                None,
+            ))),
+            0,
+        );
+        let game = game_api::execute(
+            game,
+            Action::Response(EventResponse::SelectHandCards(vec![card.clone()])),
+            0,
+        );
+        for viewer in [Some(0), Some(1), None] {
+            let filtered = game_api::strip_secret(game.clone(), viewer);
+            assert!(transfers(&filtered).contains(&(
+                card.clone(),
+                HandCardLocation::Hand(0),
+                HandCardLocation::DiscardPile
+            )));
+            match card {
+                HandCard::ActionCard(id) => assert!(filtered.action_cards_discarded.contains(&id)),
+                HandCard::ObjectiveCard(id) => {
+                    assert_eq!(filtered.objective_cards_discarded, vec![id])
+                }
+                HandCard::Wonder(w) => assert_eq!(filtered.wonders_discarded, vec![w]),
+            }
+        }
+        let data = serde_json::to_value(game.cloned_data()).unwrap();
+        let saved: GameData = serde_json::from_value(data.clone()).unwrap();
+        let restored = Game::from_data(saved, game.cache.clone(), GameContext::Play);
+        assert_eq!(
+            restored.objective_cards_discarded,
+            game.objective_cards_discarded
+        );
+        assert_eq!(restored.wonders_discarded, game.wonders_discarded);
+        let mut legacy = data;
+        legacy
+            .as_object_mut()
+            .unwrap()
+            .remove("objective_cards_discarded");
+        legacy.as_object_mut().unwrap().remove("wonders_discarded");
+        let legacy = Game::from_data(
+            serde_json::from_value(legacy).unwrap(),
+            game.cache.clone(),
+            GameContext::Play,
+        );
+        // Even a log with historical discards does not prove current membership.
+        assert!(legacy.objective_cards_discarded.is_empty());
+        assert!(legacy.wonders_discarded.is_empty());
+    }
+}
+
+#[test]
+fn new_goals_returns_are_private_and_never_enter_a_discard_pile() {
+    let game = fixture("action_cards/new_plans");
+    let game = game_api::execute(game, Action::Playing(PlayingAction::ActionCard(31)), 0);
+    let game = game_api::execute(
+        game,
+        Action::Response(EventResponse::Payment(vec![ResourcePile::culture_tokens(
+            1,
+        )])),
+        0,
+    );
+    let game = game_api::execute(
+        game,
+        Action::Response(EventResponse::SelectHandCards(vec![
+            HandCard::ObjectiveCard(3),
+            HandCard::ObjectiveCard(2),
+        ])),
+        0,
+    );
+    assert!(game.objective_cards_discarded.is_empty());
+    assert!(
+        transfers(&game)
+            .iter()
+            .any(|(card, from, to)| card == &HandCard::ObjectiveCard(2)
+                && from == &HandCardLocation::Hand(0)
+                && to == &HandCardLocation::DrawPile)
+    );
+    for viewer in [Some(1), None] {
+        let filtered = game_api::strip_secret(game.clone(), viewer);
+        assert!(filtered.objective_cards_discarded.is_empty());
+        for (card, _, _) in transfers(&filtered) {
+            if let HandCard::ObjectiveCard(id) = card {
+                assert_eq!(id, 0);
+            }
+        }
+    }
+}

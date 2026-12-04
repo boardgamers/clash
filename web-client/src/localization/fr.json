@@ -5352,5 +5352,21 @@
   "Capture: {p0} gold · Razing: {p1} gold": "Capture : {p0} or · Destruction : {p1} or",
   "Defeating barbarian units may grant another 1 gold.": "Vaincre des unités barbares peut rapporter 1 or supplémentaire.",
   "Before other rewards and resource limits.": "Avant les autres récompenses et les limites de ressources.",
-  "if city is captured": "si la ville est capturée"
+  "if city is captured": "si la ville est capturée",
+  "{p0} · {p1}: {p2}": "{p0} · {p1}: {p2}",
+  "1 {p0} card": "1 {p0} card",
+  "Action · A{p0}": "action · A{p0}",
+  "Action card {p0}": "Carte action {p0}",
+  "Discarded objectives": "Objectifs défaussés",
+  "Discarded wonders": "Merveilles défaussées",
+  "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.": "Piochez 2 cartes Objectif. Vous pouvez remettre une carte Objectif de votre main pour en garder 1. Remélangez les cartes remises et non prises dans la pioche.",
+  "Event card {p0}": "Carte événement {p0}",
+  "No discarded action cards.": "Aucune carte action défaussée.",
+  "No discarded event cards.": "Aucune carte événement défaussée.",
+  "No discarded objective cards.": "Aucune carte objectif défaussée.",
+  "No discarded wonder cards.": "Aucune carte merveille défaussée.",
+  "Objective · O{p0}": "objectif · O{p0}",
+  "Objective card {p0}": "Carte objectif {p0}",
+  "Select objective cards to keep and return": "Choisissez les cartes Objectif à garder et à remettre",
+  "Shuffle 1 {p0} card back into the draw pile": "Remélangez 1 carte {p0} dans la pioche"
 }

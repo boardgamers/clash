@@ -2071,3 +2071,19 @@ eligibility or executable actions are exposed by the public inspection DTO.
 Reference recruitment costs retain mandatory transformations, and influence
 range references are independent of another player's turn-use restriction.
 Publish the engine and viewer together with the rebuilt WASM bridge.
+
+# Viewer 0.1.266 / engine 0.4.192 — Public discards and waiting action markers
+
+Actual discarded Objectives and Wonders now have public, persistent piles in the
+Cards dialog, alongside Action and Event discards. True discard identities appear
+in the journal; spectators can inspect the public piles without a Hand tab.
+New Goals returns and unchosen offers remain private and are shuffled back into
+the draw deck, not discarded. Completed Objectives and destroyed built Wonders
+remain separate. Objective recycling clears its public pile, and forced Wonder
+retrieval removes the recovered discard. Missing fields in older saves default
+to empty; historical pile membership is not reconstructed.
+
+Waiting players and spectators retain the current player's remaining main-action
+markers during movement, independently of remaining group moves. Replay and
+non-turn response/status phases do not show misleading action counts.
+Publish the engine package and viewer together with the rebuilt WASM bridge.

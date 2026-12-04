@@ -84,6 +84,12 @@ fn use_bartering(b: AbilityBuilder) -> AbilityBuilder {
             HandCard::Wonder(wonder) => {
                 remove_element(&mut game.player_mut(s.player_index).wonder_cards, &wonder)
                     .expect("wonder card must be in hand");
+                crate::card::discard_card(
+                    |g| &mut g.wonders_discarded,
+                    wonder,
+                    s.player_index,
+                    game,
+                );
                 log_card_transfer(
                     game,
                     &HandCard::Wonder(wonder),

@@ -5352,5 +5352,21 @@
   "Capture: {p0} gold · Razing: {p1} gold": "Erobring: {p0} guld · Nedrivning: {p1} guld",
   "Defeating barbarian units may grant another 1 gold.": "At besejre barbariske enheder kan give yderligere 1 guld.",
   "Before other rewards and resource limits.": "Før andre belønninger og ressourcegrænser.",
-  "if city is captured": "hvis byen erobres"
+  "if city is captured": "hvis byen erobres",
+  "{p0} · {p1}: {p2}": "{p0} · {p1}: {p2}",
+  "1 {p0} card": "1 {p0} card",
+  "Action · A{p0}": "handling · A{p0}",
+  "Action card {p0}": "handling-kort {p0}",
+  "Discarded objectives": "Kasserede målkort",
+  "Discarded wonders": "Kasserede vidundere",
+  "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.": "Træk 2 målkort. Du må lægge et målkort fra hånden tilbage for at beholde 1 af dem. Bland de tilbageleverede og ikke valgte kort i bunken.",
+  "Event card {p0}": "begivenhed-kort {p0}",
+  "No discarded action cards.": "Ingen kasserede handling-kort.",
+  "No discarded event cards.": "Ingen kasserede begivenhed-kort.",
+  "No discarded objective cards.": "Ingen kasserede mål-kort.",
+  "No discarded wonder cards.": "Ingen kasserede vidunder-kort.",
+  "Objective · O{p0}": "mål · O{p0}",
+  "Objective card {p0}": "mål-kort {p0}",
+  "Select objective cards to keep and return": "Vælg målkort at beholde og lægge tilbage",
+  "Shuffle 1 {p0} card back into the draw pile": "Bland 1 {p0}-kort tilbage i trækbunken"
 }

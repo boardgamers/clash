@@ -46,8 +46,8 @@ fn new_plans(id: u8, tactics_card: TacticsCardFactory) -> ActionCard {
         id,
         "New Plans",
         "Draw 2 objective cards. \
-        You may discard an objective card from your hand to keep 1 of them. \
-        Reshuffle the discarded and not taken cards into the deck.",
+        You may return an objective card from your hand to keep 1 of them. \
+        Reshuffle the returned and not taken cards into the deck.",
         |c| c.action().culture_tokens(1),
         move |_game, p, _| !p.objective_cards.is_empty(),
     )
@@ -68,7 +68,7 @@ fn new_plans(id: u8, tactics_card: TacticsCardFactory) -> ActionCard {
             Some(HandCardsRequest::new(
                 cards,
                 needed,
-                "Select objective cards to draw and discard",
+                "Select objective cards to keep and return",
             ))
         },
         |game, s, _i| {
@@ -124,14 +124,14 @@ fn new_card_actions(
     hand_card: bool,
 ) -> Vec<NewPlanAction> {
     if hand_card {
-        // discard the selected card if it is in hand
+        // Return the selected hand card privately to the draw pile.
         if s.choice.contains(c) {
             vec![NewPlanAction::DiscardToDrawPile]
         } else {
             vec![]
         }
     } else {
-        // discard drawn card if not selected
+        // Return unchosen offers privately to the draw pile.
         if s.choice.contains(c) {
             vec![NewPlanAction::Gain]
         } else {

@@ -240,6 +240,9 @@ pub struct Game {
     pub action_cards_left: Vec<u8>,
     pub action_cards_discarded: Vec<u8>,
     pub objective_cards_left: Vec<u8>,
+    /// Public discards recorded since this save began tracking them.
+    pub objective_cards_discarded: Vec<u8>,
+    pub wonders_discarded: Vec<Wonder>,
     pub incidents_left: Vec<u8>,
     pub incidents_discarded: Vec<u8>,
     pub permanent_effects: Vec<PermanentEffect>,

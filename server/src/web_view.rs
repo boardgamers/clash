@@ -126,6 +126,10 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
             "free":c.civil_card.action_type.free,
             "tactics":c.tactics_card.as_ref().map(|t|json!({"name":t.name,"description":t.description}))}))
         .collect::<Vec<_>>();
+    let objective_catalog = game.cache.get_objective_cards().iter().map(|card| json!({
+        "id":card.id,"name":card.name(),"objectives":card.objectives.iter()
+            .map(|objective| objective_description(game, objective, None)).collect::<Vec<_>>()
+    })).collect::<Vec<_>>();
     // A reference catalog comes from rules, never the deck or anyone's hand.
     let mut wonder_catalog = game.cache.get_wonders().iter().map(|info| json!({
         "id":info.wonder,"name":info.name(),"description":info.description,
@@ -293,6 +297,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
     let public_inspection = inspection::describe(game);
     let Some(seat) = seat else {
         let mut result = json!({"logOriginNames":log_origin_names,"builtWonders":built_wonders,"cardCatalog":card_catalog,"eventCatalog":event_catalog,"activeEffects":active_effects,"combatSummary":combat_summary::describe(game),"pendingEvent":pending_event,"civilizationDraft":civilization_draft,"waitingFor":waiting_for,"activePlayers":active_players,"activePlayer": active, "canPlay": false, "supportedPhase": supported_phase, "players": players, "cities": [], "advances": [], "objectiveCards": [], "wonderCards": [], "wonderCatalog":wonder_catalog, "objectiveDecision": null, "cityActions": [], "settlers": [], "stopMovement": null, "canUndo": false, "canEndTurn": false, "barbarianGuide":barbarian_guide,"pirateSpawns":pirate_spawns,"seaRoutes":sea_routes});
+        result["objectiveCatalog"] = json!(objective_catalog);
         result["tradeRoutes"] = json!(trade_routes);
         result["regions"] = json!(regions);
         result["publicInspection"] = json!(public_inspection);
@@ -464,6 +469,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         "cityActions":actions::cities(game, seat, can_play), "settlers":actions::settlers(game, seat, (can_play && PlayingActionType::MoveUnits.is_available(game,seat).is_ok()) || (moving && seat == active)),
         "stopMovement":if moving && seat == active {Some(Action::Movement(crate::movement::MovementAction::Stop))} else {None},
         "canUndo":seat == active && game.can_undo(),"canRedo":seat == active && game.can_redo(),"canEndTurn":can_play && PlayingActionType::EndTurn.is_available(game, seat).is_ok()});
+    result["objectiveCatalog"] = json!(objective_catalog);
     result["tradeRoutes"] = json!(trade_routes);
     result["regions"] = json!(regions);
     result["publicInspection"] = json!(public_inspection);

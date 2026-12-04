@@ -278,6 +278,9 @@ pub(crate) fn force_draw_wonder_from_anywhere(
     if remove_element(&mut game.wonders_left, &wonder).is_some() {
         gain_specific_wonder(game, player, wonder, HandCardLocation::DrawPile);
         true
+    } else if remove_element(&mut game.wonders_discarded, &wonder).is_some() {
+        gain_specific_wonder(game, player, wonder, HandCardLocation::DiscardPile);
+        true
     } else if find_public_wonder(game).is_some_and(|w| w == &wonder) {
         gain_specific_wonder(game, player, wonder, HandCardLocation::Public);
         remove_public_wonder(game);
@@ -791,6 +794,45 @@ mod destroyed_wonder_tests {
             )),
             0,
         )
+    }
+
+    #[test]
+    fn forced_wonder_retrieval_removes_the_public_discard_but_normal_draws_do_not_recycle_it() {
+        let mut game = game();
+        game.log[0].rounds[0].turns[0]
+            .actions
+            .push(crate::log::ActionLogAction::new(
+                crate::action::Action::StartTurn,
+                0,
+                None,
+                0,
+            ));
+        game.log_index = 1;
+        let wonder = Wonder::GreatWall;
+        let player =
+            crate::events::EventPlayer::new(0, crate::events::EventOrigin::Ability("Test".into()));
+        game.wonders_left.clear();
+        for p in &mut game.players {
+            p.wonder_cards.clear();
+        }
+        game.wonders_discarded.push(wonder);
+        assert_eq!(super::draw_wonder_from_pile(&mut game, &player), None);
+        assert_eq!(game.wonders_discarded, vec![wonder]);
+        assert!(super::force_draw_wonder_from_anywhere(
+            &mut game, &player, wonder
+        ));
+        assert!(game.wonders_discarded.is_empty());
+        assert_eq!(game.players[0].wonder_cards, vec![wonder]);
+        for seat in [Some(0), Some(1), None] {
+            let public = game_api::strip_secret(game.clone(), seat);
+            assert!(public.wonders_discarded.is_empty());
+            // Retrieval from a public pile remains public in the journal.
+            assert!(public.log.iter().flat_map(|a| &a.rounds).flat_map(|r| &r.turns)
+                .flat_map(|t| &t.actions).flat_map(|a| &a.items).any(|item|
+                    matches!(&item.entry, crate::log::ActionLogEntry::HandCard {
+                        card: crate::card::HandCard::Wonder(w), from: crate::card::HandCardLocation::DiscardPile, ..
+                    } if *w == wonder)));
+        }
     }
 
     #[test]

@@ -5352,5 +5352,21 @@
   "Capture: {p0} gold · Razing: {p1} gold": "Capturare: {p0} aur · Distrugere: {p1} aur",
   "Defeating barbarian units may grant another 1 gold.": "Înfrângerea unităților barbare poate aduce încă 1 aur.",
   "Before other rewards and resource limits.": "Înainte de alte recompense și de limitele resurselor.",
-  "if city is captured": "dacă orașul este capturat"
+  "if city is captured": "dacă orașul este capturat",
+  "{p0} · {p1}: {p2}": "{p0} · {p1}: {p2}",
+  "1 {p0} card": "1 {p0} card",
+  "Action · A{p0}": "acțiune · A{p0}",
+  "Action card {p0}": "Carte acțiune {p0}",
+  "Discarded objectives": "Obiective decartate",
+  "Discarded wonders": "Minuni decartate",
+  "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.": "Trage 2 cărți de obiectiv. Poți returna o carte de obiectiv din mână pentru a păstra 1 dintre ele. Amestecă în teanc cărțile returnate și cele nealese.",
+  "Event card {p0}": "Carte eveniment {p0}",
+  "No discarded action cards.": "Nicio carte acțiune decartată.",
+  "No discarded event cards.": "Nicio carte eveniment decartată.",
+  "No discarded objective cards.": "Nicio carte obiectiv decartată.",
+  "No discarded wonder cards.": "Nicio carte minune decartată.",
+  "Objective · O{p0}": "obiectiv · O{p0}",
+  "Objective card {p0}": "Carte obiectiv {p0}",
+  "Select objective cards to keep and return": "Alege cărțile de obiectiv de păstrat și de returnat",
+  "Shuffle 1 {p0} card back into the draw pile": "Amestecă 1 carte {p0} înapoi în teanc"
 }

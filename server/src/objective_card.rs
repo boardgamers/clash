@@ -442,6 +442,11 @@ pub(crate) fn log_gain_objective_card(
 
 pub(crate) fn draw_objective_card_from_pile(game: &mut Game, player: &EventPlayer) -> Option<u8> {
     draw_great_seer_card(game, player).or_else(|| {
+        // Legacy saves did not store objective discards. Preserve their existing
+        // recycle rules, but retire the public pile when it returns to the deck.
+        if game.objective_cards_left.is_empty() {
+            game.objective_cards_discarded.clear();
+        }
         let card = draw_card_from_pile(
             game,
             player,
@@ -527,6 +532,10 @@ pub(crate) fn discard_objective_card(
     })
     .unwrap_or_else(|| panic!("should be able to discard objective card {card}"));
     deinit_objective_card(game, player, card);
+    // Completed objectives stay with the player; New Goals returns to the deck.
+    if to == HandCardLocation::DiscardPile {
+        crate::card::discard_card(|g| &mut g.objective_cards_discarded, card, player, game);
+    }
     log_card_transfer(
         game,
         &HandCard::ObjectiveCard(card),
@@ -534,4 +543,69 @@ pub(crate) fn discard_objective_card(
         to,
         origin,
     );
+}
+
+#[cfg(test)]
+mod discard_tests {
+    use super::*;
+    use crate::{cache::Cache, game::GameContext, game_data::GameData};
+
+    #[test]
+    fn objective_discard_is_retired_on_recycle_and_completed_cards_stay_out() {
+        let data: GameData =
+            serde_json::from_str(include_str!("../tests/test_games/advances/bartering.json"))
+                .unwrap();
+        let cache = Cache::new(&data.options);
+        let mut game = Game::from_data(data, cache, GameContext::Play);
+        game.log[0].rounds[0].turns[0]
+            .actions
+            .push(crate::log::ActionLogAction::new(
+                crate::action::Action::StartTurn,
+                0,
+                None,
+                0,
+            ));
+        game.log_index = 1;
+        let player = EventPlayer::new(0, EventOrigin::Ability("Test".into()));
+        gain_objective_card(&mut game, 0, 1);
+        discard_objective_card(
+            &mut game,
+            0,
+            1,
+            &player.origin,
+            HandCardLocation::DiscardPile,
+        );
+        assert_eq!(game.objective_cards_discarded, vec![1]);
+        game.objective_cards_left = vec![2];
+        assert_eq!(draw_objective_card_from_pile(&mut game, &player), Some(2));
+        assert_eq!(game.objective_cards_discarded, vec![1]);
+        game.objective_cards_left.clear();
+        // All other objectives are held or completed, so only this discard recycles.
+        game.players[1].objective_cards = game
+            .cache
+            .get_objective_cards()
+            .iter()
+            .map(|c| c.id)
+            .filter(|id| *id != 1 && *id != 2)
+            .collect();
+        game.players[1]
+            .completed_objectives
+            .push(CompletedObjective {
+                card: 2,
+                name: "Test".into(),
+            });
+        assert_eq!(draw_objective_card_from_pile(&mut game, &player), Some(1));
+        assert!(game.objective_cards_discarded.is_empty());
+        gain_objective_card(&mut game, 0, 1);
+        assert_eq!(draw_objective_card_from_pile(&mut game, &player), None);
+        // Completing a card is not an ordinary, recyclable discard.
+        discard_objective_card(
+            &mut game,
+            0,
+            1,
+            &player.origin,
+            HandCardLocation::CompleteObjective("Test".into()),
+        );
+        assert!(game.objective_cards_discarded.is_empty());
+    }
 }

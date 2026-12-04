@@ -78,6 +78,8 @@ export interface Game {
   calendar_knowledge?: { player: number; turn: number; incident: number | null };
   secrets_stripped?: boolean;
   action_cards_discarded?: number[];
+  objective_cards_discarded?: number[];
+  wonders_discarded?: string[];
   incidents_discarded?: number[];
   successful_cultural_influence?: boolean;
   options?: { length?: 'Standard' | 'Epic' | 'Shorter' | 'RollToEnd' | 'WonderfulEnding'; variant?: 'Standard' | 'Builder' };
@@ -348,6 +350,7 @@ export interface View {
   civilizationDraft?: { ready: boolean[]; chosen: string | null; waiting: boolean } | null;
   builtWonders?: Pick<WonderCard, 'id' | 'name' | 'description' | 'builtPoints' | 'ownedPoints'>[];
   eventCatalog?: EventInfo[];
+  objectiveCatalog?: (View['objectiveCards'][number] & { name: string })[];
   pendingEvent?: { id: number; player: number } | null;
   collectActions?: ActionVariant[];
   happinessActions?: ActionVariant[];

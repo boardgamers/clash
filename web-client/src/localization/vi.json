@@ -5352,5 +5352,21 @@
   "Capture: {p0} gold · Razing: {p1} gold": "Chiếm đóng: {p0} vàng · San phẳng: {p1} vàng",
   "Defeating barbarian units may grant another 1 gold.": "Đánh bại đơn vị man rợ có thể nhận thêm 1 vàng.",
   "Before other rewards and resource limits.": "Chưa tính các phần thưởng khác và giới hạn tài nguyên.",
-  "if city is captured": "nếu chiếm được thành phố"
+  "if city is captured": "nếu chiếm được thành phố",
+  "{p0} · {p1}: {p2}": "{p0} · {p1}: {p2}",
+  "1 {p0} card": "1 {p0} card",
+  "Action · A{p0}": "hành động · A{p0}",
+  "Action card {p0}": "Lá hành động {p0}",
+  "Discarded objectives": "Bài mục tiêu đã bỏ",
+  "Discarded wonders": "Bài kỳ quan đã bỏ",
+  "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.": "Rút 2 lá bài mục tiêu. Bạn có thể trả lại một lá bài mục tiêu trên tay để giữ 1 lá trong số đó. Xáo các lá đã trả và không được chọn vào bộ bài.",
+  "Event card {p0}": "Lá sự kiện {p0}",
+  "No discarded action cards.": "Không có bài hành động đã bỏ.",
+  "No discarded event cards.": "Không có bài sự kiện đã bỏ.",
+  "No discarded objective cards.": "Không có bài mục tiêu đã bỏ.",
+  "No discarded wonder cards.": "Không có bài kỳ quan đã bỏ.",
+  "Objective · O{p0}": "mục tiêu · O{p0}",
+  "Objective card {p0}": "Lá mục tiêu {p0}",
+  "Select objective cards to keep and return": "Chọn bài mục tiêu để giữ và trả lại",
+  "Shuffle 1 {p0} card back into the draw pile": "Xáo 1 lá bài {p0} trở lại chồng rút"
 }

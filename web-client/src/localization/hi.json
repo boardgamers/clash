@@ -5352,5 +5352,21 @@
   "Capture: {p0} gold · Razing: {p1} gold": "कब्ज़ा: {p0} सोना · विनाश: {p1} सोना",
   "Defeating barbarian units may grant another 1 gold.": "बर्बर इकाइयों को हराने पर 1 सोना और मिल सकता है।",
   "Before other rewards and resource limits.": "अन्य पुरस्कारों और संसाधन सीमाओं से पहले।",
-  "if city is captured": "शहर पर कब्ज़ा होने पर"
+  "if city is captured": "शहर पर कब्ज़ा होने पर",
+  "{p0} · {p1}: {p2}": "{p0} · {p1}: {p2}",
+  "1 {p0} card": "1 {p0} card",
+  "Action · A{p0}": "क्रिया · A{p0}",
+  "Action card {p0}": "क्रिया कार्ड {p0}",
+  "Discarded objectives": "त्यागे हुए उद्देश्य",
+  "Discarded wonders": "त्यागे हुए अजूबे",
+  "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.": "2 उद्देश्य कार्ड खींचें। उनमें से 1 रखने के लिए आप अपने हाथ से एक उद्देश्य कार्ड लौटा सकते हैं। लौटाए गए और न चुने गए कार्ड डेक में मिलाएँ।",
+  "Event card {p0}": "घटना कार्ड {p0}",
+  "No discarded action cards.": "कोई त्यागे हुए क्रिया कार्ड नहीं।",
+  "No discarded event cards.": "कोई त्यागे हुए घटना कार्ड नहीं।",
+  "No discarded objective cards.": "कोई त्यागे हुए उद्देश्य कार्ड नहीं।",
+  "No discarded wonder cards.": "कोई त्यागे हुए अजूबा कार्ड नहीं।",
+  "Objective · O{p0}": "उद्देश्य · O{p0}",
+  "Objective card {p0}": "उद्देश्य कार्ड {p0}",
+  "Select objective cards to keep and return": "रखने और लौटाने के लिए उद्देश्य कार्ड चुनें",
+  "Shuffle 1 {p0} card back into the draw pile": "1 {p0} कार्ड वापस ड्रा ढेर में मिलाएँ"
 }

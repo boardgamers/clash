@@ -5352,5 +5352,21 @@
   "Capture: {p0} gold · Razing: {p1} gold": "Κατάληψη: {p0} χρυσός · Ισοπέδωση: {p1} χρυσός",
   "Defeating barbarian units may grant another 1 gold.": "Η νίκη επί βαρβαρικών μονάδων μπορεί να δώσει επιπλέον 1 χρυσό.",
   "Before other rewards and resource limits.": "Πριν από άλλες ανταμοιβές και όρια πόρων.",
-  "if city is captured": "αν καταληφθεί η πόλη"
+  "if city is captured": "αν καταληφθεί η πόλη",
+  "{p0} · {p1}: {p2}": "{p0} · {p1}: {p2}",
+  "1 {p0} card": "1 {p0} card",
+  "Action · A{p0}": "ενέργεια · A{p0}",
+  "Action card {p0}": "Κάρτα ενέργεια {p0}",
+  "Discarded objectives": "Απορριμμένοι στόχοι",
+  "Discarded wonders": "Απορριμμένα θαύματα",
+  "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.": "Τράβηξε 2 κάρτες στόχων. Μπορείς να επιστρέψεις μια κάρτα στόχου από το χέρι σου για να κρατήσεις 1 από αυτές. Ανακάτεψε τις επιστραμμένες και τις μη επιλεγμένες κάρτες στην τράπουλα.",
+  "Event card {p0}": "Κάρτα συμβάν {p0}",
+  "No discarded action cards.": "Δεν υπάρχουν απορριμμένες κάρτες ενέργεια.",
+  "No discarded event cards.": "Δεν υπάρχουν απορριμμένες κάρτες συμβάν.",
+  "No discarded objective cards.": "Δεν υπάρχουν απορριμμένες κάρτες στόχος.",
+  "No discarded wonder cards.": "Δεν υπάρχουν απορριμμένες κάρτες θαύμα.",
+  "Objective · O{p0}": "στόχος · O{p0}",
+  "Objective card {p0}": "Κάρτα στόχος {p0}",
+  "Select objective cards to keep and return": "Επίλεξε κάρτες στόχων για κράτημα και επιστροφή",
+  "Shuffle 1 {p0} card back into the draw pile": "Ανακάτεψε 1 κάρτα {p0} πίσω στην τράπουλα"
 }

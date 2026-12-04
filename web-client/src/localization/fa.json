@@ -5352,5 +5352,21 @@
   "Capture: {p0} gold · Razing: {p1} gold": "فتح: {p0} طلا · ویرانی: {p1} طلا",
   "Defeating barbarian units may grant another 1 gold.": "شکست دادن واحدهای بربر ممکن است 1 طلا دیگر بدهد.",
   "Before other rewards and resource limits.": "پیش از سایر پاداش‌ها و محدودیت منابع.",
-  "if city is captured": "در صورت فتح شهر"
+  "if city is captured": "در صورت فتح شهر",
+  "{p0} · {p1}: {p2}": "{p0} · {p1}: {p2}",
+  "1 {p0} card": "1 {p0} card",
+  "Action · A{p0}": "اقدام · A{p0}",
+  "Action card {p0}": "کارت اقدام {p0}",
+  "Discarded objectives": "کارت‌های هدف دورریخته‌شده",
+  "Discarded wonders": "کارت‌های شگفتی دورریخته‌شده",
+  "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.": "۲ کارت هدف بکشید. می‌توانید یک کارت هدف از دست برگردانید تا یکی از آن‌ها را نگه دارید. کارت‌های برگردانده‌شده و انتخاب‌نشده را در دسته بُر بزنید.",
+  "Event card {p0}": "کارت رویداد {p0}",
+  "No discarded action cards.": "کارت دورریختهٔ اقدام وجود ندارد.",
+  "No discarded event cards.": "کارت دورریختهٔ رویداد وجود ندارد.",
+  "No discarded objective cards.": "کارت دورریختهٔ هدف وجود ندارد.",
+  "No discarded wonder cards.": "کارت دورریختهٔ شگفتی وجود ندارد.",
+  "Objective · O{p0}": "هدف · O{p0}",
+  "Objective card {p0}": "کارت هدف {p0}",
+  "Select objective cards to keep and return": "کارت‌های هدف را برای نگه‌داشتن و برگرداندن انتخاب کنید",
+  "Shuffle 1 {p0} card back into the draw pile": "۱ کارت {p0} را به دستهٔ برداشت برگردانید و بُر بزنید"
 }

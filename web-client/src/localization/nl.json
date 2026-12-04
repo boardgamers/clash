@@ -5352,5 +5352,21 @@
   "Capture: {p0} gold · Razing: {p1} gold": "Verovering: {p0} goud · Verwoesting: {p1} goud",
   "Defeating barbarian units may grant another 1 gold.": "Het verslaan van barbaarse eenheden kan nog 1 goud opleveren.",
   "Before other rewards and resource limits.": "Vóór andere beloningen en grondstoffenlimieten.",
-  "if city is captured": "bij verovering van de stad"
+  "if city is captured": "bij verovering van de stad",
+  "{p0} · {p1}: {p2}": "{p0} · {p1}: {p2}",
+  "1 {p0} card": "1 {p0} card",
+  "Action · A{p0}": "actie · A{p0}",
+  "Action card {p0}": "actie-kaart {p0}",
+  "Discarded objectives": "Afgelegde doelkaarten",
+  "Discarded wonders": "Afgelegde wonderkaarten",
+  "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.": "Trek 2 doelkaarten. Je mag een doelkaart uit je hand terugleggen om er 1 te houden. Schud de teruggelegde en niet gekozen kaarten in de stapel.",
+  "Event card {p0}": "gebeurtenis-kaart {p0}",
+  "No discarded action cards.": "Geen afgelegde actie-kaarten.",
+  "No discarded event cards.": "Geen afgelegde gebeurtenis-kaarten.",
+  "No discarded objective cards.": "Geen afgelegde doel-kaarten.",
+  "No discarded wonder cards.": "Geen afgelegde wonder-kaarten.",
+  "Objective · O{p0}": "doel · O{p0}",
+  "Objective card {p0}": "doel-kaart {p0}",
+  "Select objective cards to keep and return": "Kies doelkaarten om te houden en terug te leggen",
+  "Shuffle 1 {p0} card back into the draw pile": "Schud 1 {p0}-kaart terug in de trekstapel"
 }

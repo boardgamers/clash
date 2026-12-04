@@ -242,7 +242,7 @@ function addClause(entry: JournalEntry, clause: string, payments: PaymentLog[]):
 
 export function journal(
   game: Game,
-  view?: Pick<View, 'eventCatalog' | 'pendingEvent' | 'players' | 'logOriginNames' | 'cardCatalog'>,
+  view?: Pick<View, 'eventCatalog' | 'pendingEvent' | 'players' | 'logOriginNames' | 'cardCatalog' | 'objectiveCatalog' | 'wonderCatalog'>,
 ): JournalEntry[] {
   game = readableHistory(game, view);
   const historicalCities = collectionCities(game);

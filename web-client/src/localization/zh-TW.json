@@ -5352,5 +5352,21 @@
   "Capture: {p0} gold · Razing: {p1} gold": "佔領：{p0} 黃金 · 夷平：{p1} 黃金",
   "Defeating barbarian units may grant another 1 gold.": "擊敗蠻族單位可能額外獲得 1 黃金。",
   "Before other rewards and resource limits.": "未計入其他獎勵和資源上限。",
-  "if city is captured": "若佔領城市"
+  "if city is captured": "若佔領城市",
+  "{p0} · {p1}: {p2}": "{p0} · {p1}: {p2}",
+  "1 {p0} card": "1 {p0} card",
+  "Action · A{p0}": "行動 · A{p0}",
+  "Action card {p0}": "行動牌 {p0}",
+  "Discarded objectives": "已棄置目標卡",
+  "Discarded wonders": "已棄置奇觀卡",
+  "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.": "抽取2張目標卡。你可以將手中的1張目標卡放回，以保留其中1張。將放回及未選擇的卡洗回牌庫。",
+  "Event card {p0}": "事件牌 {p0}",
+  "No discarded action cards.": "沒有棄置的行動牌。",
+  "No discarded event cards.": "沒有棄置的事件牌。",
+  "No discarded objective cards.": "沒有棄置的目標牌。",
+  "No discarded wonder cards.": "沒有棄置的奇觀牌。",
+  "Objective · O{p0}": "目標 · O{p0}",
+  "Objective card {p0}": "目標牌 {p0}",
+  "Select objective cards to keep and return": "選擇保留及放回的目標卡",
+  "Shuffle 1 {p0} card back into the draw pile": "將1張{p0}卡洗回牌庫"
 }

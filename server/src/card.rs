@@ -171,9 +171,9 @@ where
     Some(get_pile(game).remove(0))
 }
 
-pub(crate) fn discard_card(
-    discard: impl Fn(&mut Game) -> &mut Vec<u8>,
-    card: u8,
+pub(crate) fn discard_card<T>(
+    discard: impl Fn(&mut Game) -> &mut Vec<T>,
+    card: T,
     player: usize,
     game: &mut Game,
 ) {

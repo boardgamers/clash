@@ -1,5 +1,6 @@
 <script lang="ts">
   import { printedCardName } from './card-names';
+  import { showActionMarkers } from './action-markers';
   import { formatPoints } from './score';
   import { currentLocale, translateText } from './localization';
   const translate = $derived((value: string) => translateText(value, $currentLocale));
@@ -883,7 +884,6 @@
           >
         </button>
       {/if}
-      {#if $session.seat !== undefined}
         <button
           class="text-button cards-button"
           class:queue-available={earlyPeople.length > 0}
@@ -896,6 +896,7 @@
             >{$session.view?.actionCards?.length ?? 0}</span
           ></button
         >
+      {#if $session.seat !== undefined}
         <button
           class="text-button wonders-button"
           aria-label={`Wonders: ${$session.view?.wonderCards?.length ?? 0} ${$session.view?.wonderCards?.length === 1 ? 'card' : 'cards'}`}
@@ -1339,7 +1340,7 @@
                 ><span>Objective ready</span>: {#each readyObjectives as name, index}{#if index}, {/if}<span>{name}</span>{/each}</span
               >{/if}{/if}
         </div>
-        {#if !$session.playback && !waiting && !objectiveDecision && !$session.view?.decision?.endOfAge && ($session.game?.round ?? 1) <= 3}<span
+        {#if showActionMarkers($session.game, $session.view, !!$session.playback)}<span
             class="action-markers"
             role="img"
             aria-label={`${totalActions} ${totalActions === 1 ? 'action' : 'actions'} remaining`}
@@ -2041,7 +2042,7 @@
       onLocate={(position) => world?.locateCoordinate(position)}
     />{/if}
   {#if $session.wondersOpen && $session.seat !== undefined}<WondersDialog {controller} />{/if}
-  {#if $session.cardsOpen && $session.seat !== undefined}<ActionCardsDialog {controller} />{/if}
+  {#if $session.cardsOpen}<ActionCardsDialog {controller} />{/if}
   {#if !$session.playback && !$session.eventNotices?.length}<CardReveal {controller} />{/if}
   {#if $session.mode !== 'research'}<EventReveal {controller}/>{/if}
   {#if $session.playback?.range === 'all'}<PlaybackPanel {controller} />{/if}

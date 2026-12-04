@@ -4,7 +4,7 @@ import { officialWonderText } from './wonder-names.ts';
 
 type Units = Record<string, number | string>;
 type Item = NonNullable<LoggedAction['items']>[number];
-type Context = Pick<View, 'eventCatalog' | 'logOriginNames' | 'cardCatalog'>;
+type Context = Pick<View, 'eventCatalog' | 'logOriginNames' | 'cardCatalog' | 'objectiveCatalog' | 'wonderCatalog'>;
 const words = (name: unknown): string =>
   typeof name === 'string'
     ? name.replace(/([a-z])([A-Z])/g, '$1 $2').replaceAll('_', ' ')
@@ -135,7 +135,21 @@ function lines(game: Game, action: LoggedAction, context?: Context): string[] {
             : 'action';
       const hand = (location: unknown) =>
         !!location && typeof location === 'object' && ('Hand' in location || 'RevealedHand' in location);
-      if (hand(to)) write(`Draw 1 ${type} card`);
+      // Only resolve public transfers. A card leaving a hand can instead be a
+      // private return to the deck (New Goals), never a public discard.
+      const name = card && typeof card === 'object'
+        ? 'ActionCard' in card && card.ActionCard !== 0
+          ? context?.cardCatalog?.find(c => c.id === card.ActionCard)?.name
+          : 'ObjectiveCard' in card && card.ObjectiveCard !== 0
+            ? context?.objectiveCatalog?.find(c => c.id === card.ObjectiveCard)?.name
+            : 'Wonder' in card && typeof card.Wonder === 'string' && card.Wonder !== 'Hidden'
+              ? officialWonderText(context?.wonderCatalog?.find(c => c.id === card.Wonder)?.name ?? words(card.Wonder))
+              : undefined
+        : undefined;
+      if (to === 'DiscardPile') write(`Discard ${name ?? `1 ${type} card`}`);
+      else if (from === 'DiscardPile' && hand(to)) write(`Gain ${name ?? `1 ${type} card`} from discard pile`);
+      else if (to === 'DrawPile') write(`Shuffle 1 ${type} card back into the draw pile`);
+      else if (hand(to)) write(`Draw 1 ${type} card`);
       else if (to && typeof to === 'object' && 'CompleteObjective' in to)
         write(`Complete objective ${words(to.CompleteObjective)}`);
       else if (hand(from)) write(`Discard 1 ${type} card`);

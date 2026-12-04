@@ -2,18 +2,19 @@
   import { printedCardName, printedCardText } from './card-names';
   import { X, Layers, Zap, Swords, Archive, ScrollText, ChevronDown, BookOpen } from 'lucide-svelte';
   import GreatPersonEffect from './GreatPersonEffect.svelte';
+  import WonderCard from './WonderCard.svelte';
   import GreatPersonAcquisition from './GreatPersonAcquisition.svelte';
   import ResourceText from './ResourceText.svelte';
   import ResourceAmount from './ResourceAmount.svelte';
   import type { Controller } from './controller';
   import { actionReason } from './model';
   import { handCardDescription } from './card-text';
+  import { discardedCards, type DiscardTab } from './discard-piles';
   let { controller }: { controller: Controller } = $props();
   const session = $derived(controller.session);
   const offers = $derived(!$session.playback ? $session.view?.earlyChoices?.filter(o => o.key.endsWith('/offer')) ?? [] : []);
-  let tab = $state<'hand' | 'actions' | 'events'>('hand');
-  const actions = $derived([...($session.game?.action_cards_discarded ?? [])].reverse().map(id => ({ id, card: $session.view?.cardCatalog?.find(card => card.id === id) })));
-  const events = $derived([...($session.game?.incidents_discarded ?? [])].reverse().map(id => ({ id, card: $session.view?.eventCatalog?.find(card => card.id === id) })));
+  let tab = $state<'hand' | DiscardTab>($session.seat === undefined ? 'actions' : 'hand');
+  const piles = $derived(discardedCards($session.game, $session.view));
 
   const close = () => controller.patch({ cardsOpen: false });
   function show(node: HTMLDialogElement) {
@@ -38,9 +39,11 @@
   >
   <h2 id="action-cards-title"><Layers size={23} />Cards</h2>
   <nav class="card-tabs" aria-label="Card piles">
-    <button class:chosen={tab === 'hand'} aria-pressed={tab === 'hand'} onclick={() => tab = 'hand'}><Layers size={16} />Hand <span>{$session.view?.actionCards?.length ?? 0}</span></button>
-    <button class:chosen={tab === 'actions'} aria-pressed={tab === 'actions'} onclick={() => tab = 'actions'}><Archive size={16} />Discarded actions <span>{actions.length}</span></button>
-    <button class:chosen={tab === 'events'} aria-pressed={tab === 'events'} onclick={() => tab = 'events'}><ScrollText size={16} />Discarded events <span>{events.length}</span></button>
+    {#if $session.seat !== undefined}<button class:chosen={tab === 'hand'} aria-pressed={tab === 'hand'} onclick={() => tab = 'hand'}><Layers size={16} />Hand <span>{$session.view?.actionCards?.length ?? 0}</span></button>{/if}
+    <button class:chosen={tab === 'actions'} aria-pressed={tab === 'actions'} onclick={() => tab = 'actions'}><Archive size={16} />Discarded actions <span>{piles.actions.length}</span></button>
+    <button class:chosen={tab === 'events'} aria-pressed={tab === 'events'} onclick={() => tab = 'events'}><ScrollText size={16} />Discarded events <span>{piles.events.length}</span></button>
+    <button class:chosen={tab === 'objectives'} aria-pressed={tab === 'objectives'} onclick={() => tab = 'objectives'}><Archive size={16} />Discarded objectives <span>{piles.objectives.length}</span></button>
+    <button class:chosen={tab === 'wonders'} aria-pressed={tab === 'wonders'} onclick={() => tab = 'wonders'}><Archive size={16} />Discarded wonders <span>{piles.wonders.length}</span></button>
   </nav>
   {#if tab === 'hand'}
   {#each offers as offer (offer.key)}
@@ -113,31 +116,31 @@
     <p class="pile-hint">Top of the pile first. Select a card to read its rules.</p>
     <div class="discard-list">
       {#key tab}
-      {#each (tab === 'actions' ? actions : events) as entry, i}
+      {#each piles[tab] as entry, i}
         <details class="discard-card">
           <summary>
             <span class="pile-number">{i + 1}</span>
-            <span class="discard-name"><strong>{entry.card ? printedCardName(entry.card.name) : `${tab === 'actions' ? 'Action' : 'Event'} card ${entry.id}`}</strong>
-              {#if entry.card && 'tactics' in entry.card && entry.card.tactics}<small><Swords size={12} />{printedCardName(entry.card.tactics.name)}</small>{/if}
+            <span class="discard-name"><strong>{tab === 'objectives' ? entry.name.split('/').map(name => printedCardName(name, 'objective')).join(' / ') : printedCardName(entry.name)}</strong>
+              {#if entry.tactics}<small><Swords size={12} />{printedCardName(entry.tactics.name)}</small>{/if}
             </span>
             {#if i === 0}<span class="top-card">Top card</span>{/if}
             <ChevronDown size={16} />
           </summary>
           <div class="discard-rules">
-            <p class="discard-id">{tab === 'actions' ? 'Action' : 'Event'} · {tab === 'actions' ? 'A' : 'E'}{entry.id}</p>
-            {#if entry.card && 'description' in entry.card}
-              <p><ResourceText text={handCardDescription(entry.card.description)} /></p>
-              {#if entry.card.tactics}<section class="card-battle-use">
-                <div class="card-use-label"><Swords size={15} />Battle use</div>
-                <h4>{printedCardName(entry.card.tactics.name)}</h4>
-                <p><ResourceText text={entry.card.tactics.description} /></p>
-              </section>{/if}
-            {:else if entry.card && 'rules' in entry.card}
-              {#each entry.card.rules as rule}<p><ResourceText text={rule} /></p>{/each}
-            {:else}<p>Card details unavailable.</p>{/if}
+            <p class="discard-id">{entry.label}</p>
+            {#if entry.wonder}<WonderCard card={entry.wonder} />
+            {:else}
+              {#each entry.rules as rule}<p><ResourceText text={handCardDescription(rule)} /></p>
+              {:else}<p>Card details unavailable.</p>{/each}
+            {/if}
+            {#if entry.tactics}<section class="card-battle-use">
+              <div class="card-use-label"><Swords size={15} />Battle use</div>
+              <h4>{printedCardName(entry.tactics.name)}</h4>
+              <p><ResourceText text={entry.tactics.description} /></p>
+            </section>{/if}
           </div>
         </details>
-      {:else}<p class="empty-pile">No discarded {tab === 'actions' ? 'action' : 'event'} cards.</p>{/each}
+      {:else}<p class="empty-pile">{tab === 'actions' ? 'No discarded action cards.' : tab === 'events' ? 'No discarded event cards.' : tab === 'objectives' ? 'No discarded objective cards.' : 'No discarded wonder cards.'}</p>{/each}
       {/key}
     </div>
   {/if}

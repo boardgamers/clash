@@ -5352,5 +5352,21 @@
   "Capture: {p0} gold · Razing: {p1} gold": "Захват: {p0} золота · Разрушение: {p1} золота",
   "Defeating barbarian units may grant another 1 gold.": "Победа над отрядами варваров может принести ещё 1 золото.",
   "Before other rewards and resource limits.": "До других наград и ограничений ресурсов.",
-  "if city is captured": "при захвате города"
+  "if city is captured": "при захвате города",
+  "{p0} · {p1}: {p2}": "{p0} · {p1}: {p2}",
+  "1 {p0} card": "1 {p0} card",
+  "Action · A{p0}": "действие · A{p0}",
+  "Action card {p0}": "Карта действие {p0}",
+  "Discarded objectives": "Сброшенные цели",
+  "Discarded wonders": "Сброшенные чудеса",
+  "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.": "Возьмите 2 карты целей. Вы можете вернуть карту цели с руки, чтобы оставить 1 из них. Замешайте возвращённые и невыбранные карты в колоду.",
+  "Event card {p0}": "Карта событие {p0}",
+  "No discarded action cards.": "Нет сброшенных карт: действие.",
+  "No discarded event cards.": "Нет сброшенных карт: событие.",
+  "No discarded objective cards.": "Нет сброшенных карт: цель.",
+  "No discarded wonder cards.": "Нет сброшенных карт: чудо.",
+  "Objective · O{p0}": "цель · O{p0}",
+  "Objective card {p0}": "Карта цель {p0}",
+  "Select objective cards to keep and return": "Выберите карты целей, которые хотите оставить и вернуть",
+  "Shuffle 1 {p0} card back into the draw pile": "Замешайте 1 карту {p0} обратно в колоду"
 }

@@ -5352,5 +5352,21 @@
   "Capture: {p0} gold · Razing: {p1} gold": "Capture: {p0} gold · Razing: {p1} gold",
   "Defeating barbarian units may grant another 1 gold.": "Defeating barbarian units may grant another 1 gold.",
   "Before other rewards and resource limits.": "Before other rewards and resource limits.",
-  "if city is captured": "if city is captured"
+  "if city is captured": "if city is captured",
+  "{p0} · {p1}: {p2}": "{p0} · {p1}: {p2}",
+  "1 {p0} card": "1 {p0} card",
+  "Action · A{p0}": "Action · A{p0}",
+  "Action card {p0}": "Action card {p0}",
+  "Discarded objectives": "Discarded objectives",
+  "Discarded wonders": "Discarded wonders",
+  "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.": "Draw 2 objective cards. You may return an objective card from your hand to keep 1 of them. Reshuffle the returned and not taken cards into the deck.",
+  "Event card {p0}": "Event card {p0}",
+  "No discarded action cards.": "No discarded action cards.",
+  "No discarded event cards.": "No discarded event cards.",
+  "No discarded objective cards.": "No discarded objective cards.",
+  "No discarded wonder cards.": "No discarded wonder cards.",
+  "Objective · O{p0}": "Objective · O{p0}",
+  "Objective card {p0}": "Objective card {p0}",
+  "Select objective cards to keep and return": "Select objective cards to keep and return",
+  "Shuffle 1 {p0} card back into the draw pile": "Shuffle 1 {p0} card back into the draw pile"
 }

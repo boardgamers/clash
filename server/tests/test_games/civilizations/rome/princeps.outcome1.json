@@ -390,5 +390,8 @@
   "rng": "234162992961072890508432380903651342097",
   "action_cards_discarded": [
     1
+  ],
+  "objective_cards_discarded": [
+    1
   ]
 }

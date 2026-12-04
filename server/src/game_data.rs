@@ -132,6 +132,10 @@ pub struct GameData {
     #[serde(default)]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     objective_cards_left: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    objective_cards_discarded: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    wonders_discarded: Vec<Wonder>,
     #[serde(default)]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     incidents_left: Vec<u8>,
@@ -211,6 +215,8 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         action_cards_left: data.action_cards_left,
         action_cards_discarded: data.action_cards_discarded,
         objective_cards_left: data.objective_cards_left,
+        objective_cards_discarded: data.objective_cards_discarded,
+        wonders_discarded: data.wonders_discarded,
         incidents_left: data.incidents_left,
         incidents_discarded: data.incidents_discarded,
         permanent_effects: data.permanent_effects,
@@ -285,6 +291,8 @@ pub fn data(game: Game) -> GameData {
         action_cards_left: game.action_cards_left,
         action_cards_discarded: game.action_cards_discarded,
         objective_cards_left: game.objective_cards_left,
+        objective_cards_discarded: game.objective_cards_discarded,
+        wonders_discarded: game.wonders_discarded,
         incidents_left: game.incidents_left,
         incidents_discarded: game.incidents_discarded,
         permanent_effects: game.permanent_effects,
@@ -340,6 +348,8 @@ pub fn cloned_data(game: &Game) -> GameData {
         action_cards_left: game.action_cards_left.clone(),
         action_cards_discarded: game.action_cards_discarded.clone(),
         objective_cards_left: game.objective_cards_left.clone(),
+        objective_cards_discarded: game.objective_cards_discarded.clone(),
+        wonders_discarded: game.wonders_discarded.clone(),
         incidents_left: game.incidents_left.clone(),
         incidents_discarded: game.incidents_discarded.clone(),
         permanent_effects: game.permanent_effects.clone(),

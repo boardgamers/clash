@@ -115,6 +115,8 @@ pub fn create(mut game: Game, seat: Option<usize>, seed: &str) -> Result<Game, S
     let mut incidents: Vec<_> = game.cache.get_incidents().iter().map(|c| c.id).collect();
     actions.retain(|c| !game.action_cards_discarded.contains(c));
     incidents.retain(|c| !game.incidents_discarded.contains(c));
+    objectives.retain(|c| !game.objective_cards_discarded.contains(c));
+    wonders.retain(|c| !game.wonders_discarded.contains(c) && !game.destroyed_wonders.contains(c));
     for p in &game.players {
         objectives.retain(|c| !p.completed_objectives.iter().any(|o| o.card == *c));
         wonders.retain(|c| !p.wonders_built.contains(c));

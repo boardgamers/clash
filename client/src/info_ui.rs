@@ -141,7 +141,7 @@ fn show_wonders(rc: &RenderContext, d: &InfoDialog) -> RenderResult {
             |w| {
                 Some(VisibleCardLocation::from_piles(
                     &w.wonder,
-                    &[],
+                    &rc.game.wonders_discarded,
                     &rc.game
                         .players
                         .iter()
@@ -240,7 +240,7 @@ fn show_objective_cards(rc: &RenderContext, d: &InfoDialog) -> RenderResult {
                 |i| {
                     Some(VisibleCardLocation::from_piles(
                         &i.id,
-                        &[],
+                        &rc.game.objective_cards_discarded,
                         &rc.game
                             .players
                             .iter()

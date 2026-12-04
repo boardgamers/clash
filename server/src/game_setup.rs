@@ -252,6 +252,8 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         action_cards_left,
         action_cards_discarded: Vec::new(),
         objective_cards_left,
+        objective_cards_discarded: Vec::new(),
+        wonders_discarded: Vec::new(),
         incidents_left,
         incidents_discarded: Vec::new(),
         permanent_effects: Vec::new(),
