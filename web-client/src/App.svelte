@@ -129,7 +129,7 @@
   import CollectionIndicators from './CollectionIndicators.svelte';
   import { movementBonus } from './movement-bonus';
   import { sinceLastTurn } from './playback';
-  import { ageLabel } from './game-length';
+  import { headerResources } from './header-resources';
   import AgeTrack from './AgeTrack.svelte';
   import { roundProgress, personalRoundLabel } from './round-progress';
   let { controller, concurrentPreview }: { controller: Controller; concurrentPreview?: { pending: boolean; waiting: boolean; seat: number; other: string; label?: string; pendingPlayer?: number; queued: number; ended: boolean; onUndo: () => void; onWait: () => void } } = $props();
@@ -164,7 +164,9 @@
   const view = $derived($session.view);
   const seat = $derived($session.seat);
   const pending = $derived($session.pending);
-  const replaying = $derived(!!$session.playback);
+  const playback = $derived($session.playback);
+  const inspection = $derived($session.inspection);
+  const replaying = $derived(!!playback);
   const lastTurn = $derived(game ? sinceLastTurn(game, seat) : null);
   let boardHost: HTMLDivElement;
   let world: World;
@@ -238,11 +240,8 @@
     event: ScrollText,
   };
   let current = $derived($session.game?.players.find((p) => p.id === ($session.inspection?.subject ?? $session.seat)));
-  // Resource piles and storage limits survive stripSecret unchanged. Select only
-  // the public active player for spectators; never request that player's seat view.
-  const resourcePlayer = $derived(seat === undefined
-    ? $session.game?.players.find((p) => p.id === spectatedPlayer?.index)
-    : current);
+  // Replay uses the displayed frame's public budget, never the live panel view.
+  const resourcePlayer = $derived(headerResources({ game, view, seat, playback, inspection }));
   const visibleResources = $derived(
     resources.filter((r) => r !== 'captives' || !!resourcePlayer?.resources?.captives),
   );
@@ -843,16 +842,12 @@
         class="brand"
         onclick={() => controller.commands.openBoardgame()}
         aria-label="About Clash of Cultures"
-        ><span class="brand-name" translate="no">Clash <i>of</i> Cultures</span><span class="mobile-era"
-          >{#if $session.game?.options?.variant === 'Builder'}Builder ·
-          {/if}{#if $session.view?.civilizationDraft}Civilization draft{:else}Age {ageLabel(
-              $session.playback?.frame?.age ?? $session.game?.age ?? 1,
-            )} · {($session.playback?.frame?.round ?? $session.game?.round ?? 1) > 3
-              ? 'End of age'
-              : `Round ${$session.playback?.frame?.round ?? $session.game?.round ?? 1}/3`}{/if}</span
-        >{#if roundHint}<span class="mobile-turn-status" title="Your turn in the current round"
-            >{roundHint}</span
-          >{/if}</button
+        ><span class="brand-name" translate="no">Clash <i>of</i> Cultures</span>
+        {#if $session.game?.options?.variant === 'Builder' || (!replaying && view?.civilizationDraft)}
+          <span class="brand-context">
+            {#if $session.game?.options?.variant === 'Builder'}Builder{/if}{#if !replaying && view?.civilizationDraft}{#if $session.game?.options?.variant === 'Builder'} · {/if}Civilization draft{/if}
+          </span>
+        {/if}</button
       >
       <p class="game-credits">
         <span title="Game design: Christian Marcussen">Christian Marcussen</span>
@@ -873,6 +868,13 @@
       {roundHint}
     />
     <nav class="header-actions">
+      {#if replaying}
+        <span class="header-replay" title={translate('Replay · Browse game details')}>
+          <History size={17} aria-hidden="true" /><span
+            >Replay{#if resourcePlayer}<small>{resourcePlayer.civilization}</small>{/if}</span
+          >
+        </span>
+      {:else}
       {#if $session.view?.activeEffects?.length}
         <button
           class="text-button effects-button"
@@ -929,6 +931,7 @@
           <Target size={17} /> Objectives <span class="card-count">{spectatedPlayer.handCounts.objective}</span>
         </span>
       {/if}
+      {/if}
       <button class="text-button" aria-label="How to play" onclick={() => controller.patch({ help: true })}
         ><BookOpen size={17} /> How to play</button
       >
@@ -936,7 +939,9 @@
     {#if resourcePlayer}
       <section
         class="resource-bar"
-        aria-label={spectatedPlayer ? translate(spectatedPlayer.civilization) : 'Your resources'}
+        aria-label={replaying || resourcePlayer.id !== seat ? translate(resourcePlayer.civilization) : 'Your resources'}
+        data-player={resourcePlayer.id}
+        data-replay-cursor={$session.playback?.frame?.cursor}
         style={`--resource-count:${visibleResources.length}`}
       >
         {#each visibleResources as resource}{@const Icon = icons[resource]}{@const limit = [
@@ -951,12 +956,12 @@
           <div
             class="resource"
             role="img"
-            aria-label={`${translate(resourceNames[resource])}: ${resourcePlayer.resources?.[resource] ?? 0}${limit !== undefined ? translate(`, storage limit ${limit}`) : ''}`}
-            title={`${translate(resourceNames[resource])}${limit !== undefined ? translate(` · Storage limit ${limit}`) : ''}`}
+            aria-label={`${translate(resourceNames[resource])}: ${resourcePlayer.resources ? resourcePlayer.resources[resource] ?? 0 : translate('Unavailable')}${limit !== undefined ? translate(`, storage limit ${limit}`) : ''}`}
+            title={`${translate(resourceNames[resource])}${resourcePlayer.resources ? '' : ` · ${translate('Unavailable')}`}${limit !== undefined ? translate(` · Storage limit ${limit}`) : ''}`}
           >
             <span class="resource-icon {resource}"><Icon size={20} strokeWidth={1.8} /></span><span
               ><strong
-                >{resourcePlayer.resources?.[resource] ?? 0}{#if limit !== undefined}<em> / {limit}</em>{/if}</strong
+                >{resourcePlayer.resources ? resourcePlayer.resources[resource] ?? 0 : '—'}{#if limit !== undefined}<em> / {limit}</em>{/if}</strong
               ></span
             >
           </div>{/each}

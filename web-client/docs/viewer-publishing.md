@@ -2108,3 +2108,15 @@ allied pirates count toward a port's four-Ship stack but not colored Ship supply
 AI candidates now use the same stack validator as execution, retaining smaller
 legal recruits instead of offering an oversized fleet. Four deterministic
 regressions cover allied/unclaimed pirates, shared ports, and legal alternatives.
+
+Combat reaction cards (including Fireworks) show both sides' current combat value
+and hits dealt above their controls, including modifiers already applied by
+previous responses. These totals come from the active committed combat-round
+state, not a prediction or a stale journal report. Pre-roll tactics stay private.
+The compact table is checked on 390px mobile and desktop layouts.
+
+The header no longer repeats age, round or personal-turn text beneath the game
+title; the age track remains the single display. Replay retains a read-only
+resource bar using public resource snapshots from the displayed frame. Legacy
+frames without recorded balances show unavailable values rather than totals
+inferred from an incomplete resource journal.

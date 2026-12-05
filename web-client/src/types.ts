@@ -340,6 +340,12 @@ export interface PublicInspection {
 export interface View {
   publicInspection?: PublicInspection[];
   combatSummary?: { round: number; attacker: PublicCombatBonus; defender: PublicCombatBonus } | null;
+  /** Live committed roll totals with already-applied modifiers; not a pending-choice prediction. */
+  combatRoundStatus?: {
+    round: number;
+    attacker: { value: number; hits: number };
+    defender: { value: number; hits: number };
+  } | null;
   earlyChoices?: { key: string; title: string; options: { label: string; description: string; response: unknown }[]; selected: unknown | null }[];
   activeEffects?: ActiveEffect[];
   cardCatalog?: Pick<ActionCard, 'id' | 'name' | 'description' | 'free' | 'tactics'>[];

@@ -105,6 +105,48 @@ fn great_wall() {
 }
 
 #[test]
+fn pending_fireworks_shows_current_public_values_and_hits_before_the_payment() {
+    use serde_json::json;
+    use server::{game_api, web_view};
+
+    let before = JSON.load_game("fireworks");
+    assert!(web_view::view(&before, Some(0))["combatRoundStatus"].is_null());
+    let game = game_api::execute(before, move_action(vec![0], Position::from_offset("C1")), 0);
+    let original = serde_json::to_value(game.cloned_data()).unwrap();
+    assert_eq!(
+        original["events"][0]["handler"]["origin"],
+        json!({"SpecialAdvance":"Fireworks"})
+    );
+    let expected =
+        json!({"round":1, "attacker":{"value":7,"hits":1}, "defender":{"value":6,"hits":1}});
+    for seat in [None, Some(0), Some(1)] {
+        let public = game_api::strip_secret(game.clone(), seat);
+        let saved = serde_json::to_value(public.cloned_data()).unwrap();
+        for _ in 0..3 {
+            let view = web_view::view(&public, seat);
+            assert_eq!(view["combatRoundStatus"], expected);
+            assert!(
+                view["combatSummary"].is_null(),
+                "not a pre-roll bonus estimate"
+            );
+            assert_eq!(serde_json::to_value(public.cloned_data()).unwrap(), saved);
+        }
+        for (index, player) in public.players.iter().enumerate() {
+            if seat != Some(index) {
+                assert!(player.action_cards.iter().all(|card| *card == 0));
+            }
+        }
+    }
+    assert_eq!(serde_json::to_value(game.cloned_data()).unwrap(), original);
+    // Resolving either branch ends this one-unit battle. No old round totals
+    // should bleed into a later decision, and viewing must not consume RNG.
+    for payment in [ResourcePile::gold(2), ResourcePile::empty()] {
+        let after = game_api::execute(game.clone(), payment_response(payment), 0);
+        assert!(web_view::view(&after, Some(0))["combatRoundStatus"].is_null());
+    }
+}
+
+#[test]
 fn paid_fireworks_reports_final_hits_without_rewriting_the_roll() {
     use server::game_api::execute;
     use server::log::ActionLogEntry;

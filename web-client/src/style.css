@@ -141,9 +141,25 @@ small {
 .brand-name i {
   font-size: 21px;
 }
-.mobile-era,
-.mobile-turn-status {
-  display: none;
+.brand-context {
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.header-replay {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.header-replay svg {
+  flex-shrink: 0;
+}
+.header-replay small {
+  display: block;
+  color: var(--ink);
 }
 .age-track {
   position: relative;
@@ -3617,19 +3633,6 @@ small {
     font-size: clamp(16px, 4.5vw, 20px);
     white-space: nowrap;
   }
-  .mobile-era {
-    display: block;
-    font-size: 10px;
-    line-height: 1;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .mobile-turn-status {
-    display: block;
-    font-size: 10px;
-    line-height: 1.1;
-    color: var(--ink);
-  }
   .header-actions {
     gap: 2px;
   }
@@ -5670,8 +5673,6 @@ small {
 }
 
 /* Keep reference controls and journal/chat available while hiding live decisions. */
-.playing-back .header-actions,
-.playing-back .resource-bar,
 .playing-back:not(.full-replay) .player-list,
 .playing-back .city-dock,
 .playing-back .action-panel:not(.board-collection):not(.board-movement):not(.happiness-panel):not(.abilities-panel),

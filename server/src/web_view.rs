@@ -301,6 +301,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         result["tradeRoutes"] = json!(trade_routes);
         result["regions"] = json!(regions);
         result["publicInspection"] = json!(public_inspection);
+        result["combatRoundStatus"] = combat_summary::round_status(game);
         return result;
     };
     let p = game.player(seat);
@@ -481,6 +482,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
     );
     result["activeEffects"] = json!(active_effects);
     result["combatSummary"] = combat_summary::describe(game);
+    result["combatRoundStatus"] = combat_summary::round_status(game);
     result["earlyChoices"] = json!(early_offers);
     result["shipCapacity"] = json!(crate::unit::ship_capacity(p));
     result

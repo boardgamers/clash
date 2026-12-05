@@ -1,11 +1,39 @@
-//! Deterministic public bonuses, not a simulated roll. The registered pure
-//! listeners are shared with combat resolution; no payment or tactics is executed.
+//! Public combat context: deterministic pre-roll bonuses and current round
+//! totals, never simulated outcomes. Preview listeners are shared with combat
+//! resolution; no payment or tactics is executed.
 use crate::advance::Advance;
 use crate::combat::{Combat, CombatModifier};
 use crate::combat_listeners::CombatStrength;
+use crate::combat_roll::CombatHits;
 use crate::content::persistent_events::PersistentEventType;
 use crate::game::Game;
 use serde_json::{Value, json};
+
+/// Current committed round state, including modifiers already resolved, but
+/// never a prediction of the pending response. Do not reconstruct this from
+/// CombatRoll/CombatHitReport history: those reports may precede other reactions.
+/// Selecting a tactics card has no roll yet and must not expose hidden strength.
+pub(super) fn round_status(game: &Game) -> Value {
+    game.events
+        .iter()
+        .rev()
+        .find_map(|event| match &event.event_type {
+            PersistentEventType::CombatRoundEnd(round) => {
+                let side =
+                    |hits: &CombatHits| json!({"value": hits.combat_value, "hits": hits.hits()});
+                Some(json!({"round": round.combat.stats.round,
+                    "attacker": side(&round.attacker), "defender": side(&round.defender)}))
+            }
+            // Stop at the current combat boundary rather than returning an old
+            // round under another combat. Unrelated nested ability events may
+            // sit above the active round and must not hide its public numbers.
+            PersistentEventType::CombatStart(_)
+            | PersistentEventType::CombatRoundStart(_)
+            | PersistentEventType::CombatEnd(_) => Some(Value::Null),
+            _ => None,
+        })
+        .unwrap_or(Value::Null)
+}
 
 fn strength(game: &Game, combat: &Combat, player: usize) -> CombatStrength {
     let mut result = CombatStrength::new();

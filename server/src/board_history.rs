@@ -8,6 +8,7 @@ use crate::log::{ActionLogAction, ActionLogEntry};
 use crate::map::Terrain;
 use crate::playing_actions::PlayingAction;
 use crate::position::Position;
+use crate::resource_pile::ResourcePile;
 use crate::unit::UnitData;
 use itertools::Itertools;
 use serde::{Deserialize, Serialize};
@@ -90,6 +91,12 @@ pub struct BoardEffect {
 pub struct BoardPlayer {
     pub id: usize,
     pub civilization: String,
+    // Public, actual balances after the action, not deltas inferred from the log.
+    // Old recordings omit these fields; absence must not deserialize as zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resources: Option<ResourcePile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_limit: Option<ResourcePile>,
     pub cities: Vec<CityData>,
     pub units: Vec<UnitData>,
 }
@@ -116,6 +123,8 @@ fn snapshot(game: &Game, actor: Option<usize>, title: String, ended_turn: bool) 
             .map(|p| BoardPlayer {
                 id: p.index,
                 civilization: p.civilization.name.clone(),
+                resources: Some(p.resources.clone()),
+                resource_limit: Some(p.resource_limit.clone()),
                 cities: p.cities.iter().map(|c| c.cloned_data()).collect(),
                 units: p
                     .units
@@ -550,6 +559,58 @@ fn effects(game: &Game, from: usize) -> Vec<BoardEffect> {
 #[cfg(test)]
 mod terminology_tests {
     use super::*;
+
+    #[test]
+    fn legacy_resource_snapshots_remain_absent_instead_of_zero() {
+        let old = serde_json::json!({"id": 0, "civilization": "Rome", "cities": [], "units": []});
+        let player: BoardPlayer = serde_json::from_value(old.clone()).unwrap();
+        assert!(player.resources.is_none());
+        assert!(player.resource_limit.is_none());
+        assert_eq!(serde_json::to_value(player).unwrap(), old);
+        let known_zero = BoardPlayer {
+            id: 0,
+            civilization: "Rome".into(),
+            resources: Some(ResourcePile::empty()),
+            resource_limit: Some(ResourcePile::empty()),
+            cities: vec![],
+            units: vec![],
+        };
+        let value = serde_json::to_value(known_zero).unwrap();
+        assert_eq!(value["resources"], serde_json::json!({}));
+        assert_eq!(value["resource_limit"], serde_json::json!({}));
+    }
+
+    #[test]
+    fn resource_snapshots_are_exact_public_piles_without_hands() {
+        let data: crate::game_data::GameData =
+            serde_json::from_str(include_str!("../tests/test_games/base/collect.json")).unwrap();
+        let cache = crate::cache::Cache::new(&data.options);
+        let mut game = Game::from_data(data, cache, crate::game::GameContext::Play);
+        let frame = snapshot(&game, None, "Earlier position".into(), false);
+        for (recorded, actual) in frame.players.iter().zip(&game.players) {
+            assert_eq!(recorded.resources.as_ref(), Some(&actual.resources));
+            assert_eq!(
+                recorded.resource_limit.as_ref(),
+                Some(&actual.resource_limit)
+            );
+            let value = serde_json::to_value(recorded).unwrap();
+            for private in [
+                "action_cards",
+                "objective_cards",
+                "wonder_cards",
+                "settings",
+            ] {
+                assert!(value.get(private).is_none());
+            }
+        }
+        game.board_history.frames.push(frame);
+        let before = serde_json::to_value(&game.board_history.frames).unwrap();
+        let public = crate::game_api::strip_secret(game, None);
+        assert_eq!(
+            serde_json::to_value(&public.board_history.frames).unwrap(),
+            before
+        );
+    }
 
     #[test]
     fn action_titles_use_printed_names_without_renaming_action_variants() {

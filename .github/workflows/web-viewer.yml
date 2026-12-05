@@ -71,7 +71,8 @@ jobs:
               node scripts/construction-smoke.mjs &&
               node scripts/great-architect-smoke.mjs &&
               node scripts/provinces-smoke.mjs &&
-              node scripts/pirate-queue-smoke.mjs
+              node scripts/pirate-queue-smoke.mjs &&
+              node scripts/header-replay-smoke.mjs
           - shard: cards-ships
             cmd: >-
               node scripts/research-card-smoke.mjs &&
@@ -85,7 +86,8 @@ jobs:
               node scripts/horse-master-smoke.mjs &&
               node scripts/carthage-recruit-smoke.mjs &&
               node scripts/payment-defaults-smoke.mjs &&
-              node scripts/wonder-payment-perf.mjs
+              node scripts/wonder-payment-perf.mjs &&
+              node scripts/combat-reaction-smoke.mjs
           - shard: map-overlays
             cmd: >-
               node scripts/explorer-queue-smoke.mjs &&

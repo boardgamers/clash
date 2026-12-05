@@ -94,6 +94,15 @@ fn horse_master(legacy: bool) -> Game {
     );
     assert_eq!(end(&g)["attacker"]["combat_value"], 12);
     assert_eq!(end(&g)["defender"]["combat_value"], 12);
+    for seat in [None, Some(0), Some(1)] {
+        let public = server::game_api::strip_secret(g.clone(), seat);
+        assert_eq!(
+            server::web_view::view(&public, seat)["combatRoundStatus"],
+            json!({
+                "round":1, "attacker":{"value":12,"hits":2}, "defender":{"value":12,"hits":2}
+            })
+        );
+    }
     g
 }
 #[test]
@@ -109,6 +118,17 @@ fn defender_conversion_precedes_both_casualties_and_survivors_continue() {
     let g = response(g, json!({"Bool":true}));
     assert_eq!(end(&g)["defender"]["combat_value"], 8);
     assert_eq!(end(&g)["attacker"]["opponent_hit_cancels"], 1);
+    // The following casualty choice sees the committed conversion, not the
+    // original 12/12 roll or a prediction of which casualties will be chosen.
+    for seat in [None, Some(0), Some(1)] {
+        let public = server::game_api::strip_secret(g.clone(), seat);
+        assert_eq!(
+            server::web_view::view(&public, seat)["combatRoundStatus"],
+            json!({
+                "round":1, "attacker":{"value":12,"hits":1}, "defender":{"value":8,"hits":1}
+            })
+        );
+    }
     assert_eq!(g.player(0).units.len(), 1);
     assert_eq!(request(&g)["SelectUnits"]["needed"]["start"], 1);
     let g = response(g, json!({"SelectUnits":[1]}));

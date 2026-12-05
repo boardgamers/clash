@@ -5,9 +5,10 @@
   let { game, view }: { game: Game | null; view: View | null } = $props();
   const forces = $derived(combatForces(game));
   const summary = $derived(view?.combatSummary?.round === forces?.round ? view?.combatSummary : null);
+  const status = $derived(view?.combatRoundStatus?.round === forces?.round ? view?.combatRoundStatus : null);
   const sides = $derived([
-    { label: 'Attacker', force: forces?.attacker, bonus: summary?.attacker },
-    { label: 'Defender', force: forces?.defender, bonus: summary?.defender },
+    { label: 'Attacker', force: forces?.attacker, bonus: summary?.attacker, status: status?.attacker },
+    { label: 'Defender', force: forces?.defender, bonus: summary?.defender, status: status?.defender },
   ]);
 </script>
 
@@ -16,8 +17,10 @@
     <div class="force-heading">Battle · Round {forces.round}</div>
     <table
       class="combat-table"
-      aria-label="Public combat bonuses before tactics"
-      title="Public bonuses only · excludes tactics, dice-symbol effects and unresolved choices"
+      aria-label={status ? 'Battle summary' : 'Public combat bonuses before tactics'}
+      title={status
+        ? undefined
+        : 'Public bonuses only · excludes tactics, dice-symbol effects and unresolved choices'}
     >
       <thead
         ><tr
@@ -38,7 +41,17 @@
               </div></td
             >{/each}</tr
         >
-        {#if summary}
+        {#if status}
+          <tr
+            ><th scope="row">Value</th>{#each sides as side}<td class="combat-value"
+                >{side.status?.value ?? '—'}</td
+              >{/each}</tr
+          >
+          <tr class="combat-hits"
+            ><th scope="row">Hits dealt</th>{#each sides as side}<td><b>{side.status?.hits ?? '—'}</b></td
+              >{/each}</tr
+          >
+        {:else if summary}
           <tr
             ><th scope="row">Dice</th>{#each sides as side}<td
                 ><b>{side.bonus?.dice}</b>{#if side.bonus?.extraDice}<span class="detail"
@@ -100,10 +113,25 @@
     color: var(--muted);
     font-style: italic;
   }
+  .combat-hits b {
+    font-size: 15px;
+  }
   @media (max-width: 760px) {
-    .combat-forces { padding: 6px; margin: 6px 0; }
-    .combat-table { margin: 3px 0; }
-    .combat-table th, .combat-table td { padding: 4px 3px; font-size: 10px; }
-    .detail { font-size: 10px; line-height: 1.25; }
+    .combat-forces {
+      padding: 6px;
+      margin: 6px 0;
+    }
+    .combat-table {
+      margin: 3px 0;
+    }
+    .combat-table th,
+    .combat-table td {
+      padding: 4px 3px;
+      font-size: 10px;
+    }
+    .detail {
+      font-size: 10px;
+      line-height: 1.25;
+    }
   }
 </style>
