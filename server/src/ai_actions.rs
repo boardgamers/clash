@@ -424,7 +424,20 @@ fn recruit_actions(
                     CostTrigger::NoModifiers,
                 ) {
                     Ok(c) => {
-                        cost = payment(ai_actions, &c.cost, player);
+                        let next_cost = payment(ai_actions, &c.cost, player);
+                        // Allied pirates do not consume colored Ship supply, but
+                        // do count toward the port's stack limit. Check each
+                        // increment so a smaller legal recruit is still offered.
+                        if crate::content::civilizations::carthage::validate_recruit(
+                            game,
+                            player,
+                            &Recruit::new(&next, city.position, next_cost.clone()),
+                        )
+                        .is_err()
+                        {
+                            break;
+                        }
+                        cost = next_cost;
                         units = next;
                     }
                     Err(_) => {

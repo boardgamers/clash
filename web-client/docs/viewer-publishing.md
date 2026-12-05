@@ -2102,3 +2102,9 @@ verify `achievement-pyramids-tiebreaker` before installing the paired engine and
 viewer. Preserve all prior 46 definitions and 60 named assets, then verify the
 installer-owned 47-entry catalog in both public and admin metadata. See
 `docs/achievements.md` for scoring and asset verification requirements.
+
+Release CI also exposed a pre-existing AI recruitment mismatch for Carthage:
+allied pirates count toward a port's four-Ship stack but not colored Ship supply.
+AI candidates now use the same stack validator as execution, retaining smaller
+legal recruits instead of offering an oversized fleet. Four deterministic
+regressions cover allied/unclaimed pirates, shared ports, and legal alternatives.
