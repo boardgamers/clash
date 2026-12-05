@@ -1,7 +1,8 @@
 //! Read-only, revisioned achievements derived from authoritative final game state.
 use crate::game::{Game, GameLength, GameState, GameVariant};
-use crate::victory_points::compare_score;
-use crate::wonder::Wonder;
+use crate::player::Player;
+use crate::victory_points::{compare_score, victory_points_parts};
+use crate::wonder::{Wonder, wonders_owned_points};
 use serde::Serialize;
 use std::cmp::Ordering;
 
@@ -79,7 +80,7 @@ const WONDERS: [(Wonder, &str, &str); 8] = [
     (Wonder::GreatStatue, "built-great-statue", "Great Statue"),
     (Wonder::GreatWall, "built-great-wall", "Great Wall"),
 ];
-const FEATS: [(&str, &str, &str); 12] = [
+const FEATS: [(&str, &str, &str); 13] = [
     (
         "score-30",
         "30 Points",
@@ -140,12 +141,17 @@ const FEATS: [(&str, &str, &str); 12] = [
         "Captured Leader",
         "Finish a game with at least 1 captured leader in the final state.",
     ),
+    (
+        "pyramids-tiebreaker",
+        "Pyramids Tiebreaker",
+        "Win a game by breaking a tie for the most victory points with the Great Pyramids.",
+    ),
 ];
 
 /// The stable achievement catalogue. Array order also defines award order.
 #[must_use]
 pub fn definitions() -> Manifest {
-    let mut definitions = Vec::with_capacity(46);
+    let mut definitions = Vec::with_capacity(47);
     for (_, id, name) in LENGTHS {
         definitions.push(Definition {
             id: format!("complete-{id}"),
@@ -199,9 +205,62 @@ pub fn definitions() -> Manifest {
         icon: Some(Icon::Asset { key: format!("achievement-faction-{slug}") }),
     }));
     Manifest {
-        revision: 8,
+        revision: 9,
         achievements: definitions,
     }
+}
+
+// Great Pyramids awards its builder 5.1 VP: five real points and a 0.1
+// tiebreaker. Rebuild only the wonder component with five points, before summing,
+// to avoid cancellation/rounding of the total (and preserve every unrelated
+// fractional point). Ownership and log text are not evidence of this bonus.
+fn score_without_pyramids_tiebreaker(player: &Player, game: &Game) -> f32 {
+    victory_points_parts(player, game)
+        .iter()
+        .map(|(name, points)| {
+            if *name == "Wonders" {
+                wonders_owned_points(player, game) as f32
+                    + player
+                        .wonders_built
+                        .iter()
+                        .map(|wonder| {
+                            let points = wonder.info(game).built_victory_points;
+                            if *wonder == Wonder::Pyramids {
+                                points.floor()
+                            } else {
+                                points
+                            }
+                        })
+                        .sum::<f32>()
+            } else {
+                *points
+            }
+        })
+        .sum()
+}
+
+fn wins_pyramids_tiebreaker(player: &Player, players: &[&Player], game: &Game) -> bool {
+    if !player.wonders_built.contains(&Wonder::Pyramids) {
+        return false;
+    }
+    let score = player.victory_points(game);
+    let real_score = score_without_pyramids_tiebreaker(player, game);
+    let mut tied = false;
+    for other in players.iter().filter(|other| other.index != player.index) {
+        let other_real_score = score_without_pyramids_tiebreaker(other, game);
+        // Require a top real-VP tie and a strict numeric win from the bonus,
+        // never a lower-place tie, an outright win, or a later category tiebreak.
+        if score <= other.victory_points(game) {
+            return false;
+        }
+        // As in compare_score, only exact equality is a tie, not an epsilon window.
+        match real_score.partial_cmp(&other_real_score) {
+            Some(Ordering::Equal) => tied = true,
+            Some(Ordering::Greater) => (),
+            Some(Ordering::Less) | None => return false,
+        }
+    }
+    tied
 }
 
 /// Evaluate only authoritative finished games, without modifying game state.
@@ -254,6 +313,7 @@ pub fn achievements(game: &Game) -> Vec<SeatAchievements> {
                 p.completed_objectives.len() >= 7,
                 p.wonders_built.len() >= 2,
                 !p.captured_leaders.is_empty(),
+                wins_pyramids_tiebreaker(p, &players, game),
             ];
             for ((id, _, _), met) in FEATS.iter().zip(predicates) {
                 if met {
@@ -367,8 +427,8 @@ mod tests {
     #[test]
     fn manifest_and_real_end_turn_for_all_lengths() {
         let manifest = definitions();
-        assert_eq!(manifest.revision, 8);
-        assert_eq!(manifest.achievements.len(), 46);
+        assert_eq!(manifest.revision, 9);
+        assert_eq!(manifest.achievements.len(), 47);
         assert_eq!(
             manifest
                 .achievements
@@ -376,7 +436,7 @@ mod tests {
                 .map(|d| &d.id)
                 .collect::<HashSet<_>>()
                 .len(),
-            46
+            47
         );
         assert!(
             manifest
@@ -437,6 +497,182 @@ mod tests {
         assert_eq!(achievements(&game)[1].outcome, "loss");
     }
 
+    fn set_real_score(game: &mut Game, seat: usize, target: f32) {
+        let delta = target - score_without_pyramids_tiebreaker(game.player(seat), game);
+        game.player_mut(seat)
+            .special_victory_points
+            .push(SpecialVictoryPoints::new(
+                delta,
+                EventOrigin::Ability("real score test".into()),
+                VictoryPointAttribution::Events,
+            ));
+    }
+
+    #[test]
+    fn pyramids_tiebreaker_requires_a_top_real_vp_tie_not_fifty_points() {
+        for (length, length_id, _) in LENGTHS {
+            for variant in [GameVariant::Standard, GameVariant::Builder] {
+                for builder in [0, 1] {
+                    let mut game = setup_variant(length.clone(), variant.clone());
+                    game.player_mut(builder)
+                        .wonders_built
+                        .push(Wonder::Pyramids);
+                    // A half-point tie well below 50 VP; either seat can win.
+                    for seat in [0, 1] {
+                        set_real_score(&mut game, seat, 20.5);
+                    }
+                    assert!(achievements(&game).is_empty());
+                    let game = finish(game);
+                    assert_eq!(game.player(builder).victory_points(&game), 20.6);
+                    assert!(has(&game, builder, "pyramids-tiebreaker"));
+                    assert!(has(&game, builder, &format!("win-{length_id}")));
+                    assert!(!has(&game, 1 - builder, "pyramids-tiebreaker"));
+                    let before = serde_json::to_value(game.cloned_data()).unwrap();
+                    let awards = achievements(&game);
+                    assert_eq!(awards, achievements(&game));
+                    assert_eq!(before, serde_json::to_value(game.cloned_data()).unwrap());
+                    let restored = Game::from_data(
+                        serde_json::from_value(before).unwrap(),
+                        game.cache.clone(),
+                        GameContext::Play,
+                    );
+                    assert_eq!(awards, achievements(&restored));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pyramids_tiebreaker_preserves_real_fractions_and_never_awards_an_outright_win() {
+        for (builder_score, opponent_score, earns) in [
+            (20.0, 20.0, true),
+            (20.5, 20.5, true),
+            (20.25, 20.25, true),
+            (20.0, 19.5, false),
+            (20.0, 20.5, false),
+            (20.0, 19.99, false),
+            // Even if the 0.1 bonus overtakes a real-VP deficit, there was no tie.
+            (20.0, 20.05, false),
+            (20.25, 20.2, false),
+        ] {
+            let mut game = finish(setup(GameLength::Standard));
+            game.player_mut(0).wonders_built.push(Wonder::Pyramids);
+            set_real_score(&mut game, 0, builder_score);
+            set_real_score(&mut game, 1, opponent_score);
+            assert_eq!(has(&game, 0, "pyramids-tiebreaker"), earns);
+            assert!(!has(&game, 1, "pyramids-tiebreaker"));
+        }
+        // A genuine category-tiebreak win, or an arbitrary 0.1 bonus, is not Pyramids.
+        let mut game = finish(setup(GameLength::Standard));
+        let position = game.player(0).cities[0].position;
+        game.player_mut(0).cities.push(City::new(0, position));
+        for score in [20.0, 20.1] {
+            set_score(&mut game, 0, score);
+            set_score(&mut game, 1, 20.0);
+            assert!(has(&game, 0, "win-standard"));
+            assert!(!has(&game, 0, "pyramids-tiebreaker"));
+        }
+    }
+
+    #[test]
+    fn pyramids_tiebreaker_ignores_lower_ties_and_requires_an_eligible_opponent() {
+        let mut game = setup_game(
+            &GameSetupBuilder::new(3)
+                .seed("pyramids-tie".into())
+                .assigned_civilizations(vec!["Rome".into(), "Greece".into(), "Egypt".into()])
+                .build(),
+        );
+        game.state = GameState::Finished;
+        game.player_mut(0).wonders_built.push(Wonder::Pyramids);
+        for seat in [0, 1, 2] {
+            set_real_score(&mut game, seat, 20.0);
+        }
+        assert!(has(&game, 0, "pyramids-tiebreaker"));
+        assert!(!has(&game, 1, "pyramids-tiebreaker"));
+        assert!(!has(&game, 2, "pyramids-tiebreaker"));
+        set_real_score(&mut game, 2, 30.0);
+        assert!(!has(&game, 0, "pyramids-tiebreaker"));
+        game.dropped_players.push(2);
+        assert!(has(&game, 0, "pyramids-tiebreaker"));
+        // Dropped humans and NPCs cannot supply the required tie or obstruct it.
+        for seat in 3..game.players.len() {
+            assert!(!game.player(seat).is_human());
+            set_score(&mut game, seat, 100.0);
+        }
+        assert!(has(&game, 0, "pyramids-tiebreaker"));
+        game.dropped_players.push(1);
+        for seat in 3..game.players.len() {
+            set_score(&mut game, seat, 20.0);
+        }
+        for age in [1, game.options.length.ages()] {
+            game.age = age;
+            assert!(!has(&game, 0, "pyramids-tiebreaker"));
+        }
+        game.dropped_players = vec![0];
+        assert!(!has(&game, 0, "pyramids-tiebreaker"));
+        assert!(achievements(&game).iter().all(|result| result.seat != 0));
+    }
+
+    #[test]
+    fn pyramids_builder_keeps_tiebreak_after_capture_but_loses_it_after_destruction() {
+        let mut game = finish(setup(GameLength::Standard));
+        let position = game.player(0).cities[0].position;
+        let captor_position = game.player(1).cities[0].position;
+        let builder = crate::events::EventPlayer::new(0, EventOrigin::Wonder(Wonder::Pyramids));
+        let captor = crate::events::EventPlayer::new(1, EventOrigin::Wonder(Wonder::Pyramids));
+        game.player_mut(0).wonders_built.push(Wonder::Pyramids);
+        crate::wonder::gain_wonder(&mut game, &builder, Wonder::Pyramids, position);
+        crate::wonder::init_wonder(&mut game, 0, Wonder::Pyramids);
+        for seat in [0, 1] {
+            set_real_score(&mut game, seat, 20.0);
+        }
+        assert!(has(&game, 0, "pyramids-tiebreaker"));
+        crate::wonder::lose_wonder(&mut game, &builder, Wonder::Pyramids, position);
+        crate::wonder::gain_wonder(&mut game, &captor, Wonder::Pyramids, captor_position);
+        crate::wonder::init_wonder(&mut game, 1, Wonder::Pyramids);
+        assert!(game.player(0).wonders_built.contains(&Wonder::Pyramids));
+        assert!(!game.player(0).wonders_owned.contains(Wonder::Pyramids));
+        assert!(has(&game, 0, "pyramids-tiebreaker"));
+        assert!(!has(&game, 1, "pyramids-tiebreaker"));
+        let restored = Game::from_data(game.cloned_data(), game.cache.clone(), GameContext::Play);
+        assert_eq!(achievements(&game), achievements(&restored));
+        crate::wonder::destroy_wonder(&mut game, &captor, Wonder::Pyramids, captor_position);
+        assert!(!game.player(0).wonders_built.contains(&Wonder::Pyramids));
+        assert!(!has(&game, 0, "pyramids-tiebreaker"));
+        // Retie the real score and leave only ownership: still no builder bonus.
+        crate::wonder::gain_wonder(&mut game, &captor, Wonder::Pyramids, captor_position);
+        for seat in [0, 1] {
+            set_real_score(&mut game, seat, 20.0);
+            assert!(!has(&game, seat, "pyramids-tiebreaker"));
+        }
+    }
+
+    #[test]
+    fn pyramids_tiebreaker_never_uses_log_text_or_projected_or_unfinished_saves() {
+        let mut game = finish(setup(GameLength::Standard));
+        game.log(
+            0,
+            &EventOrigin::Wonder(Wonder::Pyramids),
+            "Rome built the Great Pyramid",
+        );
+        set_score(&mut game, 0, 20.1);
+        set_score(&mut game, 1, 20.0);
+        assert!(!has(&game, 0, "pyramids-tiebreaker"));
+        game.player_mut(0).wonders_built.push(Wonder::Pyramids);
+        set_real_score(&mut game, 0, 20.0);
+        assert!(has(&game, 0, "pyramids-tiebreaker"));
+        // Legacy authoritative saves need the scoring record, not a modern log.
+        game.log.clear();
+        assert!(has(&game, 0, "pyramids-tiebreaker"));
+        game.secrets_stripped = true;
+        assert!(achievements(&game).is_empty());
+        game.secrets_stripped = false;
+        game.state = GameState::Playing;
+        assert!(achievements(&game).is_empty());
+        game.state = GameState::ChooseCivilization;
+        assert!(achievements(&game).is_empty());
+    }
+
     #[test]
     fn score_thresholds_are_inclusive() {
         for (score, thirty, forty) in [
@@ -491,10 +727,11 @@ mod tests {
             "seven-objectives",
             "two-wonders-built",
             "captured-leader",
+            "pyramids-tiebreaker",
         ];
         assert_eq!(FEATS.map(|(id, _, _)| id), expected);
         assert_eq!(
-            definitions().achievements[10..22]
+            definitions().achievements[10..23]
                 .iter()
                 .map(|d| d.id.as_str())
                 .collect::<Vec<_>>(),
@@ -674,10 +911,10 @@ mod tests {
             FACTIONS.iter().map(|(name, _)| (*name).into()).collect()
         );
         let manifest = serde_json::to_value(definitions()).unwrap();
-        assert_eq!(manifest["revision"], 8);
+        assert_eq!(manifest["revision"], 9);
         assert_eq!(manifest.as_object().unwrap().len(), 2);
         let entries = manifest["achievements"].as_array().unwrap();
-        assert_eq!(entries.len(), 46);
+        assert_eq!(entries.len(), 47);
         for entry in entries {
             let faction = FACTIONS
                 .iter()

@@ -470,6 +470,7 @@ fn take_over_city(
 }
 
 pub(crate) fn capture_position(game: &mut Game, stats: &mut CombatStats) {
+    stats.record_defender_city(game);
     let p = &EventPlayer::new(stats.attacker.player, combat_event_origin());
     let old_player = stats.defender.player;
     let position = stats.defender.position;

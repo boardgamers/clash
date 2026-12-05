@@ -19,13 +19,19 @@ const fixture = readFileSync(
   'utf8',
 );
 const finish = () => engine.tryMove(fixture, JSON.stringify({ Playing: 'EndTurn' }), 0);
+const pyramidsDefinition = {
+  id: 'pyramids-tiebreaker',
+  name: 'Pyramids Tiebreaker',
+  description: 'Win a game by breaking a tie for the most victory points with the Great Pyramids.',
+  icon: { type: 'asset', key: 'achievement-pyramids-tiebreaker' },
+} as const;
 
 test('WASM achievement catalog follows official protocol 0.11.0', () => {
   const manifest = achievementManifestSchema.parse(hooks.achievementDefinitions());
-  assert.equal(manifest.revision, 8);
-  assert.equal(manifest.achievements.length, 46);
+  assert.equal(manifest.revision, 9);
+  assert.equal(manifest.achievements.length, 47);
   assert.deepEqual(
-    manifest.achievements.slice(10, 22).map((a) => a.id),
+    manifest.achievements.slice(10, 23).map((a) => a.id),
     [
       'score-30',
       'score-40',
@@ -39,6 +45,7 @@ test('WASM achievement catalog follows official protocol 0.11.0', () => {
       'seven-objectives',
       'two-wonders-built',
       'captured-leader',
+      'pyramids-tiebreaker',
     ],
   );
   assert.deepEqual(
@@ -63,8 +70,8 @@ test('WASM achievement catalog follows official protocol 0.11.0', () => {
   const nonfactionArt = JSON.parse(
     readFileSync(new URL('../release/achievement-assets-nonfaction.json', import.meta.url), 'utf8'),
   );
-  assert.equal(nonfactionArt.revision, 4, 'revision 8 adds dedicated score artwork');
-  assert.equal(art.revision, 2, 'revision 7 preserves the existing faction artwork');
+  assert.equal(nonfactionArt.revision, 5, 'revision 9 adds Pyramids tiebreaker artwork');
+  assert.equal(art.revision, 2, 'revision 9 preserves the existing faction artwork');
   assert.deepEqual(
     [
       ...new Set(
@@ -81,7 +88,7 @@ test('WASM achievement catalog follows official protocol 0.11.0', () => {
   }
 });
 
-test('catalog preserves previous definitions except wonder names, score artwork and revision 6 additions/order', () => {
+test('catalog preserves previous definitions except the documented revision 6–9 changes', () => {
   // Captured from the generated ba8ee4e2 / engine 0.4.157 catalog before rebuilding.
   const previous: AchievementManifest = JSON.parse(
     readFileSync(new URL('./fixtures/achievements-revision-5.json', import.meta.url), 'utf8'),
@@ -113,23 +120,26 @@ test('catalog preserves previous definitions except wonder names, score artwork 
     'seven-objectives',
     'two-wonders-built',
     'captured-leader',
+    'pyramids-tiebreaker',
     ...previous.achievements.slice(21).map((a) => a.id),
   ];
   assert.deepEqual(
     manifest.achievements,
     expectedIds.map((id) =>
-      id === 'score-50'
-        ? {
-            id,
-            name: '50 Points',
-            description: 'Finish a game with at least 50 victory points in the final state.',
-            icon: { type: 'asset', key: 'achievement-score-50' },
-          }
-        : id === 'score-60'
-          ? { ...previousById.get(id), icon: { type: 'asset', key: 'achievement-score-60' } }
-          : wonderNames.has(id)
-            ? { ...previousById.get(id), name: wonderNames.get(id) }
-            : previousById.get(id),
+      id === 'pyramids-tiebreaker'
+        ? pyramidsDefinition
+        : id === 'score-50'
+          ? {
+              id,
+              name: '50 Points',
+              description: 'Finish a game with at least 50 victory points in the final state.',
+              icon: { type: 'asset', key: 'achievement-score-50' },
+            }
+          : id === 'score-60'
+            ? { ...previousById.get(id), icon: { type: 'asset', key: 'achievement-score-60' } }
+            : wonderNames.has(id)
+              ? { ...previousById.get(id), name: wonderNames.get(id) }
+              : previousById.get(id),
     ),
   );
 });
@@ -359,6 +369,102 @@ test('each real wonder awards only its surviving builder record, even to a losin
     data.players[0].wonders_built = [wonder];
     assert.deepEqual(hooks.achievements(JSON.stringify(data)), []);
   }
+});
+
+test('Pyramids tiebreaker crosses the WASM boundary only for a tied top-score builder', () => {
+  const manifest = hooks.achievementDefinitions();
+  assert.deepEqual(
+    manifest.achievements.find((a) => a.id === 'pyramids-tiebreaker'),
+    pyramidsDefinition,
+  );
+  for (const builder of [0, 1]) {
+    for (const [builderScore, opponentScore, earns] of [
+      [20, 20, true],
+      [20.5, 20.5, true],
+      [20.25, 20.25, true],
+      [20, 19.5, false],
+      [20, 20.5, false],
+      [20, 19.99, false],
+      [20, 20.05, false],
+    ] as const) {
+      const finished = finish();
+      const data = JSON.parse(finished);
+      const scores = engine.scores(finished) as number[];
+      data.players[builder].wonders_built = ['Pyramids'];
+      // Its builder retains all 5.1 points even when someone else owns the piece.
+      data.players[1 - builder].cities[0].city_pieces ??= {};
+      data.players[1 - builder].cities[0].city_pieces.wonders = ['Pyramids'];
+      for (const seat of [0, 1]) {
+        data.players[seat].special_victory_points = [
+          {
+            points: (seat === builder ? builderScore - 5 : opponentScore) - scores[seat],
+            origin: { Ability: 'Pyramids achievement fixture' },
+            attribution: 'Events',
+          },
+        ];
+      }
+      const raw = JSON.stringify(data);
+      const results = achievementResultsSchema(manifest, 2).parse(hooks.achievements(raw));
+      assert.equal(results[builder].earned.includes('pyramids-tiebreaker'), earns);
+      assert.ok(!results[1 - builder].earned.includes('pyramids-tiebreaker'));
+      if (earns) {
+        assert.equal(results[builder].outcome, 'win');
+        assert.equal((engine.rankings(raw) as number[])[builder], 1);
+        assert.ok(results[builder].earned.includes('win-standard'));
+      }
+      assert.deepEqual(hooks.achievements(raw), results);
+      assert.deepEqual(hooks.achievements(JSON.stringify(JSON.parse(raw))), results);
+      assert.equal(JSON.stringify(data), raw);
+      for (const seat of [undefined, 0, 1])
+        assert.deepEqual(hooks.achievements(engine.stripSecret(raw, seat)), []);
+      // Legacy saves need no construction log; the authoritative score record suffices.
+      data.log = [];
+      assert.deepEqual(hooks.achievements(JSON.stringify(data)), results);
+      data.dropped_players = [builder];
+      assert.ok(hooks.achievements(JSON.stringify(data)).every((r) => r.seat !== builder));
+      data.dropped_players = [1 - builder];
+      assert.ok(!hooks.achievements(JSON.stringify(data))[0].earned.includes('pyramids-tiebreaker'));
+      data.dropped_players = [];
+      data.state = 'Playing';
+      assert.deepEqual(hooks.achievements(JSON.stringify(data)), []);
+      data.state = 'Finished';
+      // Merely owning or having built a now-destroyed Pyramid never qualifies.
+      data.players[builder].wonders_built = [];
+      assert.ok(
+        hooks.achievements(JSON.stringify(data)).every((r) => !r.earned.includes('pyramids-tiebreaker')),
+      );
+    }
+  }
+});
+
+test('private planning projections cannot award the Pyramids feat, even with a terminal-looking state', () => {
+  const data = JSON.parse(
+    readFileSync(new URL('../scripts/async-preview-fixture.json', import.meta.url), 'utf8'),
+  );
+  const scores = engine.scores(JSON.stringify(data)) as number[];
+  data.players[0].wonders_built = ['Pyramids'];
+  for (const seat of [0, 1]) {
+    data.players[seat].special_victory_points = [
+      {
+        points: 20 - (seat === 0 ? 5 : 0) - scores[seat],
+        origin: { Ability: 'private projection fixture' },
+        attribution: 'Events',
+      },
+    ];
+  }
+  const plan = JSON.parse(engine.webPlanning(JSON.stringify(data), 0));
+  assert.ok(plan);
+  for (const raw of [plan.base, plan.projected]) {
+    assert.deepEqual(hooks.achievements(raw), []);
+    const projected = JSON.parse(raw);
+    assert.equal(projected.secrets_stripped, true);
+    projected.state = 'Finished';
+    assert.deepEqual(hooks.achievements(JSON.stringify(projected)), []);
+  }
+  // The same public score records would qualify only on an authoritative finish.
+  data.state = 'Finished';
+  data.events = [];
+  assert.ok(hooks.achievements(JSON.stringify(data))[0].earned.includes('pyramids-tiebreaker'));
 });
 
 test('ongoing analysis branches and their filtered views do not earn badges', async () => {

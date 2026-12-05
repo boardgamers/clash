@@ -282,7 +282,8 @@
                       }
                     },
                     "result": "Draw",
-                    "city_mood": "Happy"
+                    "city_mood": "Happy",
+                    "city_had_wonder": true
                   },
                   "items": [
                     {
@@ -491,7 +492,8 @@
                     "claimed_action_cards": [
                       5
                     ],
-                    "city_mood": "Happy"
+                    "city_mood": "Happy",
+                    "city_had_wonder": true
                   },
                   "items": [
                     {

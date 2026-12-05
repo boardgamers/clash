@@ -14,7 +14,17 @@ try {
       await page.locator('.game-shell.spectating').waitFor();
       assert.equal(await page.locator('.board-actions.spectator-actions').count(), 1);
       assert(await page.locator('.board-actions.spectator-actions').isVisible());
-      assert.equal(await page.locator('button.cards-button, button.wonders-button, button.objectives-button').count(), 0);
+      assert.equal(await page.locator('button.cards-button').count(), 1);
+      assert.equal(await page.locator('button.wonders-button, button.objectives-button').count(), 0);
+      await page.locator('button.cards-button').click();
+      const cards = page.locator('.cards-dialog');
+      await cards.waitFor();
+      assert.equal(await cards.getByRole('button', { name: /^Hand\b/ }).count(), 0);
+      for (const pile of ['actions', 'events', 'objectives', 'wonders']) {
+        assert(await cards.getByRole('button', { name: new RegExp(`^Discarded ${pile} `) }).isVisible());
+      }
+      await cards.getByRole('button', { name: 'Close action cards', exact: true }).click();
+      await cards.waitFor({ state: 'detached' });
       assert.doesNotMatch(await page.locator('.player-list').textContent(), /You/);
     }
     for (const name of ['Show regions', 'Show all sea routes', 'Show trade routes', 'Show pirate spawn positions', 'Show barbarian spawn and movement', 'Strategy map', 'Zoom in', 'Zoom out']) {

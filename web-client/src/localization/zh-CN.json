@@ -484,6 +484,7 @@
   "Affects: {p0}": "影响：{p0}",
   "After a “Barbarians move” event, cities within 2 land spaces of the triggering player’s cities gain 1 unit, up to 4 units. Choose Infantry, or Cavalry/Elephant if an Infantry is already there.": "“蛮族移动”事件后，距触发玩家城市两格陆地内的城市获得1个单位，最多4个单位。选择步兵；若已有步兵，也可选择骑兵或战象。",
   "After a battle, gain 1 culture token if you have 4 or fewer. Gain 1 culture token when your leader dies or is discarded.": "战斗后，若你拥有不超过4枚文化标记，获得1枚。你的领袖死亡或被弃置时，获得1枚文化标记。",
+  "After a battle (regardless of outcome) against either a size 5 city or a city with a Wonder. You must have attacked with an Army of 3+ units.": "与规模为5的城市或拥有奇观的城市战斗后（无论胜负）。你必须使用至少3个单位组成的军队发动攻击。",
   "After a Move action in which Wak Chanil Ajaw captured a city, you may replace a building in your color in her city with a different building, free of resource and action costs, even if Angry.": "瓦克·查尼尔·阿豪在移动行动中占领城市后，你可以将她所在城市中一座你颜色的建筑替换为另一种建筑，无需资源和行动费用，即使城市愤怒也可以。",
   "After a Recruit action in which you recruit at least one Settler, you may immediately move your Settlers that are in your cities without spending another action. Each may move once; Roads can apply.": "在招募行动中招募至少一个移民后，你可以立即移动位于自己城市中的移民，无需另花行动。每个移民可移动一次；可使用道路。",
   "After a Recruit action that includes at least one army unit or ship, gain 1 mood or 1 culture token in total.": "招募行动包含至少一个军队单位或船只后，总共获得1枚心情或文化标记。",

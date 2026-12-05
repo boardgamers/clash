@@ -516,6 +516,7 @@ fn end_combat_and_store_stats(game: &mut Game, e: CombatEnd) {
     let city_has_temple = e.combat.defender_temple(game);
     let mut stats = e.combat.stats;
     stats.city_has_temple |= city_has_temple;
+    stats.record_defender_city(game);
     stats.result = Some(e.result.clone());
     end_combat(game, stats);
 }

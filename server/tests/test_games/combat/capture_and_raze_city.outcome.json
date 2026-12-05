@@ -253,7 +253,8 @@
                       }
                     },
                     "result": "AttackerWins",
-                    "city_mood": "Angry"
+                    "city_mood": "Angry",
+                    "city_had_wonder": true
                   },
                   "items": [
                     {

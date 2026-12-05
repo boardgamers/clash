@@ -22,6 +22,7 @@ export const ids = [
   'three-objectives',
   'two-wonders-built',
   'captured-leader',
+  'pyramids-tiebreaker',
   ...wonders.map((w) => `built-great-${w}`),
   'complete-builder',
 ];
@@ -125,6 +126,12 @@ function motif(id) {
     else body += group(128, 184, 0.8, check());
     return body;
   }
+  if (id === 'pyramids-tiebreaker')
+    return (
+      group(128, 142, 0.9, monument('pyramids')) +
+      `<g fill="#e9b34c">${path('M89 83L85 61 110 73 128 51 146 73 171 61 167 83Z')}</g>` +
+      path('M113 194H143 M113 207H143')
+    );
   if (id.startsWith('built-great-')) return group(128, 126, 1, monument(id.slice(12)));
   if (id === 'seven-cities')
     return (

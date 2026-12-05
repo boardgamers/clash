@@ -155,7 +155,17 @@ try {
         await panel.locator('[data-panel-close]').first().click();
         await panel.waitFor({state:'detached'});
       }
-      assert.equal(await page.locator('button.cards-button, button.wonders-button, button.objectives-button').count(), 0);
+      assert.equal(await page.locator('button.cards-button').count(), 1);
+      assert.equal(await page.locator('button.wonders-button, button.objectives-button').count(), 0);
+      await page.locator('button.cards-button').click();
+      const cards = page.locator('.cards-dialog');
+      await cards.waitFor();
+      assert.equal(await cards.getByRole('button', { name: /^Hand\b/ }).count(), 0);
+      for (const pile of ['actions', 'events', 'objectives', 'wonders']) {
+        assert(await cards.getByRole('button', { name: new RegExp(`^Discarded ${pile} `) }).isVisible());
+      }
+      await cards.getByRole('button', { name: 'Close action cards', exact: true }).click();
+      await cards.waitFor({ state: 'detached' });
       assert.equal(await page.locator('.public-hand-count').count(), 3);
       await page.locator('.public-hand-count').evaluateAll(nodes => nodes.forEach(n => n.click()));
       assert.equal(await page.locator('.cards-dialog, .objectives-dialog, .wonders-dialog').count(), 0);

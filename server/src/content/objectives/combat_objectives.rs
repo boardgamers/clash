@@ -1,5 +1,6 @@
 use crate::ability_initializer::AbilityInitializerSetup;
-use crate::combat_stats::Battleground;
+use crate::combat::CombatRetreatState;
+use crate::combat_stats::{Battleground, CombatStats};
 use crate::content::advances::AdvanceGroup;
 use crate::content::advances::trade_routes::find_trade_route_for_unit;
 use crate::game::Game;
@@ -16,6 +17,10 @@ mod bold_tests;
 #[cfg(test)]
 #[path = "assimilator_tests.rs"]
 mod assimilator_tests;
+
+#[cfg(test)]
+#[path = "legend_tests.rs"]
+mod legend_tests;
 
 // English card face: https://boardgamegeek.com/image/6509349/bigleaguecreative
 pub(crate) fn conqueror() -> Objective {
@@ -212,33 +217,46 @@ fn warfare_advances(player: &Player, game: &Game) -> usize {
         .count()
 }
 
+// Printed O18, Legend: "Immediately: After a battle (regardless of outcome)
+// against either a size 5 city or a city with a [Wonder]. You must have attacked
+// with an Army of 3+ units."
 pub(crate) fn legendary_battle() -> Objective {
     let name = "Legendary Battle";
     Objective::builder(
         name,
-        "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.",
+        "After a battle (regardless of outcome) against either a size 5 city or a city with a Wonder. You must have attacked with an Army of 3+ units.",
     )
     .add_simple_persistent_event_listener(
         |event| &mut event.combat_end,
         8,
-        |game, p, s| {
-            if !s.is_battle() {
-                return;
-            }
-
-            let player = p.index;
-            if let Some(city) = game.try_get_any_city(s.defender.position) {
-                let fighters = s.player(player).fighters(s.battleground).amount() >= 3;
-                let city_size = city.size() >= 5;
-                let wonders = !city.pieces.wonders.is_empty();
-                let is_attacker = s.attacker.player == player;
-                if fighters && city_size && wonders && is_attacker {
-                    objective_is_ready(game.player_mut(player), name);
-                }
+        |game, p, s| check_legendary_battle(game, p.index, s),
+    )
+    .add_simple_persistent_event_listener(
+        |event| &mut event.combat_retreat,
+        -1, // after the retreat decision (priority 0), including forced retreats
+        |game, p, r| {
+            if r.final_result.is_none()
+                && r.combat.retreat == CombatRetreatState::EndAfterCurrentRound
+            {
+                // Retreats do not fire combat_end. Check this outcome-independent
+                // objective without firing unrelated combat/victory rewards.
+                r.combat.stats.record_defender_city(game);
+                check_legendary_battle(game, p.index, &r.combat.stats);
             }
         },
     )
     .build()
+}
+
+fn check_legendary_battle(game: &mut Game, player: usize, s: &CombatStats) {
+    if s.is_battle()
+        && s.battleground.is_city()
+        && s.attacker.player == player
+        && s.attacker.fighters(s.battleground).amount() >= 3
+        && (s.city_size_at_least_five || s.city_had_wonder)
+    {
+        objective_is_ready(game.player_mut(player), "Legendary Battle");
+    }
 }
 
 pub(crate) fn scavenger() -> Objective {

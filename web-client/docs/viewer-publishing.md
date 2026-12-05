@@ -2087,3 +2087,18 @@ Waiting players and spectators retain the current player's remaining main-action
 markers during movement, independently of remaining group moves. Replay and
 non-turn response/status phases do not show misleading action counts.
 Publish the engine package and viewer together with the rebuilt WASM bridge.
+
+# Viewer 0.1.267 / engine 0.4.193 — Legend and Pyramids Tiebreaker
+
+Legend now requires attacking with 3+ Army units against either a size-5 city or
+a city containing a Wonder, regardless of battle outcome. Pre-capture city facts
+survive conquest, loss of city pieces and razing; voluntary and forced retreats
+also qualify without granting unrelated victory rewards. The description is
+updated in all 17 viewer languages. See `docs/legend-objective.md`.
+
+Achievement catalog revision 9 adds Pyramids Tiebreaker: win a tie for the highest
+real VP using the Great Pyramids, without a 50-VP minimum. Upload and publicly
+verify `achievement-pyramids-tiebreaker` before installing the paired engine and
+viewer. Preserve all prior 46 definitions and 60 named assets, then verify the
+installer-owned 47-entry catalog in both public and admin metadata. See
+`docs/achievements.md` for scoring and asset verification requirements.

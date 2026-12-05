@@ -240,7 +240,6 @@ fn waiting_influence_reference_ignores_current_turn_success_and_affordability() 
     no_actions(&after);
 }
 
-
 #[test]
 fn public_panel_metadata_matches_public_city_state_without_action_payloads() {
     let game = fixture("base/cultural_influence_instant");
@@ -249,14 +248,26 @@ fn public_panel_metadata_matches_public_city_state_without_action_payloads() {
         let subject = data["subject"].as_u64().unwrap() as usize;
         let seated = server::web_view::view(&game, Some(subject));
         for city in data["cityDetails"].as_array().unwrap() {
-            let normal = seated["cities"].as_array().unwrap().iter()
-                .find(|normal| normal["position"] == city["position"]).unwrap();
-            for field in ["capacity", "canActivate", "activationMood", "activationCapacity"] {
+            let normal = seated["cities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|normal| normal["position"] == city["position"])
+                .unwrap();
+            for field in [
+                "capacity",
+                "canActivate",
+                "activationMood",
+                "activationCapacity",
+            ] {
                 assert_eq!(city[field], normal[field], "{field}");
             }
         }
         for target in data["sections"]["influence"].as_array().unwrap() {
-            assert!(!target["structure"].is_null(), "map selection needs explicit public structure identity");
+            assert!(
+                !target["structure"].is_null(),
+                "map selection needs explicit public structure identity"
+            );
         }
         no_actions(data);
     }

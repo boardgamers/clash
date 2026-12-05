@@ -12,6 +12,65 @@ its existing engine hooks. The web-client tests check the generated API against
 `@boardgamers/protocol` **0.11.0** types and runtime schemas; there is no separate
 JavaScript scoring implementation.
 
+## Viewer 0.1.267 / engine 0.4.193 — revision 9, 47 definitions
+
+Adds **Pyramids Tiebreaker** (`pyramids-tiebreaker`), inspired by the
+[community suggestion](https://boardgamers.space/discussions/suggestion-of-badge-achievement-axL4FfrZUt10mn6p):
+“Win a game by breaking a tie for the most victory points with the Great Pyramids.”
+There is **no 50-VP minimum**. It follows `captured-leader`, before the individual wonder-build
+achievements; all previous definitions, relative order and award rules are unchanged.
+
+The engine encodes Great Pyramids as **5.1 builder VP**, with zero ownership VP:
+five actual points plus a 0.1 tiebreaker. Qualification requires:
+
+- An authoritative, non-secret-stripped `Finished` save and a non-dropped human seat.
+- Great Pyramids in that seat's final `wonders_built` record.
+- The highest real VP, shared with at least one other eligible human seat, after
+  replacing only the Pyramids' 5.1 with 5 in the wonder scoring component.
+- A strictly higher canonical total than every other eligible human seat once the
+  Pyramids bonus is included. This excludes a draw or a later category-tiebreak win.
+
+The calculation preserves half-points and all other fractional VP; it does not
+round the total, infer a bonus from a score ending in `.1`, or treat a near-tie as
+an exact tie. Building/owning the wonder alone, an outright VP win, a lower-place
+tie, or a sole survivor after withdrawals does not qualify. Dropped seats and NPCs
+neither earn the achievement nor provide/obstruct the required tie. Every game
+length and both Standard and Builder variants use the same condition.
+
+Conquest leaves the original builder's record and all 5.1 points intact, so the
+builder can still qualify; the captor cannot qualify through ownership. Destruction
+removes the record and bonus, so a destroyed Pyramids cannot qualify. Legacy saves
+use the same surviving scoring record: no construction-log parsing, history replay,
+new history/provenance field, or inference from a missing record is introduced.
+The hook still cannot authenticate arbitrary submissions or distinguish completed
+practice/analysis saves from eligible platform games; those remain BGS checks.
+Evaluation is read-only and no backfill or live-game edits are performed.
+
+New asset **`achievement-pyramids-tiebreaker`** depicts Pyramids, a victory crown and
+an equals sign, using the existing original procedural SVG palette and style.
+Non-faction artwork manifest/receipt revision 5 contains 29 images; faction artwork
+stays revision 2 (15 images). There are 44 unique achievement images, 61 named
+artwork assets overall. All 43 previous achievement SVG/PNG designs are unchanged.
+Reproduce/verify locally with:
+
+```sh
+node web-client/scripts/build-achievement-assets.mjs --nonfaction
+node web-client/scripts/build-achievement-assets.mjs --nonfaction --check
+cd web-client && node --test scripts/nonfaction-assets.test.mjs
+```
+
+Generated SVGs, 256px PNGs, receipt and light/dark 32/48/64px contact sheets remain
+ignored under `.engine/achievement-assets-nonfaction/`. Achievement metadata is BGS
+catalog text, deliberately excluded from viewer localization extraction; no viewer
+locale entries are needed. The 17 locale catalogs are not changed by this addition.
+
+**Publication procedure:** review the generated icon, upload and anonymously
+verify only the new named asset while preserving the previous 60 named assets,
+then publish the matching tested engine/viewer through the normal release process.
+The engine installer, not a generic metadata PUT, activates the achievement catalog.
+Verify public/admin catalog revision 9 with exactly 47 entries and the new asset
+reference. This release performs no historical backfill or live-game edits.
+
 ## Viewer 0.1.229 / engine 0.4.161 — revision 8, 46 definitions
 
 `score-50` and `score-60` now reference their own `achievement-score-50` and

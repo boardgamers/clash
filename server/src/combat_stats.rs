@@ -104,6 +104,10 @@ pub struct CombatStats {
     pub city_mood: Option<MoodState>, // before capture
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub city_has_temple: bool, // before capture or removal of city pieces
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub city_size_at_least_five: bool, // before capture, razing or Wonder transfer
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub city_had_wonder: bool, // before capture, razing or Wonder transfer
 }
 
 impl CombatStats {
@@ -128,6 +132,22 @@ impl CombatStats {
             round: 1,
             city_mood,
             city_has_temple: false,
+            city_size_at_least_five: false,
+            city_had_wonder: false,
+        }
+    }
+
+    // Also called before capture and at battle end to recover facts for active
+    // combats saved before these fields existed. Only the original defender's
+    // city is safe to inspect; never infer them from the new owner's pieces.
+    pub(crate) fn record_defender_city(&mut self, game: &Game) {
+        if self.battleground.is_city()
+            && let Some(city) = game
+                .player(self.defender.player)
+                .try_get_city(self.defender.position)
+        {
+            self.city_size_at_least_five |= city.size() >= 5;
+            self.city_had_wonder |= !city.pieces.wonders.is_empty();
         }
     }
 
@@ -282,6 +302,7 @@ pub(crate) fn new_combat_stats(
         city.map(|c| c.mood_state.clone()),
     );
     stats.city_has_temple = city.is_some_and(|c| c.pieces.temple.is_some());
+    stats.record_defender_city(game);
     stats
 }
 

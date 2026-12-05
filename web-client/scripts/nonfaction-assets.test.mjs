@@ -10,9 +10,9 @@ import { inspectEngine } from '@boardgamers/protocol/engine';
 import { ids, svg } from './nonfaction-art.mjs';
 import { validateOutputs, outputDir } from './nonfaction-assets.mjs';
 import { root } from './achievement-asset-inputs.mjs';
-// Last delivered release: revision 5, 45 definitions.
-const baseline = 'ba8ee4e2';
-test('existing evaluation and faction assets are unchanged apart from score-50 and tier ordering', async () => {
+// Pre-change main: revision 8, 46 definitions, including early-withdrawal guards.
+const baseline = '181fae0c';
+test('existing evaluation and faction assets are unchanged apart from the new Pyramids feat', async () => {
   const file = 'server/src/achievements.rs';
   const old = execFileSync('git', ['show', `${baseline}:${file}`], { cwd: root, encoding: 'utf8' });
   const current = await readFile(path.join(root, file), 'utf8');
@@ -25,21 +25,8 @@ test('existing evaluation and faction assets are unchanged apart from score-50 a
       .map((v) => v.trim());
   const oldPredicates = predicates(body(old));
   const newPredicates = predicates(body(current));
-  // Exact new order: each predicate stays aligned with its corresponding feat ID.
-  assert.deepEqual(newPredicates, [
-    oldPredicates[0],
-    oldPredicates[1],
-    'score >= 50.0,',
-    oldPredicates[8],
-    oldPredicates[2],
-    oldPredicates[3],
-    oldPredicates[10],
-    oldPredicates[4],
-    oldPredicates[5],
-    oldPredicates[9],
-    oldPredicates[6],
-    oldPredicates[7],
-  ]);
+  // Keep every existing predicate, appending only the new feat before wonders.
+  assert.deepEqual(newPredicates, [...oldPredicates, 'wins_pyramids_tiebreaker(p, &players, game),']);
   const withoutPredicates = (s) => s.replace(/let predicates = \[[\s\S]*?\];/, 'PREDICATES');
   assert.equal(withoutPredicates(body(current)), withoutPredicates(body(old)));
   const artworkFile = 'web-client/release/achievement-assets.json';
@@ -66,14 +53,14 @@ test('existing evaluation and faction assets are unchanged apart from score-50 a
       execFileSync('git', ['show', `${baseline}:${file}`], { cwd: root, encoding: 'utf8' }),
     );
 });
-test('generated engine schema, 46 definitions using 43 assets', async () => {
+test('generated engine schema, 47 definitions using 44 assets', async () => {
   // Test current local WASM, not a stale published archive; an explicit packed
   // engine can still be supplied during a future release verification.
   const engine = createRequire(import.meta.url)(process.env.CLASH_TEST_ENGINE ?? '../.engine/server.js');
   assert.ok(inspectEngine(engine).compatible);
   const m = engine.achievementDefinitions();
-  assert.equal(m.revision, 8);
-  assert.equal(m.achievements.length, 46);
+  assert.equal(m.revision, 9);
+  assert.equal(m.achievements.length, 47);
   const baselineManifest = JSON.parse(
     await readFile(path.join(root, 'web-client/src/fixtures/achievements-revision-5.json'), 'utf8'),
   );
@@ -103,23 +90,31 @@ test('generated engine schema, 46 definitions using 43 assets', async () => {
     'seven-objectives',
     'two-wonders-built',
     'captured-leader',
+    'pyramids-tiebreaker',
     ...baselineManifest.achievements.slice(21).map((a) => a.id),
   ];
   assert.deepEqual(
     m.achievements,
     expectedIds.map((id) =>
-      id === 'score-50'
+      id === 'pyramids-tiebreaker'
         ? {
             id,
-            name: '50 Points',
-            description: 'Finish a game with at least 50 victory points in the final state.',
-            icon: { type: 'asset', key: 'achievement-score-50' },
+            name: 'Pyramids Tiebreaker',
+            description: 'Win a game by breaking a tie for the most victory points with the Great Pyramids.',
+            icon: { type: 'asset', key: 'achievement-pyramids-tiebreaker' },
           }
-        : id === 'score-60'
-          ? { ...previous.get(id), icon: { type: 'asset', key: 'achievement-score-60' } }
-          : wonderNames.has(id)
-            ? { ...previous.get(id), name: wonderNames.get(id) }
-            : previous.get(id),
+        : id === 'score-50'
+          ? {
+              id,
+              name: '50 Points',
+              description: 'Finish a game with at least 50 victory points in the final state.',
+              icon: { type: 'asset', key: 'achievement-score-50' },
+            }
+          : id === 'score-60'
+            ? { ...previous.get(id), icon: { type: 'asset', key: 'achievement-score-60' } }
+            : wonderNames.has(id)
+              ? { ...previous.get(id), name: wonderNames.get(id) }
+              : previous.get(id),
     ),
   );
   const factions = JSON.parse(
@@ -147,7 +142,7 @@ test('generated engine schema, 46 definitions using 43 assets', async () => {
   assert.deepEqual(engine.achievements(raw), []);
   assert.deepEqual(engine.timeIncrements(raw), [0, 0]);
 });
-test('all 28 unique outputs decode, dimensions and hashes match', async () => {
+test('all 29 unique outputs decode, dimensions and hashes match', async () => {
   const r = await validateOutputs();
   const browser = await chromium.launch({ headless: true });
   try {
