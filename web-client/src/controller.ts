@@ -31,6 +31,7 @@ import { contextualCards, type CardContext } from './contextual-cards';
 import { recruitDiscardSelection, requiredRecruitDiscards } from './recruit-discards';
 import { happinessTargets } from './happiness';
 import { UndoPreview } from './undo-preview';
+import { EMPTY_PLATFORM_UNDO, isPlatformUndoActive, mergePlatformUndo } from './platform-undo';
 import { fingerprint, isTrap, predictMove, predictUndo } from './prediction';
 import {
   calendarDecision,
@@ -42,6 +43,7 @@ import {
 const WAITING = 'Waiting for the game to confirm your action…';
 export class Controller {
   readonly session = writable<Session>({
+    platformUndo: EMPTY_PLATFORM_UNDO,
     decisionSelection: [],
     replacements: [],
     collectVariant: 'Collect',
@@ -202,6 +204,36 @@ export class Controller {
       }
       return next;
     });
+  }
+  setPlatformUndo(available: boolean, expiresAt?: number | null) {
+    const current = get(this.session).platformUndo;
+    this.patch({ platformUndo: mergePlatformUndo(current, available, expiresAt) });
+  }
+  requestPlatformUndo() {
+    const s = get(this.session);
+    if (
+      s.seat === undefined ||
+      s.inspection ||
+      s.playback ||
+      s.pending ||
+      s.analysis ||
+      this.planningInfo ||
+      s.view?.canUndo ||
+      !isPlatformUndoActive(s.platformUndo)
+    )
+      return;
+    this.patch({ pending: true, error: '' });
+    this.submittedMove = 'Undo';
+    if (!this.commands.undo()) {
+      this.submittedMove = null;
+      this.patch({ pending: false, error: 'The action could not be sent. Please try again.' });
+      return;
+    }
+    clearTimeout(this.refreshTimer);
+    this.refreshTimer = setTimeout(() => {
+      this.commands.fetchState();
+      if (get(this.session).pending) this.patch({ error: WAITING });
+    }, 8000);
   }
   setPreferences(preferences: Record<string, unknown>) {
     const old = get(this.session);
@@ -635,11 +667,16 @@ export class Controller {
     }
     const drawn = this.cardDraws.update(old.seat, game, view);
     const notices = quiet ? [] : liveEventNotices(old.game, game, view);
+    const sameGame =
+      !!old.game &&
+      (!old.game.board_history?.id || old.game.board_history?.id === game.board_history?.id);
+    const rewound = sameGame && battleCursor(game) < battleCursor(old.game!);
     const bonus = movementBonus(game);
     const bonusGranted =
       !!old.game &&
       old.seat === view.activePlayer &&
       this.submittedMove !== 'Undo' &&
+      !rewound &&
       bonus &&
       bonus.key !== movementBonus(old.game)?.key;
     const city = view.cities.some((c) => c.position === old.city)
@@ -830,20 +867,19 @@ export class Controller {
       ? `clash:board-seen:${s.game.board_history.id}:${s.seat}`
       : null;
   }
-  private markSeen(cursor?: number) {
+  private markSeen(cursor?: number, clamp = false) {
     const s = get(this.session),
       key = this.seenKey();
     if (!key || s.analysis) return;
+    const target =
+      cursor ?? s.game?.board_history?.frames.at(-1)?.cursor ?? (s.game ? battleCursor(s.game) : 0);
     try {
-      localStorage.setItem(
-        key,
-        String(
-          Math.max(
-            Number(localStorage.getItem(key)) || 0,
-            cursor ?? s.game?.board_history?.frames.at(-1)?.cursor ?? 0,
-          ),
-        ),
-      );
+      const previous = Number(localStorage.getItem(key)) || 0;
+      if (clamp) {
+        if (previous > target) localStorage.setItem(key, String(target));
+      } else {
+        localStorage.setItem(key, String(Math.max(previous, target)));
+      }
     } catch {}
   }
   private afterPlaybackLoad(old: Session, game: Game, confirmed = true) {
@@ -854,7 +890,29 @@ export class Controller {
       if (confirmed) this.markSeen();
       return;
     }
-    if (s.analysis || !frames.length) return;
+    if (s.analysis) return;
+    const sameGame =
+      !!old.game &&
+      (!old.game.board_history?.id || old.game.board_history?.id === game.board_history?.id);
+    const before = old.game ? battleCursor(old.game) : null;
+    const after = battleCursor(game);
+    const rewound = sameGame && before !== null && after < before;
+    if (rewound) {
+      this.dismissEffects(true);
+      this.showBattles([]);
+      if (s.playback) this.endPlayback(false);
+      clearTimeout(this.liveActionTimer);
+      this.liveActionTimer = undefined;
+      this.liveActionQueue = [];
+      this.patch({ liveAction: undefined });
+      if (confirmed) this.markSeen(after, true);
+      return;
+    }
+    if (!frames.length) {
+      if (s.playback) this.endPlayback(false);
+      if (confirmed) this.markSeen(after, true);
+      return;
+    }
     if (s.playback) {
       if (old.game?.board_history?.id !== game.board_history?.id) this.endPlayback();
       else {
@@ -887,21 +945,20 @@ export class Controller {
       try {
         seen = Number(localStorage.getItem(this.seenKey() ?? '')) || 0;
       } catch {}
+      if (seen > after) {
+        seen = after;
+        if (confirmed) this.markSeen(after, true);
+      }
       const start = recapStart(game, s.seat, seen);
       if (start !== null) {
         this.startPlayback(true, start);
         return;
       }
-    } else if (!old.game.board_history?.id || old.game.board_history?.id === game.board_history?.id) {
+    } else if (sameGame) {
       this.liveActionQueue.push(...liveActionMessages(old.game, game, s.seat, s.view));
       this.showNextLiveAction();
-      const before = battleCursor(old.game);
-      const after = battleCursor(game);
-      if (after < before) this.showBattles([]);
-      else {
-        const battles = battleCues(game, before, after, s.view);
-        if (battles.length) this.showBattles([...(s.battles ?? []), ...battles]);
-      }
+      const battles = battleCues(game, before!, after, s.view);
+      if (battles.length) this.showBattles([...(s.battles ?? []), ...battles]);
       const effects = frameEffects(game, old.game.board_history?.frames.at(-1)?.cursor ?? 0).filter(
         (e) => e.kind === 'completed' || e.kind === 'action' || e.player !== s.seat,
       );
@@ -1075,7 +1132,7 @@ export class Controller {
       if (p?.playing) this.showPlaybackFrame(p.steps?.[p.steps.indexOf(p.index) + 1] ?? p.index + 1, true);
     }, duration);
   }
-  endPlayback() {
+  endPlayback(mark = true) {
     clearTimeout(this.playbackTimer);
     const s = get(this.session),
       p = s.playback;
@@ -1084,7 +1141,7 @@ export class Controller {
       this.showBattles([]);
       this.patch({ playback: null });
       this.commands.clearReplayInfo?.();
-      this.markSeen(s.game?.board_history?.frames[p.end]?.cursor);
+      if (mark) this.markSeen(s.game?.board_history?.frames[p.end]?.cursor);
     }
   }
   private scheduleEffect() {

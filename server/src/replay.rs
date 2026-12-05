@@ -35,6 +35,18 @@ pub struct ReplayGameData {
     undo_limit: Option<usize>,
     #[serde(default)]
     calendar_knowledge: Option<crate::calendar_knowledge::CalendarKnowledge>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    early_choices: Vec<crate::early_choices::SavedChoice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    action_plan: Option<crate::action_queue::Plan>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    incidents_left: Vec<u8>,
+    #[serde(default)]
+    age: Option<u32>,
+    #[serde(default)]
+    round: Option<u32>,
+    #[serde(default)]
+    current_player_index: Option<usize>,
     players: Vec<ReplayPlayerData>,
     #[serde(default)]
     dropped_players: Vec<usize>,
@@ -183,6 +195,25 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
             game.players[player.id].set_name(name.clone());
         }
     }
+    let discarded_has_calendar = actions[to..].iter().any(|item| match &item.action {
+        Action::CalendarBury { .. } => true,
+        Action::Playing(crate::playing_actions::PlayingAction::Custom(custom)) => {
+            custom.action == crate::content::custom_actions::CustomActionType::Calendar
+        }
+        _ => false,
+    });
+    let mut first_calendar_eligible: Option<(usize, Option<u8>)> = None;
+    let mut track_calendar = |game: &Game| {
+        if !full_replay
+            && first_calendar_eligible.is_none()
+            && let Some(knowledge) = &data.calendar_knowledge
+            && knowledge.turn == crate::calendar_knowledge::turn(game)
+            && crate::calendar_knowledge::eligible(game, knowledge.player)
+        {
+            first_calendar_eligible = Some((game.log_index, game.incidents_left.first().copied()));
+        }
+    };
+    track_calendar(&game);
     for (i, item) in actions.into_iter().take(to).enumerate() {
         for &(cursor, player) in &data.withdrawals {
             if cursor == i {
@@ -213,6 +244,8 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         game.context = context;
         if full_replay {
             crate::calendar_knowledge::disclose(&mut game);
+        } else {
+            track_calendar(&game);
         }
     }
     if log_length(&game) != to {
@@ -270,22 +303,115 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         // Reconstructing a playable current save must not reopen actions sealed
         // by an unrecorded Calendar look. Historical cursors keep their own limits.
         if let Some(limit) = data.undo_limit {
-            game.undo_limit = game.undo_limit.max(limit.min(game.log_index));
-            let limit = game.undo_limit;
-            for action in crate::log::current_turn_log_mut(&mut game)
-                .actions
-                .iter_mut()
-                .take(limit)
-            {
-                action.undo.clear();
-            }
+            seal_undo_limit(&mut game, limit);
         }
         game.finish_after_drop();
+    } else if let Some(knowledge) = data.calendar_knowledge
+        && !discarded_has_calendar
+        && data.incidents_left == game.incidents_left
+        && knowledge.turn == crate::calendar_knowledge::turn(&game)
+        && knowledge.player == game.current_player_index
+        && first_calendar_eligible.is_some()
+    {
+        game.calendar_knowledge = Some(knowledge.clone());
+        if knowledge.incident.is_some() {
+            let seal = match first_calendar_eligible {
+                Some((limit, top)) if top == knowledge.incident => limit,
+                _ => game.log_index,
+            };
+            seal_undo_limit(&mut game, seal);
+        }
     } else {
         // Historical cursors are not live private disclosures.
         game.calendar_knowledge = None;
     }
+    game.early_choices = data
+        .early_choices
+        .into_iter()
+        .filter(|choice| {
+            !choice.key.ends_with("/tactics")
+                && !game.dropped_players.contains(&choice.player)
+                && (full_replay || early_choice_valid_at(&game, choice))
+        })
+        .collect();
+    if !full_replay {
+        crate::early_choices::prune_objectives(&mut game);
+    }
+    if let Some(plan) = data.action_plan
+        && !game.dropped_players.contains(&plan.player)
+        && (full_replay
+            || (plan.error.is_none()
+                && data.age == Some(game.age)
+                && data.round == Some(game.round)
+                && data.current_player_index == Some(game.current_player_index)
+                && crate::action_queue::offer(&game, plan.player).is_some()
+                && crate::action_queue::project(&game, plan.player, &plan.actions).is_ok()))
+    {
+        game.action_plan = Some(plan);
+    }
     // Replaying historical turns must not re-emit already delivered chat announcements.
     game.messages.clear();
     Ok(game)
+}
+
+fn seal_undo_limit(game: &mut Game, limit: usize) {
+    game.undo_limit = game.undo_limit.max(limit.min(game.log_index));
+    let limit = game.undo_limit;
+    for action in crate::log::current_turn_log_mut(game)
+        .actions
+        .iter_mut()
+        .take(limit)
+    {
+        action.undo.clear();
+    }
+}
+
+fn early_choice_valid_at(game: &Game, choice: &crate::early_choices::SavedChoice) -> bool {
+    if choice.player >= game.players.len() || !game.player(choice.player).is_human() {
+        return false;
+    }
+    if choice.key.starts_with(&format!("{}:objective:", game.age)) {
+        let past_complete_objectives = matches!(
+            crate::status_phase::get_status_phase(game),
+            Some(
+                crate::status_phase::StatusPhaseState::FreeAdvance
+                    | crate::status_phase::StatusPhaseState::SecondFreeAdvance
+                    | crate::status_phase::StatusPhaseState::DrawCards
+                    | crate::status_phase::StatusPhaseState::RazeSize1City
+                    | crate::status_phase::StatusPhaseState::ChangeGovernmentType(_)
+                    | crate::status_phase::StatusPhaseState::DetermineFirstPlayer(_)
+            )
+        );
+        return !past_complete_objectives;
+    }
+    if choice.key == format!("{}:first", game.age)
+        && choice.player != game.active_player()
+        && matches!(
+            crate::status_phase::get_status_phase(game),
+            Some(
+                crate::status_phase::StatusPhaseState::ChangeGovernmentType(_)
+                    | crate::status_phase::StatusPhaseState::DetermineFirstPlayer(_)
+            )
+        )
+        && matches!(
+            choice.response,
+            crate::content::persistent_events::EventResponse::SelectPlayer(target)
+                if game.human_player_ids().contains(&target)
+        )
+    {
+        return true;
+    }
+    let legacy_advance = choice.key.starts_with(&format!("{}:", game.age))
+        && choice.key.ends_with(":FreeAdvance/advance");
+    let advance_key = format!("{}:status/advance", game.age);
+    choice.player != game.active_player()
+        && crate::early_choices::offers(game, choice.player)
+            .iter()
+            .any(|offer| {
+                (offer.key == choice.key || (legacy_advance && offer.key == advance_key))
+                    && offer
+                        .options
+                        .iter()
+                        .any(|option| option.response == choice.response)
+            })
 }

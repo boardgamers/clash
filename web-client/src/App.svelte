@@ -1519,11 +1519,17 @@
               aria-hidden="true"
             />{/if}</button
         >
-        <UndoControl canUndo={planningQueue ? !!queueControls?.queued : !!$session.view?.canUndo || !!activeInfluence($session)} canRedo={seat !== undefined && !planningQueue && !!$session.view?.canRedo}
-          blocked={seat === undefined || !!$session.inspection || !!$session.playback || $session.pending} submit={action => {
+        <UndoControl
+          canUndo={planningQueue ? !!queueControls?.queued : !!$session.view?.canUndo || !!activeInfluence($session)}
+          canRedo={seat !== undefined && !planningQueue && !!$session.view?.canRedo}
+          platformUndo={!planningQueue && !$session.analysis && !$session.view?.canUndo && !activeInfluence($session) ? $session.platformUndo : undefined}
+          blocked={seat === undefined || !!$session.inspection || !!$session.playback || $session.pending}
+          submit={action => {
             if (planningQueue && action === 'Undo') queueControls!.onUndo();
             else controller.submit(action);
-          }}/>
+          }}
+          onPlatformUndo={() => controller.requestPlatformUndo()}
+        />
         <button
           class:active={confirmEnd}
           class:end-turn-ready={readyToEnd}

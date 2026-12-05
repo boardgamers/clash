@@ -235,6 +235,22 @@ pub fn is_live_update(data: String) -> bool {
             .is_some_and(|draft| draft.live_update)
 }
 
+#[wasm_bindgen(js_name = "canUndoMove")]
+pub fn can_undo_move(before: String, after: String, player: usize) -> bool {
+    console_error_panic_hook::set_once();
+    let Ok(before_data) = serde_json::from_str::<GameData>(&before) else {
+        return false;
+    };
+    let Ok(after_data) = serde_json::from_str::<GameData>(&after) else {
+        return false;
+    };
+    let before_cache = Cache::new(&before_data.options);
+    let after_cache = Cache::new(&after_data.options);
+    let before_game = Game::from_data(before_data, before_cache, GameContext::Play);
+    let after_game = Game::from_data(after_data, after_cache, GameContext::Play);
+    game_api::can_undo_move(&before_game, &after_game, player)
+}
+
 /// Protocol clock hook: a JS array of cumulative human-seat credits, not JSON.
 #[wasm_bindgen(js_name = "timeIncrements")]
 pub fn time_increments(data: String) -> JsValue {

@@ -104,7 +104,7 @@ fn get_current_time() -> Duration {
     start.duration_since(UNIX_EPOCH).expect("unix time error")
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq, Debug)]
 pub struct Rng {
     pub seed: u128,
 }

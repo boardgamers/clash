@@ -4,6 +4,7 @@ import { registerViewer } from '@boardgamers/protocol/viewer';
 import App from './App.svelte';
 import { mountTutorial } from './tutorial/mount';
 import { Controller } from './controller';
+import { listenPlatformUndoMessages } from './platform-undo';
 import css from './style.css?inline';
 const source = document.currentScript?.getAttribute('src');
 const assetBase = new URL(source ? '.' : '/', source ? new URL(source, location.href) : location.href);
@@ -55,6 +56,9 @@ export const viewer = registerViewer<string, string>(
     target.addEventListener('pointerover', hoverAudio, true);
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     controller.patch({ reducedMotion: motion.matches });
+    const stopUndoMessages = listenPlatformUndoMessages(window, (available, expiresAt) => {
+      controller.setPlatformUndo(available, expiresAt);
+    });
     return {
       chat: controller.chat,
       async onState(state) {
@@ -101,11 +105,15 @@ export const viewer = registerViewer<string, string>(
       onTheme({ dark }) {
         controller.patch({ dark });
       },
+      onUndoAvailable(available) {
+        controller.setPlatformUndo(available);
+      },
       onError(error) {
         controller.handleError(error);
       },
       destroy() {
         thumbnail?.remove();
+        stopUndoMessages();
         target.removeEventListener('pointerdown', unlockAudio, true);
         target.removeEventListener('keydown', unlockAudio, true);
         target.removeEventListener('click', clickAudio, true);

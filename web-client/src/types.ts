@@ -619,6 +619,7 @@ export interface EventInfo {
   targets: ('all' | 'active' | 'selected')[];
 }
 export interface Session {
+  platformUndo?: import('./platform-undo').PlatformUndoState;
   inspection?: { subject: number; section: InspectionSection } | null;
   failedPlan?: {key: string; actions: Move[]; error: string};
   planning?: { queued: number; ended: boolean; waiting: boolean; other: string; label: string; pendingPlayer: number };

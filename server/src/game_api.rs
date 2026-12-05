@@ -1,14 +1,20 @@
 use super::player::Player;
 use crate::action::execute_action;
+use crate::advance::Advance;
 use crate::card::{HandCard, HandCardLocation};
-use crate::combat_listeners::CombatEventPhase;
+use crate::combat_listeners::{CombatEventPhase, CombatRoundStart, PreparationStep};
 use crate::content::effects::PermanentEffect;
 use crate::content::persistent_events::{
     EventResponse, PersistentEventRequest, PersistentEventType,
 };
+use crate::events::EventOrigin;
 use crate::game::GameOptions;
 use crate::game_setup::{GameSetupBuilder, setup_game};
-use crate::log::{ActionLogAction, ActionLogEntry, linear_action_log};
+use crate::log::{
+    ActionLogAction, ActionLogEntry, TurnType, linear_action_entries, linear_action_log,
+};
+use crate::position::Position;
+use crate::status_phase::{StatusPhaseState, StatusPhaseStateType};
 use crate::utils::Shuffle;
 use crate::victory_points::compare_score;
 use crate::wonder::Wonder;
@@ -60,6 +66,362 @@ pub fn drop_player(mut game: Game, player_index: usize) -> Game {
 #[must_use]
 pub fn log_length(game: &Game) -> usize {
     linear_action_log(game).len()
+}
+
+/// Returns `true` only when `before -> after` by `player` revealed no hidden
+/// information (to `player` or anyone else), handed control away from `player`,
+/// and can safely be rewound via `replay(after, { to: log_length(before) })`.
+#[must_use]
+pub fn can_undo_move(before: &Game, after: &Game, player: usize) -> bool {
+    if before.civilization_draft.is_some()
+        || after.civilization_draft.is_some()
+        || after.state == Finished
+        || before.log.is_empty()
+        || after.log.is_empty()
+        || before.secrets_stripped
+        || after.secrets_stripped
+        || before.uncommitted_calendar
+        || after.uncommitted_calendar
+        || player >= before.players.len()
+        || player >= after.players.len()
+        || before.players.len() != after.players.len()
+        || !before.player(player).is_human()
+        || before.dropped_players != after.dropped_players
+        || before.withdrawals != after.withdrawals
+        || before.active_player() != player
+        || after.active_player() == player
+    {
+        return false;
+    }
+
+    let before_log = linear_action_entries(before);
+    let after_log = linear_action_entries(after);
+    if before_log.is_empty() || after_log.len() <= before_log.len() {
+        return false;
+    }
+    if before_log
+        .iter()
+        .zip(&after_log)
+        .any(|(b, a)| b.action != a.action || b.player != a.player)
+    {
+        return false;
+    }
+    let new_actions = &after_log[before_log.len()..];
+    for entry in new_actions {
+        if matches!(entry.action, Action::Undo | Action::Redo) {
+            return false;
+        }
+        if entry.action != Action::StartTurn && entry.player != player {
+            return false;
+        }
+        for item in &entry.items {
+            match &item.entry {
+                ActionLogEntry::CombatRoll(_) | ActionLogEntry::Explore { .. } => return false,
+                ActionLogEntry::HandCard { from, to, .. }
+                    if matches!(
+                        from,
+                        HandCardLocation::DrawPile
+                            | HandCardLocation::DrawPilePeeked(_)
+                            | HandCardLocation::GreatSeer(_)
+                            | HandCardLocation::RevealedHand(_)
+                    ) || matches!(to, HandCardLocation::GreatSeer(_)) =>
+                {
+                    return false;
+                }
+                ActionLogEntry::Text(text)
+                    if item.origin == EventOrigin::Advance(Advance::Tactics)
+                        && text != "Did not play a Tactics Card" =>
+                {
+                    return false;
+                }
+                _ => {}
+            }
+            if matches!(item.origin, EventOrigin::TacticsCard(_)) {
+                return false;
+            }
+        }
+    }
+
+    // Reject if another player's queued early choices or action plan changed.
+    if before
+        .early_choices
+        .iter()
+        .filter(|c| c.player != player)
+        .ne(after.early_choices.iter().filter(|c| c.player != player))
+    {
+        return false;
+    }
+    if before.action_plan.as_ref().filter(|p| p.player != player)
+        != after.action_plan.as_ref().filter(|p| p.player != player)
+    {
+        return false;
+    }
+
+    // Reject any RNG, dice, hidden deck, unexplored map, or Calendar change.
+    if before.rng != after.rng
+        || before.dice_roll_log != after.dice_roll_log
+        || before.dice_roll_outcomes != after.dice_roll_outcomes
+        || before.incidents_left != after.incidents_left
+        || before.wonders_left != after.wonders_left
+        || before.action_cards_left != after.action_cards_left
+        || before.objective_cards_left != after.objective_cards_left
+        || before.map.unexplored_blocks != after.map.unexplored_blocks
+        || before.calendar_knowledge != after.calendar_knowledge
+    {
+        return false;
+    }
+    if before.map.tiles.iter().any(|(pos, terrain)| {
+        terrain.is_unexplored() && after.map.get(*pos).is_none_or(|t| !t.is_unexplored())
+    }) {
+        return false;
+    }
+    if after
+        .events
+        .iter()
+        .any(|e| matches!(e.event_type, PersistentEventType::ExploreResolution(_)))
+    {
+        return false;
+    }
+
+    // Reject Great Seer changes, revealed secrets, completed objectives, or any gained hand card.
+    if before
+        .permanent_effects
+        .iter()
+        .filter(|e| matches!(e, PermanentEffect::GreatSeer(_)))
+        .ne(after
+            .permanent_effects
+            .iter()
+            .filter(|e| matches!(e, PermanentEffect::GreatSeer(_))))
+    {
+        return false;
+    }
+    for (b, a) in before.players.iter().zip(&after.players) {
+        if b.secrets != a.secrets
+            || b.completed_objectives != a.completed_objectives
+            || gained_any(&b.action_cards, &a.action_cards)
+            || gained_any(&b.objective_cards, &a.objective_cards)
+            || gained_any(&b.wonder_cards, &a.wonder_cards)
+        {
+            return false;
+        }
+    }
+
+    // Reject conditional hidden-hand combat prompts: only DefenderAbilities
+    // (Steel Weapons / Way of the Sword / Bladed Tusks) is purely public.
+    for event in &after.events {
+        match &event.event_type {
+            PersistentEventType::CombatRoundStart(round) => {
+                if round.preparation != Some(PreparationStep::DefenderAbilities)
+                    || round.phase != CombatEventPhase::Default
+                {
+                    return false;
+                }
+            }
+            PersistentEventType::CombatRoundEnd(end) => {
+                let already_in_round_end = before.events.iter().any(|b| {
+                    matches!(
+                        &b.event_type,
+                        PersistentEventType::CombatRoundEnd(prev)
+                            if prev.combat.stats.round == end.combat.stats.round
+                                && prev.combat.defender_position() == end.combat.defender_position()
+                    )
+                });
+                if !already_in_round_end
+                    && (end.attacker.tactics_card.is_some() || end.defender.tactics_card.is_some())
+                {
+                    return false;
+                }
+            }
+            PersistentEventType::SelectObjectives(_)
+            | PersistentEventType::StatusPhase(StatusPhaseState::CompleteObjectives) => {
+                return false;
+            }
+            _ => {}
+        }
+    }
+
+    // Reject crossing or leaving CompleteObjectives during Status Phase
+    // (probing opponents' hidden objective hands, even if none are completable).
+    if before.events.iter().any(|e| {
+        matches!(
+            e.event_type,
+            PersistentEventType::StatusPhase(StatusPhaseState::CompleteObjectives)
+        )
+    }) || complete_objectives_turn_count(after) > complete_objectives_turn_count(before)
+    {
+        return false;
+    }
+
+    // Reject crossing a Viriatus Loyalty check (even skipping Loyalty leaks
+    // that Viriatus holds no playable Tactics cards).
+    if viriatus_loyalty_crossed(before, after, player, new_actions) {
+        return false;
+    }
+
+    true
+}
+
+fn gained_any<T: PartialEq>(before: &[T], after: &[T]) -> bool {
+    after.iter().any(|card| {
+        after.iter().filter(|c| *c == card).count() > before.iter().filter(|c| *c == card).count()
+    })
+}
+
+fn complete_objectives_turn_count(game: &Game) -> usize {
+    game.log
+        .iter()
+        .flat_map(|age| &age.rounds)
+        .flat_map(|round| &round.turns)
+        .filter(|turn| {
+            matches!(
+                turn.turn_type,
+                TurnType::StatusPhase(StatusPhaseStateType::CompleteObjectives)
+            )
+        })
+        .count()
+}
+
+fn before_loyalty_step(round: &CombatRoundStart) -> bool {
+    matches!(
+        round.preparation,
+        Some(PreparationStep::AttackerAbilities | PreparationStep::Eligibility)
+    ) || (round.preparation.is_none() && round.phase == CombatEventPhase::AllowTacticsCard)
+}
+
+fn combat_round_already_past_loyalty(before: &Game, round: u32, position: Position) -> bool {
+    before.events.iter().any(|event| match &event.event_type {
+        PersistentEventType::CombatRoundStart(r) => {
+            r.combat.stats.round == round
+                && r.combat.defender_position() == position
+                && !before_loyalty_step(r)
+        }
+        PersistentEventType::CombatRoundEnd(r) => {
+            r.combat.stats.round == round && r.combat.defender_position() == position
+        }
+        _ => false,
+    })
+}
+
+fn stats_has_other_viriatus(
+    game: &Game,
+    stats: &crate::combat_stats::CombatStats,
+    player: usize,
+) -> bool {
+    let Some(barb) = [stats.attacker.player, stats.defender.player]
+        .into_iter()
+        .find(|&p| game.player(p).civilization.is_barbarian())
+    else {
+        return false;
+    };
+    let opponent = if stats.attacker.player == barb {
+        stats.defender.player
+    } else {
+        stats.attacker.player
+    };
+    game.players.iter().any(|p| {
+        p.index != player
+            && p.index != opponent
+            && p.active_leader() == Some(crate::leader::Leader::Viriatus)
+            && game.map.within_revealed_distance(
+                crate::leader::leader_position(p),
+                stats.defender.position,
+                2,
+            )
+    })
+}
+
+fn viriatus_loyalty_crossed(
+    before: &Game,
+    after: &Game,
+    player: usize,
+    new_actions: &[&ActionLogAction],
+) -> bool {
+    for event in &before.events {
+        if let PersistentEventType::CombatRoundStart(before_round) = &event.event_type
+            && before_loyalty_step(before_round)
+            && crate::content::civilizations::celts::loyalty_controller(
+                before,
+                &before_round.combat,
+            )
+            .is_some_and(|controller| controller != player)
+        {
+            let still_before = after.events.iter().any(|e| {
+                matches!(
+                    &e.event_type,
+                    PersistentEventType::CombatRoundStart(after_round)
+                        if after_round.combat.stats.round == before_round.combat.stats.round
+                            && after_round.combat.defender_position()
+                                == before_round.combat.defender_position()
+                            && before_loyalty_step(after_round)
+                )
+            });
+            if !still_before {
+                return true;
+            }
+        }
+    }
+
+    for event in &after.events {
+        match &event.event_type {
+            PersistentEventType::CombatRoundStart(round) => {
+                if !before_loyalty_step(round)
+                    && crate::content::civilizations::celts::loyalty_controller(
+                        after,
+                        &round.combat,
+                    )
+                    .is_some_and(|controller| controller != player)
+                    && !combat_round_already_past_loyalty(
+                        before,
+                        round.combat.stats.round,
+                        round.combat.defender_position(),
+                    )
+                {
+                    return true;
+                }
+            }
+            PersistentEventType::CombatRoundEnd(round) => {
+                if crate::content::civilizations::celts::loyalty_controller(after, &round.combat)
+                    .is_some_and(|controller| controller != player)
+                    && !combat_round_already_past_loyalty(
+                        before,
+                        round.combat.stats.round,
+                        round.combat.defender_position(),
+                    )
+                {
+                    return true;
+                }
+            }
+            PersistentEventType::CombatEnd(stats) => {
+                let started_round = new_actions.iter().any(|a| {
+                    a.items
+                        .iter()
+                        .any(|item| matches!(item.entry, ActionLogEntry::CombatRound(_)))
+                });
+                if started_round
+                    && (stats_has_other_viriatus(before, stats, player)
+                        || stats_has_other_viriatus(after, stats, player))
+                {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    for action in new_actions {
+        if let Some(stats) = &action.combat_stats
+            && action
+                .items
+                .iter()
+                .any(|item| matches!(item.entry, ActionLogEntry::CombatRound(_)))
+            && (stats_has_other_viriatus(before, stats, player)
+                || stats_has_other_viriatus(after, stats, player))
+        {
+            return true;
+        }
+    }
+
+    false
 }
 
 #[must_use]

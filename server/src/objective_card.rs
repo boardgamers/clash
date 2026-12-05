@@ -470,6 +470,7 @@ pub(crate) fn draw_objective_card_from_pile(game: &mut Game, player: &EventPlaye
 
 fn draw_great_seer_card(game: &mut Game, player: &EventPlayer) -> Option<u8> {
     let mut remove_great_seer = false;
+    let mut revealed = false;
     let mut result = None;
     if let Some(great_seer) = find_great_seer(game)
         && let Some(o) = great_seer.assigned_objectives.iter().find_map(|o| {
@@ -480,6 +481,7 @@ fn draw_great_seer_card(game: &mut Game, player: &EventPlayer) -> Option<u8> {
             }
         })
     {
+        revealed = great_seer.player != player.index;
         remove_element(&mut great_seer.assigned_objectives, &o)
             .unwrap_or_else(|| panic!("should be able to remove objective card {o:?}"));
         remove_great_seer = great_seer.assigned_objectives.is_empty();
@@ -497,6 +499,9 @@ fn draw_great_seer_card(game: &mut Game, player: &EventPlayer) -> Option<u8> {
             matches!(e, PermanentEffect::GreatSeer(_))
         })
         .unwrap_or_else(|| panic!("should be able to remove great seer"));
+    }
+    if revealed {
+        game.information_revealed();
     }
     result
 }

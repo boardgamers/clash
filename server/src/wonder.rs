@@ -277,6 +277,7 @@ pub(crate) fn force_draw_wonder_from_anywhere(
 ) -> bool {
     if remove_element(&mut game.wonders_left, &wonder).is_some() {
         gain_specific_wonder(game, player, wonder, HandCardLocation::DrawPile);
+        game.information_revealed();
         true
     } else if remove_element(&mut game.wonders_discarded, &wonder).is_some() {
         gain_specific_wonder(game, player, wonder, HandCardLocation::DiscardPile);
@@ -298,6 +299,9 @@ pub(crate) fn force_draw_wonder_from_anywhere(
         remove_element(&mut p.wonder_cards, &wonder);
         p.event_info
             .insert(DRAW_REPLACEMENT_WONDER.to_string(), "true".to_string());
+        if last_player != player.index {
+            game.information_revealed();
+        }
         true
     } else if game
         .players

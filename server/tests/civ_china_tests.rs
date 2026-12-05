@@ -90,7 +90,7 @@ fn great_wall() {
     JSON.test(
         "great_wall",
         vec![
-            TestAction::undoable(
+            TestAction::not_undoable(
                 0,
                 advance_action(Advance::Engineering, ResourcePile::food(2)),
             )
