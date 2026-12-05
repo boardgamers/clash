@@ -26,6 +26,10 @@ pub struct ReplayGameData {
     barbarian_movement_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     wonderful_eligibility_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    warmonger_eligibility_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    action_modifier_scope_from: Option<usize>,
     #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
     home_layout: crate::map::HomeLayout,
     log: Vec<ActionLogAge>,
@@ -148,6 +152,7 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     } else {
         setup_game(&setup)
     };
+    game.historical_actions = true;
     game.asynchronous_combat_from = Some(
         data.asynchronous_combat_from
             .unwrap_or(actions.len().saturating_add(1)),
@@ -174,6 +179,14 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     );
     game.wonderful_eligibility_from = Some(
         data.wonderful_eligibility_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
+    game.warmonger_eligibility_from = Some(
+        data.warmonger_eligibility_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
+    game.action_modifier_scope_from = Some(
+        data.action_modifier_scope_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
     if data.options.civilization == CivSetupOption::DraftThree {
@@ -223,6 +236,24 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         if item.action == Action::StartTurn {
             continue;
         }
+        // A mixed old/new history must perform the same live-load repair before
+        // its first corrected action. Otherwise the previous legacy action may
+        // leave a stale defender/objective handler that rejects the recorded
+        // turn owner's new move before its eligibility check can even run.
+        game.historical_actions = false;
+        if game
+            .action_modifier_scope_from
+            .is_some_and(|from| i + 1 >= from)
+        {
+            crate::content::action_cards::cultural_takeover::normalize_cultural_takeover(&mut game);
+        }
+        if game
+            .warmonger_eligibility_from
+            .is_some_and(|from| i + 1 >= from)
+        {
+            crate::objective_card::revalidate_pending_warmonger(&mut game);
+        }
+        game.historical_actions = true;
         // Older saves recorded ending Great Diplomat as a card play, including
         // Subterfuge responses. Preserve those historical declarations only.
         let context = game.context.clone();
@@ -278,6 +309,17 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     game.wonderful_eligibility_from = game
         .wonderful_eligibility_from
         .map(|from| from.min(to.saturating_add(1)));
+    game.warmonger_eligibility_from = game
+        .warmonger_eligibility_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.action_modifier_scope_from = game
+        .action_modifier_scope_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.historical_actions = false;
+    // Reconstruction preserves completed historical effects/awards, but the
+    // returned cursor is a live branch, not permission to claim an old bug.
+    crate::content::action_cards::cultural_takeover::normalize_cultural_takeover(&mut game);
+    crate::objective_card::revalidate_pending_warmonger(&mut game);
     for player in data.players {
         game.players[player.id].settings = player.settings;
     }

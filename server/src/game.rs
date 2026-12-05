@@ -191,6 +191,10 @@ pub struct Game {
     pub provinces_from: Option<usize>,
     pub barbarian_movement_from: Option<usize>,
     pub wonderful_eligibility_from: Option<usize>,
+    pub warmonger_eligibility_from: Option<usize>,
+    pub action_modifier_scope_from: Option<usize>,
+    /// Executing retained history, never supplied by a serialized live save.
+    pub(crate) historical_actions: bool,
     pub home_layout: crate::map::HomeLayout,
     pub version: u16, // JSON schema version
     pub state: GameState,
@@ -601,6 +605,18 @@ impl Game {
     }
 
     pub fn next_turn(&mut self) {
+        // End Turn is the safe forfeit path for pending influence/collection,
+        // including legacy saves with no legal continuation remaining.
+        if crate::log::uses_scoped_action_modifiers(self) {
+            self.permanent_effects.retain(|effect| {
+                !matches!(
+                    effect,
+                    PermanentEffect::CulturalTakeover
+                        | PermanentEffect::CulturalTakeoverPending(_)
+                        | PermanentEffect::Collect(_)
+                )
+            });
+        }
         end_turn(self, self.current_player_index);
         for i in &mut current_turn_log_mut(self).actions {
             i.undo.clear();

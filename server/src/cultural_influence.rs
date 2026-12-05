@@ -618,15 +618,24 @@ fn influence_culture(game: &mut Game, influencer_index: usize, info: &InfluenceC
     let barbarian_takeover =
         crate::content::action_cards::cultural_takeover::is_barbarian_takeover(game, info);
     let city_owner = game.get_any_city(city_position).player_index;
+    let takeover_prevents_celtic_marker = if crate::log::uses_scoped_action_modifiers(game) {
+        barbarian_takeover
+    } else {
+        game.permanent_effects
+            .contains(&crate::content::effects::PermanentEffect::CulturalTakeover)
+            || crate::content::action_cards::cultural_takeover::pending_takeover(
+                game,
+                influencer_index,
+            )
+            .is_some()
+    };
     match info.structure {
         Structure::CityCenter
             if crate::content::civilizations::celts::can_mark_city(
                 game,
                 influencer_index,
                 city_position,
-            ) && !game
-                .permanent_effects
-                .contains(&crate::content::effects::PermanentEffect::CulturalTakeover) =>
+            ) && !takeover_prevents_celtic_marker =>
         {
             game.get_any_city_mut(city_position).influence_marker = Some(influencer_index);
             new.log(

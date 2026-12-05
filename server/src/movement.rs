@@ -461,6 +461,14 @@ pub(crate) fn execute_movement_action(
     action: MovementAction,
     player_index: usize,
 ) -> Result<(), String> {
+    // Match the movement preview's action gate before boarding or payment.
+    // A raw move must not bypass a pending influence/collection continuation.
+    if game.state == GameState::Playing
+        && game.context != GameContext::Replay
+        && crate::log::uses_scoped_action_modifiers(game)
+    {
+        crate::playing_actions::PlayingActionType::MoveUnits.is_available(game, player_index)?;
+    }
     if let Move(m) = &action {
         if !m.boarding.is_empty() {
             return execute_boarding(game, player_index, m);

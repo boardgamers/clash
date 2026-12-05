@@ -1,4 +1,6 @@
 {
+  "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "تلاش بعدی نفوذ فرهنگی شما در این نوبت می‌تواند شهری بربر با اندازهٔ 1 را هدف بگیرد. هزینهٔ معمول کنش نفوذ را بپردازید. در صورت موفقیت، کنترل شهر را به دست بگیرید. اگر شهر واحدهای بربر دارد، 1 واحد را با مهاجر یا پیاده‌نظام خود جایگزین کنید و بقیه را حذف کنید. کنش بعدی خود را نفوذ فرهنگی انتخاب کنید، یا نوبت خود را پایان دهید و از اثر این کارت صرف‌نظر کنید.",
+  "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "تسلط فرهنگی: کنش بعدی خود را نفوذ فرهنگی انتخاب کنید، یا نوبت خود را پایان دهید و از اثر آن صرف‌نظر کنید.",
   "Queued": "در صف",
   "Steel Weapons pending: +{p0} value if activated": "سلاح‌های فولادی در انتظار: +{p0} قدرت در صورت فعال‌سازی",
   "No tactics": "بدون تاکتیک",
@@ -5120,6 +5122,7 @@
   "You could form at least 3 trade routes. Cannot be completed together with Shipping Routes.": "امکان تشکیل دست‌کم 3 مسیر تجاری را دارید. همراه با مسیرهای کشتیرانی قابل تکمیل نیست.",
   "You could form at least 2 trade routes using your ships. Cannot be completed together with Trade Power.": "امکان تشکیل دست‌کم 2 مسیر تجاری با کشتی‌هایتان را دارید. همراه با قدرت تجاری قابل تکمیل نیست.",
   "You fought at least 2 land battles this turn against different armies or cities, and won at least 1 of them.": "در این نوبت دست‌کم 2 نبرد زمینی با ارتش‌ها یا شهرهای متفاوت داشته‌اید و دست‌کم 1 نبرد را برده‌اید.",
+  "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.": "پس از آنکه در نوبت خودتان دو نبرد با دو ارتش یا شهر متفاوت (شامل بربرها) انجام داده باشید و در دست‌کم یکی از نبردها پیروز شده یا دست‌کم یکی از شهرها را تصرف کرده باشید.",
   "You eliminated at least 3 enemy army units in one land battle, including barbarian army units.": "در یک نبرد زمینی دست‌کم 3 واحد نظامی دشمن نابود کرده‌اید؛ واحدهای نظامی بربر نیز شمرده می‌شوند.",
   "Immediately after capturing another player's city with your army disembarking from a ship.": "بلافاصله پس از تصرف شهر بازیکن دیگر با ارتش خود که از کشتی پیاده می‌شود.",
   "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.": "با دست‌کم 3 واحد نظامی خود به شهری با اندازهٔ 5 یا بیشتر که شگفتی دارد حمله کرده‌اید.",

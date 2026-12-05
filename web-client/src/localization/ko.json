@@ -1,4 +1,6 @@
 {
+  "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "이번 턴의 다음 문화 영향력 시도는 크기 1의 야만인 도시를 대상으로 할 수 있습니다. 일반 영향력 행동 비용을 지불하세요. 성공하면 도시를 지배하세요. 도시에 야만인 유닛이 있다면 1개를 자신의 개척자나 보병으로 바꾸고 나머지는 제거하세요. 다음 행동으로 문화 영향력을 선택하거나, 턴을 종료하고 이 카드의 효과를 포기하세요.",
+  "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "문화적 점령: 다음 행동으로 문화 영향력을 선택하거나, 턴을 종료하고 효과를 포기하세요.",
   "Queued": "예약됨",
   "Steel Weapons pending: +{p0} value if activated": "강철 무기 대기 중: 활성화 시 전투력 +{p0}",
   "No tactics": "전술 없음",
@@ -5120,6 +5122,7 @@
   "You could form at least 3 trade routes. Cannot be completed together with Shipping Routes.": "교역로를 3개 이상 형성할 수 있습니다. 해상 무역로와 함께 완료할 수 없습니다.",
   "You could form at least 2 trade routes using your ships. Cannot be completed together with Trade Power.": "내 선박으로 교역로를 2개 이상 형성할 수 있습니다. 교역력과 함께 완료할 수 없습니다.",
   "You fought at least 2 land battles this turn against different armies or cities, and won at least 1 of them.": "이번 턴 서로 다른 군대나 도시와 육상 전투를 2번 이상 치르고 그중 1번 이상 승리했습니다.",
+  "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.": "자신의 턴에 서로 다른 두 군대나 도시(야만인 포함)를 상대로 두 번의 전투를 치르고, 그중 적어도 한 번 승리하거나 적어도 한 도시를 점령한 후.",
   "You eliminated at least 3 enemy army units in one land battle, including barbarian army units.": "한 번의 육상 전투에서 적 군대 유닛을 3개 이상 제거했습니다. 야만인 군대도 포함됩니다.",
   "Immediately after capturing another player's city with your army disembarking from a ship.": "군대가 배에서 상륙하여 다른 플레이어의 도시를 점령한 직후.",
   "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.": "내 군대 유닛 3개 이상으로 불가사의가 있는 크기 5 이상의 도시를 공격했습니다.",

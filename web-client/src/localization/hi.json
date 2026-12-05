@@ -1,4 +1,6 @@
 {
+  "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "इस बारी में आपका अगला सांस्कृतिक प्रभाव प्रयास आकार-1 वाले बर्बर शहर को लक्ष्य बना सकता है। प्रभाव कार्रवाई की सामान्य लागत चुकाएँ। सफल होने पर शहर का नियंत्रण लें। यदि उसमें बर्बर इकाइयाँ हैं, तो 1 को अपने किसी बसने वाले या अपनी पैदल सेना की किसी इकाई से बदलें और बाकी हटा दें। अपनी अगली कार्रवाई के रूप में सांस्कृतिक प्रभाव चुनें, या अपनी बारी समाप्त करके इस कार्ड का प्रभाव छोड़ दें।",
+  "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "सांस्कृतिक अधिग्रहण: अपनी अगली कार्रवाई के रूप में सांस्कृतिक प्रभाव चुनें, या अपनी बारी समाप्त करके प्रभाव छोड़ दें।",
   "Queued": "कतार में",
   "Steel Weapons pending: +{p0} value if activated": "इस्पात हथियार लंबित: सक्रिय होने पर +{p0} मूल्य",
   "No tactics": "कोई रणनीति नहीं",
@@ -5120,6 +5122,7 @@
   "You could form at least 3 trade routes. Cannot be completed together with Shipping Routes.": "आप कम से कम 3 व्यापार मार्ग बना सकते हों। जहाज़रानी मार्ग के साथ पूरा नहीं कर सकते।",
   "You could form at least 2 trade routes using your ships. Cannot be completed together with Trade Power.": "आप अपने जहाज़ों से कम से कम 2 व्यापार मार्ग बना सकते हों। व्यापार शक्ति के साथ पूरा नहीं कर सकते।",
   "You fought at least 2 land battles this turn against different armies or cities, and won at least 1 of them.": "इस बारी आपने अलग-अलग सेनाओं या शहरों के विरुद्ध कम से कम 2 स्थल युद्ध लड़े और उनमें कम से कम 1 जीता।",
+  "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.": "अपनी बारी में दो अलग-अलग सेनाओं या शहरों (बर्बरों सहित) के विरुद्ध दो युद्ध लड़ने और उनमें कम से कम एक युद्ध जीतने या कम से कम एक शहर पर कब्ज़ा करने के बाद।",
   "You eliminated at least 3 enemy army units in one land battle, including barbarian army units.": "एक स्थल युद्ध में आपने कम से कम 3 शत्रु सैन्य इकाइयाँ नष्ट कीं; बर्बर सैन्य इकाइयाँ भी गिनी जाती हैं।",
   "Immediately after capturing another player's city with your army disembarking from a ship.": "जहाज़ से उतरती अपनी सेना से दूसरे खिलाड़ी का शहर कब्ज़ा करने के तुरंत बाद।",
   "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.": "आपने कम से कम 3 अपनी सैन्य इकाइयों से आकार 5 या बड़े, आश्चर्य वाले शहर पर हमला किया।",

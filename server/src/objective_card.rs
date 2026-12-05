@@ -5,6 +5,9 @@ use crate::card::{HandCard, HandCardLocation, draw_card_from_pile, log_card_tran
 use crate::content::ability::{Ability, AbilityBuilder};
 use crate::content::effects::PermanentEffect;
 use crate::content::incidents::great_persons::find_great_seer;
+use crate::content::objectives::combat_objectives::{
+    warmonger_is_eligible, warmonger_uses_corrected_rules,
+};
 use crate::content::persistent_events::{HandCardsRequest, PersistentEventType};
 use crate::events::{EventOrigin, EventPlayer};
 use crate::game::Game;
@@ -259,7 +262,75 @@ pub(crate) fn objective_is_ready(player: &mut Player, name: &str) {
     o.dedup(); // can't fulfill 2 objectives with the same name at once
 }
 
+fn remove_invalid_warmonger(game: &Game, player: usize, opportunities: &mut Vec<String>) -> bool {
+    if opportunities.iter().any(|name| name == "Warmonger") && !warmonger_is_eligible(game, player)
+    {
+        opportunities.retain(|name| name != "Warmonger");
+        return true;
+    }
+    false
+}
+
+fn revalidate_warmonger_opportunities(game: &mut Game) -> bool {
+    let mut changed = false;
+    for player in 0..game.players.len() {
+        let mut opportunities = std::mem::take(&mut game.players[player].objective_opportunities);
+        changed |= remove_invalid_warmonger(game, player, &mut opportunities);
+        game.players[player].objective_opportunities = opportunities;
+    }
+    changed
+}
+
+/// Repair unclaimed Warmonger opportunities from saves made before its turn and
+/// participation checks. Call after all player listeners have been initialized.
+/// Completed objectives and their points/history are deliberately left alone.
+pub(crate) fn revalidate_pending_warmonger(game: &mut Game) {
+    // Opponents' private objective data is absent on stripped client views.
+    if game.secrets_stripped || game.historical_actions {
+        return;
+    }
+    let mut changed = revalidate_warmonger_opportunities(game);
+    let mut resume = false;
+    let last = game.events.len().checked_sub(1);
+    for index in 0..game.events.len() {
+        let player = game.events[index].player.index;
+        let PersistentEventType::SelectObjectives(mut info) = game.events[index].event_type.clone()
+        else {
+            continue;
+        };
+        changed |= remove_invalid_warmonger(game, player, &mut info.objective_opportunities);
+        if info.shown_objective.as_deref() == Some("Warmonger")
+            && !warmonger_is_eligible(game, player)
+        {
+            changed = true;
+            info.shown_objective = None;
+            // Skip just the stale choice, retaining the listener cursor so the
+            // next ready objective is offered by the ordinary event machinery.
+            let state = &mut game.events[index].player;
+            if let Some(handler) = state.handler.take() {
+                state.last_priority_used = Some(handler.priority);
+            }
+            resume |= Some(index) == last;
+        }
+        game.events[index].event_type = PersistentEventType::SelectObjectives(info);
+    }
+    if changed {
+        // Undo can restore a pre-fix prompt. Its recorded response cannot be
+        // replayed once that prompt has been removed. Keep the active prefix,
+        // but explicitly retire this unusable future rather than enable a panic.
+        crate::log::discard_incompatible_redo(game);
+    }
+    if resume {
+        let event = game.current_event().clone();
+        crate::action::execute_custom_phase_action(game, event.player.index, event.event_type)
+            .expect("resuming a removed Warmonger choice should succeed");
+    }
+}
+
 pub(crate) fn present_instant_objective_cards(game: &mut Game, combat_turn_owner: Option<usize>) {
+    if warmonger_uses_corrected_rules(game) {
+        revalidate_warmonger_opportunities(game);
+    }
     let Some(player) = game
         .players
         .iter()
@@ -316,6 +387,9 @@ fn add_select_objective_card_to_complete(b: AbilityBuilder, priority: i32) -> Ab
         |e| &mut e.select_objective_cards,
         priority,
         |game, player, i| {
+            if warmonger_uses_corrected_rules(game) {
+                remove_invalid_warmonger(game, player.index, &mut i.objective_opportunities);
+            }
             if i.objective_opportunities.is_empty() {
                 return None;
             }
@@ -389,6 +463,15 @@ pub(crate) fn status_phase_completable(game: &Game, player: &Player, id: u8) -> 
 }
 
 pub(crate) fn complete_objective_card(game: &mut Game, player: usize, id: u8, objective: &str) {
+    // Defense in depth for old in-memory prompts as well as loaded saves. A
+    // rejected claim consumes neither the card nor awards points; the normal
+    // response machinery still finishes the choice and resumes the turn.
+    if objective == "Warmonger"
+        && warmonger_uses_corrected_rules(game)
+        && !warmonger_is_eligible(game, player)
+    {
+        return;
+    }
     if let Some(s) = game
         .cache
         .get_objective_card(id)

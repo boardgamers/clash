@@ -3803,3 +3803,106 @@ test('public influence uses normal map selection and payment state without a sea
     } finally { app.close(); }
   }
 });
+
+function culturalAweFixture(card = 15, japan = false) {
+  const game = JSON.parse(fixture('action_cards/cultural_takeover'));
+  for (const p of game.players) { p.objective_cards = []; p.action_cards = []; }
+  game.players[0].action_cards = [card];
+  game.players[1].civilization = japan ? 'Japan' : 'Egypt';
+  if (japan) { game.players[1].advances.push('Tactics'); game.players[1].action_cards = [1]; }
+  game.dice_roll_outcomes = [10];
+  return JSON.stringify(game);
+}
+
+test('Cultural Awe waits for authority, then opens real target selection once without spending or rolling', async () => {
+  for (const card of [15, 16]) {
+    const app = paymentController(), c = app.controller;
+    try {
+      let raw = culturalAweFixture(card);
+      c.setPlayer(0);
+      await c.load(engine.stripSecret(raw, 0));
+      const action = { Playing: { ActionCard: card } };
+      c.submit(action);
+      assert.equal(app.sent.length, 1);
+      assert.equal(app.session().influenceMode, false, 'a successful prediction is not authority');
+      raw = engine.tryMove(raw, JSON.stringify(action), 0);
+      const confirmed = engine.stripSecret(raw, 0);
+      await c.load(confirmed);
+      assert.equal(app.session().influenceMode, true);
+      assert.equal(app.session().abilitiesOpen, true);
+      const offer = app.session().view!.influence!.find(o => o.position === 'B3' && o.name === 'City center');
+      assert(offer, 'the actual owned city-center target is available');
+      c.selectTile('B3', { kind: 'tile' });
+      assert.equal(activeInfluence(app.session())?.target?.position, 'B3');
+      assert.equal(app.sent.length, 1, 'target selection never pays or rolls automatically');
+      assert.equal(app.session().game!.actions_left, 3);
+      assert.equal(app.session().game!.players[0].resources?.culture_tokens, 7);
+      c.patch({ abilitiesOpen: false });
+      await c.load(confirmed);
+      await c.load(JSON.stringify({ ...JSON.parse(confirmed), messages: ['A refreshed state'] }));
+      assert.equal(app.session().influenceMode, false, 'neither duplicate nor changed refresh reopens a dismissed continuation');
+    } finally { app.close(); }
+  }
+});
+
+test('Cultural Awe cancellation and rejection never open the selector; Japan pass resumes the owner', async () => {
+  for (const cancel of [true, false]) {
+    const app = paymentController(), c = app.controller;
+    try {
+      let raw = culturalAweFixture(16, true);
+      c.setPlayer(0);
+      await c.load(engine.stripSecret(raw, 0));
+      const action = { Playing: { ActionCard: 16 } };
+      c.submit(action);
+      raw = engine.tryMove(raw, JSON.stringify(action), 0);
+      assert.equal(engine.currentPlayer(raw), 1, 'Japan is the response actor, not the card owner');
+      await c.load(engine.stripSecret(raw, 0));
+      assert.equal(app.session().influenceMode, false, 'announcement has not resolved');
+      raw = engine.tryMove(raw, JSON.stringify({ Response: { SelectHandCards: cancel ? [{ ActionCard: 1 }] : [] } }), 1);
+      await c.load(engine.stripSecret(raw, 0));
+      assert.equal(app.session().influenceMode, !cancel);
+      assert.equal(app.sent.length, 1, 'no automatic influence action after a reaction');
+    } finally { app.close(); }
+  }
+  const app = paymentController(), c = app.controller;
+  try {
+    const raw = culturalAweFixture();
+    c.setPlayer(0);
+    await c.load(engine.stripSecret(raw, 0));
+    c.submit({ Playing: { ActionCard: 15 } });
+    c.moveResult({ ok: false, error: 'Rejected' });
+    assert.equal(app.session().influenceMode, false);
+    assert.equal(app.session().game?.permanent_effects?.length ?? 0, 0);
+  } finally { app.close(); }
+});
+
+test('Cultural Awe continuation is not opened for spectator, opponent, analysis or playback; reconnect can select deliberately', async () => {
+  const raw = engine.tryMove(culturalAweFixture(), JSON.stringify({ Playing: { ActionCard: 15 } }), 0);
+  for (const seat of [undefined, 1, 0]) {
+    const app = paymentController(), c = app.controller;
+    try {
+      c.setPlayer(seat);
+      if (seat === 0) c.setPreferences({ analysis: true });
+      await c.load(engine.stripSecret(raw, seat));
+      assert.equal(app.session().influenceMode, false);
+      assert.deepEqual(app.sent, []);
+    } finally { app.close(); }
+  }
+  const app = paymentController(), c = app.controller;
+  try {
+    c.setPlayer(0);
+    await c.load(engine.stripSecret(raw, 0));
+    // A reconnect may first present the existing catch-up replay; selecting
+    // influence after returning live is deliberate and never sends a move.
+    c.endPlayback();
+    c.chooseInfluence();
+    c.selectTile('B3', { kind: 'tile' });
+    assert.equal(activeInfluence(app.session())?.target?.position, 'B3');
+    c.patch({ abilitiesOpen: false });
+    c.startPlayback();
+    assert(app.session().playback);
+    await c.load(JSON.stringify({ ...JSON.parse(engine.stripSecret(raw, 0)), messages: ['Replay refresh'] }));
+    assert.equal(app.session().influenceMode, false);
+    assert.deepEqual(app.sent, []);
+  } finally { app.close(); }
+});

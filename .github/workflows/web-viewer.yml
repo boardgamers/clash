@@ -1,7 +1,7 @@
 name: Web viewer
 on:
   pull_request:
-    paths: ['web-client/**', 'server/**', 'scripts/status-phase-battle.test.cjs', 'scripts/postcombat-queue*.cjs', 'scripts/pirate-queue.test.cjs', 'scripts/tributes.test.cjs', 'scripts/withdrawal.test.cjs', 'scripts/viking-cargo.test.cjs', 'scripts/aggressor.test.cjs', 'scripts/great-architect.test.cjs', 'scripts/provinces*.cjs', 'scripts/barbarian-movement.test.cjs', 'scripts/disembark-stack-limit.test.cjs', 'scripts/wonderful-objective.test.cjs', 'Cargo.*', '.github/workflows/web-viewer.yml']
+    paths: ['web-client/**', 'server/**', 'scripts/status-phase-battle.test.cjs', 'scripts/postcombat-queue*.cjs', 'scripts/pirate-queue.test.cjs', 'scripts/tributes.test.cjs', 'scripts/withdrawal.test.cjs', 'scripts/viking-cargo.test.cjs', 'scripts/aggressor.test.cjs', 'scripts/great-architect.test.cjs', 'scripts/provinces*.cjs', 'scripts/barbarian-movement.test.cjs', 'scripts/disembark-stack-limit.test.cjs', 'scripts/wonderful-objective.test.cjs', 'scripts/warmonger.test.cjs', 'Cargo.*', '.github/workflows/web-viewer.yml']
   push:
     branches: [main, feat/3d-web-viewer]
 concurrency:
@@ -79,7 +79,8 @@ jobs:
               node scripts/boarding-smoke.mjs &&
               node scripts/embark-smoke.mjs &&
               node scripts/ship-landing-smoke.mjs &&
-              node scripts/viking-cargo-smoke.mjs
+              node scripts/viking-cargo-smoke.mjs &&
+              node scripts/cultural-awe-smoke.mjs
           - shard: combat-payments
             cmd: >-
               node scripts/withdrawal-smoke.mjs &&

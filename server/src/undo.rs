@@ -5,7 +5,7 @@ use crate::movement::execute_movement_action;
 use json_patch::{PatchOperation, patch};
 use serde_json::Value;
 
-const IGNORE_PATHS: [&str; 15] = [
+const IGNORE_PATHS: [&str; 17] = [
     "/calendar_knowledge",
     "/log/",
     "/log_index",
@@ -24,6 +24,8 @@ const IGNORE_PATHS: [&str; 15] = [
     "/provinces_from",
     "/barbarian_movement_from",
     "/wonderful_eligibility_from",
+    "/warmonger_eligibility_from",
+    "/action_modifier_scope_from",
 ];
 
 pub(crate) fn clean_patch(mut patch: Vec<PatchOperation>) -> Vec<PatchOperation> {
@@ -77,14 +79,22 @@ pub fn redo(game: &mut Game, player_index: usize) -> Result<(), String> {
     let copy = current_turn_log(game).last_action(game).clone();
     game.log_index += 1;
 
+    let historical = game.historical_actions;
+    game.historical_actions = true;
     let a = copy.action;
-    match a {
+    let result = match a {
         Action::Playing(action) => action.execute(game, player_index, true),
         Action::Movement(action) => execute_movement_action(game, action, player_index),
         Action::Response(action) => action.redo(game, player_index),
-        _ => return Err(format!("{a:?} can't be redone")),
-    }?;
-    after_action(game, player_index);
+        _ => Err(format!("{a:?} can't be redone")),
+    };
+    if result.is_ok() {
+        after_action(game, player_index);
+    }
+    game.historical_actions = historical;
+    result?;
+    crate::content::action_cards::cultural_takeover::normalize_cultural_takeover(game);
+    crate::objective_card::revalidate_pending_warmonger(game);
     Ok(())
 }
 

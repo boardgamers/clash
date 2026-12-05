@@ -1,4 +1,6 @@
 {
+  "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Următoarea ta încercare de influență culturală în această tură poate viza un oraș barbar de mărime 1. Plătește costul obișnuit al acțiunii de influență. Dacă reușești, preiei controlul orașului. Dacă are unități barbare, înlocuiește 1 cu un Colonist propriu sau o unitate proprie de Infanterie și elimină restul. Alege influența culturală ca următoare acțiune sau încheie tura, renunțând la efectul acestei cărți.",
+  "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Preluare culturală: Alege influența culturală ca următoare acțiune sau încheie tura, renunțând la efect.",
   "Queued": "În așteptare",
   "Steel Weapons pending: +{p0} value if activated": "Arme de oțel în așteptare: +{p0} valoare dacă sunt activate",
   "No tactics": "Fără tactică",
@@ -5120,6 +5122,7 @@
   "You could form at least 3 trade routes. Cannot be completed together with Shipping Routes.": "Ai putea forma cel puțin 3 rute comerciale. Nu se poate îndeplini împreună cu Rute Maritime.",
   "You could form at least 2 trade routes using your ships. Cannot be completed together with Trade Power.": "Ai putea forma cel puțin 2 rute comerciale cu navele tale. Nu se poate îndeplini împreună cu Putere comercială.",
   "You fought at least 2 land battles this turn against different armies or cities, and won at least 1 of them.": "Ai purtat cel puțin 2 bătălii terestre în această tură împotriva unor armate sau orașe diferite și ai câștigat cel puțin 1 dintre ele.",
+  "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.": "După ce ai purtat două bătălii în propria tură împotriva a două armate sau orașe diferite (inclusiv ale barbarilor) și ai câștigat cel puțin o bătălie sau ai capturat cel puțin un oraș.",
   "You eliminated at least 3 enemy army units in one land battle, including barbarian army units.": "Ai eliminat cel puțin 3 unități militare inamice într-o singură bătălie terestră, inclusiv unități militare barbare.",
   "Immediately after capturing another player's city with your army disembarking from a ship.": "Imediat după capturarea orașului altui jucător cu armata ta care debarcă de pe o navă.",
   "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.": "Ai atacat un oraș de mărime 5 sau mai mare care conține o Minune, cu cel puțin 3 unități militare ale tale.",

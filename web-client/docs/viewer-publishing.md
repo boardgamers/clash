@@ -2120,3 +2120,28 @@ title; the age track remains the single display. Replay retains a read-only
 resource bar using public resource snapshots from the displayed frame. Legacy
 frames without recorded balances show unavailable values rather than totals
 inferred from an incomplete resource journal.
+
+# Viewer 0.1.269 / engine 0.4.195 — Cultural Awe and Warmonger
+
+Cultural Awe (internal Cultural Takeover, cards 15/16) now creates an owner-scoped
+pending influence action. Only that player can use it, it resolves once on the
+next influence attempt, and ending the turn forfeits it. The matching viewer
+opens the real influence selector after authoritative card resolution, never on
+prediction or Subterfuge cancellation, without automatically selecting, paying,
+or rolling. Legacy markers are recovered only from trustworthy current-turn
+structured history; stale or ambiguous markers are removed. See
+`docs/cultural-awe-scope.md`.
+
+Warmonger (O3/O4) requires the claimant's own turn and actual participation in two
+eligible Army/city battles, with at least one victory/capture. Unrelated battles
+and lone-Settler captures cannot supply eligibility. Invalid pending claims are
+removed without consuming cards or awarding points; completed historical awards
+remain intact. Recorded legacy history retains its original results, while new
+branches enforce corrected rules. Unusable redo continuations are disabled
+rather than left pointing at removed choices. The separate pre-existing retreat
+history limitation remains documented in `docs/warmonger-objective.md`.
+
+All three revised descriptions/restrictions are translated in all 17 languages.
+Regression coverage includes both card copies, actual claims and city takeovers,
+old saved states, historical replay and Undo/Redo, Subterfuge, and the real mobile
+and desktop influence picker. Publish the rebuilt engine and viewer together.

@@ -1,4 +1,6 @@
 {
+  "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "你在本回合的下一次文化影响尝试可以选择一座规模为1的蛮族城市作为目标。支付正常的影响行动费用。成功时取得该城市的控制权。若城中有蛮族单位，将其中1个替换为你自己的移民或步兵，并移除其余单位。接下来必须选择文化影响，或结束回合并放弃此卡的效果。",
+  "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "文化接管：接下来必须选择文化影响，或结束回合并放弃该效果。",
   "Queued": "已预选",
   "Steel Weapons pending: +{p0} value if activated": "钢制武器待决定：激活后战斗值+{p0}",
   "No tactics": "不使用战术",
@@ -5120,6 +5122,7 @@
   "You could form at least 3 trade routes. Cannot be completed together with Shipping Routes.": "你能够建立至少3条贸易路线。不可与航运路线一起完成。",
   "You could form at least 2 trade routes using your ships. Cannot be completed together with Trade Power.": "你能够用自己的船只建立至少2条贸易路线。不可与贸易实力一起完成。",
   "You fought at least 2 land battles this turn against different armies or cities, and won at least 1 of them.": "你本回合与不同军队或城市进行了至少2场陆地战斗，且至少赢得其中1场。",
+  "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.": "在你自己的回合中，与两个不同的军队或城市（包括蛮族）进行了两场战斗，并赢得至少一场战斗或占领至少一座城市后。",
   "You eliminated at least 3 enemy army units in one land battle, including barbarian army units.": "你在一场陆地战斗中消灭了至少3个敌方军队单位，包括蛮族军队单位。",
   "Immediately after capturing another player's city with your army disembarking from a ship.": "在你的军队从船上登陆并夺取另一位玩家的城市后立即完成。",
   "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.": "你用至少3个自己的军队单位攻击了一座规模至少为5且有奇观的城市。",

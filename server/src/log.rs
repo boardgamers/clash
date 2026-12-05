@@ -447,6 +447,15 @@ pub(crate) fn linear_action_log(game: &Game) -> Vec<Action> {
         .collect()
 }
 
+/// Corrected action modifiers apply to every live load/action. Only explicit
+/// historical reconstruction/redo may use the saved pre-correction behavior.
+pub(crate) fn uses_scoped_action_modifiers(game: &Game) -> bool {
+    !game.historical_actions
+        || game
+            .action_modifier_scope_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+}
+
 pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     let next = crate::game_api::log_length(game).saturating_add(1);
     if matches!(
@@ -459,6 +468,8 @@ pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     game.provinces_from.get_or_insert(next);
     game.barbarian_movement_from.get_or_insert(next);
     game.wonderful_eligibility_from.get_or_insert(next);
+    game.warmonger_eligibility_from.get_or_insert(next);
+    game.action_modifier_scope_from.get_or_insert(next);
     let active_events = game.events.len();
     let player = game.active_player();
     let origin = action_origin(&item, game.player(player)).clone();
@@ -466,23 +477,37 @@ pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     if current_turn_log(game).actions.len() > i {
         // A fresh action replaces the undone future. Redo bypasses this path and
         // must retain the recorded format boundary for deterministic history.
-        let next = crate::game_api::log_length(game).saturating_add(1);
-        game.asynchronous_combat_from = game.asynchronous_combat_from.map(|from| from.min(next));
-        game.finalized_combat_from = game.finalized_combat_from.map(|from| from.min(next));
-        game.great_architect_action_cost_from = game
-            .great_architect_action_cost_from
-            .map(|from| from.min(next));
-        game.aggressor_eligibility_from =
-            game.aggressor_eligibility_from.map(|from| from.min(next));
-        game.provinces_from = game.provinces_from.map(|from| from.min(next));
-        game.barbarian_movement_from = game.barbarian_movement_from.map(|from| from.min(next));
-        game.wonderful_eligibility_from =
-            game.wonderful_eligibility_from.map(|from| from.min(next));
+        clamp_format_boundaries(game, next);
     }
     let l = &mut current_turn_log_mut(game).actions;
     remove_redo_actions(l, i);
     l.push(ActionLogAction::new(item, player, origin, active_events));
     game.log_index += 1;
+}
+
+/// Discard continuations whose saved prompt was removed by a live-load repair.
+/// Keeping them enabled would let Redo address a missing or different handler.
+pub(crate) fn discard_incompatible_redo(game: &mut Game) {
+    let cursor = game.log_index;
+    if current_turn_log(game).actions.len() > cursor {
+        let next = crate::game_api::log_length(game).saturating_add(1);
+        clamp_format_boundaries(game, next);
+        current_turn_log_mut(game).actions.truncate(cursor);
+    }
+}
+
+fn clamp_format_boundaries(game: &mut Game, next: usize) {
+    game.asynchronous_combat_from = game.asynchronous_combat_from.map(|from| from.min(next));
+    game.finalized_combat_from = game.finalized_combat_from.map(|from| from.min(next));
+    game.great_architect_action_cost_from = game
+        .great_architect_action_cost_from
+        .map(|from| from.min(next));
+    game.aggressor_eligibility_from = game.aggressor_eligibility_from.map(|from| from.min(next));
+    game.provinces_from = game.provinces_from.map(|from| from.min(next));
+    game.barbarian_movement_from = game.barbarian_movement_from.map(|from| from.min(next));
+    game.wonderful_eligibility_from = game.wonderful_eligibility_from.map(|from| from.min(next));
+    game.warmonger_eligibility_from = game.warmonger_eligibility_from.map(|from| from.min(next));
+    game.action_modifier_scope_from = game.action_modifier_scope_from.map(|from| from.min(next));
 }
 
 fn action_origin(a: &Action, player: &Player) -> Option<EventOrigin> {

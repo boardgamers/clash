@@ -1,4 +1,6 @@
 {
+  "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Lần thử ảnh hưởng văn hóa tiếp theo của bạn trong lượt này có thể nhắm vào một thành phố man tộc cỡ 1. Trả chi phí hành động ảnh hưởng thông thường. Nếu thành công, giành quyền kiểm soát thành phố. Nếu có đơn vị man tộc trong đó, thay 1 đơn vị bằng người định cư hoặc bộ binh của bạn rồi loại bỏ các đơn vị còn lại. Hãy chọn ảnh hưởng văn hóa làm hành động tiếp theo, hoặc kết thúc lượt để từ bỏ hiệu ứng của lá bài này.",
+  "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Tiếp Quản Văn Hóa: Hãy chọn ảnh hưởng văn hóa làm hành động tiếp theo, hoặc kết thúc lượt để từ bỏ hiệu ứng.",
   "Queued": "Đã xếp hàng",
   "Steel Weapons pending: +{p0} value if activated": "Vũ khí thép đang chờ: +{p0} giá trị nếu kích hoạt",
   "No tactics": "Không dùng chiến thuật",
@@ -5120,6 +5122,7 @@
   "You could form at least 3 trade routes. Cannot be completed together with Shipping Routes.": "Bạn có thể tạo ít nhất 3 tuyến thương mại. Không thể hoàn thành cùng Tuyến vận tải.",
   "You could form at least 2 trade routes using your ships. Cannot be completed together with Trade Power.": "Bạn có thể tạo ít nhất 2 tuyến thương mại bằng tàu của mình. Không thể hoàn thành cùng Sức mạnh Thương mại.",
   "You fought at least 2 land battles this turn against different armies or cities, and won at least 1 of them.": "Bạn đã đánh ít nhất 2 trận trên bộ trong lượt này với các đạo quân hoặc thành phố khác nhau và thắng ít nhất 1 trận.",
+  "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.": "Sau khi giao chiến hai trận trong lượt của chính bạn với hai đạo quân hoặc thành phố khác nhau (bao gồm cả Man tộc) và thắng ít nhất một trận hoặc chiếm được ít nhất một thành phố.",
   "You eliminated at least 3 enemy army units in one land battle, including barbarian army units.": "Bạn đã tiêu diệt ít nhất 3 đơn vị quân đội địch trong một trận đánh trên bộ, tính cả quân đội man tộc.",
   "Immediately after capturing another player's city with your army disembarking from a ship.": "Ngay sau khi chiếm thành phố của người chơi khác bằng đạo quân đổ bộ từ tàu.",
   "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.": "Bạn đã tấn công thành phố cỡ 5 trở lên có Kỳ quan bằng ít nhất 3 đơn vị quân đội của mình.",

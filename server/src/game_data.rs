@@ -31,6 +31,9 @@ use std::mem;
 
 #[derive(Serialize, Deserialize, PartialEq)]
 pub struct GameData {
+    // Preserve execution mode through Game::clone, but never trust it from JSON.
+    #[serde(skip)]
+    historical_actions: bool,
     #[serde(default)]
     #[serde(skip_serializing_if = "GameOptions::is_default")]
     pub options: GameOptions,
@@ -51,6 +54,10 @@ pub struct GameData {
     barbarian_movement_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     wonderful_eligibility_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    warmonger_eligibility_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    action_modifier_scope_from: Option<usize>,
     #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
     home_layout: crate::map::HomeLayout,
     #[serde(default)]
@@ -173,6 +180,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         uncommitted_calendar: data.uncommitted_calendar,
         calendar_knowledge: data.calendar_knowledge,
         secrets_stripped: data.secrets_stripped,
+        historical_actions: data.historical_actions || context == GameContext::Replay,
         context,
         cache,
         options: data.options,
@@ -184,6 +192,8 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         provinces_from: data.provinces_from,
         barbarian_movement_from: data.barbarian_movement_from,
         wonderful_eligibility_from: data.wonderful_eligibility_from,
+        warmonger_eligibility_from: data.warmonger_eligibility_from,
+        action_modifier_scope_from: data.action_modifier_scope_from,
         home_layout: data.home_layout,
         state: data.state,
         players: Vec::new(),
@@ -234,11 +244,13 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
     for player_data in data.players {
         game.players.push(player_from_data(player_data, &game));
     }
+    crate::content::action_cards::cultural_takeover::normalize_cultural_takeover(&mut game);
     restore_missing_anarchy_cubes(&mut game);
     let all = game.cache.get_abilities().clone();
     for player_index in 0..game.players.len() {
         initialize_player(player_index, &mut game, &all);
     }
+    crate::objective_card::revalidate_pending_warmonger(&mut game);
     game.reconcile_dropped_banking();
     game
 }
@@ -246,6 +258,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
 #[must_use]
 pub fn data(game: Game) -> GameData {
     GameData {
+        historical_actions: game.historical_actions,
         options: game.options,
         version: game.version,
         asynchronous_combat_from: game.asynchronous_combat_from,
@@ -255,6 +268,8 @@ pub fn data(game: Game) -> GameData {
         provinces_from: game.provinces_from,
         barbarian_movement_from: game.barbarian_movement_from,
         wonderful_eligibility_from: game.wonderful_eligibility_from,
+        warmonger_eligibility_from: game.warmonger_eligibility_from,
+        action_modifier_scope_from: game.action_modifier_scope_from,
         home_layout: game.home_layout,
         state: game.state,
         events: game.events,
@@ -303,6 +318,7 @@ pub fn data(game: Game) -> GameData {
 #[must_use]
 pub fn cloned_data(game: &Game) -> GameData {
     GameData {
+        historical_actions: game.historical_actions,
         options: game.options.clone(),
         version: game.version,
         asynchronous_combat_from: game.asynchronous_combat_from,
@@ -312,6 +328,8 @@ pub fn cloned_data(game: &Game) -> GameData {
         provinces_from: game.provinces_from,
         barbarian_movement_from: game.barbarian_movement_from,
         wonderful_eligibility_from: game.wonderful_eligibility_from,
+        warmonger_eligibility_from: game.warmonger_eligibility_from,
+        action_modifier_scope_from: game.action_modifier_scope_from,
         home_layout: game.home_layout,
         state: game.state.clone(),
         events: game.events.clone(),

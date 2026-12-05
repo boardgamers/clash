@@ -12,7 +12,8 @@ pub(super) fn describe(game: &Game) -> Vec<Value> {
             PermanentEffect::Construct(ConstructEffect::GreatEngineer) => ("Great Engineer", vec![game.active_player()]),
             PermanentEffect::Collect(CollectEffect::ProductionFocus) => ("Production Focus", vec![game.active_player()]),
             PermanentEffect::Collect(CollectEffect::MassProduction) => ("Mass Production", vec![game.active_player()]),
-            PermanentEffect::CulturalTakeover => ("Cultural Takeover", vec![game.active_player()]),
+            PermanentEffect::CulturalTakeover => ("Cultural Takeover", vec![]),
+            PermanentEffect::CulturalTakeoverPending(e) => ("Cultural Takeover", vec![e.player]),
             PermanentEffect::DiplomaticRelations(r) => ("Great Diplomat", vec![r.active_player, r.passive_player]),
             PermanentEffect::Negotiations(n) => ("Negotiations", vec![n.relations.active_player, n.relations.passive_player]),
             PermanentEffect::RevolutionLoseAction(p) => ("Civil War", vec![*p]),
@@ -22,6 +23,7 @@ pub(super) fn describe(game: &Game) -> Vec<Value> {
             PermanentEffect::PublicWonderCard(_) => ("Public wonder", vec![]),
         };
         let source = match effect {
+            PermanentEffect::CulturalTakeoverPending(e) => json!({"kind":"Action card","name":name,"id":e.card}),
             PermanentEffect::Pestilence => event_source(game, 1),
             PermanentEffect::TrojanHorse => event_source(game, 42),
             PermanentEffect::SolarEclipse => event_source(game, 41),

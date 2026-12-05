@@ -42,6 +42,17 @@ impl GreatSeerEffect {
     }
 }
 
+/// One card's pending influence continuation, never a global or next-turn bonus.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub struct CulturalTakeoverEffect {
+    pub player: usize,
+    pub card: u8,
+    pub age: u32,
+    pub round: u32,
+    /// Original card declaration's index in this player's current turn.
+    pub action: usize,
+}
+
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub enum PermanentEffect {
     Pestilence,
@@ -52,7 +63,9 @@ pub enum PermanentEffect {
     Anarchy(Anarchy),
     Construct(ConstructEffect),
     Collect(CollectEffect),
+    // Read compatibility only. Loading recovers proven pending plays or drops it.
     CulturalTakeover,
+    CulturalTakeoverPending(CulturalTakeoverEffect),
     DiplomaticRelations(DiplomaticRelations),
     Negotiations(Negotiations),
     AssassinationLoseAction(usize),
@@ -102,8 +115,8 @@ impl PermanentEffect {
                     game.player_name(r.passive_player)
                 )]
             }
-            // can also be 16, but that doesn't matter for the help text
             PermanentEffect::CulturalTakeover => civil_effect(game, 15),
+            PermanentEffect::CulturalTakeoverPending(e) => civil_effect(game, e.card),
             PermanentEffect::Negotiations(n) => {
                 vec![format!(
                     "{} and {} are in negotiations. ({} turns left).",

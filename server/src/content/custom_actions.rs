@@ -366,18 +366,14 @@ pub(crate) fn is_base_or_modifier(
     p: &Player,
     base_type: &PlayingActionType,
 ) -> bool {
-    match base_type {
-        PlayingActionType::Special(SpecialAction::Modifier(c)) => {
-            if let SpecialActionExecution::Modifier(t) = &p
-                .special_action_info(&SpecialAction::Modifier(*c))
-                .execution
-            {
-                t == action_type
-            } else {
-                false
-            }
+    match action_type {
+        PlayingActionType::Special(action @ SpecialAction::Modifier(_)) => {
+            p.special_actions.get(action).is_some_and(|info| {
+                matches!(&info.execution,
+                SpecialActionExecution::Modifier(t) if t == base_type)
+            })
         }
-        action_type => action_type == base_type,
+        _ => action_type == base_type,
     }
 }
 
@@ -390,5 +386,106 @@ pub(crate) fn custom_action_modifier_event_origin(
         c.playing_action_type().origin(player)
     } else {
         base_action_origin
+    }
+}
+
+#[cfg(test)]
+mod base_or_modifier_tests {
+    use super::*;
+
+    #[test]
+    fn requested_action_must_match_base_or_an_owned_matching_modifier() {
+        let mut game = crate::game_api::init(2, "modifier-table".into(), Default::default());
+        let player = game.player_mut(0);
+        let arts = SpecialAction::Modifier(PlayingActionModifier::ArtsInfluenceCultureAttempt);
+        let economy = SpecialAction::Modifier(PlayingActionModifier::FreeEconomyCollect);
+        for (action, base) in [
+            (arts, PlayingActionType::InfluenceCultureAttempt),
+            (economy, PlayingActionType::Collect),
+        ] {
+            player.special_actions.insert(
+                action,
+                SpecialActionInfo::new(
+                    action,
+                    SpecialActionExecution::Modifier(base),
+                    EventOrigin::Ability("test".into()),
+                    crate::action_cost::ActionCostOncePerTurnBuilder::new(action)
+                        .any_times()
+                        .free_action()
+                        .no_resources(),
+                ),
+            );
+        }
+        for (requested, base, expected) in [
+            (
+                PlayingActionType::InfluenceCultureAttempt,
+                PlayingActionType::InfluenceCultureAttempt,
+                true,
+            ),
+            (PlayingActionType::Collect, PlayingActionType::Collect, true),
+            (
+                PlayingActionType::Construct,
+                PlayingActionType::Construct,
+                true,
+            ),
+            (
+                PlayingActionType::Special(arts),
+                PlayingActionType::InfluenceCultureAttempt,
+                true,
+            ),
+            (
+                PlayingActionType::Special(economy),
+                PlayingActionType::Collect,
+                true,
+            ),
+            (
+                PlayingActionType::Special(arts),
+                PlayingActionType::Collect,
+                false,
+            ),
+            (
+                PlayingActionType::Special(economy),
+                PlayingActionType::InfluenceCultureAttempt,
+                false,
+            ),
+            (
+                PlayingActionType::Collect,
+                PlayingActionType::InfluenceCultureAttempt,
+                false,
+            ),
+            (
+                PlayingActionType::Construct,
+                PlayingActionType::Collect,
+                false,
+            ),
+            (
+                PlayingActionType::EndTurn,
+                PlayingActionType::InfluenceCultureAttempt,
+                false,
+            ),
+            (
+                PlayingActionType::EndTurn,
+                PlayingActionType::Collect,
+                false,
+            ),
+            (
+                PlayingActionType::Special(SpecialAction::Modifier(
+                    PlayingActionModifier::HellenisticInfluenceCultureAttempt,
+                )),
+                PlayingActionType::InfluenceCultureAttempt,
+                false,
+            ),
+            (
+                PlayingActionType::Special(SpecialAction::Custom(CustomActionType::Bartering)),
+                PlayingActionType::Collect,
+                false,
+            ),
+        ] {
+            assert_eq!(
+                is_base_or_modifier(&requested, player, &base),
+                expected,
+                "{requested:?} vs {base:?}"
+            );
+        }
     }
 }

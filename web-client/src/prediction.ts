@@ -203,6 +203,8 @@ export function predictUndo(previous: string, current: string): string | null {
     'provinces_from',
     'barbarian_movement_from',
     'wonderful_eligibility_from',
+    'warmonger_eligibility_from',
+    'action_modifier_scope_from',
   ]) {
     if (after[field] !== undefined) before[field] = after[field];
     else delete before[field];

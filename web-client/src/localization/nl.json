@@ -1,4 +1,6 @@
 {
+  "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Je volgende poging tot culturele invloed in deze beurt mag gericht zijn op een barbarenstad van grootte 1. Betaal de gebruikelijke kosten van de invloedsactie. Neem bij succes de stad over. Bevat die barbaarse eenheden, vervang er dan 1 door je eigen kolonist of infanterie en verwijder de rest. Kies culturele invloed als je volgende actie, of beëindig je beurt en zie af van het effect van deze kaart.",
+  "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Culturele overname: Kies culturele invloed als je volgende actie, of beëindig je beurt en zie af van het effect.",
   "Queued": "Klaargezet",
   "Steel Weapons pending: +{p0} value if activated": "Stalen wapens in afwachting: +{p0} waarde indien geactiveerd",
   "No tactics": "Geen tactiek",
@@ -5120,6 +5122,7 @@
   "You could form at least 3 trade routes. Cannot be completed together with Shipping Routes.": "Je zou minstens 3 handelsroutes kunnen vormen. Niet samen met Scheepvaartroutes te voltooien.",
   "You could form at least 2 trade routes using your ships. Cannot be completed together with Trade Power.": "Je zou minstens 2 handelsroutes met je schepen kunnen vormen. Niet samen met Handelsmacht te voltooien.",
   "You fought at least 2 land battles this turn against different armies or cities, and won at least 1 of them.": "Je hebt deze beurt minstens 2 landstrijden tegen verschillende legers of steden gevoerd en er minstens 1 gewonnen.",
+  "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.": "Nadat je in je eigen beurt twee gevechten hebt geleverd tegen twee verschillende legers of steden (inclusief barbaren) en daarbij minstens één gevecht hebt gewonnen of minstens één stad hebt veroverd.",
   "You eliminated at least 3 enemy army units in one land battle, including barbarian army units.": "Je hebt in één landstrijd minstens 3 vijandelijke legereenheden uitgeschakeld; barbaarse legereenheden tellen mee.",
   "Immediately after capturing another player's city with your army disembarking from a ship.": "Onmiddellijk nadat je met je van een schip ontschepende leger een stad van een andere speler hebt veroverd.",
   "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.": "Je hebt met minstens 3 van je legereenheden een stad van grootte 5 of meer met een wonder aangevallen.",

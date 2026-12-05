@@ -1,4 +1,6 @@
 {
+  "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Dit næste forsøg på kulturel indflydelse i denne tur må rette sig mod en barbarby af størrelse 1. Betal indflydelseshandlingens normale pris. Ved succes overtager du byen. Indeholder den barbarenheder, erstatter du 1 med din egen nybygger eller dit eget infanteri og fjerner resten. Vælg kulturel indflydelse som din næste handling, eller afslut din tur og opgiv dette korts effekt.",
+  "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Kulturel overtagelse: Vælg kulturel indflydelse som din næste handling, eller afslut din tur og opgiv effekten.",
   "Queued": "I kø",
   "Steel Weapons pending: +{p0} value if activated": "Stålvåben afventer: +{p0} værdi hvis aktiveret",
   "No tactics": "Ingen taktik",
@@ -5120,6 +5122,7 @@
   "You could form at least 3 trade routes. Cannot be completed together with Shipping Routes.": "Du ville kunne danne mindst 3 handelsruter. Kan ikke fuldføres sammen med Skibsruter.",
   "You could form at least 2 trade routes using your ships. Cannot be completed together with Trade Power.": "Du ville kunne danne mindst 2 handelsruter med dine skibe. Kan ikke fuldføres sammen med Handelsmagt.",
   "You fought at least 2 land battles this turn against different armies or cities, and won at least 1 of them.": "Du har i denne tur udkæmpet mindst 2 landslag mod forskellige hære eller byer og vundet mindst 1 af dem.",
+  "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.": "Efter at have udkæmpet to slag i din egen tur mod to forskellige hære eller byer (inklusive barbarer) og vundet mindst ét af slagene eller erobret mindst én af byerne.",
   "You eliminated at least 3 enemy army units in one land battle, including barbarian army units.": "Du har elimineret mindst 3 fjendtlige hærenheder i ét landslag; barbarernes hærenheder tæller med.",
   "Immediately after capturing another player's city with your army disembarking from a ship.": "Umiddelbart efter at have erobret en anden spillers by med din hær, der går i land fra et skib.",
   "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.": "Du har med mindst 3 af dine hærenheder angrebet en by af størrelse 5 eller større med et vidunder.",

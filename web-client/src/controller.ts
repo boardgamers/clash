@@ -28,6 +28,7 @@ import { recapStart, sinceLastTurn, frameAt, frameEffects } from './playback';
 import { groupPlaybackFrames, playbackSteps } from './replay-actions';
 import { battleCues, battleCursor, BATTLE_DURATION, type BattleCue } from './battle-playback';
 import { contextualCards, type CardContext } from './contextual-cards';
+import { culturalTakeoverKey } from './cultural-takeover';
 import { recruitDiscardSelection, requiredRecruitDiscards } from './recruit-discards';
 import { happinessTargets } from './happiness';
 import { UndoPreview } from './undo-preview';
@@ -148,6 +149,9 @@ export class Controller {
     continuation?: { actionPayment?: Pile; influenceRangePayment?: Pile; freeEducation?: Pile };
     responseDecision?: string;
   }[] = [];
+  // Confirmed continuations only; closing the selector or receiving another
+  // refresh must not reopen it. Predictions never populate this set.
+  private resumedCulturalTakeovers = new Set<string>();
   private predictions: boolean;
   private moveAnnounced = false;
   private undoPreview = new UndoPreview();
@@ -368,11 +372,27 @@ export class Controller {
     // The platform can resend an unchanged snapshot after seat metadata or a reconnect.
     // It is not an acknowledgement of a pending move and must preserve local selections.
     if (raw === this.confirmedRaw && old.view) return;
-    if (this.outbox.length && this.reconcile(raw)) return;
+    if (this.outbox.length && this.reconcile(raw)) {
+      this.resumeCulturalTakeover();
+      return;
+    }
     clearTimeout(this.refreshTimer);
     this.confirmedRaw = raw;
     this.confirmedPrint = null;
     this.apply(raw);
+    this.resumeCulturalTakeover();
+  }
+  /** Open the existing picker, never execute, pay for, or roll an influence. */
+  private resumeCulturalTakeover() {
+    const s = get(this.session);
+    if (this.outbox.length || this.raw !== this.confirmedRaw || s.pending || s.analysis ||
+      s.playback || s.inspection || !s.view?.canPlay || s.seat !== s.view.activePlayer ||
+      s.game?.events?.length || s.view.decision || s.view.choiceDecision ||
+      s.view.objectiveDecision || s.view.explorationDecision || !s.view.influence?.length) return;
+    const key = culturalTakeoverKey(s.game, s.seat);
+    if (!key || this.resumedCulturalTakeovers.has(key)) return;
+    this.resumedCulturalTakeovers.add(key);
+    this.chooseInfluence();
   }
   private confirmedFingerprint() {
     return (this.confirmedPrint ??= fingerprint(this.confirmedRaw));

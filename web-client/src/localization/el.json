@@ -1,4 +1,6 @@
 {
+  "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Η επόμενη προσπάθεια πολιτιστικής επιρροής σου σε αυτή τη σειρά μπορεί να στοχεύσει μια βαρβαρική πόλη μεγέθους 1. Πλήρωσε το κανονικό κόστος της ενέργειας επιρροής. Αν πετύχεις, πάρε τον έλεγχο της πόλης. Αν περιέχει βαρβαρικές μονάδες, αντικατάστησε 1 με δικό σου Άποικο ή Πεζικό και αφαίρεσε τις υπόλοιπες. Επίλεξε πολιτιστική επιρροή ως επόμενη ενέργεια ή τερμάτισε τη σειρά σου, χάνοντας την επίδραση αυτής της κάρτας.",
+  "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Πολιτιστική Κατάληψη: Επίλεξε πολιτιστική επιρροή ως επόμενη ενέργεια ή τερμάτισε τη σειρά σου, χάνοντας την επίδραση.",
   "Queued": "Προγραμματίστηκε",
   "Steel Weapons pending: +{p0} value if activated": "Εκκρεμούν ατσάλινα όπλα: +{p0} αξία αν ενεργοποιηθούν",
   "No tactics": "Χωρίς τακτική",
@@ -5120,6 +5122,7 @@
   "You could form at least 3 trade routes. Cannot be completed together with Shipping Routes.": "Θα μπορούσατε να σχηματίσετε τουλάχιστον 3 εμπορικές διαδρομές. Δεν ολοκληρώνεται μαζί με τις Ναυτιλιακές Διαδρομές.",
   "You could form at least 2 trade routes using your ships. Cannot be completed together with Trade Power.": "Θα μπορούσατε να σχηματίσετε τουλάχιστον 2 εμπορικές διαδρομές με τα πλοία σας. Δεν ολοκληρώνεται μαζί με την Εμπορική Ισχύ.",
   "You fought at least 2 land battles this turn against different armies or cities, and won at least 1 of them.": "Πολεμήσατε σε τουλάχιστον 2 χερσαίες μάχες σε αυτή τη σειρά εναντίον διαφορετικών στρατιών ή πόλεων και κερδίσατε τουλάχιστον 1.",
+  "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.": "Αφού δώσεις δύο μάχες στη δική σου σειρά εναντίον δύο διαφορετικών στρατών ή πόλεων (συμπεριλαμβανομένων των Βαρβάρων) και κερδίσεις τουλάχιστον μία μάχη ή καταλάβεις τουλάχιστον μία πόλη.",
   "You eliminated at least 3 enemy army units in one land battle, including barbarian army units.": "Εξοντώσατε τουλάχιστον 3 εχθρικές στρατιωτικές μονάδες σε μία χερσαία μάχη· μετρούν και οι βαρβαρικές μονάδες.",
   "Immediately after capturing another player's city with your army disembarking from a ship.": "Αμέσως μετά την κατάληψη πόλης άλλου παίκτη με στρατιά σας που αποβιβάζεται από πλοίο.",
   "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.": "Επιτεθήκατε σε πόλη μεγέθους 5 ή μεγαλύτερου με Θαύμα, με τουλάχιστον 3 στρατιωτικές μονάδες σας.",

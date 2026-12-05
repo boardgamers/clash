@@ -1,4 +1,6 @@
 {
+  "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Votre prochaine tentative d'influence culturelle durant ce tour peut cibler une ville barbare de taille 1. Payez le coût habituel de l'action d'influence. En cas de réussite, prenez le contrôle de la ville. Si elle contient des unités barbares, remplacez-en 1 par un Colon ou une unité d'Infanterie vous appartenant et retirez les autres. Choisissez l'influence comme prochaine action, ou terminez votre tour en renonçant à l'effet de cette carte.",
+  "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Prise de contrôle culturelle : choisissez l'influence comme prochaine action, ou terminez votre tour en renonçant à l'effet.",
   "Queued": "En attente",
   "Steel Weapons pending: +{p0} value if activated": "Armes en acier en attente : +{p0} en valeur si activées",
   "No tactics": "Aucune tactique",
@@ -5120,6 +5122,7 @@
   "You could form at least 3 trade routes. Cannot be completed together with Shipping Routes.": "Vous pourriez établir au moins 3 routes commerciales. Ne peut pas être accompli avec Routes maritimes.",
   "You could form at least 2 trade routes using your ships. Cannot be completed together with Trade Power.": "Vous pourriez établir au moins 2 routes commerciales avec vos navires. Ne peut pas être accompli avec Puissance commerciale.",
   "You fought at least 2 land battles this turn against different armies or cities, and won at least 1 of them.": "Vous avez livré au moins 2 batailles terrestres ce tour contre des armées ou villes différentes, et en avez remporté au moins 1.",
+  "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.": "Après avoir livré deux batailles pendant votre propre tour contre deux armées ou villes différentes (y compris les Barbares), en remportant au moins une bataille ou en capturant au moins une ville.",
   "You eliminated at least 3 enemy army units in one land battle, including barbarian army units.": "Vous avez éliminé au moins 3 unités militaires ennemies en une seule bataille terrestre ; les unités militaires barbares comptent aussi.",
   "Immediately after capturing another player's city with your army disembarking from a ship.": "Immédiatement après avoir capturé la ville d'un autre joueur avec votre armée débarquant d'un navire.",
   "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.": "Vous avez attaqué, avec au moins 3 de vos unités militaires, une ville de taille 5 ou plus contenant une merveille.",

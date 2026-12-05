@@ -104,10 +104,14 @@ pub(crate) fn collect_only() -> Ability {
             |event| &mut event.is_playing_action_available,
             4,
             |available, game, t, p| {
-                if game
+                if crate::log::uses_scoped_action_modifiers(game)
+                    && game
                     .permanent_effects
                     .iter()
                     .any(|e| matches!(e, &PermanentEffect::Collect(_)))
+                    // A legacy save may have no legal collection left. Ending the
+                    // turn safely forfeits the modifier rather than trapping it.
+                    && *t != PlayingActionType::EndTurn
                     && !is_base_or_modifier(t, p.get(game), &PlayingActionType::Collect)
                 {
                     *available = Err("You may only collect.".to_string());

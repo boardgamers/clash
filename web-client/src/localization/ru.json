@@ -1,4 +1,6 @@
 {
+  "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Ваша следующая попытка культурного влияния в этом ходу может быть направлена на варварский город размера 1. Оплатите обычную стоимость действия влияния. При успехе получите контроль над городом. Если в нём есть варварские юниты, замените 1 своим поселенцем или пехотинцем, а остальных уберите. Следующим действием выберите культурное влияние или завершите ход, отказавшись от эффекта этой карты.",
+  "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Культурный захват: следующим действием выберите культурное влияние или завершите ход, отказавшись от эффекта.",
   "Queued": "Запланировано",
   "Steel Weapons pending: +{p0} value if activated": "Стальное оружие ожидает решения: +{p0} к силе при активации",
   "No tactics": "Без тактики",
@@ -5120,6 +5122,7 @@
   "You could form at least 3 trade routes. Cannot be completed together with Shipping Routes.": "Вы могли бы создать хотя бы 3 торговых пути. Нельзя выполнить вместе с Морскими путями.",
   "You could form at least 2 trade routes using your ships. Cannot be completed together with Trade Power.": "Вы могли бы создать хотя бы 2 торговых пути с помощью своих кораблей. Нельзя выполнить вместе с Торговой мощью.",
   "You fought at least 2 land battles this turn against different armies or cities, and won at least 1 of them.": "В этом ходу вы провели хотя бы 2 наземных боя против разных армий или городов и выиграли хотя бы 1 из них.",
+  "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.": "После того как в свой собственный ход вы провели два боя против двух разных армий или городов (включая варваров) и выиграли хотя бы один бой или захватили хотя бы один город.",
   "You eliminated at least 3 enemy army units in one land battle, including barbarian army units.": "За один наземный бой вы уничтожили хотя бы 3 вражеских воинских отряда, включая варварские.",
   "Immediately after capturing another player's city with your army disembarking from a ship.": "Сразу после захвата города другого игрока вашей армией, высадившейся с корабля.",
   "You attacked a city of size 5 or greater containing a Wonder, with at least 3 of your army units.": "Вы атаковали город размера 5 или больше с чудом, используя хотя бы 3 своих воинских отряда.",

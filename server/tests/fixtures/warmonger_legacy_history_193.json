@@ -1,0 +1,1619 @@
+{
+  "engine": "0.4.193",
+  "artifactSha256": "2941be5704d74d4bb47c329a8dcfa0e0a163e3562caacdb849376237e0626754",
+  "note": "Legal public-API history from init(seed warmonger-history-18, ChooseCivilization); no board/roll/hand edits. The old engine awards Warmonger after capturing two lone Settlers. Verified with the old engine full replay.",
+  "before": 25,
+  "pendingCursor": 27,
+  "completedCursor": 28,
+  "full": 29,
+  "history": {
+    "seed": "warmonger-history-18",
+    "options": {
+      "civilization": "ChooseCivilization"
+    },
+    "asynchronous_combat_from": 0,
+    "finalized_combat_from": 0,
+    "great_architect_action_cost_from": 0,
+    "aggressor_eligibility_from": 0,
+    "provinces_from": 0,
+    "barbarian_movement_from": 0,
+    "wonderful_eligibility_from": 0,
+    "home_layout": "ClockwiseV1",
+    "log": [
+      {
+        "age": 0,
+        "rounds": [
+          {
+            "round": 0,
+            "turns": [
+              {
+                "turn_type": {
+                  "Setup": {
+                    "player": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "StartTurn",
+                    "player": 0,
+                    "items": [
+                      {
+                        "player": 0,
+                        "Resources": {
+                          "resources": {
+                            "food": 2
+                          },
+                          "balance": "Gain"
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Advance": {
+                          "advance": "Farming",
+                          "incident_token": "NoChange",
+                          "balance": "Gain"
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Advance": {
+                          "advance": "Mining",
+                          "incident_token": "NoChange",
+                          "balance": "Gain"
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "HandCard": {
+                          "card": {
+                            "ActionCard": 20
+                          },
+                          "from": "DrawPile",
+                          "to": {
+                            "Hand": 0
+                          }
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "HandCard": {
+                          "card": {
+                            "ObjectiveCard": 3
+                          },
+                          "from": "DrawPile",
+                          "to": {
+                            "Hand": 0
+                          }
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Structure": {
+                          "structure": "CityCenter",
+                          "balance": "Gain",
+                          "position": "D2",
+                          "port_position": null
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "MoodChange": {
+                          "city": "D2",
+                          "mood": "Happy"
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Units": {
+                          "units": {
+                            "settlers": 1
+                          },
+                          "balance": "Gain",
+                          "position": "D2"
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "turn_type": {
+                  "Setup": {
+                    "player": 1
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "StartTurn",
+                    "player": 1,
+                    "items": [
+                      {
+                        "player": 1,
+                        "Resources": {
+                          "resources": {
+                            "food": 2
+                          },
+                          "balance": "Gain"
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Advance": {
+                          "advance": "Farming",
+                          "incident_token": "NoChange",
+                          "balance": "Gain"
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Advance": {
+                          "advance": "Mining",
+                          "incident_token": "NoChange",
+                          "balance": "Gain"
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "HandCard": {
+                          "card": {
+                            "ActionCard": 19
+                          },
+                          "from": "DrawPile",
+                          "to": {
+                            "Hand": 1
+                          }
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "HandCard": {
+                          "card": {
+                            "ObjectiveCard": 31
+                          },
+                          "from": "DrawPile",
+                          "to": {
+                            "Hand": 1
+                          }
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Structure": {
+                          "structure": "CityCenter",
+                          "balance": "Gain",
+                          "position": "D7",
+                          "port_position": null
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "MoodChange": {
+                          "city": "D7",
+                          "mood": "Happy"
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Units": {
+                          "units": {
+                            "settlers": 1
+                          },
+                          "balance": "Gain",
+                          "position": "D7"
+                        },
+                        "origin": {
+                          "Ability": "Setup"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "ChooseCivilization": "Greece"
+                    },
+                    "player": 1
+                  },
+                  {
+                    "action": {
+                      "ChooseCivilization": "Rome"
+                    },
+                    "player": 0
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "age": 1,
+        "rounds": [
+          {
+            "round": 1,
+            "turns": [
+              {
+                "turn_type": {
+                  "Player": 1
+                },
+                "actions": [
+                  {
+                    "action": {
+                      "Playing": {
+                        "Recruit": {
+                          "units": {
+                            "settlers": 1
+                          },
+                          "city_position": "D7",
+                          "payment": {
+                            "food": 2
+                          }
+                        }
+                      }
+                    },
+                    "player": 1,
+                    "origin": {
+                      "Ability": "Recruit"
+                    },
+                    "items": [
+                      {
+                        "player": 1,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Recruit"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Resources": {
+                          "resources": {
+                            "food": 2
+                          },
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Recruit"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Units": {
+                          "units": {
+                            "settlers": 1
+                          },
+                          "balance": "Gain",
+                          "position": "D7"
+                        },
+                        "origin": {
+                          "Ability": "Recruit"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Movement": {
+                        "Move": {
+                          "units": [
+                            0,
+                            1
+                          ],
+                          "destination": "D6"
+                        }
+                      }
+                    },
+                    "player": 1,
+                    "origin": {
+                      "Ability": "Move"
+                    },
+                    "items": [
+                      {
+                        "player": 1,
+                        "Move": {
+                          "units": {
+                            "settlers": 2
+                          },
+                          "start": "D7",
+                          "destination": "D6"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Explore": {
+                          "tiles": [
+                            [
+                              "D5",
+                              "Water"
+                            ],
+                            [
+                              "C6",
+                              "Water"
+                            ],
+                            [
+                              "E6",
+                              "Forest"
+                            ],
+                            [
+                              "D6",
+                              "Forest"
+                            ]
+                          ]
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Text": "Rotation forced: land units cannot move into water",
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Movement": {
+                        "Move": {
+                          "units": [
+                            0,
+                            1
+                          ],
+                          "destination": "E6"
+                        }
+                      }
+                    },
+                    "player": 1,
+                    "origin": {
+                      "Ability": "Move"
+                    },
+                    "items": [
+                      {
+                        "player": 1,
+                        "Move": {
+                          "units": {
+                            "settlers": 2
+                          },
+                          "start": "D6",
+                          "destination": "E6"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Playing": "EndTurn"
+                    },
+                    "player": 1,
+                    "origin": {
+                      "Ability": "End Turn"
+                    }
+                  }
+                ]
+              },
+              {
+                "turn_type": {
+                  "Player": 0
+                },
+                "actions": [
+                  {
+                    "action": {
+                      "Playing": {
+                        "Advance": {
+                          "advance": "Tactics",
+                          "payment": {
+                            "food": 2
+                          }
+                        }
+                      }
+                    },
+                    "player": 0,
+                    "origin": {
+                      "Ability": "Advance"
+                    },
+                    "items": [
+                      {
+                        "player": 0,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Advance"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Resources": {
+                          "resources": {
+                            "food": 2
+                          },
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Advance"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Resources": {
+                          "resources": {
+                            "culture_tokens": 1
+                          },
+                          "balance": "Gain"
+                        },
+                        "origin": {
+                          "Advance": "Tactics"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Advance": {
+                          "advance": "Tactics",
+                          "incident_token": {
+                            "Take": 2
+                          },
+                          "balance": "Gain"
+                        },
+                        "origin": {
+                          "Ability": "Advance"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Playing": {
+                        "Collect": {
+                          "city_position": "D2",
+                          "collections": [
+                            {
+                              "position": "D2",
+                              "pile": {
+                                "food": 1
+                              },
+                              "times": 1
+                            },
+                            {
+                              "position": "E2",
+                              "pile": {
+                                "ore": 1
+                              },
+                              "times": 1
+                            }
+                          ],
+                          "action_type": "Collect"
+                        }
+                      }
+                    },
+                    "player": 0,
+                    "origin": {
+                      "Ability": "Collect"
+                    },
+                    "items": [
+                      {
+                        "player": 0,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Collect"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Resources": {
+                          "resources": {
+                            "food": 1,
+                            "ore": 1
+                          },
+                          "balance": "Gain"
+                        },
+                        "origin": {
+                          "Ability": "Collect"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Playing": {
+                        "Recruit": {
+                          "units": {
+                            "infantry": 1
+                          },
+                          "city_position": "D2",
+                          "payment": {
+                            "food": 1,
+                            "ore": 1
+                          }
+                        }
+                      }
+                    },
+                    "player": 0,
+                    "origin": {
+                      "Ability": "Recruit"
+                    },
+                    "items": [
+                      {
+                        "player": 0,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Recruit"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Resources": {
+                          "resources": {
+                            "food": 1,
+                            "ore": 1
+                          },
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Recruit"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "MoodChange": {
+                          "city": "D2",
+                          "mood": "Neutral"
+                        },
+                        "origin": {
+                          "Ability": "Recruit"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Units": {
+                          "units": {
+                            "infantry": 1
+                          },
+                          "balance": "Gain",
+                          "position": "D2"
+                        },
+                        "origin": {
+                          "Ability": "Recruit"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Playing": "EndTurn"
+                    },
+                    "player": 0,
+                    "origin": {
+                      "Ability": "End Turn"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "round": 2,
+            "turns": [
+              {
+                "turn_type": {
+                  "Player": 1
+                },
+                "actions": [
+                  {
+                    "action": {
+                      "Movement": {
+                        "Move": {
+                          "units": [
+                            0,
+                            1
+                          ],
+                          "destination": "E5"
+                        }
+                      }
+                    },
+                    "player": 1,
+                    "origin": {
+                      "Ability": "Move"
+                    },
+                    "items": [
+                      {
+                        "player": 1,
+                        "Move": {
+                          "units": {
+                            "settlers": 2
+                          },
+                          "start": "E6",
+                          "destination": "E5"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Explore": {
+                          "tiles": [
+                            [
+                              "F5",
+                              "Fertile"
+                            ],
+                            [
+                              "G5",
+                              "Water"
+                            ],
+                            [
+                              "E5",
+                              "Fertile"
+                            ],
+                            [
+                              "F4",
+                              "Barren"
+                            ]
+                          ]
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Text": "Rotation forced: land units cannot move into water",
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Movement": {
+                        "Move": {
+                          "units": [
+                            0,
+                            1
+                          ],
+                          "destination": "D4"
+                        }
+                      }
+                    },
+                    "player": 1,
+                    "origin": {
+                      "Ability": "Move"
+                    },
+                    "items": [
+                      {
+                        "player": 1,
+                        "Move": {
+                          "units": {
+                            "settlers": 2
+                          },
+                          "start": "E5",
+                          "destination": "D4"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Response": {
+                        "ExploreResolution": 0
+                      }
+                    },
+                    "player": 1,
+                    "items": [
+                      {
+                        "player": 1,
+                        "Text": "Chose rotation 0",
+                        "origin": {
+                          "Ability": "Explore Resolution"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Explore": {
+                          "tiles": [
+                            [
+                              "D3",
+                              "Mountain"
+                            ],
+                            [
+                              "C4",
+                              "Water"
+                            ],
+                            [
+                              "E4",
+                              "Fertile"
+                            ],
+                            [
+                              "D4",
+                              "Mountain"
+                            ]
+                          ]
+                        },
+                        "origin": {
+                          "Ability": "Explore Resolution"
+                        }
+                      }
+                    ],
+                    "active_events": 1
+                  },
+                  {
+                    "action": {
+                      "Playing": "EndTurn"
+                    },
+                    "player": 1,
+                    "origin": {
+                      "Ability": "End Turn"
+                    },
+                    "items": [
+                      {
+                        "player": 1,
+                        "Action": {
+                          "balance": "Loss"
+                        },
+                        "origin": {
+                          "Ability": "End Turn"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "turn_type": {
+                  "Player": 0
+                },
+                "actions": [
+                  {
+                    "action": {
+                      "Playing": {
+                        "Collect": {
+                          "city_position": "D2",
+                          "collections": [
+                            {
+                              "position": "D2",
+                              "pile": {
+                                "food": 1
+                              },
+                              "times": 1
+                            }
+                          ],
+                          "action_type": "Collect"
+                        }
+                      }
+                    },
+                    "player": 0,
+                    "origin": {
+                      "Ability": "Collect"
+                    },
+                    "items": [
+                      {
+                        "player": 0,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Collect"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Resources": {
+                          "resources": {
+                            "food": 1
+                          },
+                          "balance": "Gain"
+                        },
+                        "origin": {
+                          "Ability": "Collect"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Playing": {
+                        "Collect": {
+                          "city_position": "D2",
+                          "collections": [
+                            {
+                              "position": "E2",
+                              "pile": {
+                                "ore": 1
+                              },
+                              "times": 1
+                            }
+                          ],
+                          "action_type": "Collect"
+                        }
+                      }
+                    },
+                    "player": 0,
+                    "origin": {
+                      "Ability": "Collect"
+                    },
+                    "items": [
+                      {
+                        "player": 0,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Collect"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "MoodChange": {
+                          "city": "D2",
+                          "mood": "Angry"
+                        },
+                        "origin": {
+                          "Ability": "Collect"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Resources": {
+                          "resources": {
+                            "ore": 1
+                          },
+                          "balance": "Gain"
+                        },
+                        "origin": {
+                          "Ability": "Collect"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Playing": {
+                        "Recruit": {
+                          "units": {
+                            "infantry": 1
+                          },
+                          "city_position": "D2",
+                          "payment": {
+                            "food": 1,
+                            "ore": 1
+                          }
+                        }
+                      }
+                    },
+                    "player": 0,
+                    "origin": {
+                      "Ability": "Recruit"
+                    },
+                    "items": [
+                      {
+                        "player": 0,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Recruit"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Resources": {
+                          "resources": {
+                            "food": 1,
+                            "ore": 1
+                          },
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Recruit"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Units": {
+                          "units": {
+                            "infantry": 1
+                          },
+                          "balance": "Gain",
+                          "position": "D2"
+                        },
+                        "origin": {
+                          "Ability": "Recruit"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Playing": "EndTurn"
+                    },
+                    "player": 0,
+                    "origin": {
+                      "Ability": "End Turn"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "round": 3,
+            "turns": [
+              {
+                "turn_type": {
+                  "Player": 1
+                },
+                "actions": [
+                  {
+                    "action": {
+                      "Movement": {
+                        "Move": {
+                          "units": [
+                            0
+                          ],
+                          "destination": "D3"
+                        }
+                      }
+                    },
+                    "player": 1,
+                    "origin": {
+                      "Ability": "Move"
+                    },
+                    "items": [
+                      {
+                        "player": 1,
+                        "Move": {
+                          "units": {
+                            "settlers": 1
+                          },
+                          "start": "D4",
+                          "destination": "D3"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Movement": {
+                        "Move": {
+                          "units": [
+                            1
+                          ],
+                          "destination": "E4"
+                        }
+                      }
+                    },
+                    "player": 1,
+                    "origin": {
+                      "Ability": "Move"
+                    },
+                    "items": [
+                      {
+                        "player": 1,
+                        "Move": {
+                          "units": {
+                            "settlers": 1
+                          },
+                          "start": "D4",
+                          "destination": "E4"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Movement": {
+                        "Move": {
+                          "units": [
+                            1
+                          ],
+                          "destination": "E3"
+                        }
+                      }
+                    },
+                    "player": 1,
+                    "origin": {
+                      "Ability": "Move"
+                    },
+                    "items": [
+                      {
+                        "player": 1,
+                        "Move": {
+                          "units": {
+                            "settlers": 1
+                          },
+                          "start": "E4",
+                          "destination": "E3"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Response": {
+                        "ExploreResolution": 0
+                      }
+                    },
+                    "player": 1,
+                    "items": [
+                      {
+                        "player": 1,
+                        "Text": "Chose rotation 0",
+                        "origin": {
+                          "Ability": "Explore Resolution"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Explore": {
+                          "tiles": [
+                            [
+                              "F2",
+                              "Water"
+                            ],
+                            [
+                              "E3",
+                              "Fertile"
+                            ],
+                            [
+                              "G3",
+                              "Fertile"
+                            ],
+                            [
+                              "F3",
+                              "Barren"
+                            ]
+                          ]
+                        },
+                        "origin": {
+                          "Ability": "Explore Resolution"
+                        }
+                      }
+                    ],
+                    "active_events": 1
+                  },
+                  {
+                    "action": {
+                      "Playing": "EndTurn"
+                    },
+                    "player": 1,
+                    "origin": {
+                      "Ability": "End Turn"
+                    },
+                    "items": [
+                      {
+                        "player": 1,
+                        "Action": {
+                          "balance": "Loss"
+                        },
+                        "origin": {
+                          "Ability": "End Turn"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "turn_type": {
+                  "Player": 0
+                },
+                "actions": [
+                  {
+                    "action": {
+                      "Movement": {
+                        "Move": {
+                          "units": [
+                            1
+                          ],
+                          "destination": "D3"
+                        }
+                      }
+                    },
+                    "player": 0,
+                    "origin": {
+                      "Ability": "Move"
+                    },
+                    "undo": [
+                      {
+                        "op": "replace",
+                        "path": "/actions_left",
+                        "value": 3
+                      },
+                      {
+                        "op": "replace",
+                        "path": "/players/0/units/1/position",
+                        "value": "D2"
+                      },
+                      {
+                        "op": "remove",
+                        "path": "/players/0/units/1/movement_restrictions"
+                      },
+                      {
+                        "op": "replace",
+                        "path": "/players/1/units/0/id",
+                        "value": 0
+                      },
+                      {
+                        "op": "replace",
+                        "path": "/players/1/units/0/position",
+                        "value": "D3"
+                      },
+                      {
+                        "op": "add",
+                        "path": "/players/1/units/1",
+                        "value": {
+                          "id": 1,
+                          "position": "E3",
+                          "unit_type": "Settler"
+                        }
+                      },
+                      {
+                        "op": "replace",
+                        "path": "/state",
+                        "value": "Playing"
+                      }
+                    ],
+                    "combat_stats": {
+                      "round": 1,
+                      "battleground": "Land",
+                      "attacker": {
+                        "position": "D2",
+                        "player": 0,
+                        "present": {
+                          "infantry": 1
+                        }
+                      },
+                      "defender": {
+                        "position": "D3",
+                        "player": 1,
+                        "present": {
+                          "settlers": 1
+                        },
+                        "losses": {
+                          "settlers": 1
+                        }
+                      },
+                      "result": "AttackerWins"
+                    },
+                    "items": [
+                      {
+                        "player": 0,
+                        "Move": {
+                          "units": {
+                            "infantry": 1
+                          },
+                          "start": "D2",
+                          "destination": "D3"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Action": {
+                          "balance": "Pay"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Text": "Kill 1 settlers of Player2",
+                        "origin": {
+                          "Ability": "Combat"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Units": {
+                          "units": {
+                            "settlers": 1
+                          },
+                          "balance": "Loss",
+                          "position": "D3"
+                        },
+                        "origin": {
+                          "Ability": "Combat"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Movement": {
+                        "Move": {
+                          "units": [
+                            2
+                          ],
+                          "destination": "E3"
+                        }
+                      }
+                    },
+                    "player": 0,
+                    "origin": {
+                      "Ability": "Move"
+                    },
+                    "undo": [
+                      {
+                        "op": "replace",
+                        "path": "/players/0/units/2/position",
+                        "value": "D2"
+                      },
+                      {
+                        "op": "remove",
+                        "path": "/players/0/units/2/movement_restrictions"
+                      },
+                      {
+                        "op": "add",
+                        "path": "/players/1/units",
+                        "value": [
+                          {
+                            "id": 1,
+                            "position": "E3",
+                            "unit_type": "Settler"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "remove",
+                        "path": "/state/Movement/moved_units/1"
+                      },
+                      {
+                        "op": "replace",
+                        "path": "/state/Movement/movement_actions_left",
+                        "value": 2
+                      },
+                      {
+                        "op": "remove",
+                        "path": "/events"
+                      }
+                    ],
+                    "combat_stats": {
+                      "round": 1,
+                      "battleground": "Land",
+                      "attacker": {
+                        "position": "D2",
+                        "player": 0,
+                        "present": {
+                          "infantry": 1
+                        }
+                      },
+                      "defender": {
+                        "position": "E3",
+                        "player": 1,
+                        "present": {
+                          "settlers": 1
+                        },
+                        "losses": {
+                          "settlers": 1
+                        }
+                      },
+                      "result": "AttackerWins"
+                    },
+                    "items": [
+                      {
+                        "player": 0,
+                        "Move": {
+                          "units": {
+                            "infantry": 1
+                          },
+                          "start": "D2",
+                          "destination": "E3"
+                        },
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      },
+                      {
+                        "player": 0,
+                        "Text": "Kill 1 settlers of Player2",
+                        "origin": {
+                          "Ability": "Combat"
+                        }
+                      },
+                      {
+                        "player": 1,
+                        "Units": {
+                          "units": {
+                            "settlers": 1
+                          },
+                          "balance": "Loss",
+                          "position": "E3"
+                        },
+                        "origin": {
+                          "Ability": "Combat"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "action": {
+                      "Response": {
+                        "SelectHandCards": [
+                          {
+                            "ObjectiveCard": 3
+                          }
+                        ]
+                      }
+                    },
+                    "player": 0,
+                    "undo": [
+                      {
+                        "op": "add",
+                        "path": "/events",
+                        "value": [
+                          {
+                            "event_type": {
+                              "SelectObjectives": {
+                                "combat_turn_owner": 0,
+                                "objective_opportunities": [],
+                                "shown_objective": "Warmonger"
+                              }
+                            },
+                            "handler": {
+                              "origin": {
+                                "Ability": "Select Objective Cards to Complete"
+                              },
+                              "priority": 9,
+                              "request": {
+                                "SelectHandCards": {
+                                  "choices": [
+                                    {
+                                      "ObjectiveCard": 3
+                                    }
+                                  ],
+                                  "description": "You may select a card to complete objective: Warmonger",
+                                  "needed": {
+                                    "end": 1,
+                                    "start": 0
+                                  }
+                                }
+                              }
+                            },
+                            "last_priority_used": 9,
+                            "player": 0
+                          }
+                        ]
+                      },
+                      {
+                        "op": "add",
+                        "path": "/players/0/objective_cards",
+                        "value": [
+                          3
+                        ]
+                      },
+                      {
+                        "op": "remove",
+                        "path": "/players/0/completed_objectives"
+                      }
+                    ],
+                    "items": [
+                      {
+                        "player": 0,
+                        "HandCard": {
+                          "card": {
+                            "ObjectiveCard": 3
+                          },
+                          "from": {
+                            "Hand": 0
+                          },
+                          "to": {
+                            "CompleteObjective": "Warmonger"
+                          }
+                        },
+                        "origin": {
+                          "Ability": "Complete Objectives"
+                        }
+                      }
+                    ],
+                    "active_events": 1
+                  },
+                  {
+                    "action": {
+                      "Movement": "Stop"
+                    },
+                    "player": 0,
+                    "origin": {
+                      "Ability": "Move"
+                    },
+                    "undo": [
+                      {
+                        "op": "replace",
+                        "path": "/state",
+                        "value": {
+                          "Movement": {
+                            "moved_units": [
+                              1,
+                              2
+                            ],
+                            "movement_actions_left": 1
+                          }
+                        }
+                      }
+                    ],
+                    "items": [
+                      {
+                        "player": 0,
+                        "Text": "End the movement action",
+                        "origin": {
+                          "Ability": "Move"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "log_index": 4,
+    "undo_limit": 0,
+    "time_increments": [
+      4,
+      10
+    ],
+    "players": [
+      {
+        "id": 0,
+        "civilization": "Rome"
+      },
+      {
+        "id": 1,
+        "civilization": "Greece"
+      },
+      {
+        "id": 2,
+        "civilization": "Barbarians"
+      },
+      {
+        "id": 3,
+        "civilization": "Pirates"
+      }
+    ]
+  },
+  "expected": {
+    "completedObjectives": [
+      [
+        {
+          "card": 3,
+          "name": "Warmonger"
+        }
+      ],
+      [],
+      [],
+      []
+    ],
+    "scores": [
+      4.5,
+      2
+    ],
+    "rng": "24088562929776349237472580594334773856"
+  }
+}

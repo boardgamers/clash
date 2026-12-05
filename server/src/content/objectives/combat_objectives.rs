@@ -4,7 +4,7 @@ use crate::combat_stats::{Battleground, CombatStats};
 use crate::content::advances::AdvanceGroup;
 use crate::content::advances::trade_routes::find_trade_route_for_unit;
 use crate::game::Game;
-use crate::log::current_turn_log_without_redo;
+use crate::log::{TurnType, current_turn_log_without_redo};
 use crate::objective_card::{Objective, objective_is_ready};
 use crate::player::Player;
 use crate::unit::{Unit, UnitType};
@@ -48,35 +48,86 @@ pub(crate) fn conqueror() -> Objective {
     .build()
 }
 
+// Printed O3/O4: the turn belongs to the claimant, but the claimant need not
+// be the attacker (a Barbarian attack during their own turn can count).
 pub(crate) fn warmonger() -> Objective {
     let name = "Warmonger";
     Objective::builder(
         name,
-        "You fought at least 2 land battles this turn against different armies or cities, \
-        and won at least 1 of them.",
+        "After having fought two battles on your turn against two different Armies or cities (including Barbarians) and winning/capturing at least one.",
     )
     .add_simple_persistent_event_listener(
         |event| &mut event.combat_end,
         2,
         |game, player, _e| {
-            let log = current_turn_log_without_redo(game);
-            let stat = log
-                .actions
-                .iter()
-                .filter_map(|i| i.combat_stats.as_ref().filter(|s| s.battleground.is_land()))
-                .collect_vec();
-            if stat.len() < 2
-                || !stat.iter().any(|s| s.is_winner(player.index))
-                // we just check that the combat position is different - not tracking the actual unit IDs
-                || stat.iter().all(|s| s.defender.position == stat[0].defender.position)
-            {
-                return;
+            let eligible = if warmonger_uses_corrected_rules(game) {
+                warmonger_is_eligible(game, player.index)
+            } else {
+                // Reproduce recorded awards only; the live boundary below
+                // never permits a new claim using this legacy aggregate.
+                let log = current_turn_log_without_redo(game);
+                let battles = log.actions.iter()
+                    .filter_map(|a| a.combat_stats.as_ref())
+                    .filter(|s| s.battleground.is_land())
+                    .collect_vec();
+                battles.len() >= 2
+                    && battles.iter().any(|s| s.is_winner(player.index))
+                    && battles.iter().any(|s| s.defender.position != battles[0].defender.position)
+            };
+            if eligible {
+                objective_is_ready(player.get_mut(game), name);
             }
-            objective_is_ready(player.get_mut(game), name);
         },
     )
     .build()
 }
+
+pub(crate) fn warmonger_uses_corrected_rules(game: &Game) -> bool {
+    !game.historical_actions
+        || game
+            .warmonger_eligibility_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+}
+
+/// Shared by the combat listener and pending-opportunity/claim validation.
+/// Never use active_player here: it is the responder, not the turn owner.
+pub(crate) fn warmonger_is_eligible(game: &Game, player: usize) -> bool {
+    let Some(turn) = game
+        .log
+        .last()
+        .and_then(|age| age.rounds.last())
+        .and_then(|round| round.turns.last())
+    else {
+        return false;
+    };
+    if turn.turn_type != TurnType::Player(player) {
+        return false;
+    }
+
+    let battles = turn
+        .actions
+        .iter()
+        .take(game.log_index)
+        .filter_map(|action| action.combat_stats.as_ref())
+        .filter(|s| {
+            // role()/opponent()/is_winner() assume participation. Check it before
+            // using them, so an unrelated defensive victory cannot be borrowed.
+            (s.attacker.player == player || s.defender.player == player)
+                && s.battleground.is_land()
+                && ((s.attacker.player == player && s.battleground.is_city())
+                    || s.opponent(player).fighters(s.battleground).amount() > 0)
+        })
+        .collect_vec();
+    battles.len() >= 2
+        && battles.iter().any(|s| s.is_winner(player))
+        // Retain the existing target-identity approximation: distinct battle
+        // spaces, not distinct opponents. We do not track moving Army IDs.
+        && battles.iter().any(|s| s.defender.position != battles[0].defender.position)
+}
+
+#[cfg(test)]
+#[path = "warmonger_tests.rs"]
+mod warmonger_tests;
 
 pub(crate) fn general() -> Objective {
     let name = "General";

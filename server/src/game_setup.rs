@@ -212,6 +212,9 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         provinces_from: Some(0),
         barbarian_movement_from: Some(0),
         wonderful_eligibility_from: Some(0),
+        warmonger_eligibility_from: Some(0),
+        action_modifier_scope_from: Some(0),
+        historical_actions: false,
         version: JSON_SCHEMA_VERSION,
         options: GameOptions {
             legacy_undo: None,
