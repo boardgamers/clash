@@ -778,9 +778,23 @@ export interface ActionCard {
   reason: string | null;
   action: Move | null;
 }
+export interface TradeRouteMarketOutcome {
+  players: number[];
+  routes: { from: string; to: string; unit: number | null }[];
+  marketGold: number[];
+  prosperityCulture: number;
+  pygmalion: boolean;
+  raids: number[];
+  waste: Pile | null;
+}
+
 export interface Decision {
   /** Publicly declared card being considered for Subterfuge, not an opponent hand. */
   pendingActionCard?: number;
+  tradeRouteMarkets?: {
+    defaultSelected: number[];
+    outcomes: TradeRouteMarketOutcome[];
+  } | null;
   origin?: Record<string, unknown>;
   /** Private Calendar preview, structured from the owner's visible payment request. */
   calendarPreview?: {
@@ -833,6 +847,8 @@ export interface Decision {
     owner?: { player: number; civilization: string; you: boolean };
     /** Public counts of the hand categories Spy can inspect, never card identities. */
     handCounts?: { action: number; objective: number; wonder: number };
+    /** Reachable enemy cities with Markets belonging to this opponent. */
+    marketCities?: string[];
     card?:
       | { kind: 'objective'; objectives: View['objectiveCards'][number]['objectives'] }
       | { kind: 'action'; name: string; description: string; tactics: ActionCard['tactics'] }

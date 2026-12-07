@@ -56,6 +56,7 @@ pub(crate) enum ActiveDialog {
     AdvanceRequest(AdvanceRequest),
     PaymentRequest(Vec<Payment<String>>),
     PlayerRequest(PlayerRequest),
+    PlayersRequest(MultiSelection<usize>),
     PositionRequest(MultiSelection<Position>),
     UnitTypeRequest(UnitTypeRequest),
     UnitsRequest(UnitsSelection),
@@ -131,6 +132,7 @@ impl ActiveDialog {
             }
             ActiveDialog::CaptivesRequest(r) => custom_phase_event_help(rc, &r.request.description),
             ActiveDialog::PlayerRequest(r) => custom_phase_event_help(rc, &r.description),
+            ActiveDialog::PlayersRequest(r) => custom_phase_event_help(rc, &r.request.description),
         }
     }
 
@@ -556,6 +558,9 @@ impl State {
                     )),
                 ),
                 PersistentEventRequest::SelectPlayer(r) => ActiveDialog::PlayerRequest(r.clone()),
+                PersistentEventRequest::SelectPlayers(r) => {
+                    ActiveDialog::PlayersRequest(MultiSelection::new(r.clone()))
+                }
                 PersistentEventRequest::BoolRequest(d) => ActiveDialog::BoolRequest(d.clone()),
                 PersistentEventRequest::ChangeGovernment => ActiveDialog::ChangeGovernmentType,
                 PersistentEventRequest::ExploreResolution => {

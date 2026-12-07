@@ -323,6 +323,51 @@ pub(crate) fn player_request_dialog(rc: &RenderContext, r: &PlayerRequest) -> Re
     choose_player_dialog(rc, r, |p| Action::Response(EventResponse::SelectPlayer(p)))
 }
 
+pub(crate) fn players_request_dialog(
+    rc: &RenderContext,
+    s: &MultiSelection<usize>,
+) -> RenderResult {
+    use crate::layout_ui::{
+        ICON_SIZE, bottom_centered_text_with_offset, draw_scaled_icon_with_tooltip,
+    };
+    let choices = &s.request.choices;
+    let h = -50.;
+    bottom_centered_text_with_offset(
+        rc,
+        &format!("{}: {} selected", s.request.description, s.selected.len()),
+        vec2(0., choices.len() as f32 * h + 50.),
+        &MultilineText::default(),
+    );
+
+    for (i, player) in choices.iter().enumerate() {
+        let offset = vec2(0., i as f32 * h + 35.);
+        let selected = s.selected.contains(player);
+        let name = if selected {
+            format!("[x] {}", rc.game.player_name(*player))
+        } else {
+            format!("[ ] {}", rc.game.player_name(*player))
+        };
+        let tooltip = MultilineText::of(rc, "Click to select");
+        bottom_centered_text_with_offset(rc, &name, offset, &tooltip);
+        if draw_scaled_icon_with_tooltip(
+            rc,
+            &rc.assets().ok,
+            &tooltip,
+            bottom_center_anchor(rc) + offset + vec2(100., -70.),
+            ICON_SIZE,
+        ) {
+            return StateUpdate::open_dialog(ActiveDialog::PlayersRequest(
+                s.clone().toggle(*player),
+            ));
+        }
+    }
+    if ok_button(rc, multi_select_tooltip(s, s.is_valid(), "players")) {
+        StateUpdate::response(EventResponse::SelectPlayers(s.selected.clone()))
+    } else {
+        NO_UPDATE
+    }
+}
+
 pub(crate) fn position_request_dialog(
     rc: &RenderContext,
     s: &MultiSelection<Position>,

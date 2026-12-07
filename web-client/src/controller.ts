@@ -36,6 +36,7 @@ import { EMPTY_PLATFORM_UNDO, isPlatformUndoActive, mergePlatformUndo } from './
 import { fingerprint, isTrap, predictMove, predictUndo } from './prediction';
 import {
   calendarDecision,
+  defaultDecisionSelection,
   researchDecision,
   mapDecisionOptions,
   mapDecisionIndex,
@@ -725,7 +726,12 @@ export class Controller {
         : null,
       game,
       view,
-      decisionSelection: deferredIndex >= 0 ? [deferredIndex] : newDecision ? [] : old.decisionSelection,
+      decisionSelection:
+        deferredIndex >= 0
+          ? [deferredIndex]
+          : newDecision
+            ? defaultDecisionSelection(view.decision)
+            : old.decisionSelection,
       decisionPosition: deferredIndex >= 0 ? intent!.position : newDecision ? null : old.decisionPosition,
       selectedAdvance: newDecision && researchChoice ? null : old.selectedAdvance,
       tilePanel: old.pending || changed ? false : old.tilePanel,
@@ -1275,6 +1281,7 @@ export class Controller {
       const view = JSON.parse(this.engine.webView(this.raw, index)) as View;
       this.patch({
         view,
+        decisionSelection: defaultDecisionSelection(view.decision),
         mode: researchDecision(view) ? 'research' : view.stopMovement ? 'settlers' : 'overview',
         city: view.cities[0]?.position ?? null,
         focus: view.cities[0]?.position ?? null,

@@ -5,21 +5,127 @@ use crate::advance::{Advance, AdvanceBuilder, AdvanceInfo};
 use crate::card::{HandCard, HandCardLocation, HandCardType, hand_cards, log_card_transfer};
 use crate::city_pieces::Building::Market;
 use crate::content::ability::{AbilityBuilder, building_event_origin};
-use crate::content::advances::trade_routes::{TradeRoute, trade_route_log, trade_route_reward};
+use crate::content::advances::trade_routes::{
+    TradeRoute, relevant_trade_route_market_players, trade_route_log,
+    trade_route_reward_with_markets, trade_route_uses_pygmalion, uses_trade_route_markets,
+};
 use crate::content::advances::{AdvanceGroup, AdvanceGroupInfo, advance_group_builder};
 use crate::content::civilizations::vikings::add_raid_bonus;
 use crate::content::custom_actions::CustomActionType;
 use crate::content::custom_actions::CustomActionType::Taxes;
-use crate::content::persistent_events::{HandCardsRequest, ResourceRewardRequest};
+use crate::content::persistent_events::{
+    HandCardsRequest, PersistentEventHandler, PersistentEventRequest, PlayersRequest,
+    ResourceRewardRequest,
+};
+use crate::events::EventOrigin;
 use crate::game::{Game, GameOptions};
 use crate::log::add_start_turn_action_if_needed;
 use crate::objective_card::discard_objective_card;
+use crate::player::Player;
 use crate::player_events::{PersistentEvent, PersistentEvents};
+use crate::position::Position;
 use crate::resource::{ResourceType, gain_resources};
 use crate::resource_pile::ResourcePile;
 use crate::special_advance::SpecialAdvance;
 use crate::utils::remove_element;
 use itertools::Itertools;
+
+const TRADE_ROUTE_ALLOWED_MARKETS_KEY: &str = "trade_route_allowed_markets";
+const TRADE_ROUTE_PENDING_ROUTES_KEY: &str = "trade_route_pending_routes";
+const TRADE_ROUTE_PYGMALION_KEY: &str = "trade_route_pygmalion";
+
+#[must_use]
+pub(crate) fn is_trade_route_markets_handler(h: &PersistentEventHandler) -> bool {
+    matches!(h.request, PersistentEventRequest::SelectPlayers(_))
+        && matches!(
+            h.origin,
+            EventOrigin::Advance(Advance::TradeRoutes) | EventOrigin::CivilCard(125)
+        )
+}
+
+fn clear_trade_route_state(player: &mut Player) {
+    player.event_info.remove(TRADE_ROUTE_ALLOWED_MARKETS_KEY);
+    player.event_info.remove(TRADE_ROUTE_PENDING_ROUTES_KEY);
+    player.event_info.remove(TRADE_ROUTE_PYGMALION_KEY);
+}
+
+fn set_allowed_trade_route_markets(player: &mut Player, players: &[usize]) {
+    let encoded = players.iter().map(usize::to_string).join(",");
+    player
+        .event_info
+        .insert(TRADE_ROUTE_ALLOWED_MARKETS_KEY.to_string(), encoded);
+}
+
+fn allowed_trade_route_markets(player: &Player) -> Option<Vec<usize>> {
+    player
+        .event_info
+        .get(TRADE_ROUTE_ALLOWED_MARKETS_KEY)
+        .map(|s| {
+            if s.is_empty() {
+                vec![]
+            } else {
+                s.split(',')
+                    .filter_map(|part| part.parse::<usize>().ok())
+                    .collect()
+            }
+        })
+}
+
+fn set_pending_trade_routes(player: &mut Player, routes: &[TradeRoute]) {
+    let encoded = routes
+        .iter()
+        .map(|r| {
+            let unit = r
+                .unit_id
+                .map_or_else(|| "p".to_string(), |id| id.to_string());
+            format!("{unit}:{}-{}", r.from, r.to)
+        })
+        .join(",");
+    player
+        .event_info
+        .insert(TRADE_ROUTE_PENDING_ROUTES_KEY.to_string(), encoded);
+}
+
+fn take_pending_trade_routes(player: &mut Player) -> Option<Vec<TradeRoute>> {
+    player
+        .event_info
+        .remove(TRADE_ROUTE_PENDING_ROUTES_KEY)
+        .map(|s| {
+            if s.is_empty() {
+                return vec![];
+            }
+            s.split(',')
+                .filter_map(|entry| {
+                    let (unit, endpoints) = entry.split_once(':')?;
+                    let (from, to) = endpoints.split_once('-')?;
+                    let unit_id = if unit == "p" {
+                        None
+                    } else {
+                        Some(unit.parse::<u32>().ok()?)
+                    };
+                    Some(TradeRoute {
+                        unit_id,
+                        from: Position::from_offset(from),
+                        to: Position::from_offset(to),
+                    })
+                })
+                .collect()
+        })
+}
+
+fn set_trade_route_pygmalion(player: &mut Player, triggered: bool) {
+    player.event_info.insert(
+        TRADE_ROUTE_PYGMALION_KEY.to_string(),
+        if triggered { "true" } else { "false" }.to_string(),
+    );
+}
+
+fn take_trade_route_pygmalion(player: &mut Player) -> Option<bool> {
+    player
+        .event_info
+        .remove(TRADE_ROUTE_PYGMALION_KEY)
+        .map(|v| v == "true")
+}
 
 pub(crate) fn economy(options: &GameOptions) -> AdvanceGroupInfo {
     advance_group_builder(
@@ -172,55 +278,128 @@ where
     S: AbilityInitializerSetup,
     V: Clone + PartialEq,
 {
-    b.add_resource_request_with_response(
+    b.add_players_request(
         event.clone(),
-        0,
-        |game, p, _| {
-            if !p.get(game).can_use_advance(Advance::TradeRoutes) {
-                return None;
-            }
-            add_start_turn_action_if_needed(game, p.index);
-            trade_route_reward(game, p).map(|(reward, routes)| {
-                gain_market_bonus(game, &routes);
-                ResourceRewardRequest::new(reward, "Collect trade routes reward".to_string())
-            })
-        },
+        1,
+        |game, p, _| request_trade_route_markets(game, p),
         |game, s, _| {
-            let (_, routes) = trade_route_reward(game, &s.player()).expect("No trade route reward");
-            let log = trade_route_log(game, s.player_index, &routes, s.actively_selected);
-
-            for l in &log {
-                s.log(game, l);
-            }
-            let p = game.player(s.player_index);
-            if p.has_special_advance(SpecialAdvance::Raiding) {
-                add_raid_bonus(game, p.index, &routes);
-            }
+            set_allowed_trade_route_markets(game.player_mut(s.player_index), &s.choice);
         },
     )
-    .add_resource_request(event, -1, |game, p, _| {
-        if p.get(game).active_leader() != Some(crate::leader::Leader::Pygmalion) {
-            return None;
+    .add_resource_request_with_response(
+        event.clone(),
+        0,
+        |game, p, _| request_trade_route_reward(game, p),
+        |game, s, _| handle_trade_route_response(game, s),
+    )
+    .add_resource_request(event, -1, |game, p, _| request_pygmalion_bonus(game, p))
+}
+
+fn request_trade_route_markets(
+    game: &mut Game,
+    p: &crate::events::EventPlayer,
+) -> Option<PlayersRequest> {
+    clear_trade_route_state(p.get_mut(game));
+    if !uses_trade_route_markets(game) || !p.get(game).can_use_advance(Advance::TradeRoutes) {
+        return None;
+    }
+    let choices = relevant_trade_route_market_players(game, p.get(game));
+    if choices.is_empty() {
+        return None;
+    }
+    add_start_turn_action_if_needed(game, p.index);
+    let max = choices.len() as u8;
+    Some(PlayersRequest::new(
+        choices,
+        0..=max,
+        "Choose which opponents’ Markets to trade with",
+    ))
+}
+
+fn request_trade_route_reward(
+    game: &mut Game,
+    p: &crate::events::EventPlayer,
+) -> Option<ResourceRewardRequest> {
+    if !p.get(game).can_use_advance(Advance::TradeRoutes) {
+        return None;
+    }
+    add_start_turn_action_if_needed(game, p.index);
+    let allowed = allowed_trade_route_markets(p.get(game));
+    let Some((reward, routes)) = trade_route_reward_with_markets(game, p, allowed.as_deref())
+    else {
+        if allowed.is_some() {
+            p.log(game, "Skipped trade routes");
         }
+        clear_trade_route_state(p.get_mut(game));
+        if uses_trade_route_markets(game) {
+            set_trade_route_pygmalion(p.get_mut(game), false);
+        }
+        return None;
+    };
+    if uses_trade_route_markets(game) {
+        set_pending_trade_routes(p.get_mut(game), &routes);
+    } else {
+        gain_market_bonus(game, &routes);
+    }
+    Some(ResourceRewardRequest::new(
+        reward,
+        "Collect trade routes reward".to_string(),
+    ))
+}
+
+fn handle_trade_route_response(
+    game: &mut Game,
+    s: &crate::ability_initializer::SelectedWithoutChoices<ResourcePile>,
+) {
+    let pending = take_pending_trade_routes(game.player_mut(s.player_index));
+    let routes = if let Some(routes) = pending {
+        gain_market_bonus(game, &routes);
+        routes
+    } else {
+        let allowed = allowed_trade_route_markets(game.player(s.player_index));
+        trade_route_reward_with_markets(game, &s.player(), allowed.as_deref())
+            .expect("No trade route reward")
+            .1
+    };
+    let log = trade_route_log(game, s.player_index, &routes, s.actively_selected);
+    for l in &log {
+        s.log(game, l);
+    }
+    let player_index = s.player_index;
+    if game
+        .player(player_index)
+        .has_special_advance(SpecialAdvance::Raiding)
+    {
+        add_raid_bonus(game, player_index, &routes);
+    }
+    let pygmalion = trade_route_uses_pygmalion(game.player(player_index), &routes);
+    if uses_trade_route_markets(game) {
+        set_trade_route_pygmalion(game.player_mut(player_index), pygmalion);
+    }
+    game.player_mut(player_index)
+        .event_info
+        .remove(TRADE_ROUTE_ALLOWED_MARKETS_KEY);
+}
+
+fn request_pygmalion_bonus(
+    game: &mut Game,
+    p: &crate::events::EventPlayer,
+) -> Option<ResourceRewardRequest> {
+    let recorded = take_trade_route_pygmalion(p.get_mut(game));
+    if p.get(game).active_leader() != Some(crate::leader::Leader::Pygmalion) {
+        return None;
+    }
+    let triggered = recorded.unwrap_or_else(|| {
         let routes =
             crate::content::advances::trade_routes::find_trade_routes(game, p.get(game), false);
-        routes
-            .iter()
-            .any(|r| {
-                r.unit_id.is_some()
-                    && crate::content::civilizations::phoenicia::leader_at(
-                        p.get(game),
-                        crate::leader::Leader::Pygmalion,
-                        r.from,
-                    )
-            })
-            .then(|| {
-                ResourceRewardRequest::new(
-                    p.reward_options()
-                        .sum(1, &[ResourceType::Gold, ResourceType::CultureTokens]),
-                    "Mediterranean Trader · Extra trade income".into(),
-                )
-            })
+        trade_route_uses_pygmalion(p.get(game), &routes)
+    });
+    triggered.then(|| {
+        ResourceRewardRequest::new(
+            p.reward_options()
+                .sum(1, &[ResourceType::Gold, ResourceType::CultureTokens]),
+            "Mediterranean Trader · Extra trade income".into(),
+        )
     })
 }
 

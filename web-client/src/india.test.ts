@@ -198,7 +198,14 @@ test('Elephant trade routes offer Prosperity mood and only one culture per influ
   g.map.tiles.find(([pos]: string[]) => pos === 'D7')[1] = 'Fertile';
   g.players[0].cities[0].city_pieces.market = 1;
   g.players[0].cities[1].position = 'E8';
-  const after = move(g, { Playing: 'EndTurn' });
+  const marketPrompt = move(g, { Playing: 'EndTurn' });
+  const marketDecision = view(marketPrompt).decision!;
+  assert.ok(marketDecision.tradeRouteMarkets, 'relevant enemy Markets prompt before collecting');
+  assert.deepEqual(marketDecision.tradeRouteMarkets!.defaultSelected, [0]);
+  const skipped = move(marketPrompt, { Response: { SelectPlayers: [] } });
+  assert.equal(skipped.players[0].resources.gold ?? 0, 0, 'skipping enemy Markets denies market gold');
+  assert.ok(!view(skipped).decision, 'skipping the only market cities leaves no reward decision');
+  const after = move(marketPrompt, { Response: { SelectPlayers: [0] } });
   const decision = view(after).decision!;
   assert.ok(decision.fields[0].choices!.some((c) => c.mood_tokens === 2));
   assert.ok(decision.fields[0].choices!.some((c) => c.gold === 2));
@@ -206,6 +213,7 @@ test('Elephant trade routes offer Prosperity mood and only one culture per influ
   assert.ok(!decision.fields[0].choices!.some((c) => (c.culture_tokens ?? 0) > 1));
   const paid = move(after, { Response: { ResourceReward: { culture_tokens: 1, mood_tokens: 1 } } });
   assert.match(JSON.stringify(paid.log), /elephant at D8 traded/);
+  assert.equal(paid.players[0].resources.gold, 1);
   p.cities[0].mood_state = 'Angry';
   const angry = move(g, { Playing: 'EndTurn' });
   assert.ok(!view(angry).decision, 'Angry city elephants cannot trade');

@@ -11,7 +11,7 @@ use crate::content::custom_actions::{
 };
 use crate::content::persistent_events::{
     AdvanceRequest, EventResponse, HandCardsRequest, MultiRequest, PaymentRequest,
-    PersistentEventHandler, PersistentEventRequest, PlayerRequest, PositionRequest,
+    PersistentEventHandler, PersistentEventRequest, PlayerRequest, PlayersRequest, PositionRequest,
     ResourceRewardRequest, SelectedStructure, StructuresRequest, UnitTypeRequest, UnitsRequest,
 };
 use crate::events::{Event, EventOrigin, EventPlayer};
@@ -650,6 +650,43 @@ pub(crate) trait AbilityInitializerSetup: Sized {
                     return (request.choices.clone(), reward);
                 }
                 panic!("Player request expected");
+            },
+            request,
+            gain_reward,
+        )
+    }
+
+    fn add_players_request<E, V>(
+        self,
+        event: E,
+        priority: i32,
+        request: impl Fn(&mut Game, &EventPlayer, &mut V) -> Option<PlayersRequest>
+        + 'static
+        + Clone
+        + Sync
+        + Send,
+        gain_reward: impl Fn(&mut Game, &SelectedMultiChoice<Vec<usize>>, &mut V)
+        + 'static
+        + Clone
+        + Sync
+        + Send,
+    ) -> Self
+    where
+        E: Fn(&mut PersistentEvents) -> &mut PersistentEvent<V> + 'static + Clone + Sync + Send,
+        V: Clone + PartialEq,
+    {
+        self.add_multi_choice_reward_request_listener::<E, usize, PlayersRequest, V>(
+            event,
+            priority,
+            |r| r,
+            PersistentEventRequest::SelectPlayers,
+            |request, action| {
+                if let PersistentEventRequest::SelectPlayers(request) = &request
+                    && let EventResponse::SelectPlayers(reward) = action
+                {
+                    return (request.choices.clone(), reward, request.needed.clone());
+                }
+                panic!("Players request expected");
             },
             request,
             gain_reward,

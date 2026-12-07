@@ -233,6 +233,7 @@ fn render_active_dialog(rc: &RenderContext) -> RenderResult {
         }
         ActiveDialog::PaymentRequest(c) => custom_phase_ui::custom_phase_payment_dialog(rc, c),
         ActiveDialog::PlayerRequest(r) => custom_phase_ui::player_request_dialog(rc, r),
+        ActiveDialog::PlayersRequest(r) => custom_phase_ui::players_request_dialog(rc, r),
         ActiveDialog::ResourceRewardRequest(p) => custom_phase_ui::payment_reward_dialog(rc, p),
         ActiveDialog::AdvanceRequest(r) => custom_phase_ui::advance_reward_dialog(
             rc,

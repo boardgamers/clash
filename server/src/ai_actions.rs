@@ -560,6 +560,12 @@ fn responses(event: &PersistentEventState, player: &Player, game: &Game) -> Vec<
             .iter()
             .map(|c| EventResponse::SelectPlayer(*c))
             .collect(),
+        PersistentEventRequest::SelectPlayers(p) => {
+            select_multi(&p, SelectMultiStrategy::All, |_| true)
+                .into_iter()
+                .map(EventResponse::SelectPlayers)
+                .collect()
+        }
         PersistentEventRequest::SelectPositions(p) => {
             select_multi(&p, select_position_strategy(&h.origin, &p), |_| true)
                 .into_iter()

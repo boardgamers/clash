@@ -60,6 +60,8 @@ pub struct GameData {
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     action_modifier_scope_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    trade_route_markets_from: Option<usize>,
     #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
     home_layout: crate::map::HomeLayout,
     #[serde(default)]
@@ -197,6 +199,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         wonderful_instant_from: data.wonderful_instant_from,
         warmonger_eligibility_from: data.warmonger_eligibility_from,
         action_modifier_scope_from: data.action_modifier_scope_from,
+        trade_route_markets_from: data.trade_route_markets_from,
         home_layout: data.home_layout,
         state: data.state,
         players: Vec::new(),
@@ -277,6 +280,7 @@ pub fn data(game: Game) -> GameData {
         wonderful_instant_from: game.wonderful_instant_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         action_modifier_scope_from: game.action_modifier_scope_from,
+        trade_route_markets_from: game.trade_route_markets_from,
         home_layout: game.home_layout,
         state: game.state,
         events: game.events,
@@ -338,6 +342,7 @@ pub fn cloned_data(game: &Game) -> GameData {
         wonderful_instant_from: game.wonderful_instant_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         action_modifier_scope_from: game.action_modifier_scope_from,
+        trade_route_markets_from: game.trade_route_markets_from,
         home_layout: game.home_layout,
         state: game.state.clone(),
         events: game.events.clone(),

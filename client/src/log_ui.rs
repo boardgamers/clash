@@ -412,6 +412,7 @@ fn draw_response_action(drawer: &mut RichTextDrawer, r: &EventResponse) {
         EventResponse::Payment(_) => drawer.text("selects payment"),
         EventResponse::ResourceReward(_) => drawer.text("receives"),
         EventResponse::SelectPlayer(_p) => drawer.text("selects a player"),
+        EventResponse::SelectPlayers(_p) => drawer.text("selects players"),
         EventResponse::SelectPositions(p) => {
             drawer.text("selects positions");
             for pos in p {

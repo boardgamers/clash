@@ -206,6 +206,7 @@ export function predictUndo(previous: string, current: string): string | null {
     'wonderful_instant_from',
     'warmonger_eligibility_from',
     'action_modifier_scope_from',
+    'trade_route_markets_from',
   ]) {
     if (after[field] !== undefined) before[field] = after[field];
     else delete before[field];

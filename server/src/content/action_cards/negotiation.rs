@@ -73,40 +73,36 @@ fn negotiations(id: u8, tactics_card: TacticsCardFactory) -> ActionCard {
     .build()
 }
 
-pub(crate) fn use_negotiations() -> Ability {
-    Ability::builder("Negotiations", "")
-        .add_simple_persistent_event_listener(
-            |e| &mut e.turn_start,
-            1,
-            |game, p, ()| {
-                if let Some(negotiations_partner) = negotiations_partner(game, p.index) {
-                    let partner_name = game.player_name(negotiations_partner);
+fn resolve_negotiations(game: &mut Game, player_index: usize) {
+    if let Some(negotiations_partner) = negotiations_partner(game, player_index) {
+        let p = crate::events::EventPlayer::new(
+            player_index,
+            crate::events::EventOrigin::Ability("Negotiations".to_string()),
+        );
+        let partner_name = game.player_name(negotiations_partner);
 
-                    let mut delete = Vec::new();
-                    let mut remain = Vec::new();
-                    for (i, e) in &mut game.permanent_effects.iter_mut().enumerate() {
-                        if let PermanentEffect::Negotiations(d) = e {
-                            d.remaining_turns -= 1;
-                            if d.remaining_turns == 0 {
-                                delete.push(i);
-                            } else {
-                                remain.push(i);
-                            }
-                        }
-                    }
-                    add_start_turn_action_if_needed(game, p.index);
-                    // must be in reverse order to not mess up the indices during deletion
-                    for i in delete.iter().rev() {
-                        p.log(game, &format!("May attack {partner_name} again.",));
-                        game.permanent_effects.remove(*i);
-                    }
-                    for _ in remain {
-                        p.log(game, &format!("May not attack {partner_name} this turn.",));
-                    }
+        let mut delete = Vec::new();
+        let mut remain = Vec::new();
+        for (i, e) in &mut game.permanent_effects.iter_mut().enumerate() {
+            if let PermanentEffect::Negotiations(d) = e {
+                d.remaining_turns -= 1;
+                if d.remaining_turns == 0 {
+                    delete.push(i);
+                } else {
+                    remain.push(i);
                 }
-            },
-        )
-        .build()
+            }
+        }
+        add_start_turn_action_if_needed(game, p.index);
+        // must be in reverse order to not mess up the indices during deletion
+        for i in delete.iter().rev() {
+            p.log(game, &format!("May attack {partner_name} again."));
+            game.permanent_effects.remove(*i);
+        }
+        for _ in remain {
+            p.log(game, &format!("May not attack {partner_name} this turn."));
+        }
+    }
 }
 
 pub(crate) fn negotiations_partner(game: &Game, p: usize) -> Option<usize> {
@@ -184,6 +180,9 @@ fn opponents_not_affected_by_assassination(game: &Game, player_index: usize) -> 
         .collect()
 }
 
+// Both Assassination and Negotiations are non-pausing turn-start effects.
+// Running them together at priority 2 preserves their order and origins while
+// leaving priority 1 open for Trade Routes market selection before priority 0.
 pub(crate) fn use_assassination() -> Ability {
     Ability::builder("Assassination", "")
         .add_simple_persistent_event_listener(
@@ -196,6 +195,7 @@ pub(crate) fn use_assassination() -> Ability {
                     add_start_turn_action_if_needed(game, p.index);
                     lose_action(game, p);
                 }
+                resolve_negotiations(game, p.index);
             },
         )
         .build()

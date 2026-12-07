@@ -1,6 +1,33 @@
-import type { Decision, Game, MapPick, View } from './types.ts';
+import type { Decision, Game, MapPick, TradeRouteMarketOutcome, View } from './types.ts';
 
 export const researchDecision = (view: View | null | undefined) => !!view?.decision?.advanceSelection;
+
+export function defaultDecisionSelection(decision?: Decision | null): number[] {
+  const defaults = decision?.tradeRouteMarkets?.defaultSelected;
+  if (!defaults?.length) return [];
+  return decision!.options.flatMap((option, index) =>
+    typeof option.value === 'number' && defaults.includes(option.value) ? [index] : [],
+  );
+}
+
+export function tradeRouteMarketOutcome(
+  decision: Decision | null | undefined,
+  selected: number[],
+): TradeRouteMarketOutcome | null {
+  const info = decision?.tradeRouteMarkets;
+  if (!info) return null;
+  const players = selected
+    .map((index) => decision!.options[index]?.value)
+    .filter((value): value is number => typeof value === 'number')
+    .sort((a, b) => a - b);
+  return (
+    info.outcomes.find(
+      (outcome) =>
+        outcome.players.length === players.length &&
+        outcome.players.every((player, index) => player === players[index]),
+    ) ?? null
+  );
+}
 
 /** Only the public commitment status is shown, never a hidden card's identity. */
 export function opponentTacticsLabel(decision: Pick<Decision, 'tacticsSelection' | 'opponentTactics'>): string | null {

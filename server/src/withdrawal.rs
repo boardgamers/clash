@@ -135,6 +135,9 @@ pub(crate) fn response(game: &Game) -> Result<EventResponse, String> {
         PersistentEventRequest::SelectPlayer(r) => {
             EventResponse::SelectPlayer(*r.choices.first().ok_or_else(missing)?)
         }
+        PersistentEventRequest::SelectPlayers(r) => {
+            EventResponse::SelectPlayers(first_selection(r, |_| true)?)
+        }
         PersistentEventRequest::SelectUnitType(r) => {
             EventResponse::SelectUnitType(*r.choices.first().ok_or_else(missing)?)
         }

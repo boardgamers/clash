@@ -173,12 +173,19 @@ fn clean_json(expected: &str) -> String {
             .unwrap()
             .remove("wonderful_eligibility_from");
     }
+    if value["trade_route_markets_from"] == serde_json::json!(usize::MAX) {
+        value
+            .as_object_mut()
+            .unwrap()
+            .remove("trade_route_markets_from");
+    }
     // These golden fixtures execute new live actions under the corrected rules.
     // Their explicit current-format sentinel is test plumbing, not gameplay.
     for key in [
         "warmonger_eligibility_from",
         "action_modifier_scope_from",
         "wonderful_instant_from",
+        "trade_route_markets_from",
     ] {
         if value[key] == serde_json::json!(0) {
             value.as_object_mut().unwrap().remove(key);
@@ -527,6 +534,9 @@ pub fn load_game(path: &GamePath) -> Game {
     }
     if game.wonderful_eligibility_from.is_none() {
         game.wonderful_eligibility_from = Some(usize::MAX);
+    }
+    if game.trade_route_markets_from.is_none() {
+        game.trade_route_markets_from = Some(usize::MAX);
     }
     // Unlike the historical sequencing overrides above, these tests are new
     // live moves; their Undo/Redo must retain corrected eligibility/scoping.

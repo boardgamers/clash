@@ -11,11 +11,12 @@
   import { printedCardName } from './card-names';
   import { onDestroy } from 'svelte';
   import { untrack } from 'svelte';
-  import { Check, Sparkles, Layers, BookOpen, ChevronRight, ArrowLeft, X, Zap, Wheat, TriangleAlert } from 'lucide-svelte';
+  import { Check, Sparkles, Layers, BookOpen, ChevronRight, ArrowLeft, X, Zap, Wheat, TriangleAlert, Coins, Route, Store } from 'lucide-svelte';
   import type { Controller } from './controller';
   import type { Decision, Move, Pile, UnitKind } from './types';
   import { unitInfo } from './city';
   import { resourceNames } from './types';
+  import CivilizationEmblem from './CivilizationEmblem.svelte';
   import ResourceAmount from './ResourceAmount.svelte';
   import InfluenceFlow from './InfluenceFlow.svelte';
   import PaymentPicker from './PaymentPicker.svelte';
@@ -29,7 +30,7 @@
   import UnitPicker, { type UnitChoice } from './UnitPicker.svelte';
   import StructurePicker, { type StructureChoice } from './StructurePicker.svelte';
   import { researchPresentation } from './research';
-  import { canCancelAbility, mapDecisionOptions, opponentTacticsLabel } from './decision-controls';
+  import { canCancelAbility, mapDecisionOptions, opponentTacticsLabel, tradeRouteMarketOutcome } from './decision-controls';
   import { steelWeaponsBenefit } from './active-combat';
   let {
     controller,
@@ -156,10 +157,26 @@
   });
   // The picker handles a single legal choice; other decisions may gain from
   // multiple fields simultaneously, so show their combined waste at Confirm.
+  const tradeMarketOutcome = $derived(tradeRouteMarketOutcome(decision, selected));
+  const skipMarketOutcome = $derived(
+    decision.tradeRouteMarkets ? tradeRouteMarketOutcome(decision, []) : null,
+  );
+  const marketGoldNames = $derived(
+    (tradeMarketOutcome?.marketGold ?? [])
+      .map((id) => $session.game?.players.find((player) => player.id === id)?.civilization ?? '')
+      .filter(Boolean),
+  );
+  const marketRaidNames = $derived(
+    (tradeMarketOutcome?.raids ?? [])
+      .map((id) => $session.game?.players.find((player) => player.id === id)?.civilization ?? '')
+      .filter(Boolean),
+  );
   const footerWaste = $derived(
-    decision.reward && preview.action && (decision.fields.length > 1 || decision.fields.some((f) => !f.choices))
-      ? combinedRewardStorageWaste(payments, rewardPlayer?.resources, rewardPlayer?.resource_limit)
-      : {},
+    Object.values(tradeMarketOutcome?.waste ?? {}).some(Boolean)
+      ? (tradeMarketOutcome!.waste ?? {})
+      : decision.reward && preview.action && (decision.fields.length > 1 || decision.fields.some((f) => !f.choices))
+        ? combinedRewardStorageWaste(payments, rewardPlayer?.resources, rewardPlayer?.resource_limit)
+        : {},
   );
   const count = $derived(
     decision.min === decision.max ? `Choose ${decision.max}` : `Choose ${decision.min}–${decision.max}`,
@@ -197,13 +214,24 @@
         typeof option.value === 'string' && Object.hasOwn(unitInfo, option.value)
           ? unitInfo[option.value as UnitKind]
           : null}
+      {@const marketPlayer =
+        decision.tradeRouteMarkets && typeof option.value === 'number'
+          ? $session.game?.players.find((player) => player.id === option.value)
+          : undefined}
+      {@const marketActive =
+        typeof option.value === 'number' && !!tradeMarketOutcome?.marketGold.includes(option.value)}
       {@const presented = unit
         ? {
             ...option,
             name: option.value as string,
             description: option.description || unit.choiceEffect || unit.effect,
           }
-        : option}
+        : decision.tradeRouteMarkets && option.marketCities?.length
+          ? {
+              ...option,
+              description: `Market · ${option.marketCities.join(', ')}`,
+            }
+          : option}
       {@const advance =
         typeof option.value === 'string'
           ? $session.view?.advances.find((a) => a.id === option.value)
@@ -217,6 +245,7 @@
         class:has-description={!!presented.description || !!option.handCounts}
         class:card-option={!!option.card}
         class:exchange-option={decision.objectiveExchange}
+        class:trade-market-option={!!decision.tradeRouteMarkets}
         class:selected={selected.includes(i)}
         aria-label={presented.name}
         aria-describedby={presented.description || option.handCounts ? `${panelId}-option-${i}` : undefined}
@@ -229,11 +258,20 @@
         onblur={() => onHighlight(null)}
         onclick={() => { if (!firstPlayerChoice || !selected.includes(i)) toggle(i); }}
       >
-        {#if option.terrain}<TerrainIcon terrain={option.terrain} />{:else if Icon}<Icon size={19} />{/if}
+        {#if decision.tradeRouteMarkets}<CivilizationEmblem civilization={option.name} size={20} />{:else if option.terrain}<TerrainIcon terrain={option.terrain} />{:else if Icon}<Icon size={19} />{/if}
         <DecisionOptionContent option={presented} id={`${panelId}-option-${i}`} />
         {#if foodRecipient}
           <span class="recipient-food" aria-label="Food">
             {foodRecipient.resources?.food ?? 0}/{foodRecipient.resource_limit?.food ?? 0}<Wheat size={15} />
+          </span>
+        {:else if marketPlayer}
+          <span class="market-gold-info">
+            {#if marketActive}
+              <span class="market-bonus-pill" aria-label="Gains 1 gold">+1<Coins size={13} aria-hidden="true" /></span>
+            {/if}
+            <span class="recipient-gold" aria-label="Gold">
+              {marketPlayer.resources?.gold ?? 0}/{marketPlayer.resource_limit?.gold ?? 0}<Coins size={14} aria-hidden="true" />
+            </span>
           </span>
         {/if}
         {#if decision.objectiveExchange && selected.includes(i)}
@@ -270,7 +308,7 @@
     {/if}
     {#if $session.view?.influenceContext}
       <InfluenceFlow context={$session.view.influenceContext} />
-    {:else}<h2><Sparkles size={resourceChoice ? 18 : 21} />{title}</h2>{/if}
+    {:else}<h2>{#if decision.tradeRouteMarkets}<Route size={20} />{:else}<Sparkles size={resourceChoice ? 18 : 21} />{/if}{title}</h2>{/if}
     {#if decision.eventContext && !decision.calendarPreview}
       {@const context = decision.eventContext}
       <div class="decision-event-context" class:full-context={!!context.card}>
@@ -525,11 +563,38 @@
         Always keep cities in future ages
       </label>
     {/if}
+    {#if tradeMarketOutcome}
+      <div class="trade-market-summary" role="status">
+        <span class="trade-market-routes">
+          <Route size={15} aria-hidden="true" />
+          <strong>
+            {#if tradeMarketOutcome.routes.length === 0}No trade routes{:else if tradeMarketOutcome.routes.length === 1}1 trade route{:else}{tradeMarketOutcome.routes.length} trade routes{/if}
+          </strong>
+        </span>
+        {#if tradeMarketOutcome.pygmalion}
+          <span class="trade-market-note">+1 extra</span>
+        {/if}
+        {#if tradeMarketOutcome.prosperityCulture > 0}
+          <span class="trade-market-note">{tradeMarketOutcome.prosperityCulture} culture</span>
+        {/if}
+        {#if marketRaidNames.length}
+          <span class="trade-market-note">Raids {marketRaidNames.join(', ')}</span>
+        {/if}
+        <span class="trade-market-gold">
+          <Store size={14} aria-hidden="true" />
+          {#if marketGoldNames.length}
+            <span>{marketGoldNames.join(', ')}</span><ResourceAmount pile={{ gold: 1 }} compact />
+          {:else}
+            <span>No Market gold</span>
+          {/if}
+        </span>
+      </div>
+    {/if}
     {#if (decision.tacticsSelection || decision.name === 'Siegecraft') && preview.action}
       <CombatEstimate {controller} action={preview.action} />
     {/if}
     {#if Object.values(footerWaste).some(Boolean)}<p class="decision-storage-warning" role="status"><TriangleAlert size={15} aria-hidden="true" /><ResourceText text="Storage limit:" /> <ResourceText text={`${pileText(footerWaste)} will be lost to the storage limit`} /></p>{/if}
-    <div class="decision-footer" class:objective-exchange-footer={decision.objectiveExchange} class:map-decision-footer={mapChoice}>
+    <div class="decision-footer" class:objective-exchange-footer={decision.objectiveExchange} class:trade-market-footer={!!decision.tradeRouteMarkets} class:map-decision-footer={mapChoice}>
       {#if razeChoice}
         <RazeActions selected={selected.length ? decision.options[selected[0]].position : null} pending={$session.pending}
           onkeep={() => { const response = controller.query<{action: Move}>({kind:'decision', values:[], payments:[]}); controller.submit(response.action); }}
@@ -564,6 +629,31 @@
             onclick={() => preview.action && controller.submit(preview.action)}
             >Play tactics<Check size={16} /></button
           >{/if}
+      {:else if decision.tradeRouteMarkets}
+        {#if selected.length > 0}
+          <button
+            class="secondary"
+            disabled={$session.pending}
+            onclick={() => {
+              const response = controller.query<{ action: Move }>({
+                kind: 'decision',
+                values: [],
+                payments: [],
+              });
+              controller.submit(response.action);
+            }}
+          >
+            <span>Skip Markets</span>{#if skipMarketOutcome?.routes.length}<span class="skip-route-count">({skipMarketOutcome.routes.length})</span>{/if}
+          </button>
+        {/if}
+        <button
+          class="primary"
+          class:wide={selected.length === 0}
+          disabled={!preview.action || $session.pending}
+          onclick={() => preview.action && controller.submit(preview.action)}
+        >
+          {#if selected.length === 0}Skip Markets{:else}Confirm{/if}<Check size={16} />
+        </button>
       {:else}
         {#if decision.options.length && !mapChoice && !firstPlayerChoice}<div class="decision-count">
             {count}<span>{selected.length}/{decision.max}</span>
@@ -655,14 +745,79 @@
   .decision-card-group:first-child { margin-top: 0; }
   .decision-card-group small { font-weight: normal; color: var(--muted); }
 
-  .decision-options .decision-option > .recipient-food {
+  .decision-options .decision-option > .recipient-food,
+  .decision-options .decision-option > .market-gold-info {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.45rem;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     flex: 0 0 auto;
     margin-left: auto;
-    margin-right: 0.5rem;
+    margin-right: 0.35rem;
+  }
+  .decision-options .decision-option.trade-market-option {
+    align-items: center;
+  }
+  .decision-options .decision-option.trade-market-option > :global(.civilization-emblem),
+  .decision-options .decision-option.trade-market-option > :global(svg) {
+    flex: 0 0 auto;
+  }
+  .skip-route-count {
+    opacity: 0.78;
+    font-variant-numeric: tabular-nums;
+  }
+  .recipient-gold {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .market-bonus-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.12rem 0.42rem;
+    border-radius: 999px;
+    border: 1px solid var(--gold);
+    background: #b6893926;
+    color: var(--ink);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .trade-market-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    margin: 0.5rem 0 0.65rem;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper2);
+    font-size: 0.82rem;
+  }
+  .trade-market-routes,
+  .trade-market-gold {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .trade-market-gold {
+    margin-left: auto;
+    color: var(--muted);
+  }
+  .trade-market-note {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .trade-market-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .trade-market-footer button {
+    flex: 1 1 130px;
   }
 </style>

@@ -32,6 +32,8 @@ pub struct ReplayGameData {
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     action_modifier_scope_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    trade_route_markets_from: Option<usize>,
     #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
     home_layout: crate::map::HomeLayout,
     log: Vec<ActionLogAge>,
@@ -195,6 +197,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         data.action_modifier_scope_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
+    game.trade_route_markets_from = Some(
+        data.trade_route_markets_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
     if data.options.civilization == CivSetupOption::DraftThree {
         // Draft locks are private and absent from the action log; setup turns
         // record their final choices. Re-deal before locking to preserve the RNG.
@@ -339,6 +345,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .map(|from| from.min(to.saturating_add(1)));
     game.wonderful_instant_from = game
         .wonderful_instant_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.trade_route_markets_from = game
+        .trade_route_markets_from
         .map(|from| from.min(to.saturating_add(1)));
     game.historical_actions = false;
     // Reconstruction preserves completed historical effects/awards, but the

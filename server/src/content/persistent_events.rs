@@ -39,6 +39,7 @@ pub enum PersistentEventRequest {
     ResourceReward(ResourceRewardRequest),
     SelectAdvance(AdvanceRequest),
     SelectPlayer(PlayerRequest),
+    SelectPlayers(PlayersRequest),
     SelectPositions(PositionRequest),
     SelectUnitType(UnitTypeRequest),
     SelectUnits(UnitsRequest),
@@ -56,6 +57,7 @@ pub enum EventResponse {
     ResourceReward(ResourcePile),
     SelectAdvance(Advance),
     SelectPlayer(usize),
+    SelectPlayers(Vec<usize>),
     SelectPositions(Vec<Position>),
     SelectUnitType(UnitType),
     SelectUnits(Vec<u32>),
@@ -277,6 +279,7 @@ pub fn is_selected_structures_valid(game: &Game, selected: &[SelectedStructure])
 }
 
 pub type PositionRequest = MultiRequest<Position>;
+pub type PlayersRequest = MultiRequest<usize>;
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct UnitTypeRequest {

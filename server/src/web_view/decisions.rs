@@ -316,6 +316,7 @@ pub(super) fn describe(game: &Game, seat: usize) -> Option<Value> {
     let p = game.player(game.current_event().player.index);
     let objective_exchange = matches!(&h.request, PersistentEventRequest::SelectHandCards(_))
         && matches!(&h.origin, EventOrigin::CivilCard(31 | 32));
+    let trade_route_markets = crate::content::advances::economy::is_trade_route_markets_handler(h);
     let tactics_selection = matches!(&h.request, PersistentEventRequest::SelectHandCards(_))
         && (matches!(
             &h.origin,
@@ -452,6 +453,32 @@ pub(super) fn describe(game: &Game, seat: usize) -> Option<Value> {
                             "objective": hand_cards(player, &[HandCardType::Objective], game).len(),
                             "wonder": hand_cards(player, &[HandCardType::Wonder], game).len(),
                         });
+                    }
+                    choice
+                })
+                .collect()
+        }
+        PersistentEventRequest::SelectPlayers(r) => {
+            min = *r.needed.start();
+            max = *r.needed.end();
+            description.clone_from(&r.description);
+            r.choices
+                .iter()
+                .map(|i| {
+                    let player = game.player(*i);
+                    let market_cities = if trade_route_markets {
+                        crate::content::advances::trade_routes::reachable_market_cities(game, p, *i)
+                    } else {
+                        vec![]
+                    };
+                    let mut choice = option(
+                        i,
+                        &player.civilization.name,
+                        "",
+                        market_cities.first().copied(),
+                    );
+                    if trade_route_markets {
+                        choice["marketCities"] = json!(market_cities);
                     }
                     choice
                 })
@@ -710,7 +737,68 @@ pub(super) fn describe(game: &Game, seat: usize) -> Option<Value> {
             game, player, round,
         ));
     }
+    if trade_route_markets && let PersistentEventRequest::SelectPlayers(r) = &h.request {
+        decision["tradeRouteMarkets"] = trade_route_markets_preview(game, p, &h.origin, &r.choices);
+    }
     Some(decision)
+}
+
+fn trade_route_markets_preview(
+    game: &Game,
+    player: &crate::player::Player,
+    origin: &EventOrigin,
+    choices: &[usize],
+) -> Value {
+    use crate::advance::Advance;
+    use crate::content::advances::trade_routes::{
+        find_trade_routes_with_markets, market_gold_recipients, trade_route_prosperity_count,
+        trade_route_raid_targets, trade_route_reward_for_routes, trade_route_uses_pygmalion,
+    };
+    let currency = player.can_use_advance(Advance::Currency);
+    let event_player = crate::events::EventPlayer::new(player.index, origin.clone());
+    let default_routes = find_trade_routes_with_markets(game, player, false, None);
+    let default_selected: Vec<usize> = market_gold_recipients(game, &default_routes)
+        .into_iter()
+        .filter(|p| choices.contains(p))
+        .collect();
+    let subsets = 1usize << choices.len();
+    let mut outcomes = Vec::with_capacity(subsets);
+    for mask in 0..subsets {
+        let mut players: Vec<usize> = choices
+            .iter()
+            .enumerate()
+            .filter_map(|(bit, &p)| ((mask & (1 << bit)) != 0).then_some(p))
+            .collect();
+        players.sort_unstable();
+        let routes = find_trade_routes_with_markets(game, player, false, Some(&players));
+        let market_gold = market_gold_recipients(game, &routes);
+        let prosperity_culture = trade_route_prosperity_count(game, player, &routes);
+        let pygmalion = trade_route_uses_pygmalion(player, &routes);
+        let raids = trade_route_raid_targets(game, player, &routes);
+        let waste = if routes.is_empty() {
+            None
+        } else {
+            let reward = trade_route_reward_for_routes(game, &event_player, &routes, currency);
+            super::turn::reward_waste(player, &reward)
+        };
+        let routes_json: Vec<Value> = routes
+            .iter()
+            .map(|r| json!({"from": r.from, "to": r.to, "unit": r.unit_id}))
+            .collect();
+        outcomes.push(json!({
+            "players": players,
+            "routes": routes_json,
+            "marketGold": market_gold,
+            "prosperityCulture": prosperity_culture,
+            "pygmalion": pygmalion,
+            "raids": raids,
+            "waste": waste,
+        }));
+    }
+    json!({
+        "defaultSelected": default_selected,
+        "outcomes": outcomes,
+    })
 }
 
 fn government_choices(game: &Game, seat: usize) -> Vec<ChangeGovernment> {
@@ -804,6 +892,9 @@ pub(super) fn preview(game: &Game, seat: usize, input: &Value) -> Result<Value, 
         }
         PersistentEventRequest::SelectPlayer(r) => {
             EventResponse::SelectPlayer(single(values, &r.choices)?)
+        }
+        PersistentEventRequest::SelectPlayers(r) => {
+            EventResponse::SelectPlayers(selected(values, r)?)
         }
         PersistentEventRequest::SelectUnitType(r) => {
             EventResponse::SelectUnitType(single(values, &r.choices)?)

@@ -5,7 +5,7 @@ use crate::city_pieces::Building;
 use crate::combat_listeners::{choose_fighter_casualties, offer_retreat, place_settler};
 use crate::content::action_cards::cultural_takeover::use_cultural_takeover;
 use crate::content::action_cards::development::collect_only;
-use crate::content::action_cards::negotiation::{use_assassination, use_negotiations};
+use crate::content::action_cards::negotiation::use_assassination;
 use crate::content::action_cards::synergies::use_teach_us;
 use crate::content::advances::education::use_academy;
 use crate::content::advances::science::use_observatory;
@@ -123,7 +123,6 @@ pub fn get_all_uncached() -> Vec<Ability> {
         // action card related
         collect_only(),
         use_cultural_takeover(),
-        use_negotiations(),
         use_assassination(),
         use_teach_us(),
         // wonder related

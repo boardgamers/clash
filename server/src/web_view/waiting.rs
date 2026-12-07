@@ -65,6 +65,12 @@ pub(super) fn describe(game: &Game) -> Option<Value> {
             (Request::ResourceReward(_), _) => "Choose resources",
             (Request::SelectAdvance(_), _) => "Choose an advance",
             (Request::SelectPlayer(_), _) => "Choose a player",
+            (Request::SelectPlayers(_), _)
+                if crate::content::advances::economy::is_trade_route_markets_handler(handler) =>
+            {
+                "Choose trade route markets"
+            }
+            (Request::SelectPlayers(_), _) => "Choose players",
             (Request::SelectPositions(_), _) => "Choose a location",
             (Request::SelectUnitType(_), _) => "Choose a unit type",
             (Request::SelectUnits(_), _) => "Choose units",

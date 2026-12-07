@@ -17,6 +17,14 @@ pub(super) fn trade_warning(game: &Game, seat: usize) -> Option<Value> {
         game,
         &EventPlayer::new(seat, EventOrigin::Advance(Advance::TradeRoutes)),
     )?;
+    let lost = reward_waste(player, &reward)?;
+    Some(json!({"waste":lost,"routes":routes.len()}))
+}
+
+pub(super) fn reward_waste(
+    player: &crate::player::Player,
+    reward: &crate::payment::ResourceReward,
+) -> Option<ResourcePile> {
     let cost = &reward.payment_options;
     let mut room = ResourcePile::empty();
     for resource in ResourceType::all() {
@@ -46,5 +54,5 @@ pub(super) fn trade_warning(game: &Game, seat: usize) -> Option<Value> {
     let choices = super::decisions::payment_choices(cost, &room, true, false)
         .unwrap_or_else(|| vec![cost.default_payment()]);
     let lost = choices.iter().map(waste).min_by_key(ResourcePile::amount)?;
-    (!lost.is_empty()).then(|| json!({"waste":lost,"routes":routes.len()}))
+    (!lost.is_empty()).then_some(lost)
 }

@@ -17,7 +17,7 @@ import type { MapPick } from './types';
 import * as THREE from 'three';
 import { activeCityAbility } from './abilities';
 import { activeInfluence, influenceTarget } from './influence';
-import { mapDecisionOptions, structureKey } from './decision-controls';
+import { mapDecisionOptions, structureKey, tradeRouteMarketOutcome } from './decision-controls';
 import { happinessCities } from './happiness';
 import { ExplorationOverlay } from './exploration-overlay';
 import { explorationPreview } from './exploration-preview';
@@ -1166,14 +1166,25 @@ export class World {
     if (s.showRegions) this.regionOverlay.update(s.view?.regions ?? [], s.regionPlayer ?? s.seat ?? s.view?.activePlayer ?? 0);
     this.seaOverlay.update(s.game.map.tiles, s.view?.seaRoutes ?? []);
     this.pirateBlockadeOverlay.update(pirateBlockade(s.game));
+    const tradeMarketOutcome = !s.playback && s.view?.decision?.tradeRouteMarkets
+      ? tradeRouteMarketOutcome(s.view.decision, s.decisionSelection)
+      : null;
     const tradePlayer = s.tradeRoutePlayer ?? s.seat ?? s.view?.activePlayer;
-    this.tradeOverlay.group.visible = !!s.tradeRoutes && s.mode === 'overview' && !s.playback &&
-      !s.view?.decision && !s.view?.choiceDecision && !s.view?.objectiveDecision && !s.view?.explorationDecision;
+    this.tradeOverlay.group.visible = !!tradeMarketOutcome || (!!s.tradeRoutes && s.mode === 'overview' && !s.playback &&
+      !s.view?.decision && !s.view?.choiceDecision && !s.view?.objectiveDecision && !s.view?.explorationDecision);
     const tradeGuide = s.view?.tradeRoutes?.find(p => p.player === tradePlayer);
-    this.tradeOverlay.update(this.tradeOverlay.group.visible
-      ? tradeGuide?.routes ?? [] : [], '#f4c86b',
-      this.tradeOverlay.group.visible && tradeGuide?.enabled
-        ? (tradeGuide.raidedSettlers ?? []).map(source => source.position) : [], s.game.map.tiles);
+    this.tradeOverlay.update(
+      tradeMarketOutcome
+        ? tradeMarketOutcome.routes
+        : this.tradeOverlay.group.visible ? tradeGuide?.routes ?? [] : [],
+      '#f4c86b',
+      tradeMarketOutcome
+        ? []
+        : this.tradeOverlay.group.visible && tradeGuide?.enabled
+          ? (tradeGuide.raidedSettlers ?? []).map(source => source.position)
+          : [],
+      s.game.map.tiles,
+    );
 
     this.combatOverlay.update(combat);
     if (s.reducedMotion || !battle) this.combatOverlay.stopAnimation();

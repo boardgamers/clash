@@ -2172,3 +2172,27 @@ actions and the existing 521-action history, change score by +2/+0 respectively,
 and survive full and partial replay. No production move or direct game-state
 repair is submitted. See `docs/wonderful-objective.md`; publish the rebuilt engine
 and viewer together.
+
+# Viewer 0.1.271 / engine 0.4.197 — Trade Routes Market selection
+
+Players can now choose which opponents' Markets to trade with when forming Trade
+Routes at the start of their turn (and via Great Merchant), instead of always
+triggering enemy Market gold automatically.
+
+- **Automatic avoidance & 3+ player alliance opt-in**: `find_trade_routes`
+  minimizes enemy Market gold by default whenever the same routes and bonuses
+  (Hiram, Pygmalion, Prosperity, Tribal Trade, Viking Raiding) can be achieved
+  without them. In 2-player games, unnecessary Markets are skipped automatically
+  with no prompt. In 3+ player games, opponents below their gold cap with
+  reachable Markets remain selectable (unchecked by default) so players can
+  intentionally trade with an ally's Market.
+- **UI**: Reuses `DecisionPanel` (`SelectPlayers`) and activates `TradeOverlay`
+  live on the 3D board as opponents are toggled, showing each opponent's emblem,
+  Market cities, current gold stock, active `+1` Market gold pill, live route
+  count, special-ability notes, storage-limit waste warning, and 1-click
+  **Skip Markets** / **Confirm** actions across desktop and mobile in all 17
+  languages.
+- **Compatibility**: Gated by `trade_route_markets_from` so historical replays
+  stay deterministic and pre-update live saves paused on Trade Routes rewards
+  resume without double-granting Market gold. Publish the rebuilt engine and
+  viewer together.
