@@ -12,16 +12,25 @@
     <ObjectiveArt name={objective.name} />
     <div>
       <h3>{printedCardName(objective.name, 'objective')}</h3>
-      <span
-        class="objective-timing"
-        title={objective.timing === 'Status phase'
-          ? 'Objectives are checked before the free advance. Meet the condition at that check to claim it; an advance gained afterwards counts for the next age.'
-          : 'Offered when its condition is met during play.'}
-        >{#if objective.timing === 'Status phase'}<Hourglass size={13} />End of age{:else}<Zap
-            size={13}
-          />During play{/if}</span
-      >
-      {#if objective.timing === 'Status phase' && objective.conditionMet}
+      <div class="objective-timings">
+        {#if objective.timing !== 'Status phase'}
+          <span class="objective-timing" title="Offered when its condition is met during play.">
+            <Zap size={13} />During play
+          </span>
+        {/if}
+        {#if objective.timing === 'Instant or Status phase'}
+          <span class="objective-timing">or</span>
+        {/if}
+        {#if objective.timing !== 'Instant'}
+          <span
+            class="objective-timing"
+            title="Objectives are checked before the free advance. Meet the condition at that check to claim it; an advance gained afterwards counts for the next age."
+          >
+            <Hourglass size={13} />End of age
+          </span>
+        {/if}
+      </div>
+      {#if objective.timing !== 'Instant' && objective.conditionMet}
         <span class="objective-ready" title="Keep meeting this condition until the objective check.">
           <CircleCheck size={14} />Condition met · End of age {objective.scoringAge ?? ''}
         </span>
@@ -51,3 +60,12 @@
     </div>
   {/if}
 </section>
+
+<style>
+  .objective-timings {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 6px;
+  }
+</style>

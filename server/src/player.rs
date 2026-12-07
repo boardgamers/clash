@@ -378,6 +378,8 @@ impl Player {
             .collect();
         self.objective_cards = self.objective_cards.iter().map(|_| 0).collect();
         self.objective_opportunities.clear();
+        self.event_info
+            .retain(|key, _| !key.starts_with("Instant objective offered: "));
         self.secrets = Vec::new();
     }
 

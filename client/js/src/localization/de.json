@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "Sofort oder Statusphase",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "In deinem Zug, wenn du der einzige Spieler bist, der in diesem Spiel ein Weltwunder gebaut hat, oder in der Statusphase, wenn du der einzige Spieler warst, der in diesem Zeitalter Weltwunder gebaut hat.",
   "(Modifiers:": "(Modifikatoren:",
   "(Modifiers: {p0})": "(Modifikatoren: {p0})",
   "(You)": "(Du)",

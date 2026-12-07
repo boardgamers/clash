@@ -1,4 +1,5 @@
 {
+  "Instant or Status phase": "Øjeblikkelig eller statusfase",
   "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Dit næste forsøg på kulturel indflydelse i denne tur må rette sig mod en barbarby af størrelse 1. Betal indflydelseshandlingens normale pris. Ved succes overtager du byen. Indeholder den barbarenheder, erstatter du 1 med din egen nybygger eller dit eget infanteri og fjerner resten. Vælg kulturel indflydelse som din næste handling, eller afslut din tur og opgiv dette korts effekt.",
   "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Kulturel overtagelse: Vælg kulturel indflydelse som din næste handling, eller afslut din tur og opgiv effekten.",
   "Queued": "I kø",
@@ -6,7 +7,7 @@
   "No tactics": "Ingen taktik",
   "Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "Vælg en anden spiller. I kan ikke angribe hinanden, medmindre angriberen betaler forsvareren 2 kulturpoletter. Kassér dette kort, hvis en af spillerne angriber den anden. Du kan kassere kortet som en almindelig handling.",
   "{p0} Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "{p0} Vælg en anden spiller. I kan ikke angribe hinanden, medmindre angriberen betaler forsvareren 2 kulturpoletter. Kassér dette kort, hvis en af spillerne angriber den anden. Du kan kassere kortet som en almindelig handling.",
-  "Immediately after constructing the first Wonder in the game, or during the Status Phase if you were the only player to construct Wonders this Age.": "Straks efter at have bygget spillets første vidunder, eller i statusfasen hvis du var den eneste spiller, der byggede vidundere i denne Tidsalder.",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "I din tur, hvis du er den eneste spiller, der har bygget et vidunder i dette spil, eller i statusfasen, hvis du var den eneste spiller, der byggede vidundere i denne Tidsalder.",
   "Immediately after a battle where you were attacked and eliminated at least 2 army units (including barbarian army units).": "Umiddelbart efter et slag, hvor du blev angrebet og eliminerede mindst 2 hærenheder (inklusive barbarernes hærenheder).",
   "# Arguments": "# Argumenter",
   "# Errors": "# Fejl",

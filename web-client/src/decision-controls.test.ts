@@ -53,7 +53,9 @@ test('Great Seer separates objective conditions and identifies who receives the 
       assert.equal(option.card.objectives.length, 2);
       assert.deepEqual(option.card.objectives.map((o) => o.name).join('/'), option.name);
       assert.ok(
-        option.card.objectives.every((o) => o.description && ['Instant', 'Status phase'].includes(o.timing)),
+        option.card.objectives.every(
+          (o) => o.description && ['Instant', 'Status phase', 'Instant or Status phase'].includes(o.timing),
+        ),
       );
     }
     assert.ok(!view(state, (seat + 1) % players).decision);

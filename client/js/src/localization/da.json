@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "Øjeblikkelig eller statusfase",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "I din tur, hvis du er den eneste spiller, der har bygget et vidunder i dette spil, eller i statusfasen, hvis du var den eneste spiller, der byggede vidundere i denne Tidsalder.",
   "(Modifiers:": "(Modifikatorer:",
   "(Modifiers: {p0})": "(Modifikatorer: {p0})",
   "(You)": "(Dig)",

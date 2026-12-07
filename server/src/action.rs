@@ -277,6 +277,7 @@ pub(crate) fn after_action(game: &mut Game, player_index: usize) {
         crate::content::civilizations::carthage::sync_pirates(game, p);
         add_dynamic_victory_points(game, p);
     }
+    crate::objective_card::present_current_condition_objectives(game);
 }
 
 pub(crate) fn on_city_activated(game: &mut Game, player_index: usize, pos: Position) {

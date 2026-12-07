@@ -5,7 +5,7 @@ use crate::movement::execute_movement_action;
 use json_patch::{PatchOperation, patch};
 use serde_json::Value;
 
-const IGNORE_PATHS: [&str; 17] = [
+const IGNORE_PATHS: [&str; 18] = [
     "/calendar_knowledge",
     "/log/",
     "/log_index",
@@ -24,6 +24,7 @@ const IGNORE_PATHS: [&str; 17] = [
     "/provinces_from",
     "/barbarian_movement_from",
     "/wonderful_eligibility_from",
+    "/wonderful_instant_from",
     "/warmonger_eligibility_from",
     "/action_modifier_scope_from",
 ];
@@ -95,6 +96,7 @@ pub fn redo(game: &mut Game, player_index: usize) -> Result<(), String> {
     result?;
     crate::content::action_cards::cultural_takeover::normalize_cultural_takeover(game);
     crate::objective_card::revalidate_pending_warmonger(game);
+    crate::objective_card::present_current_condition_objectives(game);
     Ok(())
 }
 

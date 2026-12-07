@@ -175,7 +175,11 @@ fn clean_json(expected: &str) -> String {
     }
     // These golden fixtures execute new live actions under the corrected rules.
     // Their explicit current-format sentinel is test plumbing, not gameplay.
-    for key in ["warmonger_eligibility_from", "action_modifier_scope_from"] {
+    for key in [
+        "warmonger_eligibility_from",
+        "action_modifier_scope_from",
+        "wonderful_instant_from",
+    ] {
         if value[key] == serde_json::json!(0) {
             value.as_object_mut().unwrap().remove(key);
         }
@@ -527,6 +531,7 @@ pub fn load_game(path: &GamePath) -> Game {
     // Unlike the historical sequencing overrides above, these tests are new
     // live moves; their Undo/Redo must retain corrected eligibility/scoping.
     game.warmonger_eligibility_from.get_or_insert(0);
+    game.wonderful_instant_from.get_or_insert(0);
     game.action_modifier_scope_from.get_or_insert(0);
     if update_expected() {
         write_result(&to_json(&game), path);

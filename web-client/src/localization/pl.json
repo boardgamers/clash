@@ -1,4 +1,5 @@
 {
+  "Instant or Status phase": "Natychmiastowa lub faza statusu",
   "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Twoja następna próba wpływu kulturowego w tej turze może obrać za cel barbarzyńskie miasto rozmiaru 1. Zapłać zwykły koszt akcji wpływu. W razie sukcesu przejmij miasto. Jeśli są w nim jednostki barbarzyńców, zastąp 1 własnym Osadnikiem lub własną jednostką Piechoty, a pozostałe usuń. Jako następną akcję wybierz wpływ kulturowy lub zakończ turę, rezygnując z efektu tej karty.",
   "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Przejęcie Kulturowe: Jako następną akcję wybierz wpływ kulturowy lub zakończ turę, rezygnując z efektu.",
   "Queued": "Zaplanowano",
@@ -6,7 +7,7 @@
   "No tactics": "Bez taktyki",
   "Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "Wybierz innego gracza. Nie możecie się atakować, chyba że atakujący zapłaci obrońcy 2 żetony kultury. Odrzuć tę kartę, jeśli którykolwiek gracz zaatakuje drugiego. Możesz odrzucić kartę jako zwykłą akcję.",
   "{p0} Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "{p0} Wybierz innego gracza. Nie możecie się atakować, chyba że atakujący zapłaci obrońcy 2 żetony kultury. Odrzuć tę kartę, jeśli którykolwiek gracz zaatakuje drugiego. Możesz odrzucić kartę jako zwykłą akcję.",
-  "Immediately after constructing the first Wonder in the game, or during the Status Phase if you were the only player to construct Wonders this Age.": "Natychmiast po zbudowaniu pierwszego cudu w grze lub w fazie statusu, jeśli tylko ty zbudowałeś cuda w tej Epoce.",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "W swojej turze, jeśli jesteś jedynym graczem, który zbudował cud w tej grze, lub w fazie statusu, jeśli byłeś jedynym graczem, który zbudował cuda w tej Epoce.",
   "Immediately after a battle where you were attacked and eliminated at least 2 army units (including barbarian army units).": "Natychmiast po bitwie, w której zostałeś zaatakowany i wyeliminowałeś co najmniej 2 jednostki wojskowe (wliczając jednostki wojskowe barbarzyńców).",
   "# Arguments": "# Argumenty",
   "# Errors": "# Błędy",

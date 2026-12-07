@@ -1,4 +1,5 @@
 {
+  "Instant or Status phase": "Мгновенно или фаза статуса",
   "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Ваша следующая попытка культурного влияния в этом ходу может быть направлена на варварский город размера 1. Оплатите обычную стоимость действия влияния. При успехе получите контроль над городом. Если в нём есть варварские юниты, замените 1 своим поселенцем или пехотинцем, а остальных уберите. Следующим действием выберите культурное влияние или завершите ход, отказавшись от эффекта этой карты.",
   "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Культурный захват: следующим действием выберите культурное влияние или завершите ход, отказавшись от эффекта.",
   "Queued": "Запланировано",
@@ -6,7 +7,7 @@
   "No tactics": "Без тактики",
   "Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "Выберите другого игрока. Вы не можете атаковать друг друга, если атакующий не заплатит защитнику 2 жетона культуры. Сбросьте эту карту, если один из игроков атакует другого. Вы можете сбросить карту как обычное действие.",
   "{p0} Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "{p0} Выберите другого игрока. Вы не можете атаковать друг друга, если атакующий не заплатит защитнику 2 жетона культуры. Сбросьте эту карту, если один из игроков атакует другого. Вы можете сбросить карту как обычное действие.",
-  "Immediately after constructing the first Wonder in the game, or during the Status Phase if you were the only player to construct Wonders this Age.": "Сразу после постройки первого чуда в игре или в фазе статуса, если только вы строили чудеса в этой Эпохе.",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "В свой ход, если вы единственный игрок, построивший чудо в этой игре, или в фазе статуса, если вы были единственным игроком, строившим чудеса в этой Эпохе.",
   "Immediately after a battle where you were attacked and eliminated at least 2 army units (including barbarian army units).": "Сразу после битвы, в которой на вас напали и вы уничтожили не менее 2 воинских отрядов (включая варварские).",
   "# Arguments": "# Аргументы",
   "# Errors": "# Ошибки",

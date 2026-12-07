@@ -61,6 +61,8 @@ function rust(directory) {
       for (const { value, start } of rustStrings(content)) {
         // Ignore test modules and diagnostics: these are not player-facing rules.
         if (/#\[cfg\(test\)\]/.test(content.slice(0, start))) continue;
+        // Serialized per-turn objective offer bookkeeping, never player-facing text.
+        if (['objective_card.rs', 'player.rs'].includes(item.name) && value.startsWith('Instant objective offered:')) continue;
         const context = content.slice(Math.max(0, start - 120), start);
         if (/(?:panic!|unreachable!|assert(?:_eq|_ne)?!|debug_assert(?:_eq|_ne)?!|expect)\s*\([^;]*$/.test(context)) continue;
         add(rustTemplate(value), path.relative(root, file));

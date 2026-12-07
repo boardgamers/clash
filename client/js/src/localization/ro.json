@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "Instant sau faza de status",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "În tura ta, dacă ești singurul jucător care a construit o Minune în această partidă, sau în faza de status, dacă ai fost singurul jucător care a construit Minuni în această Epocă.",
   "(Modifiers:": "(Modificatori:",
   "(Modifiers: {p0})": "(Modificatori: {p0})",
   "(You)": "(Tu)",

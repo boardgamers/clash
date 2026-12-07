@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "즉시 또는 현황 단계",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "자신의 턴에 이번 게임에서 불가사의를 건설한 유일한 플레이어라면, 또는 현황 단계에 이번 시대에 불가사의를 건설한 유일한 플레이어였다면 달성합니다.",
   "(Modifiers:": "(수정자:",
   "(Modifiers: {p0})": "(수정자: {p0})",
   "(You)": "(당신)",

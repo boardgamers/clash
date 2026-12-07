@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "Άμεσο ή Φάση Κατάστασης",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "Στη σειρά σου, αν είσαι ο μόνος παίκτης που έχει κατασκευάσει Θαύμα σε αυτό το παιχνίδι, ή στη Φάση Κατάστασης, αν ήσουν ο μόνος παίκτης που κατασκεύασε Θαύματα σε αυτή την Εποχή.",
   "(Modifiers:": "(Τροποποιητές:",
   "(Modifiers: {p0})": "(Τροποποιητές: {p0})",
   "(You)": "(Εσύ)",

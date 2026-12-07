@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "Natychmiastowa lub faza statusu",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "W swojej turze, jeśli jesteś jedynym graczem, który zbudował cud w tej grze, lub w fazie statusu, jeśli byłeś jedynym graczem, który zbudował cuda w tej Epoce.",
   "(Modifiers:": "(Modyfikatory:",
   "(Modifiers: {p0})": "(Modyfikatory: {p0})",
   "(You)": "(Ty)",

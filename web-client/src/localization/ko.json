@@ -1,4 +1,5 @@
 {
+  "Instant or Status phase": "즉시 또는 현황 단계",
   "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "이번 턴의 다음 문화 영향력 시도는 크기 1의 야만인 도시를 대상으로 할 수 있습니다. 일반 영향력 행동 비용을 지불하세요. 성공하면 도시를 지배하세요. 도시에 야만인 유닛이 있다면 1개를 자신의 개척자나 보병으로 바꾸고 나머지는 제거하세요. 다음 행동으로 문화 영향력을 선택하거나, 턴을 종료하고 이 카드의 효과를 포기하세요.",
   "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "문화적 점령: 다음 행동으로 문화 영향력을 선택하거나, 턴을 종료하고 효과를 포기하세요.",
   "Queued": "예약됨",
@@ -6,7 +7,7 @@
   "No tactics": "전술 없음",
   "Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "다른 플레이어를 선택하세요. 공격자가 방어자에게 문화 토큰 2개를 지불하지 않으면 서로 공격할 수 없습니다. 어느 플레이어가 다른 플레이어를 공격하면 이 카드를 버립니다. 일반 행동으로 카드를 버릴 수 있습니다.",
   "{p0} Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "{p0} 다른 플레이어를 선택하세요. 공격자가 방어자에게 문화 토큰 2개를 지불하지 않으면 서로 공격할 수 없습니다. 어느 플레이어가 다른 플레이어를 공격하면 이 카드를 버립니다. 일반 행동으로 카드를 버릴 수 있습니다.",
-  "Immediately after constructing the first Wonder in the game, or during the Status Phase if you were the only player to construct Wonders this Age.": "게임의 첫 불가사의를 건설한 직후, 또는 이번 시대에 불가사의를 건설한 유일한 플레이어라면 상태 단계에 달성합니다.",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "자신의 턴에 이번 게임에서 불가사의를 건설한 유일한 플레이어라면, 또는 현황 단계에 이번 시대에 불가사의를 건설한 유일한 플레이어였다면 달성합니다.",
   "Immediately after a battle where you were attacked and eliminated at least 2 army units (including barbarian army units).": "공격을 받아 군대 유닛을 2개 이상 제거한 전투 직후에 완료합니다(야만인 군대 유닛 포함).",
   "# Arguments": "# 인수",
   "# Errors": "# 오류",

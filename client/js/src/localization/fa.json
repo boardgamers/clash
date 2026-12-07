@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "فوری یا مرحلهٔ وضعیت",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "در نوبت خود، اگر تنها بازیکنی هستید که در این بازی شگفتی ساخته است، یا در مرحلهٔ وضعیت، اگر تنها بازیکنی بودید که در این عصر شگفتی ساخته است.",
   "(Modifiers:": "(تعدیل‌ها:",
   "(Modifiers: {p0})": "(تعدیل‌ها: {p0})",
   "(You)": "(شما)",

@@ -191,6 +191,7 @@ pub struct Game {
     pub provinces_from: Option<usize>,
     pub barbarian_movement_from: Option<usize>,
     pub wonderful_eligibility_from: Option<usize>,
+    pub wonderful_instant_from: Option<usize>,
     pub warmonger_eligibility_from: Option<usize>,
     pub action_modifier_scope_from: Option<usize>,
     /// Executing retained history, never supplied by a serialized live save.
@@ -525,6 +526,7 @@ impl Game {
             (),
             |()| PersistentEventType::TurnStart,
         );
+        crate::objective_card::present_current_condition_objectives(self);
     }
 
     pub fn skip_dropped_players(&mut self) {

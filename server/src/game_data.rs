@@ -55,6 +55,8 @@ pub struct GameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     wonderful_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    wonderful_instant_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     action_modifier_scope_from: Option<usize>,
@@ -192,6 +194,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         provinces_from: data.provinces_from,
         barbarian_movement_from: data.barbarian_movement_from,
         wonderful_eligibility_from: data.wonderful_eligibility_from,
+        wonderful_instant_from: data.wonderful_instant_from,
         warmonger_eligibility_from: data.warmonger_eligibility_from,
         action_modifier_scope_from: data.action_modifier_scope_from,
         home_layout: data.home_layout,
@@ -252,6 +255,9 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
     }
     crate::objective_card::revalidate_pending_warmonger(&mut game);
     game.reconcile_dropped_banking();
+    if !game.historical_actions {
+        crate::objective_card::present_current_condition_objectives(&mut game);
+    }
     game
 }
 
@@ -268,6 +274,7 @@ pub fn data(game: Game) -> GameData {
         provinces_from: game.provinces_from,
         barbarian_movement_from: game.barbarian_movement_from,
         wonderful_eligibility_from: game.wonderful_eligibility_from,
+        wonderful_instant_from: game.wonderful_instant_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         action_modifier_scope_from: game.action_modifier_scope_from,
         home_layout: game.home_layout,
@@ -328,6 +335,7 @@ pub fn cloned_data(game: &Game) -> GameData {
         provinces_from: game.provinces_from,
         barbarian_movement_from: game.barbarian_movement_from,
         wonderful_eligibility_from: game.wonderful_eligibility_from,
+        wonderful_instant_from: game.wonderful_instant_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         action_modifier_scope_from: game.action_modifier_scope_from,
         home_layout: game.home_layout,

@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "Onmiddellijk of statusfase",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "Tijdens je beurt als jij de enige speler bent die in dit spel een wereldwonder heeft gebouwd, of tijdens de statusfase als jij de enige speler was die in dit Tijdperk wereldwonderen bouwde.",
   "(Modifiers:": "(Aanpassingen:",
   "(Modifiers: {p0})": "(Aanpassingen: {p0})",
   "(You)": "(Jij)",

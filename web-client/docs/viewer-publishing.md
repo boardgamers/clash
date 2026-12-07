@@ -2145,3 +2145,30 @@ All three revised descriptions/restrictions are translated in all 17 languages.
 Regression coverage includes both card copies, actual claims and city takeovers,
 old saved states, historical replay and Undo/Redo, Subterfuge, and the real mobile
 and desktop influence picker. Publish the rebuilt engine and viewer together.
+
+# Viewer 0.1.270 / engine 0.4.196 — Wonderful instant eligibility and live recovery
+
+Wonderful (O32, internal Magnificent Culture) now checks its printed ongoing
+condition: on your turn, you are the only player to have constructed a Wonder
+this game. Great Statue can draw the card and immediately offer it; later draws
+and later own turns also qualify. The separate Status Phase condition still
+requires the sole builder across the whole current Age. Both timing windows and
+the corrected rule are shown in the viewer/native client and all 17 languages.
+
+Full live saves are checked on load, so an eligible player in a still-open turn
+gets the normal optional claim/skip prompt without another action or ending the
+turn. Claiming awards the usual 2 points; skipping retains the card and does not
+repeat the prompt that turn. A Status Phase decline does not suppress the next
+own-turn offer. Pending unrelated events finish first. Private offer bookkeeping
+is removed from opponent and spectator views.
+
+The independent `wonderful_instant_from` boundary preserves retained historical
+behavior while recreating load-generated prompts before their recorded responses,
+including synthetic StartTurn cursors. Undo/Redo and branches preserve the rule
+boundary. Completed historical moves and awards are not rewritten.
+
+Verified locally with the affected game: claim and skip preserve resources,
+actions and the existing 521-action history, change score by +2/+0 respectively,
+and survive full and partial replay. No production move or direct game-state
+repair is submitted. See `docs/wonderful-objective.md`; publish the rebuilt engine
+and viewer together.

@@ -76,8 +76,14 @@ pub(crate) fn magnificent_culture() -> Objective {
     let name = "Magnificent Culture";
     Objective::builder(
         name,
-        "Immediately after constructing the first Wonder in the game, or during the Status Phase if you were the only player to construct Wonders this Age.",
+        "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.",
     )
+    .instant_check(|game, player| {
+        let builders = wonder_builders(crate::log::linear_action_entries(game).into_iter());
+        game.current_player_index == player.index
+            && !builders.is_empty()
+            && builders.iter().all(|p| *p == player.index)
+    })
     .status_phase_check(|game, player| {
         let builders = if wonderful_corrected(game) {
             wonder_builders(current_age_actions(game).into_iter())
@@ -90,6 +96,11 @@ pub(crate) fn magnificent_culture() -> Objective {
         |event| &mut event.play_wonder_card,
         0,
         |game, player, _| {
+            // New rules evaluate the ongoing condition after the entire action,
+            // including Great Statue's draw. Keep this listener for old history.
+            if crate::objective_card::current_condition_objectives_enabled(game) {
+                return;
+            }
             let builders = wonder_builders(crate::log::linear_action_entries(game).into_iter());
             let qualifies = if wonderful_corrected(game) {
                 !builders.is_empty() && builders.iter().all(|p| *p == player.index)
@@ -148,6 +159,10 @@ fn wonder_builders<'a>(actions: impl Iterator<Item = &'a ActionLogAction>) -> Ve
 #[cfg(test)]
 #[path = "wonder_objective_tests.rs"]
 mod wonder_objective_tests;
+
+#[cfg(test)]
+#[path = "wonderful_current_condition_tests.rs"]
+mod wonderful_current_condition_tests;
 
 pub(crate) fn last_player_round(game: &Game, player: usize) -> Vec<&ActionLogAction> {
     last_round(game)

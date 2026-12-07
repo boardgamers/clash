@@ -18,15 +18,21 @@
           <ObjectiveArt name={objective.name} />
           <span>
             <strong>{printedCardName(objective.name, 'objective')}</strong>
-            <span class="decision-face-timing">
-              {#if objective.timing === 'Status phase'}<Hourglass size={12} />End of age{:else}<Zap
-                  size={12}
-                />During play{/if}
+            <span class="decision-face-timings">
+              {#if objective.timing !== 'Status phase'}
+                <span class="decision-face-timing"><Zap size={12} />During play</span>
+              {/if}
+              {#if objective.timing === 'Instant or Status phase'}
+                <span class="decision-face-timing">or</span>
+              {/if}
+              {#if objective.timing !== 'Instant'}
+                <span class="decision-face-timing"><Hourglass size={12} />End of age</span>
+              {/if}
             </span>
           </span>
         </span>
         <span class="decision-rule"><ResourceText text={objective.description} /></span>
-        {#if objective.timing === 'Status phase' && objective.conditionMet}<span class="objective-ready">Condition met · End of age</span>{/if}
+        {#if objective.timing !== 'Instant' && objective.conditionMet}<span class="objective-ready">Condition met · End of age</span>{/if}
         {#if objective.progress?.length}<span class="objective-progress" aria-label="Current progress">
           {#each objective.progress as progress}<span class="objective-progress-row" class:met={progress.current >= progress.target}>
             <span>{progress.label}</span><strong>{progress.current}/{progress.target}</strong>
@@ -71,6 +77,7 @@
 </span>
 
 <style>
+  .decision-face-timings { display:flex; align-items:center; flex-wrap:wrap; column-gap:5px; }
   .decision-card-owner { display:flex; align-items:center; gap:.4rem; padding-bottom:.5rem; margin-bottom:.6rem; border-bottom:1px solid var(--line); color:var(--muted); font-size:.8rem; }
   .objective-progress { display:block; }
   .decision-hand-counts { display:flex; flex-wrap:wrap; gap:.35rem .75rem; color:var(--muted); font-size:.7rem; line-height:1.4; }

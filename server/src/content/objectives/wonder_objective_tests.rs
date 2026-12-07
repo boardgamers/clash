@@ -8,7 +8,7 @@ use crate::log::{ActionLogAge, ActionLogItem, ActionLogRound, current_turn_log_m
 use crate::playing_actions::PlayingAction;
 use crate::wonder::Wonder;
 
-fn game() -> Game {
+pub(super) fn game() -> Game {
     let data: GameData = serde_json::from_str(include_str!(
         "../../../tests/test_games/tactics_cards/heavy_resistance.json"
     ))
@@ -45,7 +45,7 @@ fn wonder_action(player: usize) -> ActionLogAction {
     action
 }
 
-fn build(game: &mut Game, player: usize) {
+pub(super) fn build(game: &mut Game, player: usize) {
     let action = wonder_action(player);
     current_turn_log_mut(game).actions.push(action);
     game.log_index += 1;
@@ -212,6 +212,9 @@ fn immediate_sole_builder_qualifies_until_another_player_builds() {
         let cache = Cache::new(&data.options);
         let mut game = Game::from_data(data, cache, GameContext::Play);
         game.wonderful_eligibility_from = boundary;
+        // Only retained history uses the old construction-only interpretation.
+        game.historical_actions = true;
+        game.wonderful_instant_from = Some(usize::MAX);
         if let Some(player) = earlier_builder {
             build(&mut game, player);
         }
@@ -244,7 +247,7 @@ fn legacy_upgrade_undo_and_branch_preserve_wonderful_boundary() {
         let json = serde_json::to_string(&crate::game_data::data(g)).unwrap();
         let data: GameData = serde_json::from_str(&json).unwrap();
         let cache = Cache::new(&data.options);
-        Game::from_data(data, cache, GameContext::Play)
+        Game::from_data(data, cache, GameContext::Replay)
     };
     let data: GameData = serde_json::from_str(include_str!(
         "../../../tests/test_games/wonders/pyramids.json"
@@ -255,6 +258,9 @@ fn legacy_upgrade_undo_and_branch_preserve_wonderful_boundary() {
     // Simulate a legacy save where player 0 already built a Wonder and boundary was unset.
     build(&mut legacy, 0);
     legacy.wonderful_eligibility_from = None;
+    // Isolate the older eligibility boundary in retained history, before the
+    // independent ongoing-condition correction.
+    legacy.wonderful_instant_from = Some(usize::MAX);
     let initial_len = crate::game_api::log_length(&legacy);
     // First new action on an unversioned live save adopts the boundary at next action.
     let after_play = crate::game_api::execute(

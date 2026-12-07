@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "即时或状态阶段",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "在你的回合中，若你是本局游戏中唯一建造过奇观的玩家；或在状态阶段，若你是本时代唯一建造过奇观的玩家。",
   "(Modifiers:": "（修正值：",
   "(Modifiers: {p0})": "（修正值：{p0}）",
   "(You)": "（你）",

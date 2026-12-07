@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "Мгновенно или фаза статуса",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "В свой ход, если вы единственный игрок, построивший чудо в этой игре, или в фазе статуса, если вы были единственным игроком, строившим чудеса в этой Эпохе.",
   "(Modifiers:": "(Модификаторы:",
   "(Modifiers: {p0})": "(Модификаторы: {p0})",
   "(You)": "Вы",

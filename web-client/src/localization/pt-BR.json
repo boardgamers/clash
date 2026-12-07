@@ -1,4 +1,5 @@
 {
+  "Instant or Status phase": "Instantâneo ou Fase de Status",
   "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Sua próxima tentativa de influência cultural neste turno pode ter como alvo uma cidade bárbara de tamanho 1. Pague o custo normal da ação de influência. Se tiver sucesso, assuma o controle da cidade. Se houver unidades bárbaras nela, substitua 1 por um colono seu ou uma unidade de infantaria sua e remova as demais. Escolha influência cultural como sua próxima ação, ou encerre seu turno e renuncie ao efeito desta carta.",
   "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Tomada Cultural: Escolha influência cultural como sua próxima ação, ou encerre seu turno e renuncie ao efeito.",
   "Queued": "Na fila",
@@ -6,7 +7,7 @@
   "No tactics": "Sem tática",
   "Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "Escolha outro jogador. Vocês não podem atacar um ao outro, a menos que o atacante pague 2 fichas de cultura ao defensor. Descarte esta carta se qualquer jogador atacar o outro. Você pode descartar a carta como uma ação regular.",
   "{p0} Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "{p0} Escolha outro jogador. Vocês não podem atacar um ao outro, a menos que o atacante pague 2 fichas de cultura ao defensor. Descarte esta carta se qualquer jogador atacar o outro. Você pode descartar a carta como uma ação regular.",
-  "Immediately after constructing the first Wonder in the game, or during the Status Phase if you were the only player to construct Wonders this Age.": "Imediatamente após construir a primeira Maravilha da partida, ou na fase de status se você foi o único jogador a construir Maravilhas nesta Era.",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "No seu turno, se você for o único jogador a ter construído uma Maravilha nesta partida, ou durante a Fase de Status, se você foi o único jogador a construir Maravilhas nesta Era.",
   "Immediately after a battle where you were attacked and eliminated at least 2 army units (including barbarian army units).": "Imediatamente após uma batalha em que você foi atacado e eliminou pelo menos 2 unidades militares (incluindo unidades militares bárbaras).",
   "# Arguments": "# Argumentos",
   "# Errors": "# Erros",

@@ -707,6 +707,7 @@ fn objective_description(game: &Game, objective: &Objective, player: Option<&Pla
         "timing": match objective.get_type() {
             ObjectiveType::Instant => "Instant",
             ObjectiveType::StatusPhase => "Status phase",
+            ObjectiveType::InstantAndStatusPhase => "Instant or Status phase",
         }
     })
 }

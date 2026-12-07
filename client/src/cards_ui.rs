@@ -311,6 +311,7 @@ pub(crate) fn objective_card_object(
                 match o.get_type() {
                     ObjectiveType::Instant => "Instant",
                     ObjectiveType::StatusPhase => "Status Phase",
+                    ObjectiveType::InstantAndStatusPhase => "Instant or Status phase",
                 }
             ),
         );

@@ -446,7 +446,7 @@ export interface View {
     objectives: {
       name: string;
       description: string;
-      timing: 'Instant' | 'Status phase';
+      timing: 'Instant' | 'Status phase' | 'Instant or Status phase';
       progress?: { label: string; current: number; target: number }[];
       conditionMet?: boolean;
       scoringAge?: number;

@@ -1,4 +1,5 @@
 {
+  "Instant or Status phase": "即時或狀態階段",
   "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "你在本回合的下一次文化影響嘗試可以選擇一座規模為1的蠻族城市作為目標。支付正常的影響行動費用。成功時取得該城市的控制權。若城中有蠻族單位，將其中1個替換為你自己的移民或步兵，並移除其餘單位。接下來必須選擇文化影響，或結束回合並放棄此卡的效果。",
   "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "文化接管：接下來必須選擇文化影響，或結束回合並放棄該效果。",
   "Queued": "已預選",
@@ -6,7 +7,7 @@
   "No tactics": "不使用戰術",
   "Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "選擇另一位玩家。除非攻擊方向防守方支付2個文化標記，否則你們不能互相攻擊。若任一方攻擊另一方，棄掉此卡。你可以將棄掉此卡作為一個常規行動。",
   "{p0} Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "{p0} 選擇另一位玩家。除非攻擊方向防守方支付2個文化標記，否則你們不能互相攻擊。若任一方攻擊另一方，棄掉此卡。你可以將棄掉此卡作為一個常規行動。",
-  "Immediately after constructing the first Wonder in the game, or during the Status Phase if you were the only player to construct Wonders this Age.": "建造本局首座奇觀後立即完成；或在狀態階段完成，條件是本時代只有你建造過奇觀。",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "在你的回合中，若你是本局遊戲中唯一建造過奇觀的玩家；或在狀態階段，若你是本時代唯一建造過奇觀的玩家。",
   "Immediately after a battle where you were attacked and eliminated at least 2 army units (including barbarian army units).": "在你受到攻擊並消滅了至少2個軍隊單位（包含蠻族軍隊單位）的戰鬥結束後立即完成。",
   "# Arguments": "# 參數",
   "# Errors": "# 錯誤",

@@ -1,4 +1,5 @@
 {
+  "Instant or Status phase": "Instant or Status phase",
   "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.",
   "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.",
   "Queued": "Queued",
@@ -6,7 +7,7 @@
   "No tactics": "No tactics",
   "Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.",
   "{p0} Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "{p0} Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.",
-  "Immediately after constructing the first Wonder in the game, or during the Status Phase if you were the only player to construct Wonders this Age.": "Immediately after constructing the first Wonder in the game, or during the Status Phase if you were the only player to construct Wonders this Age.",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.",
   "Immediately after a battle where you were attacked and eliminated at least 2 army units (including barbarian army units).": "Immediately after a battle where you were attacked and eliminated at least 2 army units (including barbarian army units).",
   "_blank": "_blank",
   "_tokens": "_tokens",

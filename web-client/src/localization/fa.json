@@ -1,4 +1,5 @@
 {
+  "Instant or Status phase": "فوری یا مرحلهٔ وضعیت",
   "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "تلاش بعدی نفوذ فرهنگی شما در این نوبت می‌تواند شهری بربر با اندازهٔ 1 را هدف بگیرد. هزینهٔ معمول کنش نفوذ را بپردازید. در صورت موفقیت، کنترل شهر را به دست بگیرید. اگر شهر واحدهای بربر دارد، 1 واحد را با مهاجر یا پیاده‌نظام خود جایگزین کنید و بقیه را حذف کنید. کنش بعدی خود را نفوذ فرهنگی انتخاب کنید، یا نوبت خود را پایان دهید و از اثر این کارت صرف‌نظر کنید.",
   "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "تسلط فرهنگی: کنش بعدی خود را نفوذ فرهنگی انتخاب کنید، یا نوبت خود را پایان دهید و از اثر آن صرف‌نظر کنید.",
   "Queued": "در صف",
@@ -6,7 +7,7 @@
   "No tactics": "بدون تاکتیک",
   "Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "بازیکن دیگری انتخاب کنید. مگر با پرداخت ۲ نشان فرهنگ از مهاجم به مدافع، به هم حمله نمی‌کنید. اگر یکی حمله کرد، این کارت را دور بیندازید. می‌توانید با اقدام عادی هم کارت را دور بیندازید.",
   "{p0} Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "{p0} بازیکن دیگری انتخاب کنید. مگر با پرداخت ۲ نشان فرهنگ از مهاجم به مدافع، به هم حمله نمی‌کنید. اگر یکی حمله کرد، این کارت را دور بیندازید. می‌توانید با اقدام عادی هم کارت را دور بیندازید.",
-  "Immediately after constructing the first Wonder in the game, or during the Status Phase if you were the only player to construct Wonders this Age.": "بلافاصله پس از ساخت نخستین شگفتی بازی، یا در مرحله وضعیت اگر تنها بازیکنی بودید که در این عصر شگفتی ساخته است.",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "در نوبت خود، اگر تنها بازیکنی هستید که در این بازی شگفتی ساخته است، یا در مرحلهٔ وضعیت، اگر تنها بازیکنی بودید که در این عصر شگفتی ساخته است.",
   "Immediately after a battle where you were attacked and eliminated at least 2 army units (including barbarian army units).": "بلافاصله پس از نبردی که در آن به شما حمله شده و دست‌کم ۲ واحد نظامی را نابود کرده‌اید (از جمله واحدهای نظامی بربر).",
   "# Arguments": "# Arguments",
   "# Errors": "# Errors",

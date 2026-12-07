@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "Tức thời hoặc Giai đoạn Trạng thái",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "Trong lượt của bạn nếu bạn là người chơi duy nhất đã xây Kỳ quan trong ván này, hoặc trong Giai đoạn Trạng thái nếu bạn là người chơi duy nhất đã xây Kỳ quan trong Thời đại này.",
   "(Modifiers:": "(Bổ trợ:",
   "(Modifiers: {p0})": "(Bổ trợ: {p0})",
   "(You)": "(Bạn)",

@@ -1,4 +1,5 @@
 {
+  "Instant or Status phase": "Tức thời hoặc Giai đoạn Trạng thái",
   "Your next cultural influence attempt this turn may target a size-1 barbarian city. Pay the usual influence action cost. On success, take control of the city. If it contains barbarian units, replace 1 with your own Settler or Infantry and remove the rest. Choose influence next, or end your turn to forfeit this card's effect.": "Lần thử ảnh hưởng văn hóa tiếp theo của bạn trong lượt này có thể nhắm vào một thành phố man tộc cỡ 1. Trả chi phí hành động ảnh hưởng thông thường. Nếu thành công, giành quyền kiểm soát thành phố. Nếu có đơn vị man tộc trong đó, thay 1 đơn vị bằng người định cư hoặc bộ binh của bạn rồi loại bỏ các đơn vị còn lại. Hãy chọn ảnh hưởng văn hóa làm hành động tiếp theo, hoặc kết thúc lượt để từ bỏ hiệu ứng của lá bài này.",
   "Cultural Takeover: Choose influence next, or end your turn to forfeit the effect.": "Tiếp Quản Văn Hóa: Hãy chọn ảnh hưởng văn hóa làm hành động tiếp theo, hoặc kết thúc lượt để từ bỏ hiệu ứng.",
   "Queued": "Đã xếp hàng",
@@ -6,7 +7,7 @@
   "No tactics": "Không dùng chiến thuật",
   "Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "Chọn người chơi khác. Các bạn không thể tấn công nhau, trừ khi người tấn công trả cho người phòng thủ 2 token văn hóa. Loại bỏ thẻ này nếu một trong hai người chơi tấn công người kia. Bạn có thể loại bỏ thẻ như một hành động thường.",
   "{p0} Choose another player. You cannot attack each other, unless the attacker pays the defender 2 culture tokens. Discard this card if either player attacks the other. You may discard the card as a regular action.": "{p0} Chọn người chơi khác. Các bạn không thể tấn công nhau, trừ khi người tấn công trả cho người phòng thủ 2 token văn hóa. Loại bỏ thẻ này nếu một trong hai người chơi tấn công người kia. Bạn có thể loại bỏ thẻ như một hành động thường.",
-  "Immediately after constructing the first Wonder in the game, or during the Status Phase if you were the only player to construct Wonders this Age.": "Ngay sau khi xây Kỳ quan đầu tiên của ván chơi, hoặc trong giai đoạn trạng thái nếu bạn là người duy nhất xây Kỳ quan trong Thời đại này.",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "Trong lượt của bạn nếu bạn là người chơi duy nhất đã xây Kỳ quan trong ván này, hoặc trong Giai đoạn Trạng thái nếu bạn là người chơi duy nhất đã xây Kỳ quan trong Thời đại này.",
   "Immediately after a battle where you were attacked and eliminated at least 2 army units (including barbarian army units).": "Ngay sau một trận chiến mà bạn bị tấn công và đã tiêu diệt ít nhất 2 đơn vị quân đội (bao gồm quân đội man tộc).",
   "# Arguments": "# Đối số",
   "# Errors": "# Lỗi",

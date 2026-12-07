@@ -47,6 +47,7 @@ type StatusPhaseUpdate = Arc<dyn Fn(&mut Game, &EventPlayer) + Sync + Send>;
 pub enum ObjectiveType {
     Instant,
     StatusPhase,
+    InstantAndStatusPhase,
 }
 
 #[derive(Clone)]
@@ -56,6 +57,7 @@ pub struct Objective {
     pub(crate) requires_player_combat: bool,
     pub(crate) listeners: AbilityListeners,
     pub(crate) status_phase_check: Option<StatusPhaseCheck>,
+    pub(crate) instant_check: Option<StatusPhaseCheck>,
     pub(crate) progress: Option<ProgressCheck>,
     pub(crate) status_phase_update: Option<StatusPhaseUpdate>,
     pub(crate) contradicting_status_phase_objective: Option<String>,
@@ -76,10 +78,13 @@ impl Objective {
 
     #[must_use]
     pub fn get_type(&self) -> ObjectiveType {
-        if self.status_phase_check.is_some() {
-            ObjectiveType::StatusPhase
-        } else {
-            ObjectiveType::Instant
+        match (
+            self.instant_check.is_some(),
+            self.status_phase_check.is_some(),
+        ) {
+            (true, true) => ObjectiveType::InstantAndStatusPhase,
+            (_, true) => ObjectiveType::StatusPhase,
+            (_, false) => ObjectiveType::Instant,
         }
     }
 }
@@ -115,6 +120,7 @@ pub struct ObjectiveBuilder {
     description: String,
     requires_player_combat: bool,
     status_phase_check: Option<StatusPhaseCheck>,
+    instant_check: Option<StatusPhaseCheck>,
     progress: Option<ProgressCheck>,
     status_phase_update: Option<StatusPhaseUpdate>,
     contradicting_status_phase_objective: Option<String>,
@@ -129,6 +135,7 @@ impl ObjectiveBuilder {
             description: description.to_string(),
             requires_player_combat: false,
             status_phase_check: None,
+            instant_check: None,
             progress: None,
             status_phase_update: None,
             contradicting_status_phase_objective: None,
@@ -148,6 +155,16 @@ impl ObjectiveBuilder {
         F: Fn(&Game, &Player) -> bool + 'static + Sync + Send,
     {
         self.status_phase_check = Some(Arc::new(f));
+        self
+    }
+
+    /// An ongoing condition, unlike a listener that must witness a specific event.
+    #[must_use]
+    pub(crate) fn instant_check<F>(mut self, f: F) -> Self
+    where
+        F: Fn(&Game, &Player) -> bool + 'static + Sync + Send,
+    {
+        self.instant_check = Some(Arc::new(f));
         self
     }
 
@@ -198,6 +215,7 @@ impl ObjectiveBuilder {
             requires_player_combat: self.requires_player_combat,
             listeners: self.builder.build(),
             status_phase_check: self.status_phase_check,
+            instant_check: self.instant_check,
             progress: self.progress,
             status_phase_update: self.status_phase_update,
             contradicting_status_phase_objective: self.contradicting_status_phase_objective,
@@ -327,6 +345,75 @@ pub(crate) fn revalidate_pending_warmonger(game: &mut Game) {
     }
 }
 
+pub(crate) fn current_condition_objectives_enabled(game: &Game) -> bool {
+    !game.historical_actions
+        || game
+            .wonderful_instant_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+}
+
+fn instant_offer_key(name: &str) -> String {
+    format!("Instant objective offered: {name}")
+}
+
+fn is_objective_owner_turn(game: &Game, player: usize) -> bool {
+    game.current_player_index == player
+        && game
+            .log
+            .last()
+            .and_then(|age| age.rounds.last())
+            .and_then(|round| round.turns.last())
+            .is_some_and(|turn| turn.turn_type == crate::log::TurnType::Player(player))
+}
+
+/// Offer ongoing conditions at a stable point in the owner's turn, including a
+/// live load after an upgrade. Never interrupt another event or reconstruct a
+/// missing historical prompt. A skip lasts until the next turn, not forever.
+pub(crate) fn present_current_condition_objectives(game: &mut Game) {
+    if game.secrets_stripped
+        || !current_condition_objectives_enabled(game)
+        || !game.events.is_empty()
+        || game.uncommitted_calendar
+        || !matches!(
+            game.state,
+            crate::game::GameState::Playing | crate::game::GameState::Movement(_)
+        )
+        || game.dropped_players.contains(&game.current_player_index)
+    {
+        return;
+    }
+    let player = game.current_player_index;
+    if !is_objective_owner_turn(game, player) {
+        return;
+    }
+    let p = game.player(player);
+    let opportunities = p
+        .objective_cards
+        .iter()
+        // Legacy filtered/planning snapshots may use hidden-card sentinels
+        // without the newer secrets_stripped flag.
+        .filter(|id| **id != 0)
+        .flat_map(|id| &game.cache.get_objective_card(*id).objectives)
+        .filter(|o| !p.event_info.contains_key(&instant_offer_key(&o.name)))
+        .filter(|o| o.instant_check.as_ref().is_some_and(|check| check(game, p)))
+        .map(|o| o.name.clone())
+        .unique()
+        .collect_vec();
+    if opportunities.is_empty() {
+        return;
+    }
+    // A prompt injected when loading an old live save must be recreated before
+    // its first recorded response, rather than while replaying earlier moves.
+    let next = crate::game_api::log_length(game).saturating_add(1);
+    game.wonderful_instant_from.get_or_insert(next);
+    if !game.historical_actions {
+        game.wonderful_instant_from = game.wonderful_instant_from.map(|from| from.min(next));
+        crate::log::discard_incompatible_redo(game);
+    }
+    crate::log::add_start_turn_action_if_needed(game, player);
+    present_objective_cards(game, player, opportunities);
+}
+
 pub(crate) fn present_instant_objective_cards(game: &mut Game, combat_turn_owner: Option<usize>) {
     if warmonger_uses_corrected_rules(game) {
         revalidate_warmonger_opportunities(game);
@@ -395,6 +482,15 @@ fn add_select_objective_card_to_complete(b: AbilityBuilder, priority: i32) -> Ab
             }
             let objective = i.objective_opportunities.remove(0);
             i.shown_objective = Some(objective.clone());
+            if current_condition_objectives_enabled(game)
+                && is_objective_owner_turn(game, player.index)
+                && game.cache.get_objective(&objective).instant_check.is_some()
+            {
+                player
+                    .get_mut(game)
+                    .event_info
+                    .insert(instant_offer_key(&objective), "yes".into());
+            }
 
             let cards = player
                 .get(game)
@@ -414,6 +510,18 @@ fn add_select_objective_card_to_complete(b: AbilityBuilder, priority: i32) -> Ab
             ))
         },
         |game, s, i| {
+            // Old pending prompts may predate the offered marker. A decline of
+            // one must not immediately reopen the same current-condition offer.
+            if current_condition_objectives_enabled(game)
+                && is_objective_owner_turn(game, s.player_index)
+                && let Some(name) = &i.shown_objective
+                && game.cache.get_objective(name).instant_check.is_some()
+            {
+                s.player()
+                    .get_mut(game)
+                    .event_info
+                    .insert(instant_offer_key(name), "yes".into());
+            }
             let card_id = match s.choice.first() {
                 None => {
                     s.log(game, "No card selected");
@@ -500,6 +608,9 @@ pub(crate) fn complete_objective_card(game: &mut Game, player: usize, id: u8, ob
     game.player_mut(player)
         .completed_objectives
         .push(completed_objective.clone());
+    game.player_mut(player)
+        .event_info
+        .remove(&instant_offer_key(objective));
 }
 
 pub(crate) fn gain_objective_card_from_pile(game: &mut Game, player: &EventPlayer) {

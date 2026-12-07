@@ -27,6 +27,8 @@ pub struct ReplayGameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     wonderful_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    wonderful_instant_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     action_modifier_scope_from: Option<usize>,
@@ -181,6 +183,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         data.wonderful_eligibility_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
+    game.wonderful_instant_from = Some(
+        data.wonderful_instant_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
     game.warmonger_eligibility_from = Some(
         data.warmonger_eligibility_from
             .unwrap_or(actions.len().saturating_add(1)),
@@ -234,6 +240,16 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
             }
         }
         if item.action == Action::StartTurn {
+            // Live migration may have inserted a synthetic StartTurn for an
+            // empty turn. Recreate it even if replay stops before the response.
+            if game
+                .wonderful_instant_from
+                .is_some_and(|from| i + 1 >= from)
+            {
+                game.historical_actions = false;
+                crate::objective_card::present_current_condition_objectives(&mut game);
+                game.historical_actions = true;
+            }
             continue;
         }
         // A mixed old/new history must perform the same live-load repair before
@@ -252,6 +268,12 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
             .is_some_and(|from| i + 1 >= from)
         {
             crate::objective_card::revalidate_pending_warmonger(&mut game);
+        }
+        if game
+            .wonderful_instant_from
+            .is_some_and(|from| i + 1 >= from)
+        {
+            crate::objective_card::present_current_condition_objectives(&mut game);
         }
         game.historical_actions = true;
         // Older saves recorded ending Great Diplomat as a card play, including
@@ -315,11 +337,15 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     game.action_modifier_scope_from = game
         .action_modifier_scope_from
         .map(|from| from.min(to.saturating_add(1)));
+    game.wonderful_instant_from = game
+        .wonderful_instant_from
+        .map(|from| from.min(to.saturating_add(1)));
     game.historical_actions = false;
     // Reconstruction preserves completed historical effects/awards, but the
     // returned cursor is a live branch, not permission to claim an old bug.
     crate::content::action_cards::cultural_takeover::normalize_cultural_takeover(&mut game);
     crate::objective_card::revalidate_pending_warmonger(&mut game);
+    crate::objective_card::present_current_condition_objectives(&mut game);
     for player in data.players {
         game.players[player.id].settings = player.settings;
     }

@@ -1,4 +1,6 @@
 {
+  "Instant or Status phase": "तत्काल या स्थिति चरण",
+  "On your turn if you are the only player to have constructed a Wonder this game, or during the Status Phase if you were the only player to construct Wonders this Age.": "अपनी बारी में, यदि इस खेल में अजूबा बनाने वाले आप एकमात्र खिलाड़ी हैं, या स्थिति चरण के दौरान, यदि इस युग में अजूबे बनाने वाले आप एकमात्र खिलाड़ी थे।",
   "(Modifiers:": "(संशोधक:",
   "(Modifiers: {p0})": "(संशोधक: {p0})",
   "(You)": "(आप)",
