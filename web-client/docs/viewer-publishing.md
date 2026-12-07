@@ -2196,3 +2196,23 @@ triggering enemy Market gold automatically.
   stay deterministic and pre-update live saves paused on Trade Routes rewards
   resume without double-granting Market gold. Publish the rebuilt engine and
   viewer together.
+
+# Viewer 0.1.272 / engine 0.4.198 — Off-turn action queuing for all-player events
+
+The private turn-owner action queue (`action_queue::offer`) now stays available
+while opponents resolve their own prompts during all-player game events after
+the turn owner has finished their own choices (`players_used` contains the turn
+owner):
+
+- **Pirates**: Opponent city mood loss (`priority 101`) in addition to pirate
+  bribe payments (`priority 102`).
+- **All-player loss/mood events**: Pandemics (units, hand cards, and resources),
+  Epidemics, Black Death, Major/Heavy Earthquake (structures, Myths, mood),
+  Pestilence, Major/Heavy Flood, Famine: Vermin, Fire, and Aztec Marqzen's
+  Storm Master restore prompt (`priority -1000`).
+- **Privacy & safety**: Strips `SelectHandCards` choices/descriptions from plan
+  key hashes on all events so authoritative and secret-stripped keys match
+  without exposing opponent hands. Reformation, passed/replaced events, status
+  phase, nested events, and all `safe_step` / `resume()` revalidation guards
+  remain closed. Planning banners display printed event names (e.g. Major
+  Earthquake, Major Flood). Publish the rebuilt engine and viewer together.

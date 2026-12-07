@@ -601,7 +601,7 @@ fn era_of_stability_queue_keeps_narrow_incident_and_game_guards() {
 }
 
 #[test]
-fn other_incident_rewards_and_mood_loss_choices_do_not_open_queue() {
+fn other_incident_rewards_do_not_open_queue_but_pestilence_myths_and_mood_do() {
     let game = pending_era_of_stability(false);
     // Other incidents' resource rewards are not covered by the Era exception,
     // even at the same priority and with a matching incident origin.
@@ -617,21 +617,51 @@ fn other_incident_rewards_and_mood_loss_choices_do_not_open_queue() {
         }
         assert!(action_queue::offer(&other, 0).is_none(), "incident {id}");
     }
-    // Real off-turn Myths payment protects cities from Pestilence mood loss.
+    // Real off-turn Myths payment for Pestilence opens planning for the turn owner,
+    // survives declining Myths into mood loss, and replays once resolved.
     let data: GameData = serde_json::from_str(include_str!(
         "test_games/incidents/famine/pestilence.outcome2.json"
     ))
     .unwrap();
     let cache = Cache::new(&data.options);
-    let game = Game::from_data(data, cache, GameContext::Play);
+    let mut game = Game::from_data(data, cache, GameContext::Play);
     assert_eq!(game.current_player_index, 0);
     assert_eq!(game.active_player(), 1);
     assert!(matches!(
         game.current_event_handler().unwrap().request,
         PersistentEventRequest::Payment(_)
     ));
-    assert!(action_queue::offer(&game, 0).is_none());
-    assert!(action_queue::project(&game, 0, &[collect_at_a1()]).is_err());
+    let (key, label) = action_queue::offer(&game, 0).expect("off-turn Pestilence opens queue");
+    assert_eq!(label, "Pestilence");
+    assert_eq!(
+        action_queue::offer(&server::game_api::strip_secret(game.clone(), Some(0)), 0).unwrap(),
+        (key.clone(), label)
+    );
+    action_queue::save(&mut game, 0, &key, vec![end_turn()], true).unwrap();
+    // Opponent declines Myths -> moves to Pestilence mood loss (priority 9), preserving the plan.
+    game = board_history::execute(
+        game,
+        action(serde_json::json!({"Response":{"Payment":[{}]}})),
+        1,
+    )
+    .unwrap();
+    assert_eq!(game.active_player(), 1);
+    assert_eq!(action_queue::offer(&game, 0).unwrap().0, key);
+    let PersistentEventRequest::SelectPositions(req) =
+        &game.current_event_handler().unwrap().request
+    else {
+        panic!("expected Pestilence mood loss");
+    };
+    let city = req.choices[0];
+    game = board_history::execute(
+        game,
+        Action::Response(EventResponse::SelectPositions(vec![city])),
+        1,
+    )
+    .unwrap();
+    assert!(game.events.is_empty());
+    assert!(game.action_plan.is_none());
+    assert_eq!(game.current_player_index, 1);
 }
 
 #[test]
@@ -1371,4 +1401,413 @@ fn legacy_live_save_with_queued_plan_and_objective_opportunities_stays_compatibl
     assert_eq!(game.player(0).completed_objectives[0].name, "General");
     assert_eq!(game.player(0).resources.food, 2);
     assert_eq!(game.current_player_index, 1);
+}
+
+fn incident_trigger_base(incident_id: u8) -> Game {
+    let mut value: serde_json::Value =
+        serde_json::from_str(include_str!("test_games/base/construct_port.json")).unwrap();
+    value["incidents_left"] = serde_json::json!([incident_id]);
+    value["players"][0]["incident_tokens"] = serde_json::json!(1);
+    value["players"][0]["resources"] = serde_json::json!({"gold": 4, "food": 1});
+    value["players"][0]["actions_left"] = serde_json::json!(3);
+    value["actions_left"] = serde_json::json!(3);
+    value["round"] = serde_json::json!(2);
+    let data: GameData = serde_json::from_value(value).unwrap();
+    let cache = Cache::new(&data.options);
+    Game::from_data(data, cache, GameContext::Play)
+}
+
+fn trigger_incident_via_storage(game: Game) -> Game {
+    board_history::execute(
+        game,
+        action(serde_json::json!({"Playing":{"Advance":{
+            "advance":"Storage", "payment":{"gold":2}
+        }}})),
+        0,
+    )
+    .unwrap()
+}
+
+#[test]
+fn pirate_raid_opponent_mood_loss_opens_queue_and_replays() {
+    let mut game = pirate_raid_game(false);
+    // Opponent has 0 resources and two non-Angry coastal cities -> mood loss choice at priority 101.
+    game.player_mut(1).resources = ResourcePile::empty();
+    let pirates_idx = game
+        .players
+        .iter()
+        .find(|p| p.civilization.is_pirates())
+        .unwrap()
+        .index;
+    let pos1 = game.player(1).cities[0].position;
+    let pos2 = game
+        .map
+        .tiles
+        .keys()
+        .copied()
+        .find(|p| {
+            *p != pos1
+                && p.neighbors().iter().any(|n| {
+                    game.player(pirates_idx)
+                        .units
+                        .iter()
+                        .any(|u| u.position == *n)
+                })
+                && !game.map.is_sea(*p)
+                && game.try_get_any_city(*p).is_none()
+        })
+        .expect("second coastal city adjacent to pirate");
+    let mut city2 = server::city::City::new(1, pos2);
+    city2.mood_state = server::city::MoodState::Happy;
+    game.player_mut(1).cities.push(city2);
+
+    game = pirate_bribe(game, 0);
+    assert_eq!(game.active_player(), 1);
+    let handler = game.current_event_handler().unwrap();
+    assert_eq!(handler.priority, 101);
+    assert!(matches!(
+        handler.request,
+        PersistentEventRequest::SelectPositions(_)
+    ));
+
+    let (key, label) =
+        action_queue::offer(&game, 0).expect("opponent Pirate mood loss opens queue");
+    assert_eq!(label, "Pirate raid");
+    assert_eq!(
+        action_queue::offer(&server::game_api::strip_secret(game.clone(), Some(0)), 0).unwrap(),
+        (key.clone(), label)
+    );
+
+    let food = game.player(0).resources.food;
+    action_queue::save(&mut game, 0, &key, vec![collect_at_a1(), end_turn()], true).unwrap();
+    game = board_history::execute(
+        game,
+        Action::Response(EventResponse::SelectPositions(vec![pos1])),
+        1,
+    )
+    .unwrap();
+    assert!(game.events.is_empty());
+    assert!(game.action_plan.is_none());
+    assert_eq!(game.player(0).resources.food, food + 1);
+    assert_eq!(game.current_player_index, 1);
+}
+
+#[test]
+fn pandemics_multi_step_queue_preserves_plan_and_private_hand_key() {
+    let mut game = incident_trigger_base(49);
+    // Give player 0 Sanitation so owner finishes immediately, and give player 1 4 cities
+    // (cost = 2) plus units, private action cards, and resources to exercise all 3 steps.
+    game.player_mut(0)
+        .advances
+        .insert(server::advance::Advance::Sanitation);
+    for pos in ["B4", "C4", "D4"] {
+        let mut city = server::city::City::new(1, Position::from_offset(pos));
+        city.mood_state = server::city::MoodState::Happy;
+        game.player_mut(1).cities.push(city);
+    }
+    game.player_mut(1).action_cards = vec![1, 2];
+    game.player_mut(1).resources = ResourcePile::food(2) + ResourcePile::wood(2);
+    // Remove barbarian units so BarbariansMove resolves immediately.
+    game.player_mut(2).units.clear();
+    let cache = game.cache.clone();
+    let game = Game::from_data(game.data(), cache, GameContext::Play);
+
+    let mut game = trigger_incident_via_storage(game);
+    assert_eq!(game.active_player(), 1);
+    assert_eq!(game.current_event_handler().unwrap().priority, 2);
+
+    let (key, label) = action_queue::offer(&game, 0).expect("Pandemics units step opens queue");
+    assert_eq!(label, "Pandemics");
+    let food = game.player(0).resources.food;
+    action_queue::save(&mut game, 0, &key, vec![collect_at_a1(), end_turn()], true).unwrap();
+
+    // Opponent skips unit loss -> advances to SelectHandCards (priority 1).
+    game = board_history::execute(
+        game,
+        Action::Response(EventResponse::SelectUnits(vec![])),
+        1,
+    )
+    .unwrap();
+    assert_eq!(game.active_player(), 1);
+    assert_eq!(game.current_event_handler().unwrap().priority, 1);
+    assert!(matches!(
+        game.current_event_handler().unwrap().request,
+        PersistentEventRequest::SelectHandCards(_)
+    ));
+    // Verify authoritative and stripped keys match even when planning starts at SelectHandCards!
+    let mut fresh = game.clone();
+    fresh.action_plan = None;
+    let auth_key = action_queue::offer(&fresh, 0).unwrap().0;
+    let stripped_key = action_queue::offer(&server::game_api::strip_secret(fresh, Some(0)), 0)
+        .unwrap()
+        .0;
+    assert_eq!(
+        auth_key, stripped_key,
+        "Pandemics SelectHandCards must not leak private hand IDs into the plan key"
+    );
+    assert_eq!(action_queue::offer(&game, 0).unwrap().0, key);
+
+    // Opponent discards 1 action card -> advances to Payment (priority 0).
+    game = board_history::execute(
+        game,
+        Action::Response(EventResponse::SelectHandCards(vec![
+            server::card::HandCard::ActionCard(1),
+        ])),
+        1,
+    )
+    .unwrap();
+    assert_eq!(game.active_player(), 1);
+    assert_eq!(game.current_event_handler().unwrap().priority, 0);
+    assert_eq!(action_queue::offer(&game, 0).unwrap().0, key);
+
+    // Opponent pays 1 food -> Pandemics finishes and replays player 0's queued turn.
+    game = board_history::execute(
+        game,
+        Action::Response(EventResponse::Payment(vec![ResourcePile::food(1)])),
+        1,
+    )
+    .unwrap();
+    assert!(game.events.is_empty());
+    assert!(game.action_plan.is_none());
+    assert_eq!(game.player(0).resources.food, food + 1);
+    assert_eq!(game.current_player_index, 1);
+}
+
+#[test]
+fn epidemics_and_black_death_open_queue_and_replay() {
+    for (id, expected_label, needed) in [(2, "Epidemics", 1), (50, "Black Death", 1)] {
+        let mut game = incident_trigger_base(id);
+        game.player_mut(0).units.clear();
+        let p1_city = game.player(1).cities[0].position;
+        for _ in 0..4 {
+            let unit_id = game.player(1).next_unit_id;
+            game.player_mut(1).next_unit_id += 1;
+            game.player_mut(1).units.push(server::unit::Unit::new(
+                1,
+                p1_city,
+                server::unit::UnitType::Infantry,
+                unit_id,
+            ));
+        }
+        let cache = game.cache.clone();
+        let game = Game::from_data(game.data(), cache, GameContext::Play);
+
+        let mut game = trigger_incident_via_storage(game);
+        assert_eq!(game.active_player(), 1);
+        let (key, label) = action_queue::offer(&game, 0).expect("unit-loss incident opens queue");
+        assert_eq!(label, expected_label);
+
+        let food = game.player(0).resources.food;
+        action_queue::save(&mut game, 0, &key, vec![collect_at_a1(), end_turn()], false).unwrap();
+        let PersistentEventRequest::SelectUnits(req) =
+            &game.current_event_handler().unwrap().request
+        else {
+            panic!("expected SelectUnits");
+        };
+        let killed: Vec<u32> = req.request.choices.iter().copied().take(needed).collect();
+        game = board_history::execute(
+            game,
+            Action::Response(EventResponse::SelectUnits(killed)),
+            1,
+        )
+        .unwrap();
+        assert!(game.events.is_empty());
+        assert!(game.action_plan.is_none());
+        assert_eq!(game.player(0).resources.food, food + 1);
+        assert_eq!(game.current_player_index, 1);
+    }
+}
+
+#[test]
+fn heavy_earthquake_queue_survives_structures_myths_mood_and_storm_master() {
+    let mut game = incident_trigger_base(31);
+    // Player 0 has <3 cities (unaffected); Player 1 is Aztecs with 3 cities, Myths, mood tokens,
+    // and Marqzen at one city so Storm Master fires at priority -1000 after mood loss!
+    let aztecs = game.cache.get_civilization("Aztecs").clone();
+    game.player_mut(1).civilization = aztecs;
+    game.player_mut(1)
+        .advances
+        .insert(server::advance::Advance::Myths);
+    game.player_mut(1).resources = ResourcePile::mood_tokens(2);
+    game.player_mut(1).cities[0].mood_state = server::city::MoodState::Happy;
+    game.player_mut(1).cities[0].pieces.temple = Some(1);
+    for pos in ["B4", "C4"] {
+        let mut city = server::city::City::new(1, Position::from_offset(pos));
+        city.mood_state = server::city::MoodState::Happy;
+        city.pieces.market = Some(1);
+        game.player_mut(1).cities.push(city);
+    }
+    let leader_pos = game.player(1).cities[0].position;
+    let leader_id = game.player(1).next_unit_id;
+    game.player_mut(1).next_unit_id += 1;
+    game.player_mut(1).units.push(server::unit::Unit::new(
+        1,
+        leader_pos,
+        server::unit::UnitType::Leader(server::leader::Leader::Marqzen),
+        leader_id,
+    ));
+    let cache = game.cache.clone();
+    let game = Game::from_data(game.data(), cache, GameContext::Play);
+
+    let mut game = trigger_incident_via_storage(game);
+    assert_eq!(game.active_player(), 1);
+    assert_eq!(game.current_event_handler().unwrap().priority, 11);
+
+    let (key, label) = action_queue::offer(&game, 0).expect("Heavy Earthquake opens queue");
+    assert_eq!(label, "Heavy Earthquake");
+    let food = game.player(0).resources.food;
+    action_queue::save(&mut game, 0, &key, vec![collect_at_a1(), end_turn()], true).unwrap();
+
+    // Opponent destroys Temple at Marqzen's city -> advances to Myths payment (priority 10).
+    game = board_history::execute(
+        game,
+        Action::Response(EventResponse::SelectStructures(vec![
+            server::content::persistent_events::SelectedStructure::new(
+                leader_pos,
+                server::structure::Structure::Building(server::city_pieces::Building::Temple),
+            ),
+        ])),
+        1,
+    )
+    .unwrap();
+    assert_eq!(game.active_player(), 1);
+    assert_eq!(game.current_event_handler().unwrap().priority, 10);
+    assert_eq!(action_queue::offer(&game, 0).unwrap().0, key);
+
+    // Opponent declines Myths -> mood auto-reduces at Marqzen's city -> Storm Master (-1000)!
+    game = board_history::execute(
+        game,
+        Action::Response(EventResponse::Payment(vec![ResourcePile::empty()])),
+        1,
+    )
+    .unwrap();
+    assert_eq!(game.active_player(), 1);
+    assert_eq!(game.current_event_handler().unwrap().priority, -1000);
+    assert_eq!(action_queue::offer(&game, 0).unwrap().0, key);
+
+    // Opponent accepts Storm Master -> incident finishes and replays player 0's queued turn!
+    game = board_history::execute(game, Action::Response(EventResponse::Bool(true)), 1).unwrap();
+    assert!(game.events.is_empty());
+    assert!(game.action_plan.is_none());
+    assert_eq!(game.player(0).resources.food, food + 1);
+    assert_eq!(game.current_player_index, 1);
+}
+
+#[test]
+fn heavy_flood_vermin_and_fire_open_queue_while_reformation_and_pre_owner_stay_closed() {
+    // 1. Heavy Flood (33): player 0 has no shore city or auto-resolves; player 1 has 2 shore cities.
+    let mut flood = incident_trigger_base(33);
+    flood.player_mut(0).cities[0].mood_state = server::city::MoodState::Angry;
+    for c in &mut flood.player_mut(0).cities {
+        c.mood_state = server::city::MoodState::Angry;
+    }
+    let shores: Vec<Position> = flood
+        .map
+        .tiles
+        .iter()
+        .filter(|(_, t)| matches!(t, Terrain::Water))
+        .find_map(|(water, _)| {
+            let s: Vec<Position> = water
+                .neighbors()
+                .into_iter()
+                .filter(|p| {
+                    flood.map.is_inside(*p)
+                        && !flood.map.is_sea(*p)
+                        && flood.try_get_any_city(*p).is_none()
+                })
+                .take(2)
+                .collect();
+            (s.len() == 2).then_some(s)
+        })
+        .expect("water tile with two coastal land neighbors");
+    flood.player_mut(1).cities.clear();
+    for pos in shores {
+        let mut city = server::city::City::new(1, pos);
+        city.mood_state = server::city::MoodState::Happy;
+        flood.player_mut(1).cities.push(city);
+    }
+    let cache = flood.cache.clone();
+    let flood =
+        trigger_incident_via_storage(Game::from_data(flood.data(), cache, GameContext::Play));
+    assert_eq!(flood.active_player(), 1);
+    assert_eq!(action_queue::offer(&flood, 0).unwrap().1, "Heavy Flood");
+    // Guard: if owner is NOT yet in players_used, offer must stay closed.
+    let mut not_used = flood.clone();
+    not_used.events[0].players_used.clear();
+    assert!(action_queue::offer(&not_used, 0).is_none());
+
+    // 2. Famine: Vermin (51): player 1 has Storage, 0 food, 2 Happy cities.
+    let mut vermin = incident_trigger_base(51);
+    vermin
+        .player_mut(0)
+        .advances
+        .insert(server::advance::Advance::Irrigation);
+    vermin
+        .player_mut(1)
+        .advances
+        .insert(server::advance::Advance::Storage);
+    vermin.player_mut(1).resources = ResourcePile::empty();
+    vermin.player_mut(1).cities[0].mood_state = server::city::MoodState::Happy;
+    let mut extra = server::city::City::new(1, Position::from_offset("B4"));
+    extra.mood_state = server::city::MoodState::Happy;
+    vermin.player_mut(1).cities.push(extra);
+    let cache = vermin.cache.clone();
+    let vermin =
+        trigger_incident_via_storage(Game::from_data(vermin.data(), cache, GameContext::Play));
+    assert_eq!(vermin.active_player(), 1);
+    assert_eq!(action_queue::offer(&vermin, 0).unwrap().1, "Famine: Vermin");
+
+    // 3. Fire (53): player 0 sets Forest city on fire, spreading to player 1's Forest city with Myths.
+    let mut fire = incident_trigger_base(53);
+    fire.player_mut(0)
+        .advances
+        .remove(server::advance::Advance::Myths);
+    let p0_city = fire.player(0).cities[0].position;
+    fire.player_mut(0).cities.truncate(1);
+    let adj = p0_city
+        .neighbors()
+        .into_iter()
+        .find(|p| fire.map.is_inside(*p) && fire.try_get_any_city(*p).is_none())
+        .unwrap();
+    fire.map.tiles.insert(p0_city, Terrain::Forest);
+    fire.map.tiles.insert(adj, Terrain::Forest);
+    fire.player_mut(1)
+        .advances
+        .insert(server::advance::Advance::Myths);
+    fire.player_mut(1).resources = ResourcePile::mood_tokens(1);
+    let mut burning = server::city::City::new(1, adj);
+    burning.mood_state = server::city::MoodState::Happy;
+    fire.player_mut(1).cities.push(burning);
+    let cache = fire.cache.clone();
+    let fire = trigger_incident_via_storage(Game::from_data(fire.data(), cache, GameContext::Play));
+    assert_eq!(fire.active_player(), 1);
+    assert_eq!(action_queue::offer(&fire, 0).unwrap().1, "Fire");
+
+    // 4. Reformation (48): opponent replaces turn owner's Temple -> must stay closed!
+    let mut ref_game = incident_trigger_base(48);
+    ref_game.player_mut(0).cities[0].pieces.temple = Some(0);
+    let mut c2 = server::city::City::new(0, Position::from_offset("B4"));
+    c2.mood_state = server::city::MoodState::Happy;
+    c2.pieces.temple = Some(0);
+    ref_game.player_mut(0).cities.push(c2);
+    let cache = ref_game.cache.clone();
+    let mut ref_game =
+        trigger_incident_via_storage(Game::from_data(ref_game.data(), cache, GameContext::Play));
+    while ref_game.active_player() == 0 && !ref_game.events.is_empty() {
+        let response = match &ref_game.current_event_handler().unwrap().request {
+            PersistentEventRequest::SelectPositions(r) => {
+                EventResponse::SelectPositions(vec![r.choices[0]])
+            }
+            PersistentEventRequest::SelectUnitType(r) => {
+                EventResponse::SelectUnitType(r.choices[0])
+            }
+            other => panic!("unexpected reformation prompt: {other:?}"),
+        };
+        ref_game = board_history::execute(ref_game, Action::Response(response), 0).unwrap();
+    }
+    assert_eq!(ref_game.active_player(), 1);
+    assert!(
+        action_queue::offer(&ref_game, 0).is_none(),
+        "Reformation modifies the turn owner's city and must not open planning"
+    );
 }

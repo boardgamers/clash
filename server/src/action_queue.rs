@@ -106,6 +106,7 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
             )
             && !i.consumed
             && !i.replaced_by_sacrifice
+            && i.passed.is_none()
             && i.selected_player.is_none()
             && i.barbarians
                 .as_ref()
@@ -119,6 +120,30 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
             // The raid's placement is over, and only another player's
             // mandatory bribe remains. An owner's deferred mood loss would
             // still require their own choice, so do not project past it.
+            "Pirate raid"
+        }
+        (
+            PersistentEventType::Incident(i),
+            EventOrigin::Incident(id),
+            PersistentEventRequest::SelectPositions(request),
+        ) if i.active_player == player
+            && *id == i.incident_id
+            && event.players_used.contains(&player)
+            && matches!(
+                game.cache.get_incident(*id).base_effect,
+                IncidentBaseEffect::PiratesSpawnAndRaid
+            )
+            && !i.consumed
+            && !i.replaced_by_sacrifice
+            && i.passed.is_none()
+            && i.selected_player.is_none()
+            && i.barbarians.as_ref().is_some_and(|state| {
+                !state.must_reduce_mood.contains(&player)
+                    && state.must_reduce_mood.contains(&game.active_player())
+            })
+            && handler.priority == 101
+            && request.description == "Select a city to reduce Mood" =>
+        {
             "Pirate raid"
         }
         (
@@ -141,6 +166,7 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
             && i.incident_id == 47
             && !i.consumed
             && !i.replaced_by_sacrifice
+            && i.passed.is_none()
             && i.selected_player.is_none()
             && handler.priority == 0 =>
         {
@@ -148,11 +174,40 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
             // choice or another incident's resource/mood effects.
             "Choose resources"
         }
+        (PersistentEventType::Incident(i), EventOrigin::Incident(id), request)
+            if i.active_player == player
+                && *id == i.incident_id
+                && event.players_used.contains(&player)
+                && !i.consumed
+                && !i.replaced_by_sacrifice
+                && i.passed.is_none()
+                && i.selected_player.is_none()
+                && is_off_turn_all_players_incident_prompt(*id, handler.priority, request) =>
+        {
+            // The turn owner has already completed all of their own choices for
+            // this incident; only opponents' own losses/protections remain.
+            game.cache.get_incident(*id).name.as_str()
+        }
+        (
+            PersistentEventType::Incident(i),
+            EventOrigin::LeaderAbility(name),
+            PersistentEventRequest::BoolRequest(_),
+        ) if name == "Storm Master"
+            && handler.priority == -1000
+            && i.active_player == player
+            && event.players_used.contains(&player)
+            && !i.consumed
+            && !i.replaced_by_sacrifice
+            && i.passed.is_none()
+            && i.selected_player.is_none() =>
+        {
+            game.cache.get_incident(i.incident_id).name.as_str()
+        }
         _ => return None,
     };
     // Passing a Great Person to another recipient, choosing a Diplomat partner,
-    // or handing off Era of Stability rewards continues the same unresolved
-    // reaction. Preserve queued actions and the explicit Wait preference.
+    // or handing off multi-step / multi-player incident choices continues the
+    // same unresolved reaction. Preserve queued actions and the explicit Wait preference.
     if let Some(plan) = game
         .action_plan
         .as_ref()
@@ -160,19 +215,19 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
     {
         return Some((plan.key.clone(), label.into()));
     }
-    // Objective identities and card choices are private. Hash the same public
-    // event shape on authoritative and stripped boards, not the opponent's hand.
+    // Objective identities and opponent hand card choices (e.g. Pandemics) are
+    // private. Hash the same public event shape on authoritative and stripped boards.
     let mut key_events = game.events.clone();
     for event in &mut key_events {
         if let PersistentEventType::SelectObjectives(info) = &mut event.event_type {
             info.strip_secret();
-            if let Some(handler) = &mut event.player.handler {
-                if let PersistentEventRequest::SelectHandCards(request) = &mut handler.request {
-                    request.choices.clear();
-                    request.description.clear();
-                }
-                handler.response = None;
+        }
+        if let Some(handler) = &mut event.player.handler {
+            if let PersistentEventRequest::SelectHandCards(request) = &mut handler.request {
+                request.choices.clear();
+                request.description.clear();
             }
+            handler.response = None;
         }
     }
     let key = format!(
@@ -188,6 +243,29 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
         )
     );
     Some((key, label.into()))
+}
+
+fn is_off_turn_all_players_incident_prompt(
+    incident_id: u8,
+    priority: i32,
+    request: &PersistentEventRequest,
+) -> bool {
+    match (incident_id, priority, request) {
+        // Pestilence (1), Heavy Flood (33), Famine: Vermin (51), Fire (53): Myths payment & mood loss.
+        (1 | 33 | 51 | 53, 10, PersistentEventRequest::Payment(_))
+        | (1 | 33 | 51 | 53, 9, PersistentEventRequest::SelectPositions(_))
+        // Heavy Earthquake (31): structure destruction, Myths payment, and mood loss.
+        | (31, 11, PersistentEventRequest::SelectStructures(_))
+        | (31, 10, PersistentEventRequest::Payment(_))
+        | (31, 9, PersistentEventRequest::SelectPositions(_))
+        // Epidemics (2) & Black Death (50): unit losses.
+        | (2 | 50, 0, PersistentEventRequest::SelectUnits(_))
+        // Pandemics (49): unit, hand card, and resource/token losses.
+        | (49, 2, PersistentEventRequest::SelectUnits(_))
+        | (49, 1, PersistentEventRequest::SelectHandCards(_))
+        | (49, 0, PersistentEventRequest::Payment(_)) => true,
+        _ => false,
+    }
 }
 
 fn safe_step(game: Game, action: Action, player: usize) -> Result<Game, String> {
