@@ -2233,3 +2233,17 @@ timeout settings change; no live game replay or repair is required.
 Publish the rebuilt engine and viewer together. See
 [`docs/replay-performance.md`](../../docs/replay-performance.md) for measurements,
 regression coverage and the reusable local benchmark.
+
+# Viewer 0.1.274 — Undo button inside reversible DecisionPanel prompts
+
+`DecisionPanel` now shows an **Undo last action** button in its header whenever
+native `view.canUndo` is available (outside planning, playback, and inspection),
+not only for `CustomAction` / `canCancelAbility` prompts.
+
+Previously on mobile (`<= 760px` or landscape mobile), opening the Tactics
+decision (`decision.tacticsSelection`) hid `.board-toolbar` (and therefore
+`<UndoControl>`), leaving no reachable Undo control after initiating an attack
+or after using BGS's async buffer undo back to `AttackerTactics`. Both mobile
+and desktop players can now step back from `AttackerTactics` and
+`AttackerAbilities` to undo the attack completely. Viewer-only release; engine
+remains `0.4.199`.

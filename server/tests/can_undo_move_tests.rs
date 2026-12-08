@@ -139,6 +139,88 @@ fn true_case_combat_pausing_at_defender_abilities_steel_weapons() {
 }
 
 #[test]
+fn true_case_attacker_tactics_handoff_to_defender_abilities_and_undo_back_past_attack() {
+    let mut v = base_combat_fixture();
+    // Both sides have Steel Weapons + ore; attacker holds Peltasts (playable tactics card 6).
+    v["players"][0]["advances"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!("SteelWeapons"));
+    v["players"][0]["resources"]["ore"] = json!(2);
+    v["players"][0]["action_cards"] = json!([6]);
+    v["players"][1]["action_cards"] = json!([]);
+    v["players"][1]["advances"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!("SteelWeapons"));
+    v["players"][1]["resources"]["ore"] = json!(2);
+
+    let pre_attack = load(v);
+    let at_abilities = play_json(
+        pre_attack.clone(),
+        0,
+        json!({"Movement":{"Move":{"units":[0,1,2],"destination":"C1","payment":{}}}}),
+    );
+    assert_eq!(at_abilities.active_player(), 0);
+    assert!(
+        at_abilities.can_undo(),
+        "attack into AttackerAbilities must be undoable"
+    );
+
+    let at_tactics = play_json(
+        at_abilities.clone(),
+        0,
+        json!({"Response":{"Payment":[{"ore":1}]}}),
+    );
+    assert_eq!(at_tactics.active_player(), 0);
+    assert!(
+        at_tactics.can_undo(),
+        "AttackerTactics must remain undoable"
+    );
+    assert_eq!(
+        data(&at_tactics)["events"][0]["event_type"]["CombatRoundStart"]["preparation"],
+        json!("AttackerTactics")
+    );
+
+    // Both skipping and playing face-down Tactics into public DefenderAbilities must allow buffer undo.
+    for response in [
+        json!({"Response":{"SelectHandCards":[]}}),
+        json!({"Response":{"SelectHandCards":[{"ActionCard":6}]}}),
+    ] {
+        let handed_off = play_json(at_tactics.clone(), 0, response);
+        assert_eq!(handed_off.active_player(), 1);
+        assert_eq!(
+            data(&handed_off)["events"][0]["event_type"]["CombatRoundStart"]["preparation"],
+            json!("DefenderAbilities")
+        );
+        assert!(
+            can_undo_move(&at_tactics, &handed_off, 0),
+            "handoff from AttackerTactics into public DefenderAbilities must be buffer-undoable"
+        );
+    }
+
+    // Once rewound back to AttackerTactics, native Undo must step back through AttackerAbilities and undo the attack.
+    let undone_to_abilities = play(at_tactics, 0, Action::Undo);
+    assert_eq!(undone_to_abilities.active_player(), 0);
+    assert!(undone_to_abilities.can_undo());
+    assert_eq!(
+        data(&undone_to_abilities)["events"][0]["event_type"]["CombatRoundStart"]["preparation"],
+        json!("AttackerAbilities")
+    );
+
+    let undone_attack = play(undone_to_abilities, 0, Action::Undo);
+    assert_eq!(undone_attack.active_player(), 0);
+    assert!(
+        undone_attack.events.is_empty(),
+        "attack must be completely undone"
+    );
+    assert_eq!(
+        undone_attack.player(0).resources.ore,
+        pre_attack.player(0).resources.ore
+    );
+}
+
+#[test]
 fn true_case_undefended_city_capture_pausing_at_place_settler() {
     let mut v = base_combat_fixture();
     v["players"][0]["action_cards"] = json!([]);

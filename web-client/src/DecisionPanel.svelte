@@ -11,7 +11,7 @@
   import { printedCardName } from './card-names';
   import { onDestroy } from 'svelte';
   import { untrack } from 'svelte';
-  import { Check, Sparkles, Layers, BookOpen, ChevronRight, ArrowLeft, X, Zap, Wheat, TriangleAlert, Coins, Route, Store } from 'lucide-svelte';
+  import { Check, Sparkles, Layers, BookOpen, ChevronRight, ArrowLeft, Undo2, X, Zap, Wheat, TriangleAlert, Coins, Route, Store } from 'lucide-svelte';
   import type { Controller } from './controller';
   import type { Decision, Move, Pile, UnitKind } from './types';
   import { unitInfo } from './city';
@@ -305,6 +305,8 @@
       <button class="icon-button" aria-label="Cancel ability" title="Cancel ability" disabled={$session.pending} onclick={() => controller.submit('Undo')}><X size={18} /></button>
     {:else if $session.view?.canUndo && $session.game?.events?.some((event) => typeof event.event_type === 'object' && event.event_type !== null && 'CustomAction' in event.event_type)}
       <button class="icon-button" aria-label="Back" title="Back" disabled={$session.pending} onclick={() => controller.submit('Undo')}><ArrowLeft size={17} /></button>
+    {:else if $session.view?.canUndo && !$session.planning && !$session.playback && !$session.inspection}
+      <button class="icon-button decision-undo" aria-label="Undo last action" title="Undo last action" disabled={$session.pending} onclick={() => controller.submit('Undo')}><Undo2 size={17} /></button>
     {/if}
     {#if $session.view?.influenceContext}
       <InfluenceFlow context={$session.view.influenceContext} />
