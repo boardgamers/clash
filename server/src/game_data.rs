@@ -328,6 +328,16 @@ pub fn data(game: Game) -> GameData {
 
 #[must_use]
 pub fn cloned_data(game: &Game) -> GameData {
+    cloned_data_with_log(game, true)
+}
+
+// Undo diffs never restore history. Avoid copying it in the first place: during
+// replay it grows on every action and may itself contain previous undo patches.
+pub(crate) fn cloned_data_without_log(game: &Game) -> GameData {
+    cloned_data_with_log(game, false)
+}
+
+fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
     GameData {
         historical_actions: game.historical_actions,
         options: game.options.clone(),
@@ -357,7 +367,11 @@ pub fn cloned_data(game: &Game) -> GameData {
         civilization_draft: game.civilization_draft.clone(),
         starting_player_index: game.starting_player_index,
         current_player_index: game.current_player_index,
-        log: game.log.clone(),
+        log: if include_log {
+            game.log.clone()
+        } else {
+            Vec::new()
+        },
         board_history: game.board_history.clone(),
         time_increments: game.time_increments.clone(),
         log_index: game.log_index,

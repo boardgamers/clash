@@ -26,7 +26,7 @@ use crate::position::Position;
 use crate::recruit::on_recruit;
 use crate::resource::check_for_waste;
 use crate::status_phase::status_phase_response;
-use crate::undo::{clean_patch, redo, to_serde_value, undo};
+use crate::undo::{clean_patch, diff_snapshot, redo, undo};
 use crate::unit::units_killed;
 use crate::victory_points::add_dynamic_victory_points;
 use crate::wonder::{on_draw_wonder_card, on_play_wonder_card};
@@ -141,7 +141,7 @@ pub fn try_execute_action(
     let already_known = crate::calendar_knowledge::known(&game, player_index).is_some();
     let calendar_incident = crate::incident::calendar_undo_candidate(&game, player_index);
     game.calendar_incident_undo = calendar_incident;
-    let mut old = to_serde_value(&game);
+    let mut old = diff_snapshot(&game);
     let old_player = game.active_player();
     execute_without_undo(&mut game, action, player_index)?;
     if game.calendar_incident_undo.take().is_none() && calendar_incident.is_some() && !already_known
@@ -151,12 +151,14 @@ pub fn try_execute_action(
         // Undo could also refund Astronomy or a previous paid burial.
         old["undo_limit"] = old["log_index"].clone();
     }
-    let new = to_serde_value(&game);
     let new_player = game.active_player();
-    let patch = json_patch::diff(&new, &old);
     if old_player != new_player {
         game.player_changed();
     } else if add_undo && game.can_undo() {
+        // Reveals and player changes discard undo; only build a patch when it
+        // will actually be retained.
+        let new = diff_snapshot(&game);
+        let patch = json_patch::diff(&new, &old);
         let i = game.log_index - 1;
         current_turn_log_mut(&mut game).actions[i].undo = clean_patch(patch.0);
     }

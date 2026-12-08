@@ -73,7 +73,19 @@ pub(crate) fn undo(mut game: Game) -> Result<Game, String> {
 }
 
 pub(crate) fn to_serde_value(game: &Game) -> Value {
-    let s = serde_json::to_string(&game.cloned_data()).expect("game should be serializable");
+    snapshot(&game.cloned_data())
+}
+
+/// Snapshot for generating a patch, not for applying one. Both sides omit the
+/// history that `clean_patch` excludes; `undo()` still needs the complete save.
+pub(crate) fn diff_snapshot(game: &Game) -> Value {
+    snapshot(&crate::game_data::cloned_data_without_log(game))
+}
+
+fn snapshot(data: &crate::game_data::GameData) -> Value {
+    // Keep the JSON roundtrip: to_value widens f32 values differently, changing
+    // the numeric representation in persisted patches.
+    let s = serde_json::to_string(data).expect("game should be serializable");
     serde_json::from_str(&s).expect("game should be serializable")
 }
 
@@ -103,9 +115,49 @@ pub fn redo(game: &mut Game, player_index: usize) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{clean_patch, undo};
+    use super::{clean_patch, diff_snapshot, to_serde_value, undo};
     use crate::game_setup::{GameSetupBuilder, setup_game};
     use crate::log::{add_start_turn_action_if_needed, current_turn_log_mut};
+
+    #[test]
+    fn diff_snapshot_omits_only_history_and_preserves_legacy_patches() {
+        let mut game = setup_game(
+            &GameSetupBuilder::new(2)
+                .seed("undo-snapshot".into())
+                .build(),
+        );
+        add_start_turn_action_if_needed(&mut game, 0);
+        let old_full = to_serde_value(&game);
+        let old_diff = diff_snapshot(&game);
+        let mut expected = old_full.clone();
+        assert!(
+            expected
+                .as_object_mut()
+                .expect("object")
+                .remove("log")
+                .is_some()
+        );
+        assert_eq!(old_diff, expected);
+        assert_eq!(old_diff["log_index"], old_full["log_index"]);
+
+        // The growing history contains nested undo patches. Its shape must not
+        // affect the reversible-state snapshot, but full saves must retain it.
+        let mut item = current_turn_log_mut(&mut game).actions[0].clone();
+        item.undo = serde_json::from_value(serde_json::json!([
+            {"op": "replace", "path": "/actions_left", "value": 3}
+        ]))
+        .expect("valid patch");
+        for _ in 0..100 {
+            current_turn_log_mut(&mut game).actions.push(item.clone());
+        }
+        assert_eq!(diff_snapshot(&game), old_diff);
+        assert_ne!(to_serde_value(&game)["log"], old_full["log"]);
+        game.actions_left = game.actions_left.saturating_sub(1);
+        let legacy = clean_patch(json_patch::diff(&to_serde_value(&game), &old_full).0);
+        let optimized = clean_patch(json_patch::diff(&diff_snapshot(&game), &old_diff).0);
+        assert!(!legacy.is_empty());
+        assert_eq!(optimized, legacy);
+    }
 
     #[test]
     fn clean_patch_ignores_messages_paths() {

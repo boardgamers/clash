@@ -2216,3 +2216,20 @@ owner):
   phase, nested events, and all `safe_step` / `resume()` revalidation guards
   remain closed. Planning banners display printed event names (e.g. Major
   Earthquake, Major Flood). Publish the rebuilt engine and viewer together.
+
+# Viewer 0.1.273 / engine 0.4.199 — Faster replay and undo snapshots
+
+Undo-diff snapshots no longer clone, serialize or compare the full accumulated
+history only to discard its patch entries. Actions that cannot retain undo also
+skip the second snapshot and diff. This removes the dominant growing-history
+cost from server replay and benefits the viewer's bundled action engine too.
+
+Local full-replay benchmarks on the three saves reported in admin engine-hangs
+were 6.9–10.3 times faster than engine 0.4.198, with identical reconstructed
+states and undo patches. Partial replay, undo/redo, save/reload and branching
+retain their existing behavior. No rules, save format, migration boundaries or
+timeout settings change; no live game replay or repair is required.
+
+Publish the rebuilt engine and viewer together. See
+[`docs/replay-performance.md`](../../docs/replay-performance.md) for measurements,
+regression coverage and the reusable local benchmark.
