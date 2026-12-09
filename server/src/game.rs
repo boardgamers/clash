@@ -731,6 +731,17 @@ impl Game {
         self.messages.push(GameMessage::keyed(id, text));
     }
 
+    /// Public effect announcements use the recorded action cursor, not a random
+    /// id or the pending-message count. BGS can deduplicate Undo/Redo after it
+    /// drains messages, while a later use of the same card gets a fresh id.
+    /// Callers include affected seats in `effect` when an action has many targets.
+    pub(crate) fn add_effect_message(&mut self, effect: &str, text: &str) {
+        self.add_keyed_message(
+            &format!("effect-{}-{effect}", crate::game_api::log_length(self)),
+            text,
+        );
+    }
+
     /// End by withdrawal independently of points or pending choices.
     pub(crate) fn finish_after_drop(&mut self) -> bool {
         if self.dropped_players.is_empty() || self.human_players_count() > 1 {

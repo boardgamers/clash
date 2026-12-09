@@ -67,6 +67,14 @@ fn negotiations(id: u8, tactics_card: TacticsCardFactory) -> ActionCard {
                 game,
                 &format!("Started negotiations with {}", game.player_name(s.choice)),
             );
+            let actor = game.player_name(s.player_index);
+            let target = game.player_name(s.choice);
+            game.add_effect_message(
+                &format!("negotiations-start-{}-{}", s.player_index, s.choice),
+                &format!(
+                    "{actor} started Negotiations with {target}: {actor} may not attack {target} this turn; {target} may not attack {actor} on their next turn."
+                ),
+            );
         },
     )
     .tactics_card(tactics_card)
@@ -97,7 +105,18 @@ fn resolve_negotiations(game: &mut Game, player_index: usize) {
         // must be in reverse order to not mess up the indices during deletion
         for i in delete.iter().rev() {
             p.log(game, &format!("May attack {partner_name} again."));
-            game.permanent_effects.remove(*i);
+            if let PermanentEffect::Negotiations(ended) = game.permanent_effects.remove(*i) {
+                let actor = ended.relations.active_player;
+                let target = ended.relations.passive_player;
+                game.add_effect_message(
+                    &format!("negotiations-end-{actor}-{target}"),
+                    &format!(
+                        "Negotiations between {} and {} have ended.",
+                        game.player_name(actor),
+                        game.player_name(target),
+                    ),
+                );
+            }
         }
         for _ in remain {
             p.log(game, &format!("May not attack {partner_name} this turn."));
@@ -158,6 +177,14 @@ fn assassination(id: u8, tactics_card: TacticsCardFactory) -> ActionCard {
             s.log(
                 game,
                 &format!("Assassinated {}", game.player_name(s.choice),),
+            );
+            let actor = game.player_name(s.player_index);
+            let target = game.player_name(s.choice);
+            game.add_effect_message(
+                &format!("assassination-{}-{}", s.player_index, s.choice),
+                &format!(
+                    "{actor} played Assassination against {target}: {target} loses 1 action on their next turn."
+                ),
             );
         },
     )

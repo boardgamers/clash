@@ -34,12 +34,27 @@ pub(crate) fn great_diplomat() -> ActionCard {
         0,
         |game, p, _| {
             p.log(game, "Ended diplomatic relations.");
-            remove_element_by(&mut game.permanent_effects, |e| {
-                matches!(e, PermanentEffect::DiplomaticRelations(r) if r.active_player == p.index)
-            });
+            end_diplomatic_relations_by_owner(game, p.index);
         },
     )
     .build()
+}
+
+fn end_diplomatic_relations_by_owner(game: &mut Game, owner: usize) {
+    if let Some(PermanentEffect::DiplomaticRelations(relations)) = remove_element_by(
+        &mut game.permanent_effects,
+        |e| matches!(e, PermanentEffect::DiplomaticRelations(r) if r.active_player == owner),
+    ) {
+        let partner = relations.passive_player;
+        game.add_effect_message(
+            &format!("great-diplomat-end-{owner}-{partner}"),
+            &format!(
+                "{} ended the Great Diplomat treaty with {}.",
+                game.player_name(owner),
+                game.player_name(partner),
+            ),
+        );
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -92,6 +107,14 @@ pub(crate) fn choose_diplomat_partner(b: IncidentBuilder) -> IncidentBuilder {
                 .push(PermanentEffect::DiplomaticRelations(
                     DiplomaticRelations::new(s.player_index, s.choice),
                 ));
+            game.add_effect_message(
+                &format!("great-diplomat-start-{}-{}", s.player_index, s.choice),
+                &format!(
+                    "{} established a Great Diplomat treaty with {}: either player must pay the other 2 culture tokens to attack them, ending the treaty.",
+                    game.player_name(s.player_index),
+                    game.player_name(s.choice),
+                ),
+            );
         },
     )
 }
@@ -136,6 +159,14 @@ pub(crate) fn end_diplomatic_relations_on_attack(
             game.player_name(defender),
         ),
     );
+    game.add_effect_message(
+        &format!("great-diplomat-attack-{attacker}-{defender}"),
+        &format!(
+            "{} broke the Great Diplomat treaty by attacking {} and paid them 2 culture tokens.",
+            game.player_name(attacker),
+            game.player_name(defender),
+        ),
+    );
     let card = DIPLOMAT_ID + GREAT_PERSON_OFFSET;
     if game
         .player(relations.active_player)
@@ -164,24 +195,38 @@ pub(crate) fn diplomatic_relations_partner(game: &Game, p: usize) -> Option<usiz
 
 /// Discarding an already active treaty is not playing an Action card.
 pub(crate) fn end_diplomatic_relations_action() -> Ability {
-    Ability::builder("End diplomatic relations", "Discard Great Diplomat and end its agreement. Costs 1 action.")
-        .add_custom_action(
-            crate::content::custom_actions::CustomActionType::EndDiplomaticRelations,
-            |c| c.any_times().action().no_resources(),
-            |b| b.add_simple_persistent_event_listener(
-                |e| &mut e.custom_action, 0, |game, p, _| {
-                    remove_element_by(&mut game.permanent_effects, |e| {
-                        matches!(e, PermanentEffect::DiplomaticRelations(r) if r.active_player == p.index)
-                    });
+    Ability::builder(
+        "End diplomatic relations",
+        "Discard Great Diplomat and end its agreement. Costs 1 action.",
+    )
+    .add_custom_action(
+        crate::content::custom_actions::CustomActionType::EndDiplomaticRelations,
+        |c| c.any_times().action().no_resources(),
+        |b| {
+            b.add_simple_persistent_event_listener(
+                |e| &mut e.custom_action,
+                0,
+                |game, p, _| {
+                    end_diplomatic_relations_by_owner(game, p.index);
                     let card = DIPLOMAT_ID + GREAT_PERSON_OFFSET;
                     if p.get(game).action_cards.contains(&card) {
-                        discard_action_card(game, p.index, card, &p.origin, HandCardLocation::DiscardPile);
+                        discard_action_card(
+                            game,
+                            p.index,
+                            card,
+                            &p.origin,
+                            HandCardLocation::DiscardPile,
+                        );
                     }
                     p.log(game, "Ended diplomatic relations.");
                 },
-            ),
-            |game, p| game.permanent_effects.iter().any(|e| {
+            )
+        },
+        |game, p| {
+            game.permanent_effects.iter().any(|e| {
                 matches!(e, PermanentEffect::DiplomaticRelations(r) if r.active_player == p.index)
-            }),
-        ).build()
+            })
+        },
+    )
+    .build()
 }

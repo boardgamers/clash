@@ -140,6 +140,23 @@ fn clean_json(expected: &str) -> String {
     // those records intact and compare all gameplay/log data except this new
     // redundant arithmetic, covered explicitly by hit-reporting regressions.
     let mut value: serde_json::Value = serde_json::from_str(expected).unwrap();
+    // These historical snapshots predate effect chat. Dedicated diplomacy/chat
+    // and incident regressions assert those messages, including their stable IDs;
+    // keep the existing gameplay goldens focused on unchanged rules and logs.
+    if let Some(messages) = value
+        .get_mut("messages")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        messages.retain(|message| {
+            !message
+                .get("id")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|id| id.starts_with("effect-"))
+        });
+        if messages.is_empty() {
+            value.as_object_mut().unwrap().remove("messages");
+        }
+    }
     if value["asynchronous_combat_from"] == serde_json::json!(usize::MAX) {
         value
             .as_object_mut()

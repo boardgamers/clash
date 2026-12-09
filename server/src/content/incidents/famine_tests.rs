@@ -284,6 +284,132 @@ fn plague_boundary_survives_undo_redo_and_branching() {
 }
 
 #[test]
+fn plague_chat_announces_only_real_onset_and_instance_expiry() {
+    let mut game = setup(true);
+    game.messages.clear();
+    let drawer = game.player_name(0);
+    let game = draw(game);
+    assert_eq!(game.messages.len(), 1);
+    let crate::game::GameMessage::Keyed { id, text } = &game.messages[0] else {
+        panic!("effect chat must have a deduplication key");
+    };
+    assert!(id.ends_with("pestilence-start-0"));
+    assert_eq!(
+        text,
+        &format!(
+            "{drawer} drew Pestilence: players without Sanitation cannot construct buildings or wonders until that player draws another event."
+        )
+    );
+    let announcement = game.messages.clone();
+    let mut game = finish_protected_drawer_event(restore(&game));
+    assert_eq!(
+        game.messages, announcement,
+        "resuming the event must not announce again"
+    );
+    game.messages.clear();
+    expire_pestilence(&mut game, 1);
+    assert!(game.messages.is_empty());
+    game.permanent_effects
+        .push(PermanentEffect::PestilenceUntilNextIncident(1));
+    expire_pestilence(&mut game, 0);
+    assert_eq!(game.messages.len(), 1);
+    assert!(
+        game.permanent_effects
+            .contains(&PermanentEffect::PestilenceUntilNextIncident(1))
+    );
+    let crate::game::GameMessage::Keyed { text, .. } = &game.messages[0] else {
+        unreachable!()
+    };
+    assert_eq!(
+        text,
+        &format!("The Pestilence drawn by {drawer} ended as they drew another event.")
+    );
+    game.messages.clear();
+    expire_pestilence(&mut game, 0);
+    assert!(
+        game.messages.is_empty(),
+        "no announcement without an actual removal"
+    );
+}
+
+#[test]
+fn renewed_plague_has_a_new_id_and_responses_do_not_repeat_announcements() {
+    let mut game = setup(true);
+    game.messages.clear();
+    let game = draw(game);
+    let first = game.messages[0].clone();
+    let mut game = finish_protected_drawer_event(game);
+    game.messages.clear();
+    let mut game = restore(&game);
+    game.incidents_left = vec![1];
+    game.player_mut(0).incident_tokens = 1;
+    let mut game = execute_action(
+        game,
+        Action::Playing(PlayingAction::Advance(AdvanceAction::new(
+            Advance::Fishing,
+            ResourcePile::gold(2),
+        ))),
+        0,
+    );
+    assert_eq!(
+        game.messages.len(),
+        2,
+        "previous instance ends before the new one starts"
+    );
+    let crate::game::GameMessage::Keyed { id: first_id, .. } = first else {
+        unreachable!()
+    };
+    let crate::game::GameMessage::Keyed { id: end_id, .. } = &game.messages[0] else {
+        unreachable!()
+    };
+    let crate::game::GameMessage::Keyed { id: next_id, .. } = &game.messages[1] else {
+        unreachable!()
+    };
+    assert!(end_id.ends_with("pestilence-end-0"));
+    assert!(next_id.ends_with("pestilence-start-0"));
+    assert_ne!(&first_id, next_id);
+    assert_ne!(end_id, next_id);
+    game.messages.clear();
+    let game = finish_protected_drawer_event(restore(&game));
+    assert!(
+        game.messages.is_empty(),
+        "drained messages stay drained when the event resumes"
+    );
+}
+
+#[test]
+fn sanitation_chat_requires_an_active_plague() {
+    for active in [false, true] {
+        let mut game = setup(true);
+        // Exercise the incident's existing cleanup listener, without changing
+        // when incident listeners are registered in live games.
+        pestilence().listeners.init(&mut game, 1);
+        game.messages.clear();
+        if active {
+            game.permanent_effects.push(PermanentEffect::Pestilence);
+        }
+        crate::log::add_log_action(
+            &mut game,
+            Action::Response(EventResponse::SelectAdvance(Advance::Sanitation)),
+        );
+        crate::advance::gain_advance_without_payment(
+            &mut game,
+            Advance::Sanitation,
+            &crate::events::EventPlayer::new(1, EventOrigin::Incident(1)),
+            ResourcePile::empty(),
+            false,
+        );
+        assert_eq!(game.messages.len(), usize::from(active));
+        if active {
+            let crate::game::GameMessage::Keyed { text, .. } = &game.messages[0] else {
+                unreachable!()
+            };
+            assert_eq!(text, "Pestilence ended: all players now have Sanitation.");
+        }
+    }
+}
+
+#[test]
 fn plague_replay_boundary_round_trips_and_old_history_defaults_after_its_end() {
     let game = crate::game_api::init(2, "plague-replay-boundary".into(), Default::default());
     let value = serde_json::to_value(game.cloned_data()).unwrap();

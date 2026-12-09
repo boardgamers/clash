@@ -35,8 +35,15 @@ fn trojan_horse() -> Incident {
         &format!("The following is available to all players: {TROJAN_DESCRIPTION}"),
         IncidentBaseEffect::BarbariansMove,
     )
-    .add_simple_incident_listener(IncidentTarget::ActivePlayer, 0, |game, _, _| {
+    .add_simple_incident_listener(IncidentTarget::ActivePlayer, 0, |game, p, _| {
         game.permanent_effects.push(PermanentEffect::TrojanHorse);
+        game.add_effect_message(
+            &format!("trojan-horse-start-{}", p.index),
+            &format!(
+                "{} drew Trojan Horse: any player attacking another player's defended city by land may pay 1 wood and 1 culture token to gain 1 victory point and deny the defender tactics cards in the first round.",
+                game.player_name(p.index),
+            ),
+        );
     })
     .build()
 }
@@ -76,6 +83,14 @@ pub(crate) fn decide_trojan_horse() -> Ability {
                     game.permanent_effects
                         .retain(|e| !matches!(e, PermanentEffect::TrojanHorse));
                     c.modifiers.push(CombatModifier::TrojanHorse);
+                    game.add_effect_message(
+                        &format!("trojan-horse-used-{}-{}", c.attacker(), c.defender()),
+                        &format!(
+                            "{} activated Trojan Horse against {} and gained 1 victory point. The defender cannot use tactics cards in the first round.",
+                            game.player_name(c.attacker()),
+                            game.player_name(c.defender()),
+                        ),
+                    );
                 }
             },
         )
@@ -97,8 +112,15 @@ fn solar_eclipse() -> Incident {
         The winner gains 1 victory point (defender if draw).",
         IncidentBaseEffect::PiratesSpawnAndRaid,
     )
-    .add_simple_incident_listener(IncidentTarget::ActivePlayer, 0, |game, _, _| {
+    .add_simple_incident_listener(IncidentTarget::ActivePlayer, 0, |game, p, _| {
         game.permanent_effects.push(PermanentEffect::SolarEclipse);
+        game.add_effect_message(
+            &format!("solar-eclipse-start-{}", p.index),
+            &format!(
+                "{} drew Solar Eclipse: the next land battle between players ends after the first round. The winner gains 1 victory point (defender if tied).",
+                game.player_name(p.index),
+            ),
+        );
     })
     .build()
 }
@@ -131,6 +153,15 @@ pub(crate) fn solar_eclipse_end_combat() -> Ability {
                         winner,
                         &player.origin,
                         "Gain 1 victory point for the Solar Eclipse",
+                    );
+                    game.add_effect_message(
+                        &format!("solar-eclipse-used-{}-{}", r.combat.attacker(), r.combat.defender()),
+                        &format!(
+                            "Solar Eclipse ended the battle between {} and {} after one round. {} gained 1 victory point.",
+                            game.player_name(r.combat.attacker()),
+                            game.player_name(r.combat.defender()),
+                            game.player_name(winner),
+                        ),
                     );
                 }
             },

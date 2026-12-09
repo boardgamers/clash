@@ -2268,3 +2268,24 @@ Great Discoverer and both Explorer cards now determine region adjacency from the
 original human seat count, including withdrawn players, instead of treating a
 four-player map as a smaller board after withdrawal. All new wording is translated
 in all 17 languages. Publish the rebuilt engine and viewer together.
+
+# Viewer 0.1.276 / engine 0.4.201 — Public effect announcements in chat
+
+Public chat now announces Assassination's target and lost action, Negotiations'
+start and expiry, Great Diplomat treaties and their voluntary or paid attack
+termination, Pestilence's onset and actual expiry, and Trojan Horse and Solar
+Eclipse becoming available and resolving. Announcements name the affected players
+and explain the public consequences without revealing private cards or choices.
+All 14 message templates are translated in all 17 locale catalogs.
+
+Effect messages use stable keys derived from the recorded action cursor and
+involved seats: draining messages, saving/reloading, and Undo/Redo retain the same
+identity, while later uses get new keys. Regressions cover multi-player targets,
+off-turn Great Diplomat choices, repeated Plague, resumed event responses, and
+actual effect removal. This is a chat-only rules-engine change: gameplay rules,
+including existing multiple-Negotiations expiry behavior, are unchanged.
+
+Publish the rebuilt engine and viewer together. Build with Rust 1.94.1 and
+wasm-bindgen 0.2.105. The viewer version-only lockfile change refreshes the
+achievement input integrity hash and generated receipt; all 15 faction badge PNGs
+remain byte-identical, with no artwork or achievement metadata changes.

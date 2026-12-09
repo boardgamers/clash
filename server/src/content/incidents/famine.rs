@@ -68,6 +68,13 @@ fn pestilence() -> Incident {
                         .push(PermanentEffect::PestilenceUntilNextIncident(
                             i.active_player,
                         ));
+                    game.add_effect_message(
+                        &format!("pestilence-start-{}", i.active_player),
+                        &format!(
+                            "{} drew Pestilence: players without Sanitation cannot construct buildings or wonders until that player draws another event.",
+                            game.player_name(i.active_player),
+                        ),
+                    );
                 }
             } else if crate::incident::is_active(
                 &Some(Advance::Sanitation),
@@ -79,6 +86,13 @@ fn pestilence() -> Incident {
                 p.index,
             ) {
                 game.permanent_effects.push(PermanentEffect::Pestilence);
+                game.add_effect_message(
+                    &format!("pestilence-start-{}", i.active_player),
+                    &format!(
+                        "{} drew Pestilence: players without Sanitation cannot construct buildings or wonders.",
+                        game.player_name(i.active_player),
+                    ),
+                );
             }
         },
     )
@@ -92,8 +106,15 @@ fn pestilence() -> Incident {
                     .iter()
                     .all(|p| !p.is_human() || p.has_advance(Advance::Sanitation))
             {
+                let had_pestilence = game.permanent_effects.iter().any(is_pestilence);
                 game.permanent_effects.retain(|e| !is_pestilence(e));
                 p.log(game, "Pestilence removed");
+                if had_pestilence {
+                    game.add_effect_message(
+                        "pestilence-sanitation",
+                        "Pestilence ended: all players now have Sanitation.",
+                    );
+                }
             }
         },
     )
@@ -126,9 +147,20 @@ fn is_pestilence(effect: &PermanentEffect) -> bool {
 
 pub(crate) fn expire_pestilence(game: &mut Game, drawing_player: usize) {
     if uses_plague_rules(game) {
+        let before = game.permanent_effects.len();
         game.permanent_effects.retain(|effect| {
             !matches!(effect, PermanentEffect::PestilenceUntilNextIncident(player) if *player == drawing_player)
         });
+        if game.permanent_effects.len() != before {
+            // Another player's Pestilence can still be active; name this instance.
+            game.add_effect_message(
+                &format!("pestilence-end-{drawing_player}"),
+                &format!(
+                    "The Pestilence drawn by {} ended as they drew another event.",
+                    game.player_name(drawing_player),
+                ),
+            );
+        }
     }
 }
 
