@@ -7,7 +7,8 @@ use server::action_card::ActionCardInfo;
 use server::city::City;
 use server::content::persistent_events::{EventResponse, PersistentEventRequest};
 use server::game::Game;
-use server::map::{Block, BlockPosition, Terrain};
+use server::game_setup::{GameSetupBuilder, setup_game};
+use server::map::{Block, BlockPosition, HomeLayout, Terrain};
 use server::playing_actions::PlayingAction;
 use server::position::Position;
 use server::resource_pile::ResourcePile;
@@ -199,5 +200,73 @@ fn multiple_cities_and_multiple_adjacent_city_regions_still_offer_each_region_on
             !request(&game).choices.contains(&pos("B4")),
             "revealed regions are excluded"
         );
+    }
+}
+
+#[test]
+fn withdrawals_preserve_four_player_exploration_regions_for_all_three_cards() {
+    for id in CARDS {
+        let mut game = setup_game(
+            &GameSetupBuilder::new(4)
+                .seed("explorer-withdrawal-regression".into())
+                .home_layout(HomeLayout::ClockwiseV1)
+                .assigned_civilizations(vec![
+                    "Greece".into(),
+                    "China".into(),
+                    "Rome".into(),
+                    "Egypt".into(),
+                ])
+                .build(),
+        );
+        while game.active_player() != 1 {
+            let active = game.active_player();
+            game =
+                try_execute_action(game, Action::Playing(PlayingAction::EndTurn), active).unwrap();
+        }
+        // Reported board: China has its I2 home city and has settled J3.
+        assert_eq!(game.player(1).cities[0].position, pos("I2"));
+        game.map
+            .unexplored_blocks
+            .retain(|b| b.position.top_tile != pos("J3"));
+        for tile in region("J3") {
+            game.map.tiles.insert(tile, Terrain::Fertile);
+        }
+        let player = game.player_mut(1);
+        player.cities.push(City::new(1, pos("J3")));
+        player.action_cards = vec![id];
+        player.resources = ResourcePile::culture_tokens(2);
+        // Skip the optional Settler placement on A21/A22.
+        player.units = (0..4)
+            .map(|id| Unit::new(1, pos("I2"), UnitType::Settler, id))
+            .collect();
+        player.next_unit_id = 4;
+        assert!(game.map.get(pos("H4")).unwrap().is_unexplored());
+        assert!(adjacent(&region("H4"), &region("J3")));
+
+        let before = offer(game.clone(), id);
+        assert_choices(&before, &["F1", "H2", "H4", "J5"]);
+        // A withdrawal changes turn participation, never the original board geometry.
+        // Also cover a second withdrawal and the NPC seats added during setup.
+        for dropped in [vec![3], vec![0, 3]] {
+            let mut withdrawn = game.clone();
+            withdrawn.dropped_players = dropped;
+            let mut offered = offer(withdrawn, id);
+            assert_choices(&offered, &["F1", "H2", "H4", "J5"]);
+            let hidden = offered.map.unexplored_blocks.len();
+            offered = respond(offered, EventResponse::SelectPositions(vec![pos("H4")]));
+            if offered
+                .current_event_handler()
+                .is_some_and(|h| matches!(h.request, PersistentEventRequest::ExploreResolution))
+            {
+                offered = respond(offered, EventResponse::ExploreResolution(0));
+            }
+            assert_eq!(offered.map.unexplored_blocks.len(), hidden - 1);
+            for tile in region("H4") {
+                assert!(
+                    !offered.map.get(tile).unwrap().is_unexplored(),
+                    "card {id}: {tile} must be revealed after withdrawal"
+                );
+            }
+        }
     }
 }

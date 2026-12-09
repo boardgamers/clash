@@ -392,11 +392,14 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
     } else {
         None
     };
-    let research_uses_event_marker = early_advance.is_some()
-        || advance_choice.is_none()
-        || game
-            .current_event_handler()
-            .is_some_and(|handler| decisions::advance_uses_event_marker(game, handler));
+    let research_uses_event_marker = if let Some(offer) = early_advance {
+        !offer.key.ends_with("/second/advance")
+    } else {
+        advance_choice.is_none()
+            || game
+                .current_event_handler()
+                .is_some_and(|handler| decisions::advance_uses_event_marker(game, handler))
+    };
     let mut advances = game.cache.get_advances().iter().map(|(advance, info)| {
         let cost = p.advance_cost(*advance, game, CostTrigger::NoModifiers).cost;
         let payment = cost.first_valid_payment(&p.resources);

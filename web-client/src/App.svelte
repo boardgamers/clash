@@ -140,7 +140,8 @@
   const planningQueue = $derived(!!queueControls?.pending && queueControls.seat === 0);
   let earlyPanel = $state<'cities' | 'abilities' | 'first' | null>(null);
   const earlyOffers = $derived(!$session.playback ? $session.view?.earlyChoices ?? [] : []);
-  const earlyAdvance = $derived(earlyOffers.find(o => o.key.endsWith('/advance')));
+  const earlyAdvances = $derived(earlyOffers.filter(o => o.key.endsWith('/advance')));
+  const earlyAdvance = $derived(earlyAdvances[0]);
   const earlyFirst = $derived(earlyOffers.filter(o => o.key.endsWith(':first')));
   const earlyCities = $derived(earlyOffers.filter(o => o.key.endsWith('/raze')));
   const earlyObjectives = $derived(earlyOffers.filter(o => o.key.includes(':objective:')));
@@ -1395,12 +1396,12 @@
           class:active={$session.mode === 'research' || $session.inspection?.section === 'advances'}
           class:inspect-only={!researchAvailable}
           class:early-available={!!earlyAdvance}
-          title={earlyAdvance ? (earlyAdvance.selected ? 'Free advance saved · Click to edit' : 'Choose your free advance ahead of your turn') : 'Advances'}
+          title={earlyAdvance ? earlyAdvances.map(o => `${o.title}: ${o.selected ? 'Saved · Click to edit' : 'Not queued'}`).join(' · ') : 'Advances'}
           data-tutorial="research"
           aria-label="Advances"
           disabled={seat === undefined && !spectatedPlayer}
           onclick={() => inspectToolbar && seat === undefined && !earlyAdvance ? inspectPublic('advances') : openResearch()}
-          ><GraduationCap size={21} /><span>Advance</span>{#if earlyAdvance}<EarlyChoiceBadge saved={earlyAdvance.selected != null} />{:else if !researchAvailable}<Eye
+          ><GraduationCap size={21} /><span>Advance</span>{#if earlyAdvance}<EarlyChoiceBadge saved={earlyAdvances.every(o => o.selected != null)} />{:else if !researchAvailable}<Eye
               class="action-inspect"
               size={10}
               aria-hidden="true"

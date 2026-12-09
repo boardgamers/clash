@@ -195,6 +195,7 @@ pub struct Game {
     pub warmonger_eligibility_from: Option<usize>,
     pub action_modifier_scope_from: Option<usize>,
     pub trade_route_markets_from: Option<usize>,
+    pub plague_rules_from: Option<usize>,
     /// Executing retained history, never supplied by a serialized live save.
     pub(crate) historical_actions: bool,
     pub home_layout: crate::map::HomeLayout,

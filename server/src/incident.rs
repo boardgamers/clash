@@ -635,6 +635,9 @@ impl AbilityInitializerSetup for IncidentBuilder {
 }
 
 pub(crate) fn trigger_incident(game: &mut Game, player_index: usize, origin: EventOrigin) {
+    // Once per new event, not when a pending incident resumes. This also covers
+    // drawing from the discard pile through the Great Mausoleum.
+    crate::content::incidents::famine::expire_pestilence(game, player_index);
     if game
         .player(player_index)
         .wonders_owned

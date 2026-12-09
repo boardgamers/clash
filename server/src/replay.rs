@@ -34,6 +34,8 @@ pub struct ReplayGameData {
     action_modifier_scope_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     trade_route_markets_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    plague_rules_from: Option<usize>,
     #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
     home_layout: crate::map::HomeLayout,
     log: Vec<ActionLogAge>,
@@ -201,6 +203,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         data.trade_route_markets_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
+    game.plague_rules_from = Some(
+        data.plague_rules_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
     if data.options.civilization == CivSetupOption::DraftThree {
         // Draft locks are private and absent from the action log; setup turns
         // record their final choices. Re-deal before locking to preserve the RNG.
@@ -349,6 +355,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     game.trade_route_markets_from = game
         .trade_route_markets_from
         .map(|from| from.min(to.saturating_add(1)));
+    game.plague_rules_from = game
+        .plague_rules_from
+        .map(|from| from.min(to.saturating_add(1)));
     game.historical_actions = false;
     // Reconstruction preserves completed historical effects/awards, but the
     // returned cursor is a live branch, not permission to claim an old bug.
@@ -402,15 +411,30 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         // Historical cursors are not live private disclosures.
         game.calendar_knowledge = None;
     }
-    game.early_choices = data
+    let choices: Vec<_> = data
         .early_choices
         .into_iter()
         .filter(|choice| {
-            !choice.key.ends_with("/tactics")
-                && !game.dropped_players.contains(&choice.player)
-                && (full_replay || early_choice_valid_at(&game, choice))
+            !choice.key.ends_with("/tactics") && !game.dropped_players.contains(&choice.player)
         })
         .collect();
+    if full_replay {
+        game.early_choices = choices;
+    } else {
+        // Restore pass one before validating pass two's hypothetical prerequisites.
+        game.early_choices = choices
+            .iter()
+            .filter(|choice| !choice.key.ends_with("/second/advance"))
+            .filter(|choice| early_choice_valid_at(&game, choice))
+            .cloned()
+            .collect();
+        let second: Vec<_> = choices
+            .into_iter()
+            .filter(|choice| choice.key.ends_with("/second/advance"))
+            .filter(|choice| early_choice_valid_at(&game, choice))
+            .collect();
+        game.early_choices.extend(second);
+    }
     if !full_replay {
         crate::early_choices::prune_objectives(&mut game);
     }
@@ -481,7 +505,10 @@ fn early_choice_valid_at(game: &Game, choice: &crate::early_choices::SavedChoice
     let legacy_advance = choice.key.starts_with(&format!("{}:", game.age))
         && choice.key.ends_with(":FreeAdvance/advance");
     let advance_key = format!("{}:status/advance", game.age);
-    choice.player != game.active_player()
+    // Being active in pass one (or one of its nested events) prevents saving a
+    // new queue choice, but must not discard an already saved pass-two plan.
+    let second_advance = choice.key == format!("{}:status/second/advance", game.age);
+    (choice.player != game.active_player() || second_advance)
         && crate::early_choices::offers(game, choice.player)
             .iter()
             .any(|offer| {

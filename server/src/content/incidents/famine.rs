@@ -32,7 +32,8 @@ fn pestilence() -> Incident {
             Choose 1 (or 2 if you have Roads, Navigation, or Trade Routes) cities \
             and decrease the mood by 1 in each of them. \
             You must choose cities where this is possible. \
-            You cannot construct buildings or wonders until you research Sanitation.",
+            Players without Sanitation cannot construct buildings or wonders until the player \
+            who drew this event draws another event.",
         IncidentBaseEffect::None,
     )
     .with_protection_advance(Advance::Sanitation)
@@ -54,9 +55,33 @@ fn pestilence() -> Incident {
             )
         },
     )
-    .add_simple_incident_listener(IncidentTarget::ActivePlayer, 0, |game, _, _| {
-        game.permanent_effects.push(PermanentEffect::Pestilence);
-    })
+    .add_simple_persistent_event_listener(
+        |event| &mut event.incident,
+        0,
+        |game, p, i| {
+            // Sanitation protects this player, not the other civilizations.
+            // Only the global lasting effect bypasses the protection filter;
+            // cancelled or replaced incidents must still do nothing.
+            if uses_plague_rules(game) {
+                if i.is_active_ignoring_protection(IncidentTarget::ActivePlayer, p.index) {
+                    game.permanent_effects
+                        .push(PermanentEffect::PestilenceUntilNextIncident(
+                            i.active_player,
+                        ));
+                }
+            } else if crate::incident::is_active(
+                &Some(Advance::Sanitation),
+                &None,
+                0,
+                game,
+                i,
+                IncidentTarget::ActivePlayer,
+                p.index,
+            ) {
+                game.permanent_effects.push(PermanentEffect::Pestilence);
+            }
+        },
+    )
     .add_simple_persistent_event_listener(
         |event| &mut event.advance,
         11,
@@ -67,8 +92,7 @@ fn pestilence() -> Incident {
                     .iter()
                     .all(|p| !p.is_human() || p.has_advance(Advance::Sanitation))
             {
-                game.permanent_effects
-                    .retain(|e| e != &PermanentEffect::Pestilence);
+                game.permanent_effects.retain(|e| !is_pestilence(e));
                 p.log(game, "Pestilence removed");
             }
         },
@@ -86,29 +110,64 @@ pub(crate) fn additional_sanitation_damage(p: &Player) -> bool {
         || p.can_use_advance(Advance::TradeRoutes)
 }
 
+pub(crate) fn uses_plague_rules(game: &Game) -> bool {
+    !game.historical_actions
+        || game
+            .plague_rules_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+}
+
+fn is_pestilence(effect: &PermanentEffect) -> bool {
+    matches!(
+        effect,
+        PermanentEffect::Pestilence | PermanentEffect::PestilenceUntilNextIncident(_)
+    )
+}
+
+pub(crate) fn expire_pestilence(game: &mut Game, drawing_player: usize) {
+    if uses_plague_rules(game) {
+        game.permanent_effects.retain(|effect| {
+            !matches!(effect, PermanentEffect::PestilenceUntilNextIncident(player) if *player == drawing_player)
+        });
+    }
+}
+
+const PESTILENCE_RULES: &str = "Players without Sanitation cannot construct buildings or wonders until the player who drew this event draws another event.";
+
+pub(crate) fn check_pestilence_construction(game: &Game, player: &Player) -> Result<(), String> {
+    if game.permanent_effects.iter().any(is_pestilence)
+        && !player.can_use_advance(Advance::Sanitation)
+    {
+        Err(if game
+            .permanent_effects
+            .contains(&PermanentEffect::Pestilence)
+        {
+            // Legacy effects have no recorded expiry owner.
+            "Cannot construct buildings or wonders until you research Sanitation."
+        } else {
+            PESTILENCE_RULES
+        }
+        .to_string())
+    } else {
+        Ok(())
+    }
+}
+
 pub(crate) fn pestilence_permanent_effect() -> Ability {
-    Ability::builder(
-        "Pestilence",
-        "You cannot construct buildings or wonders until you research Sanitation.",
-    )
-    .add_transient_event_listener(
-        |event| &mut event.is_playing_action_available,
-        1,
-        |available, game, t, p| {
-            if game
-                .permanent_effects
-                .contains(&PermanentEffect::Pestilence)
-                && t == &PlayingActionType::Construct
-                && !p.get(game).can_use_advance(Advance::Sanitation)
-            {
-                *available = Err(
-                    "Cannot construct buildings or wonders until you research Sanitation."
-                        .to_string(),
-                );
-            }
-        },
-    )
-    .build()
+    Ability::builder("Pestilence", PESTILENCE_RULES)
+        .add_transient_event_listener(
+            |event| &mut event.is_playing_action_available,
+            1,
+            |available, game, t, p| {
+                if (t == &PlayingActionType::Construct
+                    || (uses_plague_rules(game) && matches!(t, PlayingActionType::WonderCard(_))))
+                    && let Err(reason) = check_pestilence_construction(game, p.get(game))
+                {
+                    *available = Err(reason);
+                }
+            },
+        )
+        .build()
 }
 
 // Printed E2 requires at least two units; see english-epidemic-photo in docs/card-text-audit.json.
@@ -246,3 +305,7 @@ fn famine_targets(
         .map(|c| c.position)
         .collect_vec()
 }
+
+#[cfg(test)]
+#[path = "famine_tests.rs"]
+mod tests;

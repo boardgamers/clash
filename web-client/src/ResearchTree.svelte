@@ -60,8 +60,20 @@
   } = $props();
   const session = $derived(controller.panelSession);
   const view = $derived(reference?.view ?? $session.view);
-  const early = $derived(!reference && !$session.playback ? view?.earlyChoices?.find((o) => o.key.endsWith('/advance')) : undefined);
-  const choice = $derived(early ? { name: 'Free advance', description: '', advanceMode: 'free', endOfAge: true } : !reference && !$session.playback && researchDecision(view) ? view!.decision : null);
+  const earlyAdvances = $derived(!reference && !$session.playback
+    ? (view?.earlyChoices ?? []).filter((o) => o.key.endsWith('/advance')) : []);
+  let earlyKey = $state<string | null>(null);
+  const early = $derived(earlyAdvances.find((o) => o.key === earlyKey) ?? earlyAdvances[0]);
+  const secondEarly = $derived(early?.key.endsWith('/second/advance') ?? false);
+  function queuedAdvance(response: unknown): string | null {
+    return (response as { SelectAdvance?: string } | null)?.SelectAdvance ?? null;
+  }
+  $effect(() => {
+    const key = early?.key;
+    const saved = queuedAdvance(early?.selected);
+    if (key) untrack(() => selectAdvance(saved));
+  });
+  const choice = $derived(early ? { name: early.title, description: '', advanceMode: 'free', endOfAge: true } : !reference && !$session.playback && researchDecision(view) ? view!.decision : null);
   const freeResearch = $derived(!!choice && choice.advanceMode === 'free');
   const borrowing = $derived(choice?.advanceMode === 'borrow');
   let query = $state('');
@@ -108,7 +120,16 @@
     culture_tokens: Drama,
     captives: Link,
   };
-  let advances = $derived([...(view?.advances ?? [])].sort((a, b) => a.order - b.order));
+  let advances = $derived((view?.advances ?? []).map((advance) => {
+    if (!early) return advance;
+    const option = early.options.find((o) => queuedAdvance(o.response) === advance.id);
+    return {
+      ...advance,
+      action: option ? { QueueChoice: { key: early.key, response: option.response } } : null,
+      reason: option ? null : advance.owned ? 'Already researched' : 'Unavailable for this choice',
+      triggersEvent: !secondEarly && !!option && !!advance.triggersEvent,
+    };
+  }).sort((a, b) => a.order - b.order));
   const governmentGroups = ['Democracy', 'Autocracy', 'Theocracy'];
   const currentGovernment = $derived(
     advances.find((a) => a.owned && governmentGroups.includes(a.group))?.group,
@@ -271,7 +292,7 @@
   <header class="research-header" class:event-ready={eventImminent}>
     <div>
       <h2 id="research-title">
-        {choice ? (choice.endOfAge ? 'Free advance' : choice.name) : 'Advances'}
+        {early ? early.title : choice ? (choice.endOfAge ? 'Free advance' : choice.name) : 'Advances'}
         {#if reference && player}<span>· {player.civilization}</span>{/if}
         {#if player}<EventMarkers remaining={player.eventTokens} />{/if}
       </h2>
@@ -299,6 +320,24 @@
       /></label
     >
   </header>
+  {#if early}
+    <div class="early-advance-slots" role="group" aria-label="Queued free advances">
+      {#each earlyAdvances as offer (offer.key)}
+        <div>
+          <button class:active={early.key === offer.key} aria-pressed={early.key === offer.key}
+            disabled={$session.pending} onclick={() => { earlyKey = offer.key; }}>
+            <strong>{offer.title}</strong>
+            <span>{offer.options.find((o) => queuedAdvance(o.response) === queuedAdvance(offer.selected))?.label ?? 'Not queued'}</span>
+          </button>
+          {#if offer.selected}<button class="clear-choice" aria-label={`Clear ${offer.title.toLowerCase()}`}
+            disabled={$session.pending} onclick={() => controller.submit({ QueueChoice: { key: offer.key, response: null } })}>Clear</button>{/if}
+        </div>
+      {/each}
+    </div>
+    <p class="early-advance-help">{secondEarly
+      ? 'Second pass · No event marker. Prerequisites may include your queued first advance.'
+      : 'First pass · Uses an event marker.'} Choices resolve in turn order and are checked again when your turn arrives.</p>
+  {/if}
   {#if !choice && !reference && !$session.playback}<ContextualCards {controller} context="research" />{/if}
   <nav class="research-filters" aria-label="Research categories">
     <select
@@ -609,9 +648,7 @@
         {#if $session.error && !reference}<p class="inline-error" role="alert">{$session.error}</p>{/if}
       </div>
       {#if !reference && !$session.playback}<div class="research-payment" class:early-payment={!!early}>
-          {#if early?.selected}
-            <button class="clear-choice" disabled={$session.pending} onclick={() => { controller.submit({QueueChoice: {key: early!.key, response: null}}); controller.patch({mode: 'overview'}); }}>Clear</button>
-          {/if}
+
           {#if !choice && !selected.owned && selected.payments.length > 1}
             <PaymentPicker
               options={selected.payments.map((option) => ({
@@ -662,13 +699,13 @@
               selectedAction &&
               (!choice
                 ? controller.submitResearch(selectedAction, buyFreeEducation, selected?.actionPayment)
-                : (controller.submit(selectedAction), early && controller.patch({ mode: 'overview' })))}
+                : controller.submit(selectedAction))}
           >
             {$session.pending
               ? 'Confirming…'
               : selected.owned
                 ? 'Researched'
-                : early ? 'Queue choice' : borrowing ? `Use ${selected.name}` : choice?.advanceMode === 'paid' ? `Choose ${selected.name}` : `Advance · ${selected.name}`}
+                : early ? `Queue ${early.title.toLowerCase()}` : borrowing ? `Use ${selected.name}` : choice?.advanceMode === 'paid' ? `Choose ${selected.name}` : `Advance · ${selected.name}`}
             {#if !selected.owned && !early}<span
                 >{#if eventImminent}<ScrollText size={13} aria-hidden="true" />{/if}{#if borrowing}Until end
                   of turn{:else if freeResearch}Free{:else if choice}{selected.costAmount === 0
@@ -702,6 +739,12 @@
 
 {#if cardReference}<CardReferenceDialog card={cardReference} onDismiss={() => (cardReference = null)} />{/if}
 <style>
+  .early-advance-slots { display: flex; flex-wrap: wrap; gap: .5rem; padding: .5rem 1rem; }
+  .early-advance-slots > div { display: flex; flex: 1; min-width: 13rem; gap: .25rem; }
+  .early-advance-slots button:not(.clear-choice) { display: grid; flex: 1; gap: .25rem; text-align: left; padding: .5rem; border: 1px solid currentColor; border-radius: .4rem; }
+  .early-advance-slots button.active { background: #355948; color: #f7f3e8; }
+  .early-advance-help { margin: 0; padding: .25rem 1rem .5rem; font-size: .85rem; }
+
   .research-card-hint { display: flex; align-items: center; gap: .4rem; padding: .35rem .6rem; border-top: 1px solid var(--border); }
   .research-card-hint .research-advance-link { display: flex; align-items: center; gap: .35rem; text-align: left; font-size: .8rem; }
   .research-card-hint .icon-button { flex-shrink: 0; }

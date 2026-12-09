@@ -9,6 +9,7 @@ use crate::construct::{Construct, do_construct};
 use crate::consts::MAX_HUMAN_PLAYERS;
 use crate::content::advances::{AdvanceGroup, economy, get_governments_uncached};
 use crate::content::effects::{GreatSeerEffect, GreatSeerObjective, PermanentEffect};
+use crate::content::incidents::famine::{check_pestilence_construction, uses_plague_rules};
 use crate::content::incidents::great_builders::{great_architect, great_engineer};
 use crate::content::incidents::great_diplomat::{choose_diplomat_partner, great_diplomat};
 use crate::content::incidents::great_explorer::great_explorer;
@@ -257,6 +258,12 @@ fn great_prophet() -> ActionCard {
         1,
         |game, p, _| {
             let player = p.get(game);
+            if uses_plague_rules(game)
+                && let Err(reason) = check_pestilence_construction(game, player)
+            {
+                p.log(game, &reason);
+                return None;
+            }
             if !player.is_building_available(Building::Temple, game) {
                 p.log(
                     game,
@@ -296,6 +303,12 @@ fn great_prophet() -> ActionCard {
         0,
         |game, player, a| {
             a.selected_position?;
+            if uses_plague_rules(game)
+                && let Err(reason) = check_pestilence_construction(game, player.get(game))
+            {
+                player.log(game, &reason);
+                return None;
+            }
             Some(vec![PaymentRequest::optional(
                 temple_cost(game, player.get(game)),
                 "Pay to build the Temple",
@@ -308,6 +321,15 @@ fn great_prophet() -> ActionCard {
                 return;
             }
 
+            // Old saves may already be waiting for this payment. Preserve the
+            // response but refund it rather than constructing through Plague.
+            if uses_plague_rules(game)
+                && let Err(reason) = check_pestilence_construction(game, s.player().get(game))
+            {
+                s.player().gain_resources(game, pile);
+                s.log(game, &reason);
+                return;
+            }
             let pos = a.selected_position.expect("position not found");
 
             do_construct(

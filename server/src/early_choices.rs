@@ -119,12 +119,27 @@ pub fn prune_objectives(game: &mut Game) {
     }
 }
 
-fn advance_key(game: &Game) -> String {
-    format!("{}:status/advance", game.age)
+fn advance_key(game: &Game, second: bool) -> String {
+    if second {
+        format!("{}:status/second/advance", game.age)
+    } else {
+        // Keep the original first-pass key and accept older event-scoped saves.
+        format!("{}:status/advance", game.age)
+    }
 }
 
-fn advance_offer(game: &Game, player: usize) -> Option<Offer> {
-    if game.variable_end.is_some() || game.age >= game.options.length.ages() {
+fn matches_advance_key(game: &Game, key: &str, second: bool) -> bool {
+    key == advance_key(game, second)
+        || (!second
+            && key.starts_with(&format!("{}:", game.age))
+            && key.ends_with(":FreeAdvance/advance"))
+}
+
+fn advance_offer(game: &Game, player: usize, second: bool) -> Option<Offer> {
+    if game.variable_end.is_some()
+        || game.age >= game.options.length.ages()
+        || (second && game.options.length != crate::game::GameLength::Shorter)
+    {
         return None;
     }
     let status = game
@@ -136,7 +151,12 @@ fn advance_offer(game: &Game, player: usize) -> Option<Offer> {
         });
     let eligible = match status {
         Some((StatusPhaseState::CompleteObjectives, _)) => true,
-        Some((StatusPhaseState::FreeAdvance, event)) => !event.players_used.contains(&player),
+        Some((StatusPhaseState::FreeAdvance, event)) => {
+            second || !event.players_used.contains(&player)
+        }
+        Some((StatusPhaseState::SecondFreeAdvance, event)) => {
+            second && !event.players_used.contains(&player)
+        }
         Some(_) => false,
         None => {
             let order = game.human_players_sorted(game.starting_player_index);
@@ -152,11 +172,32 @@ fn advance_offer(game: &Game, player: usize) -> Option<Offer> {
         return None;
     }
     let p = game.player(player);
+    let mut ownership = p.advances;
+    if second {
+        // Preview prerequisites only: never run listeners, bonuses, incidents or
+        // random choices while saving a plan. The real request is authoritative.
+        if let Some(EventResponse::SelectAdvance(first)) = game
+            .early_choices
+            .iter()
+            .find(|c| c.player == player && matches_advance_key(game, &c.key, false))
+            .map(|c| &c.response)
+            && p.can_advance_free(*first, game)
+        {
+            ownership.insert(*first);
+        }
+    }
     let mut options: Vec<_> = game
         .cache
         .get_advances()
         .values()
-        .filter(|a| p.can_advance_free(a.advance, game))
+        .filter(|a| {
+            !ownership.contains(a.advance)
+                && a.required
+                    .is_none_or(|required| ownership.contains(required))
+                && a.contradicting
+                    .iter()
+                    .all(|other| !ownership.contains(*other))
+        })
         .map(|a| OptionChoice {
             label: a.name.clone(),
             description: a.description.clone(),
@@ -167,20 +208,22 @@ fn advance_offer(game: &Game, player: usize) -> Option<Offer> {
     if options.is_empty() {
         return None;
     }
-    let key = advance_key(game);
+    let key = advance_key(game, second);
     let selected = game
         .early_choices
         .iter()
-        .find(|c| {
-            c.player == player
-                && (c.key == key
-                    || c.key.starts_with(&format!("{}:", game.age))
-                        && c.key.ends_with(":FreeAdvance/advance"))
-        })
+        .find(|c| c.player == player && matches_advance_key(game, &c.key, second))
         .map(|c| c.response.clone());
     Some(Offer {
         key,
-        title: "Free Advance".into(),
+        title: if second {
+            "Second free advance"
+        } else if game.options.length == crate::game::GameLength::Shorter {
+            "First free advance"
+        } else {
+            "Free Advance"
+        }
+        .into(),
         options,
         selected,
     })
@@ -196,8 +239,10 @@ pub fn offers(game: &Game, player: usize) -> Vec<Offer> {
         return vec![];
     }
     let mut result = current_offers(game, player);
-    if let Some(offer) = advance_offer(game, player) {
-        result.push(offer);
+    for second in [false, true] {
+        if let Some(offer) = advance_offer(game, player, second) {
+            result.push(offer);
+        }
     }
     result
 }
@@ -355,7 +400,8 @@ fn current_offers(game: &Game, player: usize) -> Vec<Offer> {
 pub fn can_save(game: &Game, player: usize, key: &str, response: Option<&EventResponse>) -> bool {
     (player != game.active_player() || (game.events.is_empty() && key.contains(":objective:")))
         && offers(game, player).iter().any(|offer| {
-            offer.key == key
+            (offer.key == key
+                || matches_advance_key(game, key, false) && offer.key == advance_key(game, false))
                 && response.is_none_or(|r| offer.options.iter().any(|o| &o.response == r))
         })
 }
@@ -369,17 +415,41 @@ pub fn save(
     if !can_save(game, player, key, response.as_ref()) {
         return Err("This early choice is no longer available".into());
     }
-    if key == advance_key(game) {
+    let first = matches_advance_key(game, key, false);
+    let key = if first {
+        advance_key(game, false)
+    } else {
+        key.to_owned()
+    };
+    if first {
+        let aliases: Vec<_> = game
+            .early_choices
+            .iter()
+            .filter(|c| c.player == player && matches_advance_key(game, &c.key, false))
+            .map(|c| c.key.clone())
+            .collect();
         game.early_choices
-            .retain(|c| c.player != player || !c.key.ends_with(":FreeAdvance/advance"));
+            .retain(|c| c.player != player || !aliases.contains(&c.key));
     }
     game.early_choices.retain(|c| c.player != player || (c.key != key && !matches!((&c.response, &response),
         (EventResponse::SelectHandCards(a), Some(EventResponse::SelectHandCards(b))) if !a.is_empty() && a == b && key.contains(":objective:"))));
     if let Some(response) = response {
         game.early_choices.push(SavedChoice {
             player,
-            key: key.into(),
+            key: key.clone(),
             response,
+        });
+    }
+    if first {
+        // Editing or clearing pass one may invalidate a dependent pass two.
+        let second = advance_offer(game, player, true);
+        let second_key = advance_key(game, true);
+        game.early_choices.retain(|c| {
+            c.player != player
+                || c.key != second_key
+                || second
+                    .as_ref()
+                    .is_some_and(|o| o.options.iter().any(|v| v.response == c.response))
         });
     }
     // Metadata-only platform update; not a turn, journal entry or undo boundary.
@@ -388,13 +458,13 @@ pub fn save(
 }
 
 pub fn expire_current_event(game: &mut Game) {
-    if game.events.last().is_some_and(|e| {
-        matches!(
-            e.event_type,
-            PersistentEventType::StatusPhase(StatusPhaseState::FreeAdvance)
+    if let Some(PersistentEventType::StatusPhase(phase)) = game.events.last().map(|e| &e.event_type)
+        && matches!(
+            phase,
+            StatusPhaseState::FreeAdvance | StatusPhaseState::SecondFreeAdvance
         )
-    }) {
-        let key = advance_key(game);
+    {
+        let key = advance_key(game, *phase == StatusPhaseState::SecondFreeAdvance);
         game.early_choices.retain(|c| c.key != key);
     }
     if game.events.last().is_some_and(|e| {
@@ -433,6 +503,9 @@ pub fn take_ready(game: &mut Game) -> Option<EventResponse> {
         PersistentEventType::StatusPhase(StatusPhaseState::FreeAdvance) => {
             (game.events.len() - 1, "advance".into())
         }
+        PersistentEventType::StatusPhase(StatusPhaseState::SecondFreeAdvance) => {
+            (game.events.len() - 1, "second/advance".into())
+        }
         PersistentEventType::StatusPhase(StatusPhaseState::RazeSize1City) => {
             (game.events.len() - 1, "raze".into())
         }
@@ -453,8 +526,8 @@ pub fn take_ready(game: &mut Game) -> Option<EventResponse> {
         }
         _ => return None,
     };
-    let key = if suffix == "advance" {
-        advance_key(game)
+    let key = if suffix == "advance" || suffix == "second/advance" {
+        advance_key(game, suffix == "second/advance")
     } else if suffix == "first" {
         format!("{}:first", game.age)
     } else if let Some(name) = suffix.strip_prefix("objective:") {

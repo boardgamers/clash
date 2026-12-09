@@ -216,6 +216,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         warmonger_eligibility_from: Some(0),
         action_modifier_scope_from: Some(0),
         trade_route_markets_from: Some(0),
+        plague_rules_from: Some(0),
         historical_actions: false,
         version: JSON_SCHEMA_VERSION,
         options: GameOptions {

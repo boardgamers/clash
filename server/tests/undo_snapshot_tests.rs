@@ -16,7 +16,7 @@ use server::{
 
 // Deliberately independent of the production snapshot helper: this is the old
 // full-save/string-roundtrip diff, with only non-reversible paths filtered out.
-const IGNORE_PATHS: [&str; 19] = [
+const IGNORE_PATHS: [&str; 20] = [
     "/calendar_knowledge",
     "/log/",
     "/log_index",
@@ -36,6 +36,7 @@ const IGNORE_PATHS: [&str; 19] = [
     "/warmonger_eligibility_from",
     "/action_modifier_scope_from",
     "/trade_route_markets_from",
+    "/plague_rules_from",
 ];
 
 fn current_turn_log(game: &Game) -> &ActionLogTurn {

@@ -410,6 +410,6 @@
     1
   ],
   "permanent_effects": [
-    "Pestilence"
+    { "PestilenceUntilNextIncident": 0 }
   ]
 }

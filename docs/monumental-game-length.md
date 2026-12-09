@@ -43,8 +43,29 @@ finish normally at the end of VII. Existing no-city and withdrawal endings remai
 
 Optional `variable_end` records the triggered ending and survives saves and replay.
 It is absent in all old/default games. `SecondFreeAdvance` is a distinct persistent
-status phase, reusing the normal free-advance request/benefit handler. First-pass
-preselections remain compatible; the second pass uses ordinary live choices.
+status phase, reusing the normal free-advance request/benefit handler. Shorter
+now offers two independent private queue slots at the existing pre-status window:
+once a player has finished their third-round turn, and while the corresponding
+status pass is still upcoming. No slots are offered in the final age. Normal and
+other game lengths retain their single slot.
+
+The first slot keeps `age:status/advance` (including compatibility with older
+`…:FreeAdvance/advance` saves); the second uses `age:status/second/advance`.
+Completing the first pass expires only its own slot. The research dialog provides
+explicit first/second selectors, saved advance names and independent Clear buttons;
+the toolbar's saved badge requires every available slot to be filled. Second-pass
+queue previews never warn that the queued advance will consume an event marker.
+
+Second-slot legality may include ownership of the queued first advance, allowing
+prerequisite chains. This preview does not grant anything or run bonuses, listeners,
+random draws or events. Editing or clearing the first choice clears the second
+only if it is no longer legal. At resolution, each slot is checked against its
+actual pass's ordinary request: changed prerequisites, ownership or conflicts
+remove the invalid plan and leave the normal prompt, never choose a substitute.
+Nested events and choices retain their normal ordering and cannot consume either
+slot. Both slots remain private save metadata, not turns or undo boundaries;
+consumed choices are ordinary journal responses. Historical replay validates the
+first slot before checking a dependent second slot.
 
 The viewer uses the saved length for the age track. The separate Game length
 collapsible is removed. Tap/click any age (or use Tab and Enter/Space) to open
@@ -67,6 +88,20 @@ rule/log strings (native-language editorial review remains useful). Second-pass
 research does not display a spurious event-trigger warning.
 The legacy Macroquad client continues to show the current age and round and uses
 the same engine rules; its rule-help/localization UI is not expanded here.
+
+## Two-slot queue verification (unreleased)
+
+- Four focused native tests cover hypothetical prerequisites and government
+  conflicts, no planning-time effects, independent editing/clearing, and slot
+  eligibility by length, age and completed third-round turn.
+- Six additional WASM early-choice tests cover private persistence, backward-
+  compatible keys, dependent editing, both full passes, first-pass expiry,
+  save/load, actual-request fallback, no second-pass event warning, and full/
+  historical replay. A controller regression keeps research open after queue
+  updates so the other slot can be edited directly.
+- Browser checks at 1,400px and 390px exercise the two selectors, save Math then
+  Medicine, clear the prerequisite, and verify dependent clearing, absence of
+  second-pass event warnings, no horizontal overflow and no page errors.
 
 ## Local verification
 

@@ -2247,3 +2247,24 @@ or after using BGS's async buffer undo back to `AttackerTactics`. Both mobile
 and desktop players can now step back from `AttackerTactics` and
 `AttackerAbilities` to undo the attack completely. Viewer-only release; engine
 remains `0.4.199`.
+
+# Viewer 0.1.275 / engine 0.4.200 — Plague, two-pass advance queues, and exploration after withdrawal
+
+Plague now installs its global construction ban even when the drawing player has
+Sanitation. Players without Sanitation cannot construct buildings or wonders,
+including Great Prophet's Temple, until the drawing player triggers their next
+event. Sanitation still exempts each player individually. The `plague_rules_from`
+boundary preserves historical replay and undo/redo behavior; old unscoped
+`Pestilence` effects remain readable without inventing a missing expiry owner.
+Completed historical outcomes are not rewritten.
+
+Shorter games now offer separate first- and second-pass free-advance queue slots.
+Second choices can depend on the queued first advance, are revalidated when their
+pass arrives, and never consume an event marker. Both full turn-order passes are
+preserved. The research panel shows independent edit/clear controls, and saved
+second choices survive first-pass decisions, events, and historical replay.
+
+Great Discoverer and both Explorer cards now determine region adjacency from the
+original human seat count, including withdrawn players, instead of treating a
+four-player map as a smaller board after withdrawal. All new wording is translated
+in all 17 languages. Publish the rebuilt engine and viewer together.

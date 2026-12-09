@@ -61,6 +61,9 @@ pub fn can_construct(
     trigger: CostTrigger,
     discounts: &[ConstructDiscount],
 ) -> Result<CostInfo, String> {
+    if crate::content::incidents::famine::uses_plague_rules(game) {
+        crate::content::incidents::famine::check_pestilence_construction(game, player)?;
+    }
     if !city.pieces.can_add_building(building) {
         return Err(BUILDING_ALREADY_EXISTS.to_string());
     }

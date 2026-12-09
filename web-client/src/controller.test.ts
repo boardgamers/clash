@@ -3906,3 +3906,25 @@ test('Cultural Awe continuation is not opened for spectator, opponent, analysis 
     assert.deepEqual(app.sent, []);
   } finally { app.close(); }
 });
+
+test('free-advance queue saves and clears keep research open for editing the other slot', async () => {
+  const app = paymentController(), c = app.controller;
+  try {
+    let raw = await engine.init(2, [], { length: 'Shorter' }, 'early-queue-controller', {});
+    for (let turn = 0; turn < 5; turn++)
+      raw = engine.tryMove(raw, JSON.stringify({ Playing: 'EndTurn' }), engine.currentPlayer(raw));
+    const player = 1 - engine.currentPlayer(raw);
+    c.setPlayer(player);
+    await c.load(engine.stripSecret(raw, player));
+    c.patch({ mode: 'research' });
+    for (const [second, advance] of [[false, 'Math'], [true, 'Medicine'], [true, null], [false, null]] as const) {
+      const offer = app.session().view!.earlyChoices!.find((o) => o.key.endsWith('/second/advance') === second && o.key.endsWith('/advance'))!;
+      c.submit({ QueueChoice: { key: offer.key, response: advance ? { SelectAdvance: advance } : null } });
+      raw = engine.tryMove(raw, app.sent.at(-1)!, player);
+      await c.load(engine.stripSecret(raw, player));
+      assert.equal(app.session().mode, 'research');
+      assert.equal(app.session().pending, false);
+    }
+    assert.equal(JSON.parse(raw).early_choices, undefined);
+  } finally { app.close(); }
+});

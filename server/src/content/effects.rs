@@ -55,7 +55,9 @@ pub struct CulturalTakeoverEffect {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub enum PermanentEffect {
+    // Legacy saves and pre-correction historical actions.
     Pestilence,
+    PestilenceUntilNextIncident(usize),
     RevolutionLoseAction(usize),
     PublicWonderCard(Wonder),
     TrojanHorse,
@@ -77,7 +79,9 @@ impl PermanentEffect {
     pub fn description(&self, game: &Game) -> Vec<String> {
         let cache = &game.cache;
         match self {
-            PermanentEffect::Pestilence => incident_effect(game, 1),
+            PermanentEffect::Pestilence | PermanentEffect::PestilenceUntilNextIncident(_) => {
+                incident_effect(game, 1)
+            }
             PermanentEffect::Construct(c) => match c {
                 ConstructEffect::CityDevelopment => civil_effect(game, 17),
                 ConstructEffect::GreatEngineer => incident_effect(game, 26),

@@ -284,3 +284,146 @@ test('previously saved status-phase research keys still resolve', () => {
   assert.ok(JSON.parse(after).players[0].advances.includes('Philosophy'));
   assert.equal(JSON.parse(after).early_choices, undefined);
 });
+
+function shorter() {
+  const game = JSON.parse(fixture('status_phase/free_advance'));
+  game.options = { ...game.options, length: 'Shorter' };
+  return JSON.stringify(game);
+}
+const advances = (raw: string, player: number) => view(raw, player).earlyChoices.filter((o: any) => o.key.endsWith('/advance'));
+const pickAdvance = (raw: string, player: number, second: boolean, advance: string | null) => {
+  const offer = advances(raw, player).find((o: any) => o.key.endsWith('/second/advance') === second);
+  assert.ok(offer, `${second ? 'second' : 'first'} slot is available`);
+  return queue(raw, player, offer.key, advance ? { SelectAdvance: advance } : null);
+};
+
+test('Shorter exposes two private independent slots only in the nonfinal pre-status window', () => {
+  const raw = shorter();
+  const offers = advances(raw, 1);
+  assert.deepEqual(offers.map((o: any) => o.title), ['First free advance', 'Second free advance']);
+  assert.equal(offers[0].key, '2:status/advance');
+  assert.equal(offers[1].key, '2:status/second/advance');
+  for (const changes of [{ age: 4 }, { round: 2 }, { current_player_index: 1 }]) {
+    assert.equal(advances(JSON.stringify({ ...JSON.parse(raw), ...changes }), 1).length, 0);
+  }
+  assert.equal(advances(fixture('status_phase/free_advance'), 1).length, 1);
+  let saved = pickAdvance(raw, 1, false, 'Math');
+  saved = pickAdvance(saved, 1, true, 'Medicine');
+  assert.deepEqual(JSON.parse(saved).players, JSON.parse(raw).players, 'planning runs no advance effects');
+  assert.deepEqual(JSON.parse(saved).log, JSON.parse(raw).log);
+  assert.equal(engine.currentPlayer(saved), 0);
+  assert.equal(JSON.parse(saved).early_choices.length, 2);
+  assert.equal(JSON.parse(engine.stripSecret(saved, 0)).early_choices, undefined);
+  assert.equal(JSON.parse(engine.stripSecret(saved, undefined)).early_choices, undefined);
+  assert.deepEqual(advances(saved, 1).map((o: any) => o.selected), [{ SelectAdvance: 'Math' }, { SelectAdvance: 'Medicine' }]);
+});
+
+test('second-slot dependencies use hypothetical first ownership and invalidate only affected plans on edit or clear', () => {
+  const before = shorter();
+  assert.throws(() => pickAdvance(before, 1, true, 'Medicine'));
+  let saved = pickAdvance(before, 1, false, 'Math');
+  assert.throws(() => pickAdvance(saved, 1, true, 'Math'), 'cannot research the first advance twice');
+  saved = pickAdvance(saved, 1, true, 'Medicine');
+  for (const first of ['Storage', null]) {
+    const edited = pickAdvance(saved, 1, false, first);
+    assert.equal(advances(edited, 1)[1].selected, null);
+    assert.ok(!advances(edited, 1)[1].options.some((o: any) => o.response.SelectAdvance === 'Medicine'));
+  }
+  saved = pickAdvance(saved, 1, true, 'Irrigation');
+  const independent = pickAdvance(saved, 1, false, null);
+  assert.deepEqual(advances(independent, 1)[1].selected, { SelectAdvance: 'Irrigation' });
+  const cleared = pickAdvance(saved, 1, true, null);
+  assert.deepEqual(advances(cleared, 1)[0].selected, { SelectAdvance: 'Math' });
+});
+
+test('Shorter queued advances resolve in two full passes, surviving save/load and first-pass expiry', () => {
+  const before = shorter();
+  let saved = pickAdvance(before, 1, false, 'Math');
+  saved = pickAdvance(saved, 1, true, 'Medicine');
+  let raw = apply(saved, { Playing: 'EndTurn' }, 0);
+  assert.equal(engine.currentPlayer(raw), 0);
+  assert.ok(JSON.parse(raw).players[1].advances.includes('Math'));
+  assert.ok(!JSON.parse(raw).players[1].advances.includes('Medicine'));
+  assert.deepEqual(JSON.parse(raw).early_choices.map((c: any) => c.key), ['2:status/second/advance']);
+  assert.deepEqual(advances(raw, 1).map((o: any) => o.title), ['Second free advance']);
+  const firstTokens = JSON.parse(raw).players[1].incident_tokens;
+  raw = apply(JSON.stringify(JSON.parse(raw)), { Response: { SelectAdvance: 'Philosophy' } }, 0);
+  assert.equal(engine.currentPlayer(raw), 0);
+  assert.equal(JSON.parse(raw).events[0].event_type.StatusPhase, 'SecondFreeAdvance');
+  assert.ok(JSON.parse(raw).players[1].advances.includes('Medicine'));
+  assert.equal(JSON.parse(raw).players[1].incident_tokens, firstTokens, 'second pass consumes no marker');
+  assert.equal(JSON.parse(raw).early_choices, undefined);
+  const added = actions(raw).slice(actions(before).length).map((a: any) => a.action);
+  assert.deepEqual(added.filter((a: any) => a.Response?.SelectAdvance).map((a: any) => a.Response.SelectAdvance), ['Math', 'Philosophy', 'Medicine']);
+  let replayed = before;
+  for (const action of added) if (action !== 'StartTurn') replayed = apply(replayed, action);
+  assert.deepEqual(JSON.parse(replayed).players, JSON.parse(raw).players);
+});
+
+test('second-slot actual request revalidation discards an invalid plan and leaves the normal prompt', () => {
+  let raw = pickAdvance(shorter(), 1, false, 'Math');
+  raw = pickAdvance(raw, 1, true, 'Medicine');
+  raw = apply(raw, { Playing: 'EndTurn' }, 0);
+  const changed = JSON.parse(raw);
+  changed.players[1].advances = changed.players[1].advances.filter((a: string) => a !== 'Math');
+  raw = apply(JSON.stringify(changed), { Response: { SelectAdvance: 'Philosophy' } }, 0);
+  assert.equal(engine.currentPlayer(raw), 1);
+  assert.equal(JSON.parse(raw).early_choices, undefined);
+  assert.ok(!JSON.parse(raw).players[1].advances.includes('Medicine'));
+  assert.ok(JSON.parse(raw).events.at(-1).handler.request.SelectAdvance);
+  assert.ok(!JSON.parse(raw).events.at(-1).handler.request.SelectAdvance.choices.includes('Medicine'));
+});
+
+test('second-only queue views never warn of an event and legacy first aliases do not replace second slots', () => {
+  let raw = shorter();
+  const g = JSON.parse(raw);
+  g.early_choices = [{ player: 1, key: '2:3:0:status:FreeAdvance/advance', response: { SelectAdvance: 'Math' } }];
+  raw = pickAdvance(JSON.stringify(g), 1, true, 'Medicine');
+  raw = queue(raw, 1, '2:3:0:status:FreeAdvance/advance', { SelectAdvance: 'Math' });
+  assert.deepEqual(JSON.parse(raw).early_choices.map((c: any) => c.key).sort(), ['2:status/advance', '2:status/second/advance']);
+  raw = apply(raw, { Playing: 'EndTurn' }, 0);
+  const pending = JSON.parse(raw);
+  pending.players[1].incident_tokens = 1;
+  const second = view(JSON.stringify(pending), 1);
+  assert.equal(second.earlyChoices.filter((o: any) => o.key.endsWith('/advance')).length, 1);
+  assert.ok(second.advances.some((a: any) => a.action?.QueueChoice?.key === '2:status/second/advance'));
+  assert.ok(second.advances.every((a: any) => !a.triggersEvent));
+});
+
+test('full and historical replay retain dependent second queues only in the matching window', async () => {
+  let raw = await engine.init(2, [], { length: 'Shorter' }, 'early-queue-replay', {});
+  for (let turn = 0; turn < 5; turn++) raw = apply(raw, { Playing: 'EndTurn' });
+  const player = 1 - engine.currentPlayer(raw);
+  raw = pickAdvance(raw, player, false, 'Math');
+  raw = pickAdvance(raw, player, true, 'Medicine');
+  const cursor = engine.logLength(raw);
+  const replayed = engine.replay(raw, {});
+  assert.deepEqual(JSON.parse(replayed).early_choices, JSON.parse(raw).early_choices);
+  // Add a recorded action without leaving the pre-status window, then rewind.
+  const after = apply(raw, { Playing: { Advance: { advance: 'Storage', payment: { food: 2 } } } });
+  const historical = engine.replay(after, { to: cursor });
+  assert.deepEqual(JSON.parse(historical).early_choices, JSON.parse(raw).early_choices);
+  const tooEarly = engine.replay(after, { to: cursor - 2 });
+  assert.equal(JSON.parse(tooEarly).early_choices, undefined);
+});
+
+test('historical replay retains the active first-pass player’s independent second advance', async () => {
+  let raw = await engine.init(2, [], { length: 'Shorter' }, 'early-queue-active-replay', {});
+  for (let turn = 0; turn < 5; turn++) raw = apply(raw, { Playing: 'EndTurn' });
+  const player = 1 - engine.currentPlayer(raw);
+  raw = pickAdvance(raw, player, true, 'Irrigation');
+  raw = apply(raw, { Playing: 'EndTurn' });
+  assert.equal(engine.currentPlayer(raw), player);
+  assert.equal(JSON.parse(raw).events[0].event_type.StatusPhase, 'FreeAdvance');
+  const cursor = engine.logLength(raw);
+  const expected = JSON.parse(raw).early_choices;
+  assert.deepEqual(expected.map((choice: any) => choice.key), ['1:status/second/advance']);
+  const after = apply(raw, { Response: { SelectAdvance: 'Math' } }, player);
+  const historical = engine.replay(after, { to: cursor });
+  assert.equal(engine.currentPlayer(historical), player);
+  assert.deepEqual(JSON.parse(historical).early_choices, expected);
+  let continued = apply(historical, { Response: { SelectAdvance: 'Math' } }, player);
+  continued = apply(continued, { Response: { SelectAdvance: 'Storage' } });
+  assert.ok(JSON.parse(continued).players[player].advances.includes('Irrigation'));
+  assert.equal(JSON.parse(continued).early_choices, undefined);
+});
