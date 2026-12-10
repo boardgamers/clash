@@ -43,7 +43,7 @@ try {
           if (pathname === '/')
             return route.fulfill({
               contentType: 'text/html',
-              body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="app"></div><script src="/viewer.js"></script>',
+              body: '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><div id="app"></div><script src="/viewer.js"></script>',
             });
           if (!['/viewer.js', '/server_bg.wasm'].includes(pathname)) return route.abort();
           return route.fulfill({
