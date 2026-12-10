@@ -63,6 +63,8 @@ function rust(directory) {
         if (/#\[cfg\(test\)\]/.test(content.slice(0, start))) continue;
         // Serialized per-turn objective offer bookkeeping, never player-facing text.
         if (['objective_card.rs', 'player.rs'].includes(item.name) && value.startsWith('Instant objective offered:')) continue;
+        // Region anchors in the immutable geometry table are coordinates, not prose.
+        if (item.name === 'community.rs' && path.basename(directory) === 'map' && /^[A-Z]\d+$/.test(value)) continue;
         const context = content.slice(Math.max(0, start - 120), start);
         if (/(?:panic!|unreachable!|assert(?:_eq|_ne)?!|debug_assert(?:_eq|_ne)?!|expect)\s*\([^;]*$/.test(context)) continue;
         add(rustTemplate(value), path.relative(root, file));

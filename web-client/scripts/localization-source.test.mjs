@@ -85,6 +85,10 @@ test('extracts current continued engine rules and omits test/technical noise', (
     for (const key of ['Construct {p0} at {p1}', 'Free with {p0} · once per turn', 'city size {p0}, Fortress', 'Recruit {p0} units & action card']) assert.ok(inventory[key], key);
     for (const key of ['action-panel floating-panel early-choices', 'current={p0}, available={p1}, conversions={p2}, exact={p3}, skip={p4}', 'crate::timing::deserialize_counters', 'button[data-panel-close]', 'Build {p0}{p1}', 'validated Calendar event', 'Instant objective offered: {p0}', 'Instant objective offered:']) assert.equal(inventory[key], undefined, key);
     assert.ok(Object.values(inventory).flat().every((file) => !/\.test\.ts|_tests\.rs/.test(file)));
+    for (const [key, files] of Object.entries(inventory)) {
+      if (/^[A-Z]\d+$/.test(key))
+        assert.ok(!files.includes('../server/src/map/community.rs'), `Geometry anchor ${key} is not translatable prose`);
+    }
     // Check mode must not write even if output flags are accidentally supplied.
     const before = fs.readFileSync(output, 'utf8');
     fs.writeFileSync(locations, 'sentinel');
