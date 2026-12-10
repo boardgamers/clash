@@ -2289,3 +2289,25 @@ Publish the rebuilt engine and viewer together. Build with Rust 1.94.1 and
 wasm-bindgen 0.2.105. The viewer version-only lockfile change refreshes the
 achievement input integrity hash and generated receipt; all 15 faction badge PNGs
 remain byte-identical, with no artwork or achievement metadata changes.
+
+# Viewer 0.1.277 / engine 0.4.202 — Carthage recruitment replacements
+
+Recruitment no longer offers Carthage's allied pirate ships as replacement pieces
+in either the web or native client. The shared engine cost validator rejects
+pirate replacements, including mixed regular/pirate selections: allied pirates do
+not consume colored supply and therefore cannot provide a colored piece for a
+new recruit. Normal ship replacements remain available, preserving the four-piece
+colored supply and the separate four-ships-per-space limit.
+
+Regression coverage includes four colored ships plus two allied pirates, quotes
+and submitted actions, mixed replacements, normal replacements, supply, fleet
+limits, and save/reload with Undo/Redo. Already-recorded pirate replacements retain
+historical replay/Redo compatibility; the internal historical-action flag is not
+serialized and cannot authorize a fresh live action after loading. Existing games
+with five colored ships are not automatically repaired. Negotiations and other
+mechanics are unchanged.
+
+Publish the rebuilt engine and viewer together using Rust 1.94.1 and wasm-bindgen
+0.2.105. The version-only lockfile change refreshes the achievement input hash and
+generated receipt; all 15 faction badge PNGs remain byte-identical, with no artwork
+or achievement metadata changes.

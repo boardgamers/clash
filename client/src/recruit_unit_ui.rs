@@ -157,7 +157,7 @@ impl UnitSelection for RecruitSelection {
     }
 
     fn can_select(&self, _game: &Game, unit: &Unit) -> bool {
-        self.need_replacement.has_unit(&unit.unit_type)
+        !unit.pirate && self.need_replacement.has_unit(&unit.unit_type)
     }
 
     fn player_index(&self) -> usize {

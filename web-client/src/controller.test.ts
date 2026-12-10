@@ -491,6 +491,50 @@ test('recruitment asks for only the missing pieces, clears stale discards and pa
   }
 });
 
+test('Carthage recruitment rejects allied pirate replacement clicks and preserves the normal ship supply', async () => {
+  const app = paymentController(),
+    c = app.controller;
+  try {
+    const game = JSON.parse(fixture('combat/recruit_combat'));
+    const p = game.players[0];
+    p.civilization = 'Carthage';
+    p.special_advances = ['PirateAllies'];
+    p.cities.find((city: any) => city.position === 'C2').activations = 0;
+    for (const other of game.players.slice(1)) other.units = [];
+    p.units = Array.from({ length: 4 }, (_, id) => ({ id, position: 'C3', unit_type: 'Ship' }));
+    p.units.push({ id: 10, position: 'C4', unit_type: 'Ship', pirate: true });
+    p.next_unit_id = 11;
+    const raw = JSON.stringify(game);
+    c.setPlayer(0);
+    await c.load(engine.stripSecret(raw, 0));
+    c.openCities('C2', 'recruit');
+    c.setRecruits({ ships: 1 });
+    const groups = requiredRecruitDiscards(app.session().view, 'C2', app.session().recruits);
+    assert.deepEqual(groups.map(group => [group.type, group.count]), [['Ship', 1]]);
+    assert.deepEqual(groups[0].units.map(unit => unit.id), [0, 1, 2, 3]);
+    c.toggleRecruitDiscard(10);
+    assert.deepEqual(app.session().replacements, [], 'allied pirates cannot refill the ordinary ship supply');
+    assert.equal(app.session().recruitPreview, null);
+    assert.equal(app.session().error, '');
+    // Also scrub a stale selection restored from an older client state.
+    c.session.update(session => ({ ...session, replacements: [10] }));
+    c.setRecruits({ ships: 1 });
+    assert.deepEqual(app.session().replacements, []);
+    assert.equal(app.session().recruitPreview, null);
+    c.toggleRecruitDiscard(0);
+    assert.deepEqual(app.session().replacements, [0]);
+    assert.ok(app.session().recruitPreview?.action, app.session().error);
+    assert.deepEqual(app.sent, [], 'replacement selection alone does not submit recruitment');
+    c.submit(app.session().recruitPreview!.action);
+    const after = JSON.parse(engine.tryMove(raw, app.sent[0], 0));
+    assert.equal(after.players[0].units.filter((unit: any) => unit.unit_type === 'Ship' && !unit.pirate).length, 4);
+    assert.ok(after.players[0].units.some((unit: any) => unit.id === 10 && unit.pirate));
+    assert.ok(!after.players[0].units.some((unit: any) => unit.id === 0));
+  } finally {
+    app.close();
+  }
+});
+
 test('selecting a new leader accounts for the current one without asking for unrelated discards', async () => {
   const app = paymentController(),
     c = app.controller;

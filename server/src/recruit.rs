@@ -278,6 +278,12 @@ pub(crate) fn recruit_cost_with_options(
     ballcourts: bool,
     draft_card: bool,
 ) -> Result<CostInfo, String> {
+    // Allied pirates do not consume colored supply, so removing one cannot
+    // provide a piece for recruitment. Preserve already-recorded actions for
+    // replay/Redo; every new live action (including after reload) is checked.
+    if !game.historical_actions && replaced_units.iter().any(|id| player.get_unit(*id).pirate) {
+        return Err("Invalid replacement".to_string());
+    }
     let mut require_replace = units.clone();
     for t in player.available_units().to_vec() {
         if require_replace.has_unit(&t) {
@@ -509,3 +515,7 @@ fn is_cavalry_province_city(player: &Player, city: Position, game: &Game) -> boo
             .revealed_distance(capital_city_position(game, player), city)
             .is_some_and(|distance| distance >= 3)
 }
+
+#[cfg(test)]
+#[path = "recruit_tests.rs"]
+mod tests;

@@ -11,8 +11,15 @@ const quantities: Record<UnitKind, Exclude<keyof RecruitSelection, 'leader'>> = 
 export function requiredRecruitDiscards(view: View | null, city: string | null, recruits: RecruitSelection) {
   return (view?.cityActions.find((c) => c.position === city)?.recruits ?? []).flatMap((item) => {
     const count = Math.max(0, (recruits[quantities[item.type]] ?? 0) - item.available);
+    // Allied pirates do not consume (or return) pieces from the player's supply.
     return count
-      ? [{ type: item.type, count, units: (view?.units ?? []).filter((u) => u.type === item.type) }]
+      ? [
+          {
+            type: item.type,
+            count,
+            units: (view?.units ?? []).filter((u) => u.type === item.type && !u.pirate),
+          },
+        ]
       : [];
   });
 }
