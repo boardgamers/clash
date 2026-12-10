@@ -39,7 +39,7 @@ function fixture() {
       return {
         id,
         file: `${base}.png`,
-        key: `${base}-${hash(files[id]).slice(0, 20)}`,
+        key: `screenshot-${base}-${hash(files[id]).slice(0, 20)}`,
         sha256: hash(files[id]),
         width: 1100,
         height: 700,
@@ -65,6 +65,13 @@ test('offline dry run neither calls network nor creates backups', async () => {
 test('preview identity is tied to PNG hash and known filenames', () => {
   const source = fixture();
   assert.equal(validatePreviews(source.manifest, source.files).length, 6);
+  assert.match(source.manifest.previews[0].key, /^screenshot-map-standard-2p-[a-f0-9]{20}$/);
+  const privateNamespace = fixture();
+  privateNamespace.manifest.previews[0].key = privateNamespace.manifest.previews[0].key.replace(
+    'screenshot-',
+    '',
+  );
+  assert.throws(() => validatePreviews(privateNamespace.manifest, privateNamespace.files), /hash\/key/);
   source.manifest.previews[0].file = '../../unrelated.png';
   assert.throws(() => validatePreviews(source.manifest, source.files), /filename/);
   const changed = fixture();
@@ -91,10 +98,36 @@ test('stored WebP verification uses dimensions, type, size, and stored URL hash,
   assert.throws(() => imageDimensions(Buffer.from('not an image')), /invalid/);
 });
 
+test('quality-88 screenshot WebP verifies its transformed VP8 bytes, not its PNG hash', () => {
+  // Real sharp .webp({quality: 88}) output: 16x12 solid RGB(35,100,150).
+  // Stored inline so this offline regression needs no image codec dependency.
+  const bytes = Buffer.from(
+    'UklGRjwAAABXRUJQVlA4IDAAAAAQAgCdASoQAAwAAMAWJaACdLoB+AH4AAPIAP715n/+oLQ18vzYP/qcGDnz87IAAAA=',
+    'base64',
+  );
+  const item = { ...validatePreviews(fixture().manifest, fixture().files)[0], width: 16, height: 12 };
+  const asset = {
+    ...assetFor(item),
+    size: bytes.length,
+    url: `https://example.invalid/assets/clash/${item.key}/${hash(bytes).slice(0, 16)}/${item.key}.webp`,
+  };
+  assert.deepEqual(imageDimensions(bytes), { width: 16, height: 12, type: 'image/webp' });
+  assert.doesNotThrow(() => verifyHostedPreview(asset, item, bytes, 'image/webp'));
+  const pngHashUrl = asset.url.replace(hash(bytes).slice(0, 16), item.sha256.slice(0, 16));
+  assert.throws(
+    () => verifyHostedPreview({ ...asset, url: pngHashUrl }, item, bytes, 'image/webp'),
+    /verification/,
+  );
+  const corrupted = Buffer.from(bytes);
+  corrupted[corrupted.length - 1] ^= 1;
+  assert.throws(() => verifyHostedPreview(asset, item, corrupted, 'image/webp'), /verification/);
+});
+
 test('publication only appends six recognized Clash asset keys and is idempotent', async () => {
   const source = fixture();
   const items = validatePreviews(source.manifest, source.files);
-  let metadata = { slug: 'clash', description: 'keep', assets: { unrelated: { url: 'keep-this' } } };
+  const gallery = [{ asset: 'screenshot-existing-board', caption: 'Keep existing gallery' }];
+  let metadata = { slug: 'clash', description: 'keep', gallery, assets: { unrelated: { url: 'keep-this' } } };
   const backups = [];
   const writes = [];
   const adapters = {
@@ -123,12 +156,45 @@ test('publication only appends six recognized Clash asset keys and is idempotent
   assert.equal(result.unchanged, false);
   assert.equal(Object.keys(result.images).length, 6);
   assert.equal(metadata.description, 'keep');
+  assert.deepEqual(metadata.gallery, gallery);
+  assert(
+    writes.every((url) =>
+      new URL(url).pathname.startsWith('/api/admin/gameinfo/clash/assets/screenshot-map-'),
+    ),
+  );
   assert.deepEqual(metadata.assets.unrelated, { url: 'keep-this' });
   assert.deepEqual(backups[0].metadata.assets, { unrelated: { url: 'keep-this' } });
   const again = await publishPreviews({ ...source, apply: true, ...adapters });
   assert.equal(again.unchanged, true);
   assert.equal(writes.length, 6);
   assert.equal(backups.length, 1);
+});
+
+test('a private hosted image stops publication after the first upload', async () => {
+  const source = fixture();
+  const item = validatePreviews(source.manifest, source.files)[0];
+  const metadata = { slug: 'clash', assets: {} };
+  let uploads = 0;
+  await assert.rejects(
+    publishPreviews({
+      ...source,
+      apply: true,
+      backup: async () => {},
+      api: async (url, options = {}) => {
+        if (url === guide.endpoint) return null;
+        if (options.method === 'PUT') {
+          uploads++;
+          metadata.assets[item.key] = assetFor(item);
+        }
+        return structuredClone(metadata);
+      },
+      download: async () => {
+        throw new Error('Preview download failed (HTTP 403)');
+      },
+    }),
+    /HTTP 403/,
+  );
+  assert.equal(uploads, 1);
 });
 
 test('unrecognized page or asset aborts before any upload', async () => {

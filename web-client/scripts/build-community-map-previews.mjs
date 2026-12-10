@@ -166,7 +166,8 @@ export async function buildPreviews({ layoutsPath, output, svgOnly = false }) {
         await page.close();
         item.file = `${base}.png`;
         item.sha256 = sha256(png);
-        item.key = `${base}-${item.sha256.slice(0, 20)}`;
+        // Board-overview screenshots use BGS's documented public image namespace.
+        item.key = `screenshot-${base}-${item.sha256.slice(0, 20)}`;
         await fs.writeFile(path.join(output, item.file), png);
       }
       manifest.previews.push(item);

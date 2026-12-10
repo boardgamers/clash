@@ -66,7 +66,7 @@ export function validatePreviews(manifest, files) {
     if (!Buffer.isBuffer(bytes) || !bytes.length || bytes.length > 10 * 1024 * 1024)
       throw new Error('Invalid PNG preview size');
     const hash = sha256(bytes);
-    if (item.sha256 !== hash || item.key !== `${base}-${hash.slice(0, 20)}`)
+    if (item.sha256 !== hash || item.key !== `screenshot-${base}-${hash.slice(0, 20)}`)
       throw new Error('Preview hash/key mismatch');
     const dimensions = imageDimensions(bytes);
     if (
