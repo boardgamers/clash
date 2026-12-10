@@ -9,7 +9,7 @@ use crate::content::persistent_events::{PaymentRequest, PositionRequest};
 use crate::events::{EventOrigin, EventPlayer, check_event_origin};
 use crate::explore::move_to_unexplored_block;
 use crate::game::Game;
-use crate::map::{BlockPosition, block_has_player_city, block_tiles, get_map_setup};
+use crate::map::{BlockPosition, block_has_player_city, block_tiles, game_map_setup};
 use crate::payment::PaymentOptions;
 use crate::player::Player;
 use crate::position::Position;
@@ -184,9 +184,7 @@ fn city_cost(player: &Player, origin: EventOrigin) -> PaymentOptions {
 }
 
 pub(crate) fn action_explore_request(game: &Game, player_index: usize) -> PositionRequest {
-    // Withdrawals change turn participation, not the original map geometry.
-    let human_players = game.players.iter().filter(|p| p.is_human()).count();
-    let setup = get_map_setup(human_players, game.home_layout);
+    let setup = game_map_setup(game);
     let free = &setup
         .free_positions
         .into_iter()

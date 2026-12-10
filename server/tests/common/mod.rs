@@ -204,6 +204,7 @@ fn clean_json(expected: &str) -> String {
         "wonderful_instant_from",
         "trade_route_markets_from",
         "plague_rules_from",
+        "map_regions_from",
     ] {
         if value[key] == serde_json::json!(0) {
             value.as_object_mut().unwrap().remove(key);
@@ -562,6 +563,7 @@ pub fn load_game(path: &GamePath) -> Game {
     game.wonderful_instant_from.get_or_insert(0);
     game.action_modifier_scope_from.get_or_insert(0);
     game.plague_rules_from.get_or_insert(0);
+    game.map_regions_from.get_or_insert(0);
     if update_expected() {
         write_result(&to_json(&game), path);
     }

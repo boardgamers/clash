@@ -136,6 +136,8 @@ impl From<&str> for GameMessage {
 
 #[derive(Serialize, Deserialize, PartialEq, Clone, Default)]
 pub struct GameOptions {
+    #[serde(default, skip_serializing_if = "crate::map::MapPreset::is_default")]
+    pub map: crate::map::MapPreset,
     // Read old saves only. Cleared on load; unrestricted undo is no longer a rule.
     #[serde(default, rename = "undo", skip_serializing)]
     pub legacy_undo: Option<String>,
@@ -196,6 +198,8 @@ pub struct Game {
     pub action_modifier_scope_from: Option<usize>,
     pub trade_route_markets_from: Option<usize>,
     pub plague_rules_from: Option<usize>,
+    /// Original-seat region lookup for Alexander; preserves pre-fix Standard history.
+    pub map_regions_from: Option<usize>,
     /// Executing retained history, never supplied by a serialized live save.
     pub(crate) historical_actions: bool,
     pub home_layout: crate::map::HomeLayout,
