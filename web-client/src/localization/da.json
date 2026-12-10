@@ -1,4 +1,7 @@
 {
+  "Standard map": "Standardkort",
+  "Community map": "Fællesskabskort",
+  "Alternative geometry for 2–4 players. Random terrain and rules are unchanged. This community layout is not claimed to be balanced or officially sanctioned.": "Alternativ kortform til 2–4 spillere. Tilfældigt terræn og regler er uændrede. Der hævdes ikke, at dette layout fra fællesskabet er balanceret eller officielt godkendt.",
   "{p0} activated Trojan Horse against {p1} and gained 1 victory point. The defender cannot use tactics cards in the first round.": "{p0} aktiverede Trojansk hest mod {p1} og fik 1 sejrspoint. Forsvareren kan ikke bruge taktikkort i første runde.",
   "{p0} broke the Great Diplomat treaty by attacking {p1} and paid them 2 culture tokens.": "{p0} brød Stor diplomat-traktaten ved at angribe {p1} og betalte vedkommende 2 kulturpoletter.",
   "{p0} drew Pestilence: players without Sanitation cannot construct buildings or wonders until that player draws another event.": "{p0} trak Pest: Spillere uden Sanitet kan ikke opføre bygninger eller vidundere, før den spiller trækker en ny begivenhed.",

@@ -16,6 +16,8 @@ export function sourceMessage(value, { visibleText = false } = {}) {
     /^\$\d/.test(text) ||
     /^(?:Arrow(?:Up|Down|Left|Right)|F\d+|[A-Z][a-z]+(?:[A-Z][a-z]+)+)$/.test(text) ||
     (!visibleText && /^[#.:\[]/.test(text)) ||
+    // Serialized geometry discriminator, never a player-facing map label.
+    (!visibleText && text === 'CommunityV1') ||
     /^[a-z][a-z0-9-]*\[[a-z-]+(?:[=\]^$*~|]|\])/.test(text) ||
     /^<[a-z]/.test(text) ||
     /[A-Za-z]__[A-Za-z]/.test(text) ||

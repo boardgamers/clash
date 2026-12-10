@@ -1,4 +1,7 @@
 {
+  "Standard map": "Hartă standard",
+  "Community map": "Hartă a comunității",
+  "Alternative geometry for 2–4 players. Random terrain and rules are unchanged. This community layout is not claimed to be balanced or officially sanctioned.": "Formă alternativă a hărții pentru 2–4 jucători. Terenul aleatoriu și regulile rămân neschimbate. Nu se pretinde că această configurație creată de comunitate este echilibrată sau aprobată oficial.",
   "{p0} activated Trojan Horse against {p1} and gained 1 victory point. The defender cannot use tactics cards in the first round.": "{p0} a activat Calul troian împotriva lui {p1} și a câștigat 1 punct de victorie. Apărătorul nu poate folosi cărți de tactică în prima rundă.",
   "{p0} broke the Great Diplomat treaty by attacking {p1} and paid them 2 culture tokens.": "{p0} a încălcat tratatul Mare diplomat atacându-l pe {p1} și i-a plătit 2 jetoane de cultură.",
   "{p0} drew Pestilence: players without Sanitation cannot construct buildings or wonders until that player draws another event.": "{p0} a tras Pestilență: jucătorii fără Salubritate nu pot construi clădiri sau minuni până când acel jucător nu trage un alt eveniment.",

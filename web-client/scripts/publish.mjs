@@ -1,4 +1,5 @@
 import { uploadViewerFiles } from './viewer-files.mjs';
+import { assertMapOptionReady, replaceMapOption } from './map-option.mjs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const version = process.argv.find((a) => a.startsWith('--version='))?.split('=')[1] ?? '1';
 if (!/^\d+$/.test(version)) throw new Error('Use --version=<integer>');
+const mapOption = JSON.parse(await fs.readFile(path.join(root, 'bgs-map-option.json'), 'utf8'));
+assertMapOptionReady(mapOption);
 const token =
   process.env.BGS_ADMIN_TOKEN ?? (await fs.readFile(path.join(os.homedir(), '.bgs'), 'utf8')).trim();
 const endpoint = `https://admin.boardgamers.space/api/admin/gameinfo/clash/${version}`;
@@ -39,7 +42,7 @@ const civilizationOption = JSON.parse(
 );
 const lengthOption = JSON.parse(await fs.readFile(path.join(root, 'bgs-length-option.json'), 'utf8'));
 const variantOption = JSON.parse(await fs.readFile(path.join(root, 'bgs-variant-option.json'), 'utf8'));
-const options = [
+const declaredOptions = [
   ...(previous.options ?? []).filter(
     (option) => !['undo', 'civilization', 'length', 'variant'].includes(option.name),
   ),
@@ -47,6 +50,8 @@ const options = [
   lengthOption,
   variantOption,
 ];
+// Apply map after the established source-owned options; leave unowned options untouched.
+const options = replaceMapOption(declaredOptions, mapOption);
 const declaredPreferences = JSON.parse(await fs.readFile(path.join(root, 'bgs-preferences.json'), 'utf8'));
 const replacedPreferences = new Set([
   'confirmMoves', // Removed; moves always require confirmation.

@@ -1,4 +1,7 @@
 {
+  "Standard map": "Mapa padrão",
+  "Community map": "Mapa da comunidade",
+  "Alternative geometry for 2–4 players. Random terrain and rules are unchanged. This community layout is not claimed to be balanced or officially sanctioned.": "Formato alternativo de mapa para 2–4 jogadores. O terreno aleatório e as regras permanecem inalterados. Não se afirma que esta disposição criada pela comunidade seja equilibrada ou oficialmente aprovada.",
   "{p0} activated Trojan Horse against {p1} and gained 1 victory point. The defender cannot use tactics cards in the first round.": "{p0} ativou Cavalo de Troia contra {p1} e ganhou 1 ponto de vitória. O defensor não pode usar cartas de tática na primeira rodada.",
   "{p0} broke the Great Diplomat treaty by attacking {p1} and paid them 2 culture tokens.": "{p0} rompeu o tratado de Grande Diplomata ao atacar {p1} e pagou 2 fichas de cultura a esse jogador.",
   "{p0} drew Pestilence: players without Sanitation cannot construct buildings or wonders until that player draws another event.": "{p0} comprou Pestilência: jogadores sem Saneamento não podem construir edifícios ou maravilhas até que esse jogador compre outro evento.",

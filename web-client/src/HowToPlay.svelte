@@ -22,6 +22,7 @@
   } from 'lucide-svelte';
   import ResourceText from './ResourceText.svelte';
   import { ageCount, ageLabel, lengthRule } from './game-length';
+  import { mapLayout, mapLayoutName } from './map-layout';
   import type { Game } from './types';
   let { game, onClose }: { game: Game | null; onClose: () => void } = $props();
   const sections = $derived([
@@ -154,6 +155,12 @@
   <h2 id="how-to-play-title">How to play</h2>
   <p class="guide-intro">Build your civilization over {ageCount(game)} ages. Most victory points wins.</p>
   {#if lengthRule(game)}<p>{lengthRule(game)}</p>{/if}
+  {#if game}
+    <p class="guide-intro"><strong>{mapLayoutName(game)}</strong></p>
+    {#if mapLayout(game) === 'CommunityV1'}
+      <p class="guide-intro">Alternative geometry for 2–4 players. Random terrain and rules are unchanged. This community layout is not claimed to be balanced or officially sanctioned.</p>
+    {/if}
+  {/if}
   {#if game?.options?.variant === 'Builder'}
     <p class="guide-intro">
       <strong>Builder:</strong> No military attacks against other players. Cultural Influence is allowed; barbarians

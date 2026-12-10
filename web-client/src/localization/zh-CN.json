@@ -1,4 +1,7 @@
 {
+  "Standard map": "标准地图",
+  "Community map": "社区地图",
+  "Alternative geometry for 2–4 players. Random terrain and rules are unchanged. This community layout is not claimed to be balanced or officially sanctioned.": "适合2–4名玩家的替代地图形状。随机地形和规则保持不变。本社区布局并未宣称具备平衡性或获得官方认可。",
   "{p0} activated Trojan Horse against {p1} and gained 1 victory point. The defender cannot use tactics cards in the first round.": "{p0}对{p1}发动了特洛伊木马，获得1胜利分。防守方在第一轮不能使用战术卡。",
   "{p0} broke the Great Diplomat treaty by attacking {p1} and paid them 2 culture tokens.": "{p0}攻击了{p1}，违背大外交家条约，并向对方支付了2个文化标记。",
   "{p0} drew Pestilence: players without Sanitation cannot construct buildings or wonders until that player draws another event.": "{p0}抽到了疫病：没有卫生的玩家不能建造建筑或奇迹，直到该玩家抽到另一个事件。",

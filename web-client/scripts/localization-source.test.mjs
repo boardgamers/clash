@@ -57,6 +57,11 @@ test('visible Svelte punctuation-prefixed prose is inventoried without admitting
   for (const value of ['button[data-panel-close]', 'action-panel floating-panel', 'Build {p0}{p1}'])
     assert.equal(sourceMessage(value, { visibleText: true }), null, value);
 });
+test('serialized map discriminator is not a translation message', () => {
+  assert.equal(sourceMessage('CommunityV1'), null);
+  assert.equal(sourceMessage('Community map'), 'Community map');
+});
+
 test('Polish Aqueduct offers the Sanitation advance', () => {
   const catalog = JSON.parse(fs.readFileSync(new URL('../src/localization/pl.json', import.meta.url), 'utf8'));
   const description = catalog['You ignore Famine events. Research Sanitation either for 1 action with no resource cost, or for its normal resource cost without spending an action.'];

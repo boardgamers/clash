@@ -1,4 +1,7 @@
 {
+  "Standard map": "Τυπικός χάρτης",
+  "Community map": "Χάρτης κοινότητας",
+  "Alternative geometry for 2–4 players. Random terrain and rules are unchanged. This community layout is not claimed to be balanced or officially sanctioned.": "Εναλλακτικό σχήμα χάρτη για 2–4 παίκτες. Το τυχαίο έδαφος και οι κανόνες παραμένουν αμετάβλητα. Δεν υποστηρίζεται ότι αυτή η διάταξη της κοινότητας είναι ισορροπημένη ή επίσημα εγκεκριμένη.",
   "{p0} activated Trojan Horse against {p1} and gained 1 victory point. The defender cannot use tactics cards in the first round.": "Ο παίκτης {p0} ενεργοποίησε τον Δούρειο Ίππο εναντίον του παίκτη {p1} και κέρδισε 1 πόντο νίκης. Ο αμυνόμενος δεν μπορεί να χρησιμοποιήσει κάρτες τακτικής στον πρώτο γύρο.",
   "{p0} broke the Great Diplomat treaty by attacking {p1} and paid them 2 culture tokens.": "Ο παίκτης {p0} παραβίασε τη συνθήκη του Μεγάλου Διπλωμάτη επιτιθέμενος στον παίκτη {p1} και του πλήρωσε 2 δείκτες πολιτισμού.",
   "{p0} drew Pestilence: players without Sanitation cannot construct buildings or wonders until that player draws another event.": "Ο παίκτης {p0} τράβηξε Λοιμό: οι παίκτες χωρίς Υγιεινή δεν μπορούν να κατασκευάσουν κτίρια ή θαύματα μέχρι ο παίκτης αυτός να τραβήξει άλλο γεγονός.",
