@@ -18,11 +18,7 @@ test('map dropdown exposes exactly the independent 2–4-player geometry choices
   );
   assert.deepEqual(option.requiredPlayers, [2, 3, 4]);
   assert.equal(option.description, undefined);
-  assert.match(option.label, /\[guide\]\(https:\/\/boardgamers\.space\/page\/clash\/alternative-maps\)/);
-  assert.match(
-    option.label,
-    /https:\/\/boardgamers\.space\/discussions\/maps-for-6-players-awC_Mf9nYN_yeS45\?p=7/,
-  );
+  assert.equal(option.label, '[Map layout](https://boardgamers.space/page/clash/alternative-maps)');
 });
 
 test('old saves and default setup remain Standard without rewriting saved data', () => {
@@ -60,7 +56,8 @@ test('all map disclosure strings are translated in all 17 locale catalogs', () =
     for (const key of [
       'Standard map',
       'Community map',
-      'Alternative geometry for 2–4 players. Random terrain and rules are unchanged. This community layout is not claimed to be balanced or officially sanctioned.',
+      'Community map:',
+      'Alternative board layout. Rules and exploration are unchanged.',
     ]) {
       assert.ok(catalog[key], `${file}: ${key}`);
       if (file !== 'en.json') assert.notEqual(catalog[key], key, file);

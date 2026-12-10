@@ -72,7 +72,7 @@ export function layoutSvg(layout) {
   const radius = Math.min(34, 1000 / (maxX - minX), 650 / (maxY - minY));
   const width = 1100;
   const mapHeight = (maxY - minY) * radius;
-  const height = Math.ceil(mapHeight + 220);
+  const height = Math.ceil(mapHeight + 160);
   const shiftX = (width - (maxX - minX) * radius) / 2 - minX * radius;
   const shiftY = 100 - minY * radius;
   const title = `${layout.map === 'Standard' ? 'Standard' : 'Community'} · ${layout.players} players`;
@@ -80,7 +80,7 @@ export function layoutSvg(layout) {
   const parts = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title description">`,
     `<title id="title">${title}</title>`,
-    `<desc id="description">Original schematic. ${layout.players} standard home regions and ${unknown} unexplored regions; ${hexes.length} hexes. H labels mark starting cities. Question marks hide randomized terrain.</desc>`,
+    `<desc id="description">${title}. ${layout.players} home regions, ${unknown} unexplored regions, ${hexes.length} hexes.</desc>`,
     `<rect width="100%" height="100%" fill="#faf8f2"/>`,
     `<g font-family="Arial, sans-serif" text-anchor="middle" fill="#28343c">`,
     `<text x="550" y="38" font-size="25" font-weight="700">${title}</text>`,
@@ -131,11 +131,9 @@ export function layoutSvg(layout) {
     for (const [a, b] of boundary.values()) parts.push(`<path d="M ${a.join(' ')} L ${b.join(' ')}"/>`);
     parts.push('</g>', ...labels);
   }
-  const bottom = Math.ceil(mapHeight + 132);
+  const bottom = Math.ceil(mapHeight + 134);
   parts.push(
-    `<text x="550" y="${bottom}" font-size="16">H1–H${layout.players}: starting homes · ?: unexplored terrain · bold outlines: regions</text>`,
-    `<text x="550" y="${bottom + 25}" font-size="14">Standard home terrain shown; civilization-specific starting regions still apply.</text>`,
-    `<text x="550" y="${bottom + 48}" font-size="14">Geometry preview only. Random terrain and rules unchanged. No balance or sanction claim.</text>`,
+    `<text x="550" y="${bottom}" font-size="16">H1–H${layout.players}: starting homes · ?: unexplored · bold outlines: regions</text>`,
     '</g></svg>\n',
   );
   return { svg: parts.join('\n'), width, height };

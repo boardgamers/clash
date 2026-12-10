@@ -4,7 +4,7 @@ The guide is the **Clash-scoped** English BGS page `clash:alternative-maps`, at:
 
 https://boardgamers.space/page/clash/alternative-maps
 
-`bgs-map-option.json` links to that URL and to discussion post 7 in the option's Markdown **label**. BGS has no setup-option `description` field. The default remains `Standard`; the only alternative is `CommunityV1`, available to 2–4 players. The canonical `scripts/publish.mjs` retains its existing source-owned civilization, length, and variant declarations and obsolete undo-option cleanup. It then applies `replaceMapOption`, which replaces only `map` in that result. Unknown/admin-unowned options remain preserved as before; the map helper does not change their order, labels, defaults, or other metadata.
+`bgs-map-option.json` links its `Map layout` **label** to that URL (the discussion is linked from the guide page). BGS has no setup-option `description` field. The default remains `Standard`; the only alternative is `CommunityV1`, available to 2–4 players. The canonical `scripts/publish.mjs` retains its existing source-owned civilization, length, and variant declarations and obsolete undo-option cleanup. It then applies `replaceMapOption`, which replaces only `map` in that result. Unknown/admin-unowned options remain preserved as before; the map helper does not change their order, labels, defaults, or other metadata.
 
 ## Sources and previews
 

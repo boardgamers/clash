@@ -2333,3 +2333,11 @@ new-engine map integration tests with `CLASH_MAP_TEST_ENGINE`; run the 12-view
 2/3/4-player desktop/mobile 3D/Strategy smoke. The version-only lockfile change
 refreshes the achievement input hash and generated receipt; all 15 faction badge
 PNGs remain byte-identical, with no artwork or achievement metadata changes.
+
+# Viewer 0.1.279 — Community map guide and setup copy cleanup
+
+Tightens the Clash community-map guide, diagram captions, setup option label, and
+in-game How to play notice to remove extraneous disclaimers and em dashes. The
+setup option now links `Map layout` directly to the guide page and labels the
+choices `Standard` and `Community`; the discussion thread is linked from the
+guide page. Engine `0.4.203` is unchanged.

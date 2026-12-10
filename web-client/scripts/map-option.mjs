@@ -27,10 +27,7 @@ export function assertMapOptionReady(option) {
   if (
     typeof option.label !== 'string' ||
     /PENDING_LOCAL/.test(option.label) ||
-    !option.label.includes('[guide](https://boardgamers.space/page/clash/alternative-maps)') ||
-    !option.label.includes(
-      '[discussion](https://boardgamers.space/discussions/maps-for-6-players-awC_Mf9nYN_yeS45?p=7)',
-    )
+    !option.label.includes('[Map layout](https://boardgamers.space/page/clash/alternative-maps)')
   )
     throw new Error('Finalize the BGS community-map guide URL before publishing the map option');
 }

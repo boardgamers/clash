@@ -70,8 +70,8 @@ test('schematics are original vectors without external images, scripts, or game 
   assert.equal((svg.match(/<polygon /g) ?? []).length, 8);
   assert.match(svg, />H1</);
   assert.match(svg, />H2</);
-  assert.match(svg, /civilization-specific starting regions/);
-  assert.match(svg, /No balance or sanction claim/);
+  assert.match(svg, /starting homes/);
+  assert.match(svg, /unexplored/);
   assert.doesNotMatch(svg, /<image|<script|href=|url\(/);
   assert.ok(width <= 1200 && height <= 1200);
 });

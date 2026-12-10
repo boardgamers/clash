@@ -1,7 +1,8 @@
 {
   "Standard map": "Стандартная карта",
   "Community map": "Карта сообщества",
-  "Alternative geometry for 2–4 players. Random terrain and rules are unchanged. This community layout is not claimed to be balanced or officially sanctioned.": "Альтернативная форма карты для 2–4 игроков. Случайная генерация местности и правила остаются без изменений. Не заявляется, что эта раскладка от сообщества сбалансирована или официально одобрена.",
+  "Community map:": "Карта сообщества:",
+  "Alternative board layout. Rules and exploration are unchanged.": "Альтернативная раскладка поля. Правила и исследование остаются без изменений.",
   "{p0} activated Trojan Horse against {p1} and gained 1 victory point. The defender cannot use tactics cards in the first round.": "{p0} активировал Троянского коня против {p1} и получил 1 победное очко. Защитник не может использовать карты тактики в первом раунде.",
   "{p0} broke the Great Diplomat treaty by attacking {p1} and paid them 2 culture tokens.": "{p0} нарушил договор Великого дипломата, напав на {p1}, и заплатил этому игроку 2 жетона культуры.",
   "{p0} drew Pestilence: players without Sanitation cannot construct buildings or wonders until that player draws another event.": "{p0} вытянул Мор: игроки без Санитарии не могут строить здания или чудеса, пока этот игрок не вытянет другое событие.",

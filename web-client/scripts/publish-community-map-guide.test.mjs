@@ -37,7 +37,10 @@ test('rendered guide contains six image links and the source attribution without
   assert.equal((content.match(/!\[/g) ?? []).length, 6);
   assert.doesNotMatch(content, /PENDING_LOCAL/);
   assert.match(content, /shared by alexsparhawk/);
-  assert.match(content, /does not claim that alexsparhawk authored/);
+  assert.match(
+    content,
+    /https:\/\/boardgamers\.space\/discussions\/maps-for-6-players-awC_Mf9nYN_yeS45\?p=7/,
+  );
   assert.throws(() => renderGuide(source, { ...images, Standard_2: 'javascript:alert(1)' }), /Invalid/);
 });
 

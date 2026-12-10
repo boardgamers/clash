@@ -44,7 +44,7 @@ const lengthOption = JSON.parse(await fs.readFile(path.join(root, 'bgs-length-op
 const variantOption = JSON.parse(await fs.readFile(path.join(root, 'bgs-variant-option.json'), 'utf8'));
 const declaredOptions = [
   ...(previous.options ?? []).filter(
-    (option) => !['undo', 'civilization', 'length', 'variant'].includes(option.name),
+    (option) => !['undo', 'civilization', 'length', 'variant', 'map'].includes(option.name),
   ),
   civilizationOption,
   lengthOption,

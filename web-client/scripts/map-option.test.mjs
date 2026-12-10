@@ -60,7 +60,7 @@ test('canonical publisher retains established declarations and cleanup before ad
   const declarations = ['civilization', 'length', 'variant'].map((name) =>
     JSON.parse(readFileSync(new URL(`../bgs-${name}-option.json`, import.meta.url), 'utf8')),
   );
-  assert.deepEqual(actual, [previous.options[0], option, ...declarations]);
+  assert.deepEqual(actual, [previous.options[0], ...declarations, option]);
   assert.deepEqual(previous, before);
   assertMapOptionReady(option);
 });

@@ -1,12 +1,11 @@
 {
-  "label": "Map layout — [guide](https://boardgamers.space/page/clash/alternative-maps) · [discussion](https://boardgamers.space/discussions/maps-for-6-players-awC_Mf9nYN_yeS45?p=7)",
+  "label": "[Map layout](https://boardgamers.space/page/clash/alternative-maps)",
   "requiredPlayers": [2, 3, 4],
   "type": "select",
   "name": "map",
   "default": "Standard",
-
   "items": [
     { "name": "Standard", "label": "Standard" },
-    { "name": "CommunityV1", "label": "Community — alternative 2–4-player layouts" }
+    { "name": "CommunityV1", "label": "Community" }
   ]
 }
