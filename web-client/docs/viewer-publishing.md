@@ -2311,3 +2311,25 @@ Publish the rebuilt engine and viewer together using Rust 1.94.1 and wasm-bindge
 0.2.105. The version-only lockfile change refreshes the achievement input hash and
 generated receipt; all 15 faction badge PNGs remain byte-identical, with no artwork
 or achievement metadata changes.
+
+# Viewer 0.1.278 / engine 0.4.203 — Community maps
+
+New games can choose Standard (the unchanged default) or Community maps for 2, 3,
+or 4 players. `CommunityV1` freezes the layouts proposed in discussion post 7;
+existing saves and their recorded geometry are unchanged. Replay and region
+lookups retain the selected layout. Six-player maps are not supported. The
+four-player Community map has 13 unexplored regions versus Standard's 14 and is
+not fourfold symmetric; these community alternatives are not claimed balanced.
+
+The setup option links to the Clash-scoped [Community maps guide](https://boardgamers.space/page/clash/alternative-maps)
+and the original discussion. The guide includes six original Standard/Community
+comparison diagrams generated from `docs/community-map-layouts.json` (SHA-256
+`2216316c386a1d5063711b42d35922d518211a681abb3ac91569e8d22e536ced`).
+Publish its immutable preview assets and public English page using
+`community-map-publication.md`, alongside the matching engine/viewer release.
+
+Build the combined bridge with Rust 1.94.1 and wasm-bindgen 0.2.105. Enable actual
+new-engine map integration tests with `CLASH_MAP_TEST_ENGINE`; run the 12-view
+2/3/4-player desktop/mobile 3D/Strategy smoke. The version-only lockfile change
+refreshes the achievement input hash and generated receipt; all 15 faction badge
+PNGs remain byte-identical, with no artwork or achievement metadata changes.

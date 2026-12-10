@@ -1,6 +1,6 @@
 {
   "name": "@boardgamers/clash-server",
-  "version": "0.4.202",
+  "version": "0.4.203",
   "description": "Clash of Cultures: Monumental edition engine for Boardgamers Space",
   "license": "MIT",
   "type": "commonjs",
