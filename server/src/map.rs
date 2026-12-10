@@ -8,6 +8,24 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt::Display;
 
+mod community;
+
+/// Immutable map geometry versions. Missing saved options always mean Standard.
+/// Seating compatibility is independently controlled by `HomeLayout`.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MapPreset {
+    #[default]
+    Standard,
+    CommunityV1,
+}
+
+impl MapPreset {
+    #[must_use]
+    pub fn is_default(&self) -> bool {
+        *self == Self::Standard
+    }
+}
+
 #[derive(Clone)]
 pub struct Map {
     pub tiles: HashMap<Position, Terrain>,
@@ -518,8 +536,37 @@ impl HomeLayout {
     }
 }
 
+/// All runtime geometry consumers must use the original human seats, including
+/// withdrawals. NPC seats and current turn participation never change the map.
+pub(crate) fn game_map_setup(game: &Game) -> MapSetup {
+    get_map_setup(
+        game.players.iter().filter(|p| p.is_human()).count(),
+        game.home_layout,
+        game.options.map,
+    )
+}
+
 #[must_use]
-pub(crate) fn get_map_setup(player_count: usize, layout: HomeLayout) -> MapSetup {
+pub(crate) fn get_map_setup(
+    player_count: usize,
+    layout: HomeLayout,
+    preset: MapPreset,
+) -> MapSetup {
+    let mut setup = match preset {
+        MapPreset::Standard => standard_map_setup(player_count),
+        MapPreset::CommunityV1 => community::map_setup_v1(player_count),
+    };
+    if layout == HomeLayout::ClockwiseV1 {
+        match player_count {
+            3 => setup.home_positions.swap(1, 2),
+            4 => setup.home_positions.swap(2, 3),
+            _ => {}
+        }
+    }
+    setup
+}
+
+fn standard_map_setup(player_count: usize) -> MapSetup {
     let setup = vec![
         // 2 players
         MapSetup::new(
@@ -586,22 +633,14 @@ pub(crate) fn get_map_setup(player_count: usize, layout: HomeLayout) -> MapSetup
             ],
         ),
     ];
-    let mut setup = setup
+    setup
         .into_iter()
         .find(|s| s.home_positions.len() == player_count)
-        .expect("No setup for this player count");
-    if layout == HomeLayout::ClockwiseV1 {
-        match player_count {
-            3 => setup.home_positions.swap(1, 2),
-            4 => setup.home_positions.swap(2, 3),
-            _ => {}
-        }
-    }
-    setup
+        .expect("No setup for this player count")
 }
 
 pub(crate) fn capital_city_position(game: &Game, player: &Player) -> Position {
-    let setup = get_map_setup(human_players_including_dropped(game), game.home_layout);
+    let setup = game_map_setup(game);
     let h = &setup.home_positions[player.index];
     h.block.tiles(&h.position, h.position.rotation)[0].0
 }
@@ -628,7 +667,7 @@ pub(crate) fn block_has_player_city(game: &Game, p: &BlockPosition, player: usiz
 /// Panics if the position is not found in the map setup.
 #[must_use]
 pub fn block_for_position(game: &Game, position: Position) -> (u8, BlockPosition) {
-    let setup = get_map_setup(human_players_including_dropped(game), game.home_layout);
+    let setup = game_map_setup(game);
     let home = setup.home_positions.len();
     for (i, p) in setup.free_positions.iter().enumerate() {
         if block_tiles(p).contains(&position) {
@@ -646,10 +685,6 @@ pub fn block_for_position(game: &Game, position: Position) -> (u8, BlockPosition
         .unwrap_or_else(
             || (1, setup.free_positions[0].clone()), // for tests
         )
-}
-
-fn human_players_including_dropped(game: &Game) -> usize {
-    game.players.iter().filter(|p| p.is_human()).count()
 }
 
 #[cfg(test)]
@@ -691,8 +726,8 @@ mod home_layout_tests {
     #[test]
     fn clockwise_homes_follow_screen_angles_and_keep_complete_blocks() {
         for count in 2..=4 {
-            let old = get_map_setup(count, HomeLayout::Legacy);
-            let new = get_map_setup(count, HomeLayout::ClockwiseV1);
+            let old = get_map_setup(count, HomeLayout::Legacy, MapPreset::Standard);
+            let new = get_map_setup(count, HomeLayout::ClockwiseV1, MapPreset::Standard);
             let legacy_anchors: &[&str] = match count {
                 2 => &["D1", "D7"],
                 3 => &["E3", "A8", "G8"],

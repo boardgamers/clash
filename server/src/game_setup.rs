@@ -15,7 +15,7 @@ use crate::log::{
     ActionLogAge, ActionLogRound, SetupTurnType, TurnType, add_start_turn_action_if_needed,
     add_turn_log,
 };
-use crate::map::{HomeLayout, Map, MapSetup, get_map_setup};
+use crate::map::{HomeLayout, Map, MapSetup, game_map_setup, get_map_setup};
 use crate::objective_card::gain_objective_card_from_pile;
 use crate::player::{Player, gain_unit};
 use crate::resource_pile::ResourcePile;
@@ -163,7 +163,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
     players.push(Player::new(cache.get_civilization(PIRATES), players.len()));
 
     let (map_setup, map) = if setup.random_map && civilization_draft.is_none() {
-        let setup = get_map_setup(setup.player_amount, setup.home_layout);
+        let setup = get_map_setup(setup.player_amount, setup.home_layout, setup.options.map);
         let map = Map::random_map(&mut rng, &setup);
         (Some(setup), map)
     } else {
@@ -217,6 +217,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         action_modifier_scope_from: Some(0),
         trade_route_markets_from: Some(0),
         plague_rules_from: Some(0),
+        map_regions_from: Some(0),
         historical_actions: false,
         version: JSON_SCHEMA_VERSION,
         options: GameOptions {
@@ -334,11 +335,7 @@ fn execute_setup_round(player_amount: usize, game: &mut Game, map_setup: Option<
 }
 
 pub(crate) fn place_home_tiles(game: &mut Game, player: &EventPlayer) {
-    let h = &get_map_setup(
-        game.players.iter().filter(|p| p.is_human()).count(),
-        game.home_layout,
-    )
-    .home_positions[player.index];
+    let h = &game_map_setup(game).home_positions[player.index];
     let home = player
         .get(game)
         .civilization
@@ -492,9 +489,7 @@ fn finish_civilization_draft(game: &mut Game) {
         p.civilization = civilization;
     }
     let player_amount = draft.ready.len();
-    let map_setup = draft
-        .random_map
-        .then(|| get_map_setup(player_amount, game.home_layout));
+    let map_setup = draft.random_map.then(|| game_map_setup(game));
     if let Some(setup) = &map_setup {
         game.map = Map::random_map(&mut game.rng, setup);
     }

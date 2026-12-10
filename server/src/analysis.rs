@@ -7,7 +7,7 @@ use crate::game::{Game, GameContext, GameState};
 use crate::log::{
     ActionLogAction, ActionLogAge, ActionLogItem, ActionLogRound, ActionLogTurn, TurnType,
 };
-use crate::map::{BLOCKS, Block, Terrain, get_map_setup};
+use crate::map::{BLOCKS, Block, Terrain, game_map_setup};
 use crate::utils::{Rng, Shuffle};
 
 /// Preserve public continuations. Private choices need separate reconstruction.
@@ -71,7 +71,9 @@ fn public_continuation(event: &crate::content::persistent_events::PersistentEven
 /// # Errors
 /// Rejects unsupported pending choices, invalid seats and empty seeds.
 pub fn create(mut game: Game, seat: Option<usize>, seed: &str) -> Result<Game, String> {
-    if seed.is_empty() || seat.is_some_and(|s| s >= game.human_players_count()) {
+    if seed.is_empty()
+        || seat.is_some_and(|s| game.players.get(s).is_none_or(|player| !player.is_human()))
+    {
         return Err("Analysis requires a seed and a valid requesting seat".into());
     }
     if !can_create(&game) {
@@ -222,7 +224,7 @@ fn remaining_blocks(game: &Game) -> Result<Vec<Block>, String> {
         }
     }
     let mut blocks = BLOCKS.to_vec();
-    for position in get_map_setup(game.human_players_count(), game.home_layout).free_positions {
+    for position in game_map_setup(game).free_positions {
         if game
             .map
             .unexplored_blocks

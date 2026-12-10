@@ -64,6 +64,8 @@ pub struct GameData {
     trade_route_markets_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     plague_rules_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    map_regions_from: Option<usize>,
     #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
     home_layout: crate::map::HomeLayout,
     #[serde(default)]
@@ -203,6 +205,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         action_modifier_scope_from: data.action_modifier_scope_from,
         trade_route_markets_from: data.trade_route_markets_from,
         plague_rules_from: data.plague_rules_from,
+        map_regions_from: data.map_regions_from,
         home_layout: data.home_layout,
         state: data.state,
         players: Vec::new(),
@@ -285,6 +288,7 @@ pub fn data(game: Game) -> GameData {
         action_modifier_scope_from: game.action_modifier_scope_from,
         trade_route_markets_from: game.trade_route_markets_from,
         plague_rules_from: game.plague_rules_from,
+        map_regions_from: game.map_regions_from,
         home_layout: game.home_layout,
         state: game.state,
         events: game.events,
@@ -358,6 +362,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         action_modifier_scope_from: game.action_modifier_scope_from,
         trade_route_markets_from: game.trade_route_markets_from,
         plague_rules_from: game.plague_rules_from,
+        map_regions_from: game.map_regions_from,
         home_layout: game.home_layout,
         state: game.state.clone(),
         events: game.events.clone(),

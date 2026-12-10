@@ -473,6 +473,7 @@ pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     game.action_modifier_scope_from.get_or_insert(next);
     game.trade_route_markets_from.get_or_insert(next);
     game.plague_rules_from.get_or_insert(next);
+    game.map_regions_from.get_or_insert(next);
     let active_events = game.events.len();
     let player = game.active_player();
     let origin = action_origin(&item, game.player(player)).clone();
@@ -514,6 +515,7 @@ fn clamp_format_boundaries(game: &mut Game, next: usize) {
     game.action_modifier_scope_from = game.action_modifier_scope_from.map(|from| from.min(next));
     game.trade_route_markets_from = game.trade_route_markets_from.map(|from| from.min(next));
     game.plague_rules_from = game.plague_rules_from.map(|from| from.min(next));
+    game.map_regions_from = game.map_regions_from.map(|from| from.min(next));
 }
 
 fn action_origin(a: &Action, player: &Player) -> Option<EventOrigin> {
