@@ -137,33 +137,75 @@ test('Great Engineer explains the cost of constructing and the consequence of sk
 });
 
 
-test('claiming and playing a Great Person moves one card between zones', () => {
+test('Great People return to the event pile, never the Mausoleum action draw', () => {
   let game = fixture('incidents/great_persons/great_engineer');
   game = move(game, { Playing: { Advance: { advance: 'Storage', payment: { food: 2 } } } });
-  assert((game.incidents_discarded ?? []).includes(26));
+  assert.deepEqual(game.incidents_discarded, [26]);
   game = move(game, { Response: { Payment: [{ culture_tokens: 1 }] } });
-  assert(!(game.incidents_discarded ?? []).includes(26), 'claimed event leaves the event discard');
-  assert((game.players[0].action_cards ?? []).includes(126));
+  assert.deepEqual(game.incidents_discarded ?? [], [], 'claimed event leaves the event discard');
+  assert.deepEqual(game.players[0].action_cards, [126]);
+  const heldReshuffle = structuredClone(game);
+  heldReshuffle.players[0].incident_tokens = 1;
+  heldReshuffle.incidents_left = [];
+  const whileHeld = move(heldReshuffle, view(heldReshuffle).advances.find((a: any) => a.id === 'Math').action);
+  assert.deepEqual(whileHeld.players[0].action_cards, [126]);
+  assert.ok(!whileHeld.incidents_left?.includes(26), 'event reshuffle cannot duplicate a held Great Person');
+  assert.ok(!whileHeld.incidents_discarded?.includes(26));
+  assert.ok(!whileHeld.events?.some((e: any) => e.event_type.Incident?.incident_id === 26));
   game = move(game, { Playing: { ActionCard: 126 } });
   game = move(game, { Response: { SelectAdvance: 'Engineering' } });
   game = move(game, view(game).choiceDecision.choices[1].action);
-  assert(!(game.players[0].action_cards ?? []).includes(126));
-  assert(!(game.incidents_discarded ?? []).includes(26));
-  assert.equal(game.action_cards_discarded.filter((id: number) => id === 126).length, 1);
+  assert.deepEqual(game.players[0].action_cards ?? [], []);
+  assert.deepEqual(game.incidents_discarded, [26]);
+  assert.deepEqual(game.action_cards_discarded ?? [], []);
+
   const reshuffle = structuredClone(game);
   reshuffle.players[0].incident_tokens = 1;
   reshuffle.incidents_left = [];
   const afterReshuffle = move(reshuffle, view(reshuffle).advances.find((a: any) => a.id === 'Math').action);
-  assert(!afterReshuffle.incidents_left.includes(26), 'event reshuffle cannot duplicate the discarded action card');
-  assert(!afterReshuffle.events.some((e: any) => e.event_type.Incident?.incident_id === 26));
+  const recycledCopies = (afterReshuffle.incidents_left ?? []).filter((id: number) => id === 26).length
+    + (afterReshuffle.events ?? []).filter((e: any) => e.event_type.Incident?.incident_id === 26).length;
+  assert.equal(recycledCopies, 1, 'event reshuffle returns exactly one Great Engineer to the deck or current event');
+  assert.deepEqual(afterReshuffle.action_cards_discarded ?? [], []);
+  assert.deepEqual(afterReshuffle.players[0].action_cards ?? [], []);
 
   game.players[0].cities[0].city_pieces ??= {};
   game.players[0].cities[0].city_pieces.wonders = ['GreatMausoleum'];
   game.players[0].incident_tokens = 3;
-  game = move(game, view(game).advances.find((a: any) => a.id === 'Writing').action);
-  assert.match(JSON.stringify(game.events), /Great Mausoleum/);
+  // With no ordinary action discards, Writing draws normally without offering the Great Person.
+  const emptyDiscard = structuredClone(game);
+  emptyDiscard.action_cards_left = [4, 5];
+  const drawn = move(emptyDiscard, view(emptyDiscard).advances.find((a: any) => a.id === 'Writing').action);
+  assert.deepEqual(drawn.players[0].action_cards, [4]);
+  assert.deepEqual(drawn.action_cards_left, [5]);
+  assert.deepEqual(drawn.action_cards_discarded ?? [], []);
+  assert.deepEqual(drawn.incidents_discarded, [26]);
+  assert.equal(view(drawn).choiceDecision, null);
+
+  for (const accept of [false, true]) {
+    const actionDraw = structuredClone(game);
+    actionDraw.action_cards_discarded = [3];
+    actionDraw.action_cards_left = [4, 5];
+    const pending = move(actionDraw, view(actionDraw).advances.find((a: any) => a.id === 'Writing').action);
+    assert.match(JSON.stringify(pending.events), /Great Mausoleum/);
+    const after = move(pending, { Response: { Bool: accept } });
+    assert.deepEqual(after.players[0].action_cards, [accept ? 3 : 4]);
+    assert.deepEqual(after.action_cards_discarded ?? [], accept ? [] : [3]);
+    assert.deepEqual(after.action_cards_left, accept ? [4, 5] : [5]);
+    assert.deepEqual(after.incidents_discarded, [26], 'action draw leaves the Great Person in the event discard');
+  }
+
+  // Recycling an event does offer the Great Person, but it must still be purchased.
+  game.players[0].incident_tokens = 1;
+  game = move(game, view(game).advances.find((a: any) => a.id === 'Math').action);
+  assert.equal(view(game).choiceDecision.preview.name, 'Great Engineer');
   game = move(game, { Response: { Bool: true } });
-  assert((game.players[0].action_cards ?? []).includes(126), 'Mausoleum recovers the one discarded card');
-  assert(!(game.action_cards_discarded ?? []).includes(126));
-  assert(!(game.incidents_discarded ?? []).includes(26));
+  assert.deepEqual(game.players[0].action_cards ?? [], []);
+  const culture = game.players[0].resources.culture_tokens;
+  game = move(game, { Response: { Payment: [{ culture_tokens: 1 }] } });
+  assert.equal(game.players[0].resources.culture_tokens, culture - 1);
+  assert.deepEqual(game.players[0].action_cards, [126]);
+  assert.deepEqual(game.action_cards_discarded ?? [], []);
+  assert.deepEqual(game.incidents_discarded ?? [], []);
+  assert.ok(!game.incidents_left?.includes(26));
 });

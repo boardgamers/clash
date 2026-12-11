@@ -208,6 +208,8 @@ export function predictUndo(previous: string, current: string): string | null {
     'action_modifier_scope_from',
     'trade_route_markets_from',
     'plague_rules_from',
+    'great_person_discard_from',
+    'draft_objective_from',
     'map_regions_from',
   ]) {
     if (after[field] !== undefined) before[field] = after[field];

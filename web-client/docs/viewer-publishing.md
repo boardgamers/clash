@@ -2367,8 +2367,9 @@ Discarded Great People return to the Event discard pile, preventing Great
 Mausoleum from taking them during an Action draw. Live authoritative loads repair
 old misplaced discards without duplicating cards, update pending Mausoleum
 choices, and seal obsolete Undo/Redo patches. Independent history boundaries
-preserve recorded pre-fix behavior. See `docs/great-person-discard.md` for the
-migration ordering and replay policy.
+preserve recorded pre-fix behavior. Predicted Undo retains both new boundaries,
+matching native Undo and keeping queued move acknowledgements consistent. See
+`docs/great-person-discard.md` for the migration ordering and replay policy.
 
 Publish the rebuilt engine and viewer bridge together. Version-only lockfile
 changes refresh the achievement asset input hash and generated receipt; badge

@@ -44,7 +44,8 @@ for (const owner of [0, 1]) {
       assert.equal(after.players[1].resources.culture_tokens, game.players[1].resources.culture_tokens + 2);
       assert.ok(!after.permanent_effects?.some((e: any) => e.DiplomaticRelations));
       assert.ok(!after.players[owner].action_cards?.includes(157));
-      assert.equal(after.action_cards_discarded.filter((id: number) => id === 157).length, 1);
+      assert.equal(after.incidents_discarded.filter((id: number) => id === 57).length, 1);
+      assert.ok(!after.action_cards_discarded?.includes(157));
       if (target === 'city') assert.ok(after.players[0].cities.some((c: any) => c.position === 'C1'));
     });
   }
@@ -67,8 +68,9 @@ test('attacking barbarians preserves diplomatic relations with another player an
   assert.deepEqual(attack.payment, {});
   const after = move(game, attack.action);
   assert.deepEqual(after.permanent_effects, game.permanent_effects);
-  assert.ok(after.players[1].action_cards.includes(157));
+  assert.equal(after.players[1].action_cards.filter((id: number) => id === 157).length, 1);
   assert.ok(!after.action_cards_discarded?.includes(157));
+  assert.ok(!after.incidents_discarded?.includes(57));
 });
 
 for (const missingCard of [false, true]) test(`ending diplomacy is a regular action, immune to Subterfuge (legacy missing card ${missingCard})`, () => {
@@ -80,6 +82,7 @@ for (const missingCard of [false, true]) test(`ending diplomacy is a regular act
   game.players[1].action_cards = [13];
   if (missingCard) {
     game.players[0].action_cards = [];
+    // Legacy saves put Great People in the wrong pile; loading migrates this to event 57.
     game.action_cards_discarded = [157];
   }
   const view = JSON.parse(engine.webView(engine.stripSecret(JSON.stringify(game), 0), 0));
@@ -92,7 +95,8 @@ for (const missingCard of [false, true]) test(`ending diplomacy is a regular act
   assert.ok(!after.permanent_effects?.some((e: any) => e.DiplomaticRelations));
   assert.deepEqual(after.players[1].action_cards, [13]);
   assert.ok(!after.players[0].action_cards?.includes(157));
-  assert.equal(after.action_cards_discarded.filter((id: number) => id === 157).length, 1);
+  assert.equal(after.incidents_discarded.filter((id: number) => id === 57).length, 1);
+  assert.ok(!after.action_cards_discarded?.includes(157));
   game.actions_left = 0;
   game.players[0].civilization = 'Japan';
   game.players[0].advances.push('Voting');

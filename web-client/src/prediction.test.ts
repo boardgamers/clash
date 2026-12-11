@@ -1079,6 +1079,8 @@ test('predicted undo preserves all independent persisted rule boundaries', () =>
     action_modifier_scope_from: 8,
     plague_rules_from: 10,
     map_regions_from: 11,
+    great_person_discard_from: 12,
+    draft_objective_from: 13,
   };
   const current = {
     ...previous,
