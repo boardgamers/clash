@@ -5,6 +5,8 @@ mod good_year;
 pub(crate) mod great_builders;
 pub(crate) mod great_diplomat;
 pub(crate) mod great_explorer;
+#[cfg(test)]
+mod great_person_discard_tests;
 pub(crate) mod great_persons;
 pub(crate) mod great_warlord;
 mod pandemics;

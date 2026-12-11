@@ -347,7 +347,14 @@ pub(crate) fn discard_action_card(
 ) {
     let card = remove_element_by(&mut game.player_mut(player).action_cards, |&id| id == card)
         .unwrap_or_else(|| panic!("action card not found {card}"));
-    discard_card(|g| &mut g.action_cards_discarded, card, player, game);
+    if crate::content::incidents::great_persons::uses_event_discard(game)
+        && let Some(incident) =
+            crate::content::incidents::great_persons::incident_for_card(game, card)
+    {
+        discard_card(|g| &mut g.incidents_discarded, incident, player, game);
+    } else {
+        discard_card(|g| &mut g.action_cards_discarded, card, player, game);
+    }
     log_card_transfer(
         game,
         &HandCard::ActionCard(card),

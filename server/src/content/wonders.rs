@@ -157,7 +157,7 @@ pub(crate) fn use_great_mausoleum() -> Ability {
                 }
             },
             |game, s, ()| {
-                if s.choice {
+                if s.choice && !game.action_cards_discarded.is_empty() {
                     let card = game
                         .action_cards_discarded
                         .pop()

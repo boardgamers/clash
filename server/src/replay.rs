@@ -37,6 +37,10 @@ pub struct ReplayGameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     plague_rules_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    great_person_discard_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    draft_objective_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     map_regions_from: Option<usize>,
     #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
     home_layout: crate::map::HomeLayout,
@@ -209,6 +213,14 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         data.plague_rules_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
+    game.great_person_discard_from = Some(
+        data.great_person_discard_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
+    game.draft_objective_from = Some(
+        data.draft_objective_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
     game.map_regions_from = Some(
         data.map_regions_from
             .unwrap_or(actions.len().saturating_add(1)),
@@ -275,6 +287,12 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         // leave a stale defender/objective handler that rejects the recorded
         // turn owner's new move before its eligibility check can even run.
         game.historical_actions = false;
+        if game
+            .great_person_discard_from
+            .is_some_and(|from| i + 1 >= from)
+        {
+            crate::content::incidents::great_persons::normalize_great_person_discards(&mut game);
+        }
         if game
             .action_modifier_scope_from
             .is_some_and(|from| i + 1 >= from)
@@ -364,12 +382,19 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     game.plague_rules_from = game
         .plague_rules_from
         .map(|from| from.min(to.saturating_add(1)));
+    game.great_person_discard_from = game
+        .great_person_discard_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.draft_objective_from = game
+        .draft_objective_from
+        .map(|from| from.min(to.saturating_add(1)));
     game.map_regions_from = game
         .map_regions_from
         .map(|from| from.min(to.saturating_add(1)));
     game.historical_actions = false;
     // Reconstruction preserves completed historical effects/awards, but the
     // returned cursor is a live branch, not permission to claim an old bug.
+    crate::content::incidents::great_persons::normalize_great_person_discards(&mut game);
     crate::content::action_cards::cultural_takeover::normalize_cultural_takeover(&mut game);
     crate::objective_card::revalidate_pending_warmonger(&mut game);
     crate::objective_card::present_current_condition_objectives(&mut game);

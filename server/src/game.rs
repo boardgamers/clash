@@ -198,6 +198,9 @@ pub struct Game {
     pub action_modifier_scope_from: Option<usize>,
     pub trade_route_markets_from: Option<usize>,
     pub plague_rules_from: Option<usize>,
+    /// Great People return to the event discard; preserves pre-fix card history.
+    pub great_person_discard_from: Option<usize>,
+    pub draft_objective_from: Option<usize>,
     /// Original-seat region lookup for Alexander; preserves pre-fix Standard history.
     pub map_regions_from: Option<usize>,
     /// Executing retained history, never supplied by a serialized live save.

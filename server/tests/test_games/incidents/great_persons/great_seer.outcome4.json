@@ -542,9 +542,6 @@
     3,
     4
   ],
-  "action_cards_discarded": [
-    158
-  ],
   "objective_cards_left": [
     23,
     24
@@ -561,5 +558,8 @@
         ]
       }
     }
+  ],
+  "incidents_discarded": [
+    58
   ]
 }

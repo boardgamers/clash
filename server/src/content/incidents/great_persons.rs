@@ -30,6 +30,92 @@ use std::vec;
 
 pub(crate) const GREAT_PERSON_OFFSET: u8 = 100;
 
+pub(crate) fn uses_event_discard(game: &Game) -> bool {
+    !game.historical_actions
+        || game
+            .great_person_discard_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+}
+
+/// The hand representation is still the same physical Event card.
+/// Consult the registered cards rather than treating every high ID as an event.
+pub(crate) fn incident_for_card(game: &Game, card: u8) -> Option<u8> {
+    game.cache.get_incidents().iter().find_map(|incident| {
+        incident
+            .action_card
+            .as_ref()
+            .filter(|action| action.id == card)
+            .map(|_| incident.id)
+    })
+}
+
+/// Repair saves made while Great People were sent to the action discard.
+/// Cross-pile chronology cannot be recovered: retain the known event top and
+/// put recovered cards underneath, preserving their relative discard order.
+pub(crate) fn normalize_great_person_discards(game: &mut Game) {
+    if !uses_event_discard(game) || game.secrets_stripped {
+        return;
+    }
+    let mut recovered = Vec::new();
+    let old = std::mem::take(&mut game.action_cards_discarded);
+    let mut changed = false;
+    for card in old {
+        if let Some(incident) = incident_for_card(game, card) {
+            changed = true;
+            if !game.players.iter().any(|p| p.action_cards.contains(&card))
+                && !game.incidents_left.contains(&incident)
+                && !game.incidents_discarded.contains(&incident)
+                && !recovered.contains(&incident)
+            {
+                recovered.push(incident);
+            }
+        } else {
+            game.action_cards_discarded.push(card);
+        }
+    }
+    if !changed {
+        return;
+    }
+    recovered.append(&mut game.incidents_discarded);
+    game.incidents_discarded = recovered;
+
+    // A persisted Mausoleum prompt may have named the misplaced card. Keep its
+    // continuation valid, but never let accepting it grant a Great Person as an
+    // action draw. With no action discards left, either response draws normally.
+    let prompt = game.action_cards_discarded.last().map_or_else(
+        || "Draw from deck".to_string(),
+        |id| {
+            format!(
+                "Do you want to draw {} from the discard pile?",
+                game.cache.get_action_card(*id).name()
+            )
+        },
+    );
+    for event in &mut game.events {
+        if matches!(
+            event.event_type,
+            crate::content::persistent_events::PersistentEventType::ChooseActionCard
+        ) && let Some(handler) = &mut event.player.handler
+            && handler.origin == crate::events::EventOrigin::Ability("Great Mausoleum".to_string())
+            && matches!(
+                handler.request,
+                crate::content::persistent_events::PersistentEventRequest::BoolRequest(_)
+            )
+        {
+            handler.request =
+                crate::content::persistent_events::PersistentEventRequest::BoolRequest(
+                    prompt.clone(),
+                );
+        }
+    }
+    // Old patches address the old pile layout and old prompts. Do not apply
+    // those patches or stale queued responses to the repaired live position.
+    if !game.log.is_empty() {
+        game.lock_undo();
+        crate::log::discard_incompatible_redo(game);
+    }
+}
+
 pub(crate) const GREAT_PERSON_DESCRIPTION: &str = "You may take the Event Card to your \
  hand for 1 culture token. If you pass, any other player (in player order) may take it \
  for 2 culture tokens: Action card: ";

@@ -65,6 +65,10 @@ pub struct GameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     plague_rules_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    great_person_discard_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    draft_objective_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     map_regions_from: Option<usize>,
     #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
     home_layout: crate::map::HomeLayout,
@@ -205,6 +209,8 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         action_modifier_scope_from: data.action_modifier_scope_from,
         trade_route_markets_from: data.trade_route_markets_from,
         plague_rules_from: data.plague_rules_from,
+        great_person_discard_from: data.great_person_discard_from,
+        draft_objective_from: data.draft_objective_from,
         map_regions_from: data.map_regions_from,
         home_layout: data.home_layout,
         state: data.state,
@@ -256,6 +262,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
     for player_data in data.players {
         game.players.push(player_from_data(player_data, &game));
     }
+    crate::content::incidents::great_persons::normalize_great_person_discards(&mut game);
     crate::content::action_cards::cultural_takeover::normalize_cultural_takeover(&mut game);
     restore_missing_anarchy_cubes(&mut game);
     let all = game.cache.get_abilities().clone();
@@ -288,6 +295,8 @@ pub fn data(game: Game) -> GameData {
         action_modifier_scope_from: game.action_modifier_scope_from,
         trade_route_markets_from: game.trade_route_markets_from,
         plague_rules_from: game.plague_rules_from,
+        great_person_discard_from: game.great_person_discard_from,
+        draft_objective_from: game.draft_objective_from,
         map_regions_from: game.map_regions_from,
         home_layout: game.home_layout,
         state: game.state,
@@ -362,6 +371,8 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         action_modifier_scope_from: game.action_modifier_scope_from,
         trade_route_markets_from: game.trade_route_markets_from,
         plague_rules_from: game.plague_rules_from,
+        great_person_discard_from: game.great_person_discard_from,
+        draft_objective_from: game.draft_objective_from,
         map_regions_from: game.map_regions_from,
         home_layout: game.home_layout,
         state: game.state.clone(),

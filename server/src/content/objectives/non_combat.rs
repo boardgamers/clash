@@ -16,10 +16,14 @@ pub(crate) fn draft() -> Objective {
             2,
             |game, player, r| {
                 let p = player.get_mut(game);
-                // Draft is just a cost conversion
-                let used_draft = r.units.infantry > 0
-                    && r.payment.mood_tokens >= draft_cost(p)
-                    && p.can_use_advance(Advance::Draft);
+                // New recruitments carry server-computed payment attribution.
+                // Preserve the old check for a saved recruitment already pending
+                // before that attribution was recorded.
+                let used_draft = r.used_draft.unwrap_or_else(|| {
+                    r.units.infantry > 0
+                        && r.payment.mood_tokens >= draft_cost(p)
+                        && p.can_use_advance(Advance::Draft)
+                });
                 if used_draft {
                     if p.event_info.contains_key("Used Draft") {
                         objective_is_ready(p, name);

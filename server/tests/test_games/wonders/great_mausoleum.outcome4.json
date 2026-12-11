@@ -458,12 +458,14 @@
     14
   ],
   "action_cards_discarded": [
-    123,
     1,
     2,
     3
   ],
   "incidents_left": [
     11
+  ],
+  "incidents_discarded": [
+    23
   ]
 }

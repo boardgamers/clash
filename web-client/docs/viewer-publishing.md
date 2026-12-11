@@ -2353,3 +2353,23 @@ Regression tests cover an otherwise unaffordable wonder, mixed captive/resource
 payment, rejecting underpayment, releasing spent captives, and rejecting the
 substitution in another city. Publish the rebuilt engine and viewer bridge
 together. No live game moves or historical outcomes are rewritten.
+
+# Viewer 0.1.281 / engine 0.4.205 — Draft objective and Great Person discards
+
+Draft objective detection now follows validated recruitment payment attribution,
+including Carthage's Ship/gold substitutions, Sparta's culture payment, and
+Shogunate's card purchase. Unrelated leader or Sanitation mood costs do not count.
+Two Draft uses must still be separate Recruit actions in the same turn; ambiguous
+payments retain the existing journal attribution policy. See
+`docs/draft-objective-payments.md` for compatibility and regression coverage.
+
+Discarded Great People return to the Event discard pile, preventing Great
+Mausoleum from taking them during an Action draw. Live authoritative loads repair
+old misplaced discards without duplicating cards, update pending Mausoleum
+choices, and seal obsolete Undo/Redo patches. Independent history boundaries
+preserve recorded pre-fix behavior. See `docs/great-person-discard.md` for the
+migration ordering and replay policy.
+
+Publish the rebuilt engine and viewer bridge together. Version-only lockfile
+changes refresh the achievement asset input hash and generated receipt; badge
+artwork and achievement metadata are unchanged.

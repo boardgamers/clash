@@ -206,7 +206,12 @@ fn independent_wonderful_instant_boundary_survives_full_partial_and_new_history_
 
 #[test]
 fn architect_redo_keeps_recorded_cost_policy_but_replacing_future_charges() {
-    let fixture = fixture();
+    let mut fixture = fixture();
+    // Isolate Architect's cost boundary from discard migration. A genuinely
+    // old Architect discard is repaired when replay returns a live cursor,
+    // intentionally sealing Undo patches that reference the obsolete piles.
+    // Corrected discards must not change the independently recorded cost.
+    fixture["history"]["great_person_discard_from"] = json!(0);
     let history = || serde_json::from_value(fixture["history"].clone()).unwrap();
     for legacy in [false, true] {
         let pending = if legacy {

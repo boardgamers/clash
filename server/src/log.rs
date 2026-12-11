@@ -456,6 +456,13 @@ pub(crate) fn uses_scoped_action_modifiers(game: &Game) -> bool {
             .is_some_and(|from| crate::game_api::log_length(game) >= from)
 }
 
+pub(crate) fn uses_draft_objective_rules(game: &Game) -> bool {
+    !game.historical_actions
+        || game
+            .draft_objective_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+}
+
 pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     let next = crate::game_api::log_length(game).saturating_add(1);
     if matches!(
@@ -473,6 +480,8 @@ pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     game.action_modifier_scope_from.get_or_insert(next);
     game.trade_route_markets_from.get_or_insert(next);
     game.plague_rules_from.get_or_insert(next);
+    game.great_person_discard_from.get_or_insert(next);
+    game.draft_objective_from.get_or_insert(next);
     game.map_regions_from.get_or_insert(next);
     let active_events = game.events.len();
     let player = game.active_player();
@@ -515,6 +524,8 @@ fn clamp_format_boundaries(game: &mut Game, next: usize) {
     game.action_modifier_scope_from = game.action_modifier_scope_from.map(|from| from.min(next));
     game.trade_route_markets_from = game.trade_route_markets_from.map(|from| from.min(next));
     game.plague_rules_from = game.plague_rules_from.map(|from| from.min(next));
+    game.great_person_discard_from = game.great_person_discard_from.map(|from| from.min(next));
+    game.draft_objective_from = game.draft_objective_from.map(|from| from.min(next));
     game.map_regions_from = game.map_regions_from.map(|from| from.min(next));
 }
 

@@ -23,6 +23,10 @@ pub struct Recruit {
     pub draft_card: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ballcourts: bool,
+    // Set by execute_recruit after attributing the validated payment, never trusted
+    // from an incoming action. Persist it across nested recruitment decisions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) used_draft: Option<bool>,
     pub units: Units,
     pub city_position: Position,
     pub payment: ResourcePile,
@@ -38,6 +42,7 @@ impl Recruit {
             ballcourts: false,
             attack_pirates: false,
             draft_card: false,
+            used_draft: None,
             units: units.clone(),
             city_position,
             payment,
@@ -55,7 +60,7 @@ impl Recruit {
 pub(crate) fn execute_recruit(
     game: &mut Game,
     player_index: usize,
-    r: Recruit,
+    mut r: Recruit,
 ) -> Result<(), String> {
     crate::content::civilizations::carthage::validate_recruit(game, game.player(player_index), &r)?;
     let mut cost = recruit_cost_with_options(
@@ -110,6 +115,18 @@ pub(crate) fn execute_recruit(
     cost.cost
         .modifiers
         .retain(|origin| !unused.contains(origin));
+    // Use the same payment attribution as the journal. Mercenaries can Draft a
+    // Ship or use gold, while unrelated leader/Sanitation mood costs are not Draft.
+    r.used_draft = crate::log::uses_draft_objective_rules(game).then(|| {
+        r.draft_card
+            || cost.info.log.iter().any(|(origin, _)| {
+                matches!(
+                    origin,
+                    crate::events::EventOrigin::Advance(crate::advance::Advance::Draft)
+                        | crate::events::EventOrigin::SpecialAdvance(SpecialAdvance::Mercenaries)
+                )
+            })
+    });
     cost.pay(game, &r.payment);
     let origin = cost.origin();
     for unit in &r.replaced_units {

@@ -16,6 +16,14 @@ use itertools::Itertools;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+fn empty_mausoleum_action_pile(game: &Game) -> bool {
+    game.action_cards_discarded.is_empty()
+        && game
+            .events
+            .last()
+            .is_some_and(|event| matches!(event.event_type, PersistentEventType::ChooseActionCard))
+}
+
 pub(super) fn boolean_choice_labels(
     game: &Game,
     origin: &EventOrigin,
@@ -25,6 +33,9 @@ pub(super) fn boolean_choice_labels(
         "Metallurgy" => ("Convert 1 ore to 1 gold", "Keep the ore"),
         "Great Athlete" => ("Culture → mood tokens", "Mood → culture tokens"),
         "Retreat" => ("Retreat", "Continue battle"),
+        "Great Mausoleum" if empty_mausoleum_action_pile(game) => {
+            ("Draw from deck", "Draw from deck")
+        }
         "Great Mausoleum" => ("Draw from discard pile", "Draw from deck"),
         "Draw Wonder Card" => ("Take the public wonder", "Draw from deck"),
         "Great Engineer" => ("Construct a building", "Skip construction"),
@@ -53,6 +64,10 @@ pub(super) fn boolean_choice_consequences(
         "Great Athlete" => (
             "Choose how many culture tokens to exchange for mood tokens.",
             "Choose how many mood tokens to exchange for culture tokens.",
+        ),
+        "Great Mausoleum" if empty_mausoleum_action_pile(game) => (
+            "Draw an unknown card from the deck.",
+            "Draw an unknown card from the deck.",
         ),
         "Great Mausoleum" | "Draw Wonder Card" => (
             "Take the displayed card.",
