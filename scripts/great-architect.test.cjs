@@ -88,8 +88,17 @@ test('Great Engineer still pays for the card, offsets construction and does not 
   assert.equal(cityAfter.activations, cityBefore.activations);
   assert.equal(cityAfter.angry_activation, cityBefore.angry_activation);
 });
+test('legacy Architect discard migration seals obsolete undo patches at the live cursor', () => {
+  const f = read('fixtures/legacy_architect_170.json');
+  const pending = JSON.parse(engine.replay(JSON.stringify(f.history), { to: f.pending }));
+  assert.ok(!pending.action_cards_discarded?.includes(155));
+  assert.ok(pending.incidents_discarded?.includes(55));
+  assert.equal(view(pending, 1).canUndo, false);
+});
 test('Architect undo/redo retains old free play while replacing its future charges once', () => {
   const f = read('fixtures/legacy_architect_170.json');
+  // Isolate cost-policy Undo from the independent old-discard migration lock.
+  f.history.great_person_discard_from = 0;
   for (const legacy of [false, true]) {
     let pending = JSON.parse(engine.replay(JSON.stringify(f.history), { to: f[legacy ? 'pending' : 'before'] }));
     if (!legacy) pending = move(pending, { Playing: { ActionCard: 155 } }, 1);
