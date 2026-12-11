@@ -2341,3 +2341,15 @@ in-game How to play notice to remove extraneous disclaimers and em dashes. The
 setup option now links `Map layout` directly to the guide page and labels the
 choices `Standard` and `Community`; the discussion thread is linked from the
 guide page. Engine `0.4.203` is unchanged.
+
+# Viewer 0.1.280 / engine 0.4.204 — Aztec Growth wonder payments
+
+Wonder construction now supplies the selected city's position to cost modifiers.
+Acamapichtli's Growth therefore counts captives toward wonder affordability and
+allows each captive to replace two resources in his city. Other cities receive no
+Growth substitution; culture costs and other construction requirements remain.
+
+Regression tests cover an otherwise unaffordable wonder, mixed captive/resource
+payment, rejecting underpayment, releasing spent captives, and rejecting the
+substitution in another city. Publish the rebuilt engine and viewer bridge
+together. No live game moves or historical outcomes are rewritten.

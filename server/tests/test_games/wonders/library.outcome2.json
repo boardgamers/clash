@@ -40,6 +40,7 @@
                 "Wonder": "Pyramids"
               }
             },
+            "city_position": "C2",
             "activate_city": true,
             "ignore_required_advances": false,
             "ignore_action_cost": false,

@@ -381,7 +381,7 @@ pub(crate) fn can_construct_wonder(
     wonder: Wonder,
     player: &Player,
     game: &Game,
-    cost: CostInfo,
+    mut cost: CostInfo,
     trigger: CostTrigger,
 ) -> Result<CostInfo, String> {
     if crate::content::incidents::famine::uses_plague_rules(game) {
@@ -405,6 +405,8 @@ pub(crate) fn can_construct_wonder(
     {
         return Err("Placement requirement not met".to_string());
     }
+    // City-scoped cost modifiers (such as Acamapichtli's Growth) use this context.
+    cost.city_position = Some(city.position);
     let cost = player.trigger_cost_event(
         |e| &e.wonder_cost,
         cost,
