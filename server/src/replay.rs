@@ -31,6 +31,8 @@ pub struct ReplayGameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    brutus_rules_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     action_modifier_scope_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     trade_route_markets_from: Option<usize>,
@@ -201,6 +203,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         data.warmonger_eligibility_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
+    game.brutus_rules_from = Some(
+        data.brutus_rules_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
     game.action_modifier_scope_from = Some(
         data.action_modifier_scope_from
             .unwrap_or(actions.len().saturating_add(1)),
@@ -369,6 +375,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .map(|from| from.min(to.saturating_add(1)));
     game.warmonger_eligibility_from = game
         .warmonger_eligibility_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.brutus_rules_from = game
+        .brutus_rules_from
         .map(|from| from.min(to.saturating_add(1)));
     game.action_modifier_scope_from = game
         .action_modifier_scope_from

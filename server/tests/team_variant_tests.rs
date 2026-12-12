@@ -812,6 +812,57 @@ fn team_achievements_award_both_winning_teammates_and_handle_early_withdrawal_an
     assert!(results[1].earned.contains(&"win-egypt".into()));
     assert!(!results[2].earned.contains(&"win-standard".into()));
     assert!(!results[3].earned.contains(&"win-standard".into()));
+    for result in &results {
+        assert_eq!(
+            result.earned.contains(&"win-teams".into()),
+            result.seat < 2,
+            "both winning teammates, including the lower-scoring seat, earn Win Teams"
+        );
+    }
+    let before = serde_json::to_value(game.cloned_data()).unwrap();
+    assert_eq!(results, achievements::achievements(&game));
+    assert_eq!(before, serde_json::to_value(game.cloned_data()).unwrap());
+    let restored = Game::from_data(
+        serde_json::from_value(before).unwrap(),
+        game.cache.clone(),
+        GameContext::Play,
+    );
+    assert_eq!(results, achievements::achievements(&restored));
+
+    let mut ineligible = game.clone();
+    ineligible.options.teams = false;
+    assert!(
+        achievements::achievements(&ineligible)
+            .iter()
+            .all(|r| !r.earned.contains(&"win-teams".into()))
+    );
+    ineligible.options.teams = true;
+    ineligible.state = GameState::Playing;
+    assert!(achievements::achievements(&ineligible).is_empty());
+    ineligible.state = GameState::Finished;
+    ineligible.secrets_stripped = true;
+    assert!(achievements::achievements(&ineligible).is_empty());
+    ineligible.secrets_stripped = false;
+    ineligible.dropped_players.push(1);
+    let awards = achievements::achievements(&ineligible);
+    assert!(awards.iter().all(|r| r.seat != 1));
+    assert!(
+        awards
+            .iter()
+            .any(|r| r.seat == 0 && r.earned.contains(&"win-teams".into()))
+    );
+
+    let mut tied = game.clone();
+    for player in &mut tied.players[0..4] {
+        player.special_victory_points.clear();
+    }
+    let tied_results = achievements::achievements(&tied);
+    assert!(tied_results.iter().all(|r| r.outcome == "draw"));
+    assert!(
+        tied_results
+            .iter()
+            .all(|r| !r.earned.contains(&"win-teams".into()))
+    );
 
     // Great Pyramids 0.1 VP tiebreaker in team game: Team A ties on real VP and wins solely from Pyramids.
     let mut pyr = game.clone();
@@ -827,6 +878,9 @@ fn team_achievements_award_both_winning_teammates_and_handle_early_withdrawal_an
             VictoryPointAttribution::Events,
         )); // Team A = 7.1 (real 7.0), Team B = 7.0 (real 7.0)
     let pyr_results = achievements::achievements(&pyr);
+    for result in &pyr_results {
+        assert_eq!(result.earned.contains(&"win-teams".into()), result.seat < 2);
+    }
     assert!(
         pyr_results[0]
             .earned
@@ -847,7 +901,18 @@ fn team_achievements_award_both_winning_teammates_and_handle_early_withdrawal_an
         assert_eq!(seat.outcome, "win");
         assert!(!seat.earned.contains(&"complete-standard".into()));
         assert!(!seat.earned.contains(&"win-standard".into()));
+        assert!(!seat.earned.contains(&"win-teams".into()));
     }
+
+    let mut final_age = early;
+    final_age.age = final_age.options.length.ages();
+    let final_ach = achievements::achievements(&final_age);
+    assert_eq!(final_ach.len(), 2);
+    assert!(
+        final_ach
+            .iter()
+            .all(|r| r.earned.contains(&"win-teams".into()))
+    );
 }
 
 #[test]

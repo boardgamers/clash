@@ -3170,6 +3170,7 @@
   "You have {p0} unused {p1}.": "你有 {p0} 個未使用的 {p1}。",
   "You just built a wonder OR you built have built the only wonder in the last round.": "你剛建造了一座奇觀，或者你在上一輪建造了唯一的奇觀。",
   "You killed a leader and 2 army units in a battle.": "你在戰鬥中殺死了一位領袖和2個軍隊單位。",
+  "Immediately after winning a battle where you defeated an enemy Leader and at least 2 Army units (or if a Naval battle, at least 2 Ships).": "在贏得一場擊敗敵方領袖及至少 2 個軍隊單位的戰鬥後立即完成（若為海戰，則須擊敗敵方領袖及至少 2 艘船）。",
   "You killed a settler or ship that could have been used for Trade Routes.": "你殺死了一個本可用於貿易路線的移民或船隻。",
   "You killed at least 3 enemy units in a single land combat this turn.": "你本回合在單次陸戰中殺死了至少3個敵方單位。",
   "You make take the Event Card to your hand for 1 culture token. If you pass, any other player (in player order) may take it for 2 culture tokens: Action card:": "你可以支付1個文化標記將事件卡拿入手牌。如果你放棄，任何其他玩家（按玩家順序）可以支付2個文化標記拿走它：行動卡：",

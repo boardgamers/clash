@@ -241,6 +241,7 @@ pub struct Game {
     pub wonderful_eligibility_from: Option<usize>,
     pub wonderful_instant_from: Option<usize>,
     pub warmonger_eligibility_from: Option<usize>,
+    pub brutus_rules_from: Option<usize>,
     pub action_modifier_scope_from: Option<usize>,
     pub trade_route_markets_from: Option<usize>,
     pub plague_rules_from: Option<usize>,

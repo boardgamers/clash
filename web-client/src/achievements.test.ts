@@ -25,11 +25,17 @@ const pyramidsDefinition = {
   description: 'Win a game by breaking a tie for the most victory points with the Great Pyramids.',
   icon: { type: 'asset', key: 'achievement-pyramids-tiebreaker' },
 } as const;
+const winTeamsDefinition = {
+  id: 'win-teams',
+  name: 'Win Teams',
+  description: 'Win a Teams game without dropping out. Both eligible teammates on the winning team earn this achievement; tied games and early-withdrawal wins do not count.',
+  icon: { type: 'asset', key: 'achievement-win-teams' },
+} as const;
 
 test('WASM achievement catalog follows official protocol 0.11.0', () => {
   const manifest = achievementManifestSchema.parse(hooks.achievementDefinitions());
-  assert.equal(manifest.revision, 9);
-  assert.equal(manifest.achievements.length, 47);
+  assert.equal(manifest.revision, 10);
+  assert.equal(manifest.achievements.length, 48);
   assert.deepEqual(
     manifest.achievements.slice(10, 23).map((a) => a.id),
     [
@@ -60,6 +66,7 @@ test('WASM achievement catalog follows official protocol 0.11.0', () => {
   assert.ok(!manifest.achievements.some((a) => a.id === 'four-cities'));
   assert.ok(manifest.achievements.some((a) => a.id === 'seven-cities'));
   assert.ok(manifest.achievements.some((a) => a.id === 'complete-builder'));
+  assert.deepEqual(manifest.achievements.find((a) => a.id === 'win-teams'), winTeamsDefinition);
   assert.equal(manifest.achievements.find((a) => a.id === 'complete-standard')?.name, 'Complete Standard');
   assert.equal(manifest.achievements.find((a) => a.id === 'win-standard')?.name, 'Win Standard');
   assert.ok(manifest.achievements.every((a) => !/\bNormal\b/.test(`${a.name} ${a.description}`)));
@@ -70,8 +77,8 @@ test('WASM achievement catalog follows official protocol 0.11.0', () => {
   const nonfactionArt = JSON.parse(
     readFileSync(new URL('../release/achievement-assets-nonfaction.json', import.meta.url), 'utf8'),
   );
-  assert.equal(nonfactionArt.revision, 5, 'revision 9 adds Pyramids tiebreaker artwork');
-  assert.equal(art.revision, 2, 'revision 9 preserves the existing faction artwork');
+  assert.equal(nonfactionArt.revision, 6, 'revision 10 adds Win Teams artwork');
+  assert.equal(art.revision, 2, 'revision 10 preserves the existing faction artwork');
   assert.deepEqual(
     [
       ...new Set(
@@ -88,7 +95,7 @@ test('WASM achievement catalog follows official protocol 0.11.0', () => {
   }
 });
 
-test('catalog preserves previous definitions except the documented revision 6–9 changes', () => {
+test('catalog preserves previous definitions except the documented revision 6–10 changes', () => {
   // Captured from the generated ba8ee4e2 / engine 0.4.157 catalog before rebuilding.
   const previous: AchievementManifest = JSON.parse(
     readFileSync(new URL('./fixtures/achievements-revision-5.json', import.meta.url), 'utf8'),
@@ -121,7 +128,9 @@ test('catalog preserves previous definitions except the documented revision 6–
     'two-wonders-built',
     'captured-leader',
     'pyramids-tiebreaker',
-    ...previous.achievements.slice(21).map((a) => a.id),
+    ...previous.achievements.slice(21).flatMap((a) =>
+      a.id === 'complete-builder' ? [a.id, 'win-teams'] : [a.id],
+    ),
   ];
   assert.deepEqual(
     manifest.achievements,
@@ -139,7 +148,9 @@ test('catalog preserves previous definitions except the documented revision 6–
             ? { ...previousById.get(id), icon: { type: 'asset', key: 'achievement-score-60' } }
             : wonderNames.has(id)
               ? { ...previousById.get(id), name: wonderNames.get(id) }
-              : previousById.get(id),
+              : id === 'win-teams'
+                ? winTeamsDefinition
+                : previousById.get(id),
     ),
   );
 });
@@ -166,6 +177,39 @@ test('actual completed fixture produces valid, deterministic, immutable seat ach
   assert.deepEqual(hooks.achievements(finished), results);
   assert.deepEqual(hooks.achievements(JSON.stringify(before)), results);
   assert.deepEqual(JSON.parse(finished), before);
+});
+
+test('WASM Win Teams awards both winning teammates, not losers, draws, nonteams or early withdrawals', async () => {
+  const initial = await engine.init(4, [], { teams: true }, 'achievement-team-fixture', {});
+  const data = JSON.parse(initial);
+  data.age = 6;
+  data.state = 'Finished';
+  // Seat 1 has fewer points than either loser, but their combined team score wins.
+  for (const [seat, points] of [9, 1, 4, 4].entries()) {
+    data.players[seat].special_victory_points = [
+      { points, origin: { Ability: 'team achievement fixture' }, attribution: 'Events' },
+    ];
+  }
+  const raw = JSON.stringify(data);
+  const results = achievementResultsSchema(hooks.achievementDefinitions(), 4).parse(hooks.achievements(raw));
+  assert.deepEqual(results.map((r) => r.outcome), ['win', 'win', 'loss', 'loss']);
+  assert.deepEqual(results.filter((r) => r.earned.includes('win-teams')).map((r) => r.seat), [0, 1]);
+  assert.deepEqual(hooks.achievements(JSON.stringify(JSON.parse(raw))), results);
+
+  data.options.teams = false;
+  const nonteam = hooks.achievements(JSON.stringify(data));
+  assert.equal(nonteam[0].outcome, 'win');
+  assert.ok(nonteam.every((r) => !r.earned.includes('win-teams')));
+  data.options.teams = true;
+  for (const player of data.players.slice(0, 4)) player.special_victory_points = [];
+  const draws = hooks.achievements(JSON.stringify(data));
+  assert.ok(draws.every((r) => r.outcome === 'draw' && !r.earned.includes('win-teams')));
+
+  const early = await engine.dropPlayer(await engine.dropPlayer(initial, 2), 3);
+  assert.equal(engine.ended(early), true);
+  const earlyResults = hooks.achievements(early);
+  assert.deepEqual(earlyResults.map((r) => r.outcome), ['win', 'win']);
+  assert.ok(earlyResults.every((r) => !r.earned.includes('win-teams')));
 });
 
 test('WASM preserves inclusive score boundaries and awards feats to losing seats', () => {

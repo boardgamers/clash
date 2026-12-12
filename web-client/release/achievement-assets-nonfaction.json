@@ -1,5 +1,5 @@
 {
-  "revision": 5,
+  "revision": 6,
   "width": 256,
   "height": 256,
   "assets": [
@@ -8,7 +8,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -22,7 +22,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -36,7 +36,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -50,7 +50,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -64,7 +64,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -78,7 +78,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -92,7 +92,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -106,7 +106,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -120,7 +120,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -134,7 +134,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -148,7 +148,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -162,7 +162,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -176,7 +176,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -190,7 +190,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -204,7 +204,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -218,7 +218,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -232,7 +232,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -246,7 +246,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -260,7 +260,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -274,7 +274,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -288,7 +288,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -302,7 +302,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -316,7 +316,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -330,7 +330,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -344,7 +344,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -358,7 +358,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -372,7 +372,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -386,7 +386,7 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",
@@ -400,7 +400,21 @@
       "source": {
         "type": "original-svg",
         "path": "web-client/scripts/nonfaction-art.mjs",
-        "sha256": "83a803fc850e237a32b01893b22ebbc0acc358e56abb02cdea10a0faf5a5c80c",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
+        "provenance": {
+          "type": "original-geometry",
+          "license": "MIT",
+          "author": "Clash project contributors",
+          "evidence": "New procedural geometry; no reused external image or traced input. Repository LICENSE."
+        }
+      }
+    },
+    {
+      "key": "achievement-win-teams",
+      "source": {
+        "type": "original-svg",
+        "path": "web-client/scripts/nonfaction-art.mjs",
+        "sha256": "051b33623f0499c012b6b2c0c3f9ca80f81495d89ea20098d9614eb0026282c9",
         "provenance": {
           "type": "original-geometry",
           "license": "MIT",

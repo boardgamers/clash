@@ -153,7 +153,7 @@ const FEATS: [(&str, &str, &str); 13] = [
 /// The stable achievement catalogue. Array order also defines award order.
 #[must_use]
 pub fn definitions() -> Manifest {
-    let mut definitions = Vec::with_capacity(47);
+    let mut definitions = Vec::with_capacity(48);
     for (_, id, name) in LENGTHS {
         definitions.push(Definition {
             id: format!("complete-{id}"),
@@ -200,6 +200,14 @@ pub fn definitions() -> Manifest {
             key: "achievement-complete-builder".into(),
         }),
     });
+    definitions.push(Definition {
+        id: "win-teams".into(),
+        name: "Win Teams".into(),
+        description: "Win a Teams game without dropping out. Both eligible teammates on the winning team earn this achievement; tied games and early-withdrawal wins do not count.".into(),
+        icon: Some(Icon::Asset {
+            key: "achievement-win-teams".into(),
+        }),
+    });
     definitions.extend(FACTIONS.map(|(name, slug)| Definition {
         id: format!("win-{slug}"),
         name: format!("Win as {name}"),
@@ -207,7 +215,7 @@ pub fn definitions() -> Manifest {
         icon: Some(Icon::Asset { key: format!("achievement-faction-{slug}") }),
     }));
     Manifest {
-        revision: 9,
+        revision: 10,
         achievements: definitions,
     }
 }
@@ -297,7 +305,7 @@ fn wins_pyramids_tiebreaker(player: &Player, players: &[&Player], game: &Game) -
 /// Dropped seats and non-human civilizations never receive awards or affect wins.
 /// Early withdrawal victories (all opponents dropped before the final age) still award
 /// earned board-state feats and wonders to the surviving seat, while withholding
-/// completion, length-win, builder-completion, and faction-win awards.
+/// completion, length-win, builder-completion, teams-win, and faction-win awards.
 ///
 /// # Panics
 /// Panics if a game length is added without a corresponding catalog entry.
@@ -395,6 +403,9 @@ pub fn achievements(game: &Game) -> Vec<SeatAchievements> {
                 if game.options.variant == GameVariant::Builder {
                     awards.push("complete-builder".into());
                 }
+                if outcome == "win" && game.is_team_game() {
+                    awards.push("win-teams".into());
+                }
                 if outcome == "win"
                     && let Some((_, slug)) = FACTIONS
                         .iter()
@@ -481,8 +492,8 @@ mod tests {
     #[test]
     fn manifest_and_real_end_turn_for_all_lengths() {
         let manifest = definitions();
-        assert_eq!(manifest.revision, 9);
-        assert_eq!(manifest.achievements.len(), 47);
+        assert_eq!(manifest.revision, 10);
+        assert_eq!(manifest.achievements.len(), 48);
         assert_eq!(
             manifest
                 .achievements
@@ -490,7 +501,7 @@ mod tests {
                 .map(|d| &d.id)
                 .collect::<HashSet<_>>()
                 .len(),
-            47
+            48
         );
         assert!(
             manifest
@@ -965,10 +976,10 @@ mod tests {
             FACTIONS.iter().map(|(name, _)| (*name).into()).collect()
         );
         let manifest = serde_json::to_value(definitions()).unwrap();
-        assert_eq!(manifest["revision"], 9);
+        assert_eq!(manifest["revision"], 10);
         assert_eq!(manifest.as_object().unwrap().len(), 2);
         let entries = manifest["achievements"].as_array().unwrap();
-        assert_eq!(entries.len(), 47);
+        assert_eq!(entries.len(), 48);
         for entry in entries {
             let faction = FACTIONS
                 .iter()

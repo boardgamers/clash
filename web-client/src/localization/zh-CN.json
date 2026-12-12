@@ -4522,6 +4522,7 @@
   "You ignore Famine events. Research Sanitation either for 1 action with no resource cost, or for its normal resource cost without spending an action.": "忽略饥荒事件。研究卫生可选择消耗 1 次行动而不付资源，或支付正常资源而不消耗行动。",
   "You just built a wonder OR you built have built the only wonder in the last round.": "你刚建造了一座奇迹，或上一轮只有你建造了奇迹。",
   "You killed a leader and 2 army units in a battle.": "你在一场战斗中杀死了一名领袖和 2 个军队单位。",
+  "Immediately after winning a battle where you defeated an enemy Leader and at least 2 Army units (or if a Naval battle, at least 2 Ships).": "在赢得一场击败了敌方领袖及至少 2 个军队单位的战斗后立即完成（若为海战，则须击败敌方领袖及至少 2 艘船）。",
   "You killed a settler or ship that could have been used for Trade Routes.": "你杀死了一名可用于贸易路线的移民或一艘船。",
   "You killed at least 3 enemy units in a single land combat this turn.": "本回合你在一场陆战中杀死至少 3 个敌方单位。",
   "You make take the Event Card to your hand for 1 culture token. If you pass, any other player (in player order) may take it for 2 culture tokens: Action card:": "你可以支付 1 文化标记将事件牌拿入手中。若放弃，其他玩家可按顺序支付 2 文化标记拿取。行动牌：",

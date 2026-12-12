@@ -8,12 +8,12 @@ export const outputDir = path.join(root, 'web-client/.engine/achievement-assets-
 export const manifestPath = path.join(root, 'web-client/release/achievement-assets-nonfaction.json');
 export async function validateInputs() {
   const manifest = JSON.parse(await readFile(manifestPath));
-  assert.equal(manifest.revision, 5);
+  assert.equal(manifest.revision, 6);
   assert.deepEqual(
     manifest.assets.map((a) => a.key),
     ids.map((id) => `achievement-${id}`),
   );
-  assert.equal(manifest.assets.length, 29);
+  assert.equal(manifest.assets.length, 30);
   for (const a of manifest.assets) {
     assert.equal(a.source.type, 'original-svg');
     assert.equal(a.source.path, 'web-client/scripts/nonfaction-art.mjs');
@@ -24,13 +24,13 @@ export async function validateInputs() {
 export async function validateOutputs() {
   const manifest = await validateInputs();
   const receipt = JSON.parse(await readFile(path.join(outputDir, 'receipt.json')));
-  assert.equal(receipt.revision, 5);
+  assert.equal(receipt.revision, 6);
   assert.equal(receipt.manifestSha256, sha256(await readFile(manifestPath)));
   assert.deepEqual(
     receipt.assets.map((a) => a.key),
     manifest.assets.map((a) => a.key),
   );
-  assert.equal(new Set(receipt.assets.map((a) => a.sha256)).size, 29);
+  assert.equal(new Set(receipt.assets.map((a) => a.sha256)).size, 30);
   for (const a of receipt.assets) {
     assert.equal(a.file, `${a.key}.png`);
     const b = await readFile(path.join(outputDir, a.file));
@@ -54,7 +54,7 @@ export async function build() {
     },
   };
   const manifest = {
-    revision: 5,
+    revision: 6,
     width: 256,
     height: 256,
     assets: ids.map((id) => ({ key: `achievement-${id}`, source })),
@@ -85,7 +85,7 @@ export async function build() {
       assets.push({ key, file: `${key}.png`, sha256: sha256(bytes), width: 256, height: 256 });
     }
     const receipt = {
-      revision: 5,
+      revision: 6,
       manifestSha256: sha256(await readFile(manifestPath)),
       renderer: browser.version(),
       assets,

@@ -200,6 +200,7 @@ fn clean_json(expected: &str) -> String {
     // Their explicit current-format sentinel is test plumbing, not gameplay.
     for key in [
         "warmonger_eligibility_from",
+        "brutus_rules_from",
         "action_modifier_scope_from",
         "wonderful_instant_from",
         "trade_route_markets_from",
@@ -562,6 +563,7 @@ pub fn load_game(path: &GamePath) -> Game {
     // Unlike the historical sequencing overrides above, these tests are new
     // live moves; their Undo/Redo must retain corrected eligibility/scoping.
     game.warmonger_eligibility_from.get_or_insert(0);
+    game.brutus_rules_from.get_or_insert(0);
     game.wonderful_instant_from.get_or_insert(0);
     game.action_modifier_scope_from.get_or_insert(0);
     game.plague_rules_from.get_or_insert(0);

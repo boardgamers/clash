@@ -456,6 +456,15 @@ pub(crate) fn uses_scoped_action_modifiers(game: &Game) -> bool {
             .is_some_and(|from| crate::game_api::log_length(game) >= from)
 }
 
+// Preserve pre-fix naval loss accounting and Brutus prompts while replaying
+// recorded actions. A live continuation uses the corrected rules immediately.
+pub(crate) fn uses_brutus_rules(game: &Game) -> bool {
+    !game.historical_actions
+        || game
+            .brutus_rules_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+}
+
 pub(crate) fn uses_draft_objective_rules(game: &Game) -> bool {
     !game.historical_actions
         || game
@@ -477,6 +486,7 @@ pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     game.wonderful_eligibility_from.get_or_insert(next);
     game.wonderful_instant_from.get_or_insert(next);
     game.warmonger_eligibility_from.get_or_insert(next);
+    game.brutus_rules_from.get_or_insert(next);
     game.action_modifier_scope_from.get_or_insert(next);
     game.trade_route_markets_from.get_or_insert(next);
     game.plague_rules_from.get_or_insert(next);
@@ -521,6 +531,7 @@ fn clamp_format_boundaries(game: &mut Game, next: usize) {
     game.wonderful_eligibility_from = game.wonderful_eligibility_from.map(|from| from.min(next));
     game.wonderful_instant_from = game.wonderful_instant_from.map(|from| from.min(next));
     game.warmonger_eligibility_from = game.warmonger_eligibility_from.map(|from| from.min(next));
+    game.brutus_rules_from = game.brutus_rules_from.map(|from| from.min(next));
     game.action_modifier_scope_from = game.action_modifier_scope_from.map(|from| from.min(next));
     game.trade_route_markets_from = game.trade_route_markets_from.map(|from| from.min(next));
     game.plague_rules_from = game.plague_rules_from.map(|from| from.min(next));

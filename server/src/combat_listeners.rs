@@ -923,6 +923,23 @@ pub(crate) fn kill_units_with_stats(
             .map(|id| p.get_unit(*id).unit_type)
             .collect_vec(),
     );
+    // A ship's destruction can immediately and automatically remove its last
+    // passengers inside the nested UnitsKilled event. That listener updates the
+    // stored CombatRoundEnd, but the currently executing round owns a separate
+    // local stats value which will overwrite the stored copy. Count only the
+    // passengers actually removed *synchronously* here; a pending explicit
+    // passenger choice updates the saved round when its response is applied.
+    let carried = if stats.battleground.is_land() || !crate::log::uses_brutus_rules(game) {
+        vec![]
+    } else {
+        let position = game.player(player).get_unit(killed_unit_ids[0]).position;
+        game.player(player)
+            .get_units(position)
+            .iter()
+            .filter(|unit| unit.carrier_id.is_some())
+            .map(|unit| (unit.id, unit.unit_type))
+            .collect_vec()
+    };
     kill_units(
         game,
         killed_unit_ids,
@@ -930,4 +947,10 @@ pub(crate) fn kill_units_with_stats(
         Some(stats.opponent(player).player),
         &combat_event_origin(),
     );
+    let lost = carried
+        .into_iter()
+        .filter(|(id, _)| game.player(player).try_get_unit(*id).is_none())
+        .map(|(_, unit_type)| unit_type)
+        .collect_vec();
+    stats.player_mut(stats.role(player)).add_losses(&lost);
 }

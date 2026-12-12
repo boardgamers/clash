@@ -3170,6 +3170,7 @@
   "You have {p0} unused {p1}.": "사용하지 않은 {p1}이(가) {p0}개 있습니다.",
   "You just built a wonder OR you built have built the only wonder in the last round.": "방금 불가사의를 건설했거나 지난 라운드에 유일한 불가사의를 건설했습니다.",
   "You killed a leader and 2 army units in a battle.": "전투에서 지도자 1명과 군대 유닛 2개를 처치했습니다.",
+  "Immediately after winning a battle where you defeated an enemy Leader and at least 2 Army units (or if a Naval battle, at least 2 Ships).": "적 지도자와 군대 유닛 최소 2개를 격파한 전투에서 승리한 직후(해전이라면 적 지도자와 함선 최소 2척을 격파한 직후).",
   "You killed a settler or ship that could have been used for Trade Routes.": "교역로에 사용될 수 있었던 개척자나 함선을 처치했습니다.",
   "You killed at least 3 enemy units in a single land combat this turn.": "이번 턴에 단일 육상 전투에서 적 유닛을 최소 3개 처치했습니다.",
   "You make take the Event Card to your hand for 1 culture token. If you pass, any other player (in player order) may take it for 2 culture tokens: Action card:": "문화 토큰 1개로 이벤트 카드를 손에 가져올 수 있습니다. 패스하면 다른 플레이어(플레이어 순서대로)가 문화 토큰 2개로 가져갈 수 있습니다: 행동 카드:",

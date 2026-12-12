@@ -2401,3 +2401,26 @@ chat when `platformChat` is enabled. All 17 localization catalogs are updated.
 Publish the rebuilt engine, viewer, options, and team guide page together. Version-only
 lockfile changes refresh the achievement asset input hash; badge artwork and
 achievement metadata are unchanged.
+
+# Viewer 0.1.283 / engine 0.4.207 — King Slayer and Win Teams
+
+Fixes the reported King Slayer failure when a leader dies aboard the final ship
+sunk in a naval battle. Synchronous passenger casualties now reach the active
+combat statistics, instead of being lost when the saved event copy is replaced.
+Explicit passenger choices are still recorded exactly once. King Slayer also
+requires winning the battle and the appropriate land-army or naval-ship threshold.
+The persisted `brutus_rules_from` boundary preserves old casualty accounting and
+objective-response cursors during replay; native and predicted Undo retain it.
+Existing completed battles are not rewritten or awarded retroactively.
+
+Adds **Win Teams** (`win-teams`) to achievement catalogue revision **10** (48
+entries), awarded to both eligible teammates on the winning team. Draws, dropped
+players and early-withdrawal victories remain excluded by the existing eligibility
+policy. The new original `achievement-win-teams` badge shows two crowned allied
+shields. See `docs/achievements.md` for award and asset details.
+
+Publish and anonymously verify the new badge before activating the matching engine
+and rebuilt viewer. Existing named assets are preserved. Version-only lockfile
+changes refresh the faction input hash and generated receipt without changing
+faction artwork. The updated King Slayer rule text is localized in all viewer
+catalogues.

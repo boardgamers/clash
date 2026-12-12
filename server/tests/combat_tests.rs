@@ -507,7 +507,194 @@ fn naval_defenders_exclude_passengers_from_dice_and_combat_casualties() {
     };
     assert_eq!(req.request.choices, vec![90, 91, 92, 93]);
     assert_eq!(req.request.needed, 2..=2);
+    // Explicit passenger selection writes the saved parent round once. Later
+    // automatic loss of the remaining passengers must not double-count it.
+    let game = execute(
+        game,
+        Action::Response(EventResponse::SelectUnits(vec![90, 91])),
+        1,
+    );
+    let PersistentEventType::CombatRoundEnd(round) = &game.current_event().event_type else {
+        panic!("expected round end after explicit passenger selection");
+    };
+    assert_eq!(round.combat.stats.defender.losses.infantry, 2);
+    assert_eq!(round.combat.stats.defender.losses.ships, 1);
+    let mut game = game;
+    game.dice_roll_outcomes = vec![0, 11]; // attacker sinks the final ship
+    let game = execute(game, Action::Response(EventResponse::Bool(false)), 0);
+    let stats = game
+        .log
+        .last()
+        .unwrap()
+        .rounds
+        .last()
+        .unwrap()
+        .turns
+        .last()
+        .unwrap()
+        .actions
+        .iter()
+        .filter_map(|action| action.combat_stats.as_ref())
+        .last()
+        .expect("battle finished");
+    assert_eq!(stats.defender.losses.ships, 2);
+    assert_eq!(stats.defender.losses.infantry, 4);
 }
+// The last ship sinks without a passenger prompt. The nested UnitsKilled
+// event must not lose its passenger losses when the outer round finalizes.
+#[test]
+fn naval_last_ship_auto_losses_are_final_and_offer_king_slayer() {
+    let mut game = JSON.load_game("ship_combat");
+    game.player_mut(0).objective_cards = vec![35]; // King Slayer / Brutus
+    game.player_mut(0).action_cards.clear();
+    game.player_mut(1).action_cards.clear();
+    let mut second = game.player(1).get_unit(1).clone();
+    second.id = 2;
+    game.player_mut(1).units.push(second);
+    for (id, unit_type) in [
+        (3, UnitType::Elephant),
+        (4, UnitType::Leader(server::leader::Leader::Hanno)),
+    ] {
+        let mut passenger = game.player(0).get_unit(0).clone();
+        passenger.id = id;
+        passenger.unit_type = unit_type;
+        passenger.position = Position::from_offset("D2");
+        passenger.carrier_id = Some(2);
+        game.player_mut(1).units.push(passenger);
+    }
+    game.player_mut(1).next_unit_id = 5;
+    let mut value = serde_json::to_value(game.cloned_data()).unwrap();
+    value["players"][1]["civilization"] = serde_json::json!("Carthage");
+    let data = serde_json::from_value(value).unwrap();
+    game = server::game::Game::from_data(data, game.cache.clone(), server::game::GameContext::Play);
+    game.dice_roll_outcomes = vec![0, 0, 11, 11];
+    let mut game = execute(
+        game,
+        move_action(vec![7, 8], Position::from_offset("D2")),
+        0,
+    );
+    for _ in 0..8 {
+        if game.events.is_empty() || game.current_event_handler().is_none() {
+            break;
+        }
+        let event = game.current_event();
+        if let PersistentEventRequest::SelectUnits(req) =
+            &event.player.handler.as_ref().unwrap().request
+        {
+            let ids = req
+                .request
+                .choices
+                .iter()
+                .take(*req.request.needed.start() as usize)
+                .copied()
+                .collect();
+            let player = event.player.index;
+            game = execute(
+                game,
+                Action::Response(EventResponse::SelectUnits(ids)),
+                player,
+            );
+        } else {
+            break;
+        }
+    }
+    let stats = game
+        .log
+        .last()
+        .unwrap()
+        .rounds
+        .last()
+        .unwrap()
+        .turns
+        .last()
+        .unwrap()
+        .actions[game.log_index - 1]
+        .combat_stats
+        .as_ref()
+        .expect("battle finished");
+    assert_eq!(stats.defender.losses.ships, 2);
+    assert_eq!(stats.defender.losses.elephants, 1);
+    assert!(stats.defender.losses.has_leader());
+    assert_eq!(
+        serde_json::to_value(&stats.result).unwrap(),
+        serde_json::json!("AttackerWins")
+    );
+    assert!(
+        game.player(0)
+            .captured_leaders
+            .contains(&server::leader::Leader::Hanno)
+    );
+    assert!(
+        serde_json::to_value(&game.events)
+            .unwrap()
+            .to_string()
+            .contains("Brutus")
+    );
+}
+
+#[test]
+fn naval_defender_victory_counts_automatic_passengers_for_king_slayer() {
+    let mut game = JSON.load_game("ship_combat");
+    let mut value = serde_json::to_value(game.cloned_data()).unwrap();
+    value["players"][0]["civilization"] = serde_json::json!("Carthage");
+    let data = serde_json::from_value(value).unwrap();
+    game = Game::from_data(data, game.cache.clone(), server::game::GameContext::Play);
+    game.player_mut(1).objective_cards = vec![35];
+    game.player_mut(0).action_cards.clear();
+    game.player_mut(1).action_cards.clear();
+    game.player_mut(0).units.retain(|unit| unit.id != 1);
+    game.player_mut(0).get_unit_mut(22).unit_type = UnitType::Leader(server::leader::Leader::Hanno);
+    let mut ship = game.player(1).get_unit(1).clone();
+    ship.id = 2;
+    game.player_mut(1).units.push(ship);
+    game.player_mut(1).next_unit_id = 3;
+    // Reinitialize leader and objective listeners after fixture modifications.
+    game = Game::from_data(
+        game.cloned_data(),
+        game.cache.clone(),
+        server::game::GameContext::Play,
+    );
+    game.dice_roll_outcomes = vec![11, 11, 0, 0];
+    let game = execute(
+        game,
+        move_action(vec![7, 8], Position::from_offset("D2")),
+        0,
+    );
+    let stats = game
+        .log
+        .last()
+        .unwrap()
+        .rounds
+        .last()
+        .unwrap()
+        .turns
+        .last()
+        .unwrap()
+        .actions
+        .iter()
+        .filter_map(|action| action.combat_stats.as_ref())
+        .last()
+        .expect("battle finished");
+    assert_eq!(stats.attacker.losses.ships, 2);
+    assert_eq!(stats.attacker.losses.elephants, 1);
+    assert!(stats.attacker.losses.has_leader());
+    assert_eq!(
+        serde_json::to_value(&stats.result).unwrap(),
+        serde_json::json!("DefenderWins")
+    );
+    assert!(
+        game.player(1)
+            .captured_leaders
+            .contains(&server::leader::Leader::Hanno)
+    );
+    assert!(
+        serde_json::to_value(&game.events)
+            .unwrap()
+            .to_string()
+            .contains("Brutus")
+    );
+}
+
 #[test]
 fn pirate_rewards_scale_with_destroyed_ships_and_allow_mixed_tokens() {
     let mut game = JSON.load_game("ship_combat");

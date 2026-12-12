@@ -25,6 +25,7 @@ export const ids = [
   'pyramids-tiebreaker',
   ...wonders.map((w) => `built-great-${w}`),
   'complete-builder',
+  'win-teams',
 ];
 const path = (d) => `<path d="${d}"/>`;
 const rect = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>`;
@@ -190,6 +191,17 @@ function motif(id) {
       group(149, 143, 1.5, city()) +
       path('M69 177V69H172 M69 89L89 69 M149 69V94 M135 94H163V109H135Z M54 181H87') +
       group(129, 194, 0.65, check())
+    );
+  if (id === 'win-teams')
+    return (
+      // Paired crowned shields joined at their edges: one shared victory.
+      path('M60 99Q86 91 112 99V143Q108 166 86 180Q64 166 60 143Z') +
+      `<g fill="#62708b">${path('M144 99Q170 91 196 99V143Q192 166 170 180Q148 166 144 143Z')}</g>` +
+      `<g fill="#e9b34c">${path('M58 90L54 64 72 77 86 56 100 77 118 64 114 90Z M142 90L138 64 156 77 170 56 184 77 202 64 198 90Z')}</g>` +
+      path('M70 110Q86 106 102 110 M154 110Q170 106 186 110') +
+      `<g fill="#f7cc6c">${path('M86 119L92 132 105 138 92 144 86 157 80 144 67 138 80 132Z M170 119L176 132 189 138 176 144 170 157 164 144 151 138 164 132Z')}</g>` +
+      path('M112 125H144') +
+      circle(128, 125, 7)
     );
   const score = id.slice('score-'.length);
   const high = score !== '30';

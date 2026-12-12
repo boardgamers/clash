@@ -12,6 +12,27 @@ its existing engine hooks. The web-client tests check the generated API against
 `@boardgamers/protocol` **0.11.0** types and runtime schemas; there is no separate
 JavaScript scoring implementation.
 
+## Viewer 0.1.283 / engine 0.4.207 — revision 10, 48 definitions
+
+Adds **Win Teams** (`win-teams`) after Complete Builder, with asset
+`achievement-win-teams`. Both non-dropped human teammates on the winning team
+qualify, including a teammate whose individual score is below the opponents'.
+The existing combined team scoring and tiebreakers determine the winner.
+
+Qualification requires an authoritative, non-secret-stripped `Finished` Teams
+game. Draws, losses, non-team games, and early-withdrawal wins do not qualify.
+The existing final-age/variable-end withdrawal exceptions still apply. The
+achievement works with every supported game length and with Standard or Builder;
+it does not change any existing awards or scoring rules.
+
+Non-faction artwork revision 6 adds one original team-victory badge, bringing the
+catalog to 30 non-faction images and 45 unique achievement images overall. Existing
+artwork is unchanged. Generated assets remain ignored under
+`web-client/.engine/achievement-assets-nonfaction/` and use the build/check commands
+below. Publish and verify the new named asset before activating catalogue revision
+10 through the normal engine release process. This release performs no historical
+achievement backfill or live-game edits.
+
 ## Viewer 0.1.267 / engine 0.4.193 — revision 9, 47 definitions
 
 Adds **Pyramids Tiebreaker** (`pyramids-tiebreaker`), inspired by the

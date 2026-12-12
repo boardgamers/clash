@@ -22,6 +22,10 @@ mod assimilator_tests;
 #[path = "legend_tests.rs"]
 mod legend_tests;
 
+#[cfg(test)]
+#[path = "brutus_tests.rs"]
+mod brutus_tests;
+
 // English card face: https://boardgamegeek.com/image/6509349/bigleaguecreative
 pub(crate) fn conqueror() -> Objective {
     let name = "Conqueror";
@@ -454,23 +458,30 @@ pub(crate) fn great_commander() -> Objective {
 
 pub(crate) fn brutus() -> Objective {
     let name = "Brutus";
-    Objective::builder(name, "You killed a leader and 2 army units in a battle.")
+    Objective::builder(name, "Immediately after winning a battle where you defeated an enemy Leader and at least 2 Army units (or if a Naval battle, at least 2 Ships).")
         .requires_player_combat()
         .add_simple_persistent_event_listener(
             |event| &mut event.combat_end,
             14,
             |game, p, s| {
                 let player = p.index;
-                let l = &s.opponent(player).losses;
-
-                if l.has_leader()
-                    && l.clone()
-                        .to_vec()
-                        .iter()
-                        .filter(|u| u.is_army_unit() || u.is_ship())
-                        .count()
-                        >= 3
-                {
+                let losses = &s.opponent(player).losses;
+                if !losses.has_leader() {
+                    return;
+                }
+                let units = losses.clone().to_vec();
+                let eligible = if crate::log::uses_brutus_rules(game) {
+                    s.is_winner(player)
+                        && if s.battleground.is_land() {
+                            units.iter().filter(|unit| unit.is_army_unit()).count() >= 3
+                        } else {
+                            units.iter().filter(|unit| unit.is_ship()).count() >= 2
+                        }
+                } else {
+                    // Historical actions retain the old award and response cursor.
+                    units.iter().filter(|unit| unit.is_army_unit() || unit.is_ship()).count() >= 3
+                };
+                if eligible {
                     objective_is_ready(game.player_mut(player), name);
                 }
             },

@@ -12,7 +12,7 @@ import { validateOutputs, outputDir } from './nonfaction-assets.mjs';
 import { root } from './achievement-asset-inputs.mjs';
 // Pre-change main: revision 8, 46 definitions, including early-withdrawal guards.
 const baseline = '181fae0c';
-test('existing evaluation and faction assets are unchanged apart from the new Pyramids feat', async () => {
+test('existing feat predicates and faction assets are preserved', async () => {
   const file = 'server/src/achievements.rs';
   const old = execFileSync('git', ['show', `${baseline}:${file}`], { cwd: root, encoding: 'utf8' });
   const current = await readFile(path.join(root, file), 'utf8');
@@ -27,8 +27,14 @@ test('existing evaluation and faction assets are unchanged apart from the new Py
   const newPredicates = predicates(body(current));
   // Keep every existing predicate, appending only the new feat before wonders.
   assert.deepEqual(newPredicates, [...oldPredicates, 'wins_pyramids_tiebreaker(p, &players, game),']);
+  // Team outcome handling is intentionally different; existing board-state feat
+  // evaluation and its ordering must remain the same.
+  const featLoop = (s) =>
+    s.match(
+      /            let score = p\.victory_points\(game\);[\s\S]*?            for \(wonder, id, _\) in &WONDERS \{[\s\S]*?            \}\n/,
+    )[0];
   const withoutPredicates = (s) => s.replace(/let predicates = \[[\s\S]*?\];/, 'PREDICATES');
-  assert.equal(withoutPredicates(body(current)), withoutPredicates(body(old)));
+  assert.equal(withoutPredicates(featLoop(body(current))), withoutPredicates(featLoop(body(old))));
   const artworkFile = 'web-client/release/achievement-assets.json';
   const previousArtwork = JSON.parse(
     execFileSync('git', ['show', `${baseline}:${artworkFile}`], { cwd: root, encoding: 'utf8' }),
@@ -53,14 +59,14 @@ test('existing evaluation and faction assets are unchanged apart from the new Py
       execFileSync('git', ['show', `${baseline}:${file}`], { cwd: root, encoding: 'utf8' }),
     );
 });
-test('generated engine schema, 47 definitions using 44 assets', async () => {
+test('generated engine schema, 48 definitions using 45 assets', async () => {
   // Test current local WASM, not a stale published archive; an explicit packed
   // engine can still be supplied during a future release verification.
   const engine = createRequire(import.meta.url)(process.env.CLASH_TEST_ENGINE ?? '../.engine/server.js');
   assert.ok(inspectEngine(engine).compatible);
   const m = engine.achievementDefinitions();
-  assert.equal(m.revision, 9);
-  assert.equal(m.achievements.length, 47);
+  assert.equal(m.revision, 10);
+  assert.equal(m.achievements.length, 48);
   const baselineManifest = JSON.parse(
     await readFile(path.join(root, 'web-client/src/fixtures/achievements-revision-5.json'), 'utf8'),
   );
@@ -93,28 +99,38 @@ test('generated engine schema, 47 definitions using 44 assets', async () => {
     'pyramids-tiebreaker',
     ...baselineManifest.achievements.slice(21).map((a) => a.id),
   ];
+  expectedIds.splice(expectedIds.indexOf('complete-builder') + 1, 0, 'win-teams');
   assert.deepEqual(
     m.achievements,
     expectedIds.map((id) =>
-      id === 'pyramids-tiebreaker'
+      id === 'win-teams'
         ? {
             id,
-            name: 'Pyramids Tiebreaker',
-            description: 'Win a game by breaking a tie for the most victory points with the Great Pyramids.',
-            icon: { type: 'asset', key: 'achievement-pyramids-tiebreaker' },
+            name: 'Win Teams',
+            description:
+              'Win a Teams game without dropping out. Both eligible teammates on the winning team earn this achievement; tied games and early-withdrawal wins do not count.',
+            icon: { type: 'asset', key: 'achievement-win-teams' },
           }
-        : id === 'score-50'
+        : id === 'pyramids-tiebreaker'
           ? {
               id,
-              name: '50 Points',
-              description: 'Finish a game with at least 50 victory points in the final state.',
-              icon: { type: 'asset', key: 'achievement-score-50' },
+              name: 'Pyramids Tiebreaker',
+              description:
+                'Win a game by breaking a tie for the most victory points with the Great Pyramids.',
+              icon: { type: 'asset', key: 'achievement-pyramids-tiebreaker' },
             }
-          : id === 'score-60'
-            ? { ...previous.get(id), icon: { type: 'asset', key: 'achievement-score-60' } }
-            : wonderNames.has(id)
-              ? { ...previous.get(id), name: wonderNames.get(id) }
-              : previous.get(id),
+          : id === 'score-50'
+            ? {
+                id,
+                name: '50 Points',
+                description: 'Finish a game with at least 50 victory points in the final state.',
+                icon: { type: 'asset', key: 'achievement-score-50' },
+              }
+            : id === 'score-60'
+              ? { ...previous.get(id), icon: { type: 'asset', key: 'achievement-score-60' } }
+              : wonderNames.has(id)
+                ? { ...previous.get(id), name: wonderNames.get(id) }
+                : previous.get(id),
     ),
   );
   const factions = JSON.parse(
@@ -142,7 +158,7 @@ test('generated engine schema, 47 definitions using 44 assets', async () => {
   assert.deepEqual(engine.achievements(raw), []);
   assert.deepEqual(engine.timeIncrements(raw), [0, 0]);
 });
-test('all 29 unique outputs decode, dimensions and hashes match', async () => {
+test('all 30 unique outputs decode, dimensions and hashes match', async () => {
   const r = await validateOutputs();
   const browser = await chromium.launch({ headless: true });
   try {
@@ -162,6 +178,16 @@ test('all 29 unique outputs decode, dimensions and hashes match', async () => {
   } finally {
     await browser.close();
   }
+});
+
+test('Teams victory has its own paired-shield artwork', () => {
+  assert.ok(ids.includes('win-teams'));
+  const vector = svg('win-teams');
+  assert.match(vector, /M60 99Q86 91 112 99/);
+  assert.match(vector, /M144 99Q170 91 196 99/);
+  assert.match(vector, /M58 90L54 64/);
+  assert.match(vector, /M142 90L138 64/);
+  assert.equal(new Set(ids.map(svg)).size, ids.length);
 });
 
 test('score pictograms render their exact numerals and preserve every existing SVG', async () => {
