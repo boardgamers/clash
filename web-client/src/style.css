@@ -7050,3 +7050,257 @@ button.age-step.current {
 .masthead:has(.age-length-details) {
   z-index: 90;
 }
+
+/* ── Team Variant HUD & Score Dialog ─────────────────────────────── */
+.team-scoreboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 5px;
+}
+.team-pill {
+  --team-accent: #1f5c78;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--team-accent) 32%, transparent);
+  background: color-mix(in srgb, var(--team-accent) 12%, #f5f2e6e0);
+  backdrop-filter: blur(10px);
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.1;
+  cursor: pointer;
+}
+.team-pill[data-team='B'] {
+  --team-accent: #8c4a2b;
+}
+.team-pill[data-team='C'] {
+  --team-accent: #3c6e47;
+}
+.team-pill.leading {
+  border-color: color-mix(in srgb, var(--team-accent) 65%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--team-accent) 22%, transparent);
+}
+.team-pill:hover {
+  background: color-mix(in srgb, var(--team-accent) 18%, #fbf8ee);
+}
+.team-pill-label {
+  font-weight: 650;
+  color: var(--team-accent);
+  white-space: nowrap;
+}
+.team-pill-score {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.player-info strong.player-civ-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.player-civ-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-team-badge,
+.score-team-tag {
+  --team-accent: #1f5c78;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font:
+    700 9px / 1 'DM Sans',
+    sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+  color: var(--team-accent);
+  background: color-mix(in srgb, var(--team-accent) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--team-accent) 28%, transparent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.player-team-badge {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  margin-top: 2px;
+  letter-spacing: 0;
+  box-sizing: border-box;
+}
+.player-team-badge[data-team='B'],
+.score-team-tag[data-team='B'] {
+  --team-accent: #8c4a2b;
+}
+.player-team-badge[data-team='C'],
+.score-team-tag[data-team='C'] {
+  --team-accent: #3c6e47;
+}
+.player-card[data-team] {
+  border-left: 3px solid #1f5c7899;
+}
+.player-card[data-team='B'] {
+  border-left-color: #8c4a2b99;
+}
+.player-card[data-team='C'] {
+  border-left-color: #3c6e4799;
+}
+.score-teammates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.score-teammate-link {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper2);
+  color: var(--ink);
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.score-teammate-link:hover {
+  border-color: var(--accent);
+}
+.team-score-standings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+.team-standing-card {
+  --team-accent: #1f5c78;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--paper2);
+  color: var(--ink);
+  cursor: pointer;
+}
+.team-standing-card[data-team='B'] {
+  --team-accent: #8c4a2b;
+}
+.team-standing-card[data-team='C'] {
+  --team-accent: #3c6e47;
+}
+.team-standing-card.selected {
+  border-color: var(--team-accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--team-accent) 30%, transparent);
+}
+.team-standing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.team-standing-head strong {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.team-standing-head small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.team-standing-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.team-standing-members b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.score-summary.team-combined-summary {
+  --team-accent: #1f5c78;
+  margin: 8px 0;
+  border: 1px solid color-mix(in srgb, var(--team-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--team-accent) 10%, var(--paper2));
+}
+.team-combined-summary + .score-summary {
+  margin-top: 8px;
+}
+.score-summary.team-combined-summary[data-team='B'] {
+  --team-accent: #8c4a2b;
+}
+.score-summary.team-combined-summary[data-team='C'] {
+  --team-accent: #3c6e47;
+}
+.score-row-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.score-row-value > b {
+  font-size: 18px;
+  font-weight: 500;
+}
+.score-row.zero .score-row-value > b {
+  color: var(--muted);
+}
+.score-row-team {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dark .team-pill {
+  --team-accent: #7bc6e4;
+  background: color-mix(in srgb, var(--team-accent) 14%, #182321d9);
+}
+.dark .team-pill[data-team='B'] {
+  --team-accent: #e5a07d;
+}
+.dark .team-pill[data-team='C'] {
+  --team-accent: #88c994;
+}
+.dark .team-pill:hover {
+  background: color-mix(in srgb, var(--team-accent) 22%, #1d2b29);
+}
+.dark .player-team-badge,
+.dark .score-team-tag,
+.dark .team-standing-card,
+.dark .score-summary.team-combined-summary {
+  --team-accent: #7bc6e4;
+}
+.dark .player-team-badge[data-team='B'],
+.dark .score-team-tag[data-team='B'],
+.dark .team-standing-card[data-team='B'],
+.dark .score-summary.team-combined-summary[data-team='B'] {
+  --team-accent: #e5a07d;
+}
+.dark .player-team-badge[data-team='C'],
+.dark .score-team-tag[data-team='C'],
+.dark .team-standing-card[data-team='C'],
+.dark .score-summary.team-combined-summary[data-team='C'] {
+  --team-accent: #88c994;
+}
+.dark .player-card[data-team] {
+  border-left-color: #7bc6e499;
+}
+.dark .player-card[data-team='B'] {
+  border-left-color: #e5a07d99;
+}
+.dark .player-card[data-team='C'] {
+  border-left-color: #88c99499;
+}

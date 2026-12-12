@@ -151,6 +151,8 @@ pub struct GameOptions {
     pub length: GameLength,
     #[serde(default, skip_serializing_if = "GameVariant::is_default")]
     pub variant: GameVariant,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub teams: bool,
 }
 
 #[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Default)]
@@ -172,6 +174,50 @@ impl GameOptions {
     pub fn is_default(&self) -> bool {
         self == &GameOptions::default()
     }
+}
+
+/// Team ID per human seat index (`0..player_count`) when team mode is active.
+/// Groups consecutive lobby seats per team (`["A", "A", "B", "B"]` for 4p 2v2).
+#[must_use]
+pub fn team_assignments_for(player_count: usize, teams: bool) -> Option<Vec<&'static str>> {
+    if !teams {
+        return None;
+    }
+    match player_count {
+        4 => Some(vec!["A", "A", "B", "B"]),
+        _ => None,
+    }
+}
+
+/// Clockwise turn-order ring of human seat indices (`0..player_count`).
+/// In team games, interleaves one seat from each team round-robin so turns alternate
+/// across teams and teammates sit opposite on the clockwise map (`[0, 2, 1, 3]` for 4p 2v2;
+/// naturally generalizes to `[0, 2, 4, 1, 3, 5]` for 6p 2v2v2 or `[0, 3, 1, 4, 2, 5]` for 6p 3v3).
+#[must_use]
+pub fn turn_order_ring_for(player_count: usize, teams: bool) -> Vec<usize> {
+    let Some(assignments) = team_assignments_for(player_count, teams) else {
+        return (0..player_count).collect();
+    };
+    let mut team_order: Vec<&'static str> = Vec::new();
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for (seat, team) in assignments.into_iter().enumerate() {
+        if let Some(idx) = team_order.iter().position(|&t| t == team) {
+            groups[idx].push(seat);
+        } else {
+            team_order.push(team);
+            groups.push(vec![seat]);
+        }
+    }
+    let max_group_len = groups.iter().map(Vec::len).max().unwrap_or(0);
+    let mut ring = Vec::with_capacity(player_count);
+    for slot in 0..max_group_len {
+        for group in &groups {
+            if let Some(&seat) = group.get(slot) {
+                ring.push(seat);
+            }
+        }
+    }
+    ring
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -483,7 +529,108 @@ impl Game {
     }
 
     #[must_use]
+    pub fn total_human_players(&self) -> usize {
+        self.players.iter().filter(|p| p.is_human()).count()
+    }
+
+    #[must_use]
+    pub fn is_team_game(&self) -> bool {
+        self.options.teams && self.total_human_players() == 4
+    }
+
+    /// Team identifier for a human seat (`["A", "A", "B", "B"]` in 4p 2v2).
+    #[must_use]
+    pub fn player_team(&self, player_index: usize) -> Option<&'static str> {
+        if !self.players.get(player_index).is_some_and(Player::is_human) {
+            return None;
+        }
+        team_assignments_for(self.total_human_players(), self.options.teams)?
+            .get(player_index)
+            .copied()
+    }
+
+    #[must_use]
+    pub fn are_teammates(&self, a: usize, b: usize) -> bool {
+        a != b
+            && self
+                .player_team(a)
+                .is_some_and(|team| self.player_team(b) == Some(team))
+    }
+
+    #[must_use]
+    pub fn team_ids(&self) -> Vec<&'static str> {
+        let Some(assignments) =
+            team_assignments_for(self.total_human_players(), self.options.teams)
+        else {
+            return vec![];
+        };
+        let mut ids = Vec::new();
+        for team in assignments {
+            if !ids.contains(&team) {
+                ids.push(team);
+            }
+        }
+        ids
+    }
+
+    /// Clockwise turn-order ring of all human seats (independent of drops).
+    /// Interleaves teams (`[0, 2, 1, 3]` for 4p `["A", "A", "B", "B"]`) so turns alternate
+    /// and teammates sit on opposite sides of the board.
+    #[must_use]
+    pub fn turn_order_ring(&self) -> Vec<usize> {
+        turn_order_ring_for(self.total_human_players(), self.options.teams)
+    }
+
+    #[must_use]
+    pub fn next_seat_in_ring(&self, seat: usize) -> usize {
+        let ring = self.turn_order_ring();
+        if ring.is_empty() {
+            return seat;
+        }
+        let pos = ring.iter().position(|&s| s == seat).unwrap_or(0);
+        ring[(pos + 1) % ring.len()]
+    }
+
+    #[must_use]
+    pub fn next_active_seat_in_ring(&self, seat: usize) -> Option<usize> {
+        let ring = self.turn_order_ring();
+        if ring.is_empty() {
+            return None;
+        }
+        let pos = ring.iter().position(|&s| s == seat).unwrap_or(0);
+        (1..ring.len())
+            .map(|offset| ring[(pos + offset) % ring.len()])
+            .find(|s| !self.dropped_players.contains(s))
+    }
+
+    /// Seat indices of all human players on `team` (including dropped seats).
+    #[must_use]
+    pub fn team_members(&self, team: &str) -> Vec<usize> {
+        self.players
+            .iter()
+            .filter(|p| self.player_team(p.index) == Some(team))
+            .map(|p| p.index)
+            .collect()
+    }
+
+    /// Teams with at least one active (non-dropped) human player.
+    #[must_use]
+    pub fn active_teams(&self) -> Vec<&'static str> {
+        self.team_ids()
+            .into_iter()
+            .filter(|team| {
+                self.team_members(team)
+                    .into_iter()
+                    .any(|seat| !self.dropped_players.contains(&seat))
+            })
+            .collect()
+    }
+
+    #[must_use]
     pub fn can_attack_player(&self, attacker: usize, defender: usize) -> bool {
+        if self.are_teammates(attacker, defender) {
+            return false;
+        }
         self.options.variant != GameVariant::Builder
             || !self.player(attacker).is_human()
             || !self.player(defender).is_human()
@@ -550,10 +697,8 @@ impl Game {
     }
 
     pub fn increment_player_index(&mut self) {
-        // Barbarians and Pirates have the highest player indices
-        self.current_player_index += 1;
-        // Seat indices remain stable when a player drops.
-        self.current_player_index %= self.players.iter().filter(|p| p.is_human()).count();
+        // Seat indices remain stable when a player drops; follow the clockwise turn ring.
+        self.current_player_index = self.next_seat_in_ring(self.current_player_index);
     }
 
     #[must_use]
@@ -592,10 +737,20 @@ impl Game {
     /// Panics if the player is not human
     #[must_use]
     pub fn human_players_sorted(&self, first: usize) -> Vec<usize> {
-        let mut all = self.human_player_ids();
-        let i = all.iter().position(|&p| p >= first).unwrap_or(0);
-        all.rotate_left(i);
-        all
+        let mut ring = self.turn_order_ring();
+        if let Some(pos) = ring.iter().position(|&p| p == first) {
+            ring.rotate_left(pos);
+        } else if let Some(pos) = ring.iter().position(|&p| p >= first) {
+            ring.rotate_left(pos);
+        }
+        ring.into_iter()
+            .filter(|&i| {
+                self.players
+                    .get(i)
+                    .and_then(|p| self.is_active_human(i, p))
+                    .is_some()
+            })
+            .collect()
     }
 
     #[must_use]
@@ -704,6 +859,46 @@ impl Game {
     }
 
     pub(crate) fn end_game(&mut self) {
+        add_start_turn_action_if_needed(self, 0);
+        if self.is_team_game() {
+            let teams = self.team_ids();
+            let best_team = *teams
+                .iter()
+                .max_by(|a, b| crate::victory_points::compare_team_score(a, b, self))
+                .expect("team game should have at least one team");
+            let winners: Vec<&'static str> = teams
+                .into_iter()
+                .filter(|team| {
+                    crate::victory_points::compare_team_score(team, best_team, self)
+                        == std::cmp::Ordering::Equal
+                })
+                .collect();
+            let seat = self
+                .team_members(winners[0])
+                .into_iter()
+                .next()
+                .unwrap_or(0);
+            if winners.len() == 1 {
+                EventPlayer::new(
+                    seat,
+                    EventOrigin::Ability("having the most team points".to_string()),
+                )
+                .log(self, &format!("Team {} wins the game", winners[0]));
+            } else {
+                let names = winners
+                    .iter()
+                    .map(|t| format!("Team {t}"))
+                    .collect::<Vec<_>>()
+                    .join(" and ");
+                EventPlayer::new(
+                    seat,
+                    EventOrigin::Ability("having tied team points".to_string()),
+                )
+                .log(self, &format!("{names} tie the game"));
+            }
+            self.state = GameState::Finished;
+            return;
+        }
         let winner_player_index = self
             .players
             .iter()
@@ -711,7 +906,6 @@ impl Game {
             .max_by(|(_, player), (_, other)| compare_score(player, other, self))
             .expect("there should be at least one player in the game")
             .0;
-        add_start_turn_action_if_needed(self, 0);
         EventPlayer::new(
             winner_player_index,
             EventOrigin::Ability("having the most points".to_string()),
@@ -751,7 +945,35 @@ impl Game {
 
     /// End by withdrawal independently of points or pending choices.
     pub(crate) fn finish_after_drop(&mut self) -> bool {
-        if self.dropped_players.is_empty() || self.human_players_count() > 1 {
+        if self.dropped_players.is_empty() {
+            return false;
+        }
+        if self.is_team_game() {
+            let active_teams = self.active_teams();
+            if active_teams.len() > 1 {
+                return false;
+            }
+            if matches!(self.state, GameState::Finished) {
+                return true;
+            }
+            self.events.clear();
+            if let Some(winning_team) = active_teams.first().copied() {
+                if let Some(winner) = self
+                    .team_members(winning_team)
+                    .into_iter()
+                    .find(|seat| !self.dropped_players.contains(seat))
+                {
+                    self.current_player_index = winner;
+                }
+                self.add_keyed_message(
+                    &format!("drop-win-team-{winning_team}"),
+                    &format!("Team {winning_team} wins: all opposing players have left the game"),
+                );
+            }
+            self.state = GameState::Finished;
+            return true;
+        }
+        if self.human_players_count() > 1 {
             return false;
         }
         if matches!(self.state, GameState::Finished) {
@@ -804,10 +1026,7 @@ impl Game {
         if self.human_players_count() <= 1 || self.current_player_index == player {
             return;
         }
-        let seats = self.players.iter().filter(|p| p.is_human()).count();
-        let next = (1..seats)
-            .map(|offset| (player + offset) % seats)
-            .find(|p| !self.dropped_players.contains(p));
+        let next = self.next_active_seat_in_ring(player);
         // The old code entered next_round at the boundary. Do not guess whether
         // that round's effects have already run; only repair the confirmed shape.
         if next != Some(self.current_player_index)
@@ -832,7 +1051,12 @@ impl Game {
         if self.civilization_draft.is_some() {
             crate::game_setup::drop_draft_player(self, player_index);
             crate::withdrawal::discard_plans(self);
-            if self.human_players_count() <= 1 {
+            let should_finish = if self.is_team_game() {
+                self.active_teams().len() <= 1
+            } else {
+                self.human_players_count() <= 1
+            };
+            if should_finish {
                 self.civilization_draft = None;
                 self.finish_after_drop();
             }
@@ -879,10 +1103,8 @@ impl Game {
             && self.dropped_players.contains(&self.starting_player_index)
             && self.current_player_index != self.starting_player_index
         {
-            let seats = self.players.iter().filter(|p| p.is_human()).count();
-            self.starting_player_index = (1..seats)
-                .map(|offset| (self.starting_player_index + offset) % seats)
-                .find(|p| !self.dropped_players.contains(p))
+            self.starting_player_index = self
+                .next_active_seat_in_ring(self.starting_player_index)
                 .expect("an active player remains");
         }
     }

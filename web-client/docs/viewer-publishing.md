@@ -2374,3 +2374,30 @@ matching native Undo and keeping queued move acknowledgements consistent. See
 Publish the rebuilt engine and viewer bridge together. Version-only lockfile
 changes refresh the achievement asset input hash and generated receipt; badge
 artwork and achievement metadata are unchanged.
+
+# Viewer 0.1.282 / engine 0.4.206 — 2v2 Team Variant
+
+Adds the 4-player (2v2) **Teams** option (`options.teams`, `requiredPlayers: [4]`,
+`teamLayout: { "4": ["A", "A", "B", "B"] }`), linking to the Clash-scoped
+[Team Variant guide](https://boardgamers.space/page/clash/team-variant). Team A
+occupies lobby seats 1–2 and Team B occupies lobby seats 3–4; teammates start on
+opposite corners of both Standard and Community 4-player maps and take turns in
+alternating clockwise order (`A1 → B1 → A2 → B2`).
+
+Engine `0.4.206` exports `teams(game)` (`["A", "A", "B", "B"]` in 4p team games,
+`undefined` otherwise), blocks attacks and Cultural Influence against teammates
+(including enemy-influenced buildings in allied cities and Zoroastrianism unit
+conversion), allows Trade Routes with teammates while skipping Viking Raiding on
+allies, scores teams by combined VP with standard 6-category tiebreakers, returns
+shared competition team rankings (`[1, 1, 3, 3]`), awards winning achievements to
+all non-dropped teammates, and finishes immediately on full-team withdrawal while
+continuing 2v1 on single-player drops. Existing saves remain 100% compatible.
+
+Viewer `0.1.282` displays the `Teams` badge, combined team scoreboard, compact
+inline team pills in alternating clockwise turn order on the HUD, combined team
+standings and category subtotals in `ScoreDialog`, team tags in civilization
+draft, and routes chat controls to BGS's multi-channel `All` + private `Team`
+chat when `platformChat` is enabled. All 17 localization catalogs are updated.
+Publish the rebuilt engine, viewer, options, and team guide page together. Version-only
+lockfile changes refresh the achievement asset input hash; badge artwork and
+achievement metadata are unchanged.

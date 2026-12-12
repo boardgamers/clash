@@ -90,10 +90,23 @@ function excluded(raw: string, move: unknown, seat: number) {
   if (typeof move !== 'object' || move === null) return false;
   // Ending a turn in the last round may start the status phase.
   if ((move as Json).Playing === 'EndTurn' && game.round >= 3) {
-    const humans = game.players.filter((p: Json) => !['Barbarians', 'Pirates'].includes(p.civilization) && !game.dropped_players?.includes(p.id)).length;
-    let next = (game.current_player_index + 1) % humans;
-    for (let skipped = 0; skipped < humans && next !== game.starting_player_index && game.dropped_players?.includes(next); skipped++) next = (next + 1) % humans;
-    if (next === game.starting_player_index) return true;
+    const humanIds = game.players
+      .filter((p: Json) => !['Barbarians', 'Pirates'].includes(p.civilization))
+      .map((p: Json) => p.id as number);
+    const ring = game.options?.teams && humanIds.length === 4 ? [0, 2, 1, 3] : humanIds;
+    const pos = ring.indexOf(game.current_player_index);
+    if (pos >= 0 && ring.length > 0) {
+      let step = (pos + 1) % ring.length;
+      for (
+        let skipped = 0;
+        skipped < ring.length &&
+        ring[step] !== game.starting_player_index &&
+        game.dropped_players?.includes(ring[step]);
+        skipped++
+      )
+        step = (step + 1) % ring.length;
+      if (ring[step] === game.starting_player_index) return true;
+    }
   }
   if ('ChooseCivilization' in move || 'CalendarBury' in move) return true;
   if ((game.events ?? []).some((e: Json) => e.event_type?.CustomAction?.action?.action === 'Calendar') &&

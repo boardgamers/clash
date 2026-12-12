@@ -15,7 +15,7 @@ use crate::log::{
     ActionLogAge, ActionLogRound, SetupTurnType, TurnType, add_start_turn_action_if_needed,
     add_turn_log,
 };
-use crate::map::{HomeLayout, Map, MapSetup, game_map_setup, get_map_setup};
+use crate::map::{HomeLayout, Map, MapSetup, game_map_setup, get_map_setup_for_options};
 use crate::objective_card::gain_objective_card_from_pile;
 use crate::player::{Player, gain_unit};
 use crate::resource_pile::ResourcePile;
@@ -163,7 +163,8 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
     players.push(Player::new(cache.get_civilization(PIRATES), players.len()));
 
     let (map_setup, map) = if setup.random_map && civilization_draft.is_none() {
-        let setup = get_map_setup(setup.player_amount, setup.home_layout, setup.options.map);
+        let setup =
+            get_map_setup_for_options(setup.player_amount, setup.home_layout, &setup.options);
         let map = Map::random_map(&mut rng, &setup);
         (Some(setup), map)
     } else {
@@ -497,8 +498,8 @@ fn finish_civilization_draft(game: &mut Game) {
     }
     game.state = GameState::Playing;
     if game.dropped_players.contains(&game.starting_player_index) {
-        game.starting_player_index = (0..player_amount)
-            .find(|i| !game.dropped_players.contains(i))
+        game.starting_player_index = game
+            .next_active_seat_in_ring(game.starting_player_index)
             .unwrap_or(0);
     }
     execute_setup_round(player_amount, game, map_setup.as_ref());

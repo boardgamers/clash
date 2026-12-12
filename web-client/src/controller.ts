@@ -100,6 +100,7 @@ export class Controller {
     availableOnly: false,
     skipRazeCity: false,
     keepGovernment: false,
+    platformChat: false,
   });
   readonly chat = new ChatController();
   readonly audio = new GameAudio();
@@ -2493,7 +2494,23 @@ export class Controller {
     );
     if (s.preview) this.submit(s.preview.action, variant?.payment);
   }
+  usesPlatformChat(s: Session = get(this.session)): boolean {
+    return Boolean(s.platformChat && s.view?.teams?.length);
+  }
+  openChat() {
+    if (this.usesPlatformChat()) {
+      this.chat.setOpen(false);
+      this.commands.openChat();
+      return;
+    }
+    this.setTab('chat');
+  }
   setTab(tab: 'journal' | 'chat') {
+    if (tab === 'chat' && this.usesPlatformChat()) {
+      this.chat.setOpen(false);
+      this.commands.openChat();
+      return;
+    }
     this.chat.setOpen(tab === 'chat');
     this.patch({ tab, activityOpen: true, mode: 'overview', tilePanel: false, abilitiesOpen: false });
   }

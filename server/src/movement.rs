@@ -1046,8 +1046,14 @@ fn is_move_restricted(
     }
     let dest = route.destination;
     let enemy = game.enemy_player(player.index, dest);
-    if enemy.is_some_and(|defender| !game.can_attack_player(player.index, defender)) {
-        return Err("Builder: you cannot attack another player's units or cities".into());
+    if let Some(defender) = enemy
+        && !game.can_attack_player(player.index, defender)
+    {
+        return Err(if game.are_teammates(player.index, defender) {
+            "Teams: you cannot attack a teammate's units or cities".into()
+        } else {
+            "Builder: you cannot attack another player's units or cities".into()
+        });
     }
     let attack = enemy.is_some();
     if attack && game.map.is_land(dest) && stack_size == 0 {

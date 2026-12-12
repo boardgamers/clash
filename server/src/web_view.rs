@@ -19,7 +19,9 @@ use crate::position::Position;
 use crate::resource::ResourceType;
 use crate::resource_pile::ResourcePile;
 use crate::special_advance::SpecialAdvanceRequirement;
-use crate::victory_points::victory_points_parts;
+use crate::victory_points::{
+    compare_team_score, team_victory_points, team_victory_points_parts, victory_points_parts,
+};
 use crate::wonder::Wonder;
 use serde_json::{Value, json};
 mod actions;
@@ -241,8 +243,32 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
             json!({"player":p.index,"first":sorted(true),"second":sorted(false)})
         })
         .collect::<Vec<_>>();
+    let teams: Option<Vec<Value>> = game.is_team_game().then(|| {
+        let team_ids = game.team_ids();
+        team_ids
+            .iter()
+            .map(|team| {
+                let rank = 1 + team_ids
+                    .iter()
+                    .filter(|other| {
+                        **other != *team
+                            && compare_team_score(other, team, game) == std::cmp::Ordering::Greater
+                    })
+                    .count();
+                json!({
+                    "id": team,
+                    "players": game.team_members(team),
+                    "score": team_victory_points(team, game),
+                    "scoreParts": team_victory_points_parts(team, game)
+                        .map(|(name, points)| json!({"name": name, "points": points})),
+                    "rank": rank,
+                })
+            })
+            .collect()
+    });
     let players = game.players.iter().filter(|p| p.is_human()).map(|p| json!({
         "index": p.index, "name": game.player_name(p.index), "civilization": p.civilization.name, "capital":crate::map::capital_city_position(game,p),
+        "team": game.player_team(p.index),
         "score": p.victory_points(game),
         "eventTokens": p.incident_tokens,
         // strip_secret preserves hand lengths using 0/Hidden placeholders.
@@ -299,6 +325,8 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         result["regions"] = json!(regions);
         result["publicInspection"] = json!(public_inspection);
         result["combatRoundStatus"] = combat_summary::round_status(game);
+        result["teams"] = json!(teams);
+        result["turnOrder"] = json!(game.turn_order_ring());
         return result;
     };
     let p = game.player(seat);
@@ -485,6 +513,8 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
     result["combatRoundStatus"] = combat_summary::round_status(game);
     result["earlyChoices"] = json!(early_offers);
     result["shipCapacity"] = json!(crate::unit::ship_capacity(p));
+    result["teams"] = json!(teams);
+    result["turnOrder"] = json!(game.turn_order_ring());
     result
 }
 

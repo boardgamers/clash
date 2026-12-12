@@ -264,6 +264,18 @@
       .join(' · '),
   );
   let identity = $derived($session.view?.players.find((p) => p.index === $session.seat));
+  const teams = $derived($session.view?.teams ?? null);
+  const myTeam = $derived(identity?.team ?? null);
+  const usesPlatformChat = $derived(Boolean($session.platformChat && teams?.length));
+  const brandContext = $derived(
+    [
+      $session.game?.options?.variant === 'Builder' ? 'Builder' : '',
+      teams?.length || $session.game?.options?.teams ? 'Teams' : '',
+      !replaying && view?.civilizationDraft ? 'Civilization draft' : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
   // Public overview only: never borrow the active seat's webView or decisions.
   const spectatedPlayer = $derived(seat === undefined && !view?.civilizationDraft
     ? view?.players.find((p) => p.index === view.activePlayer)
@@ -280,6 +292,7 @@
     roundProgress(
       $session.playback || $session.view?.civilizationDraft ? null : $session.game,
       $session.view?.players ?? [],
+      $session.view?.turnOrder,
     ),
   );
   const roundHint = $derived(
@@ -607,6 +620,10 @@
   }
   function toggleActivity(tab: 'journal' | 'chat') {
     confirmEnd = false;
+    if (tab === 'chat' && usesPlatformChat) {
+      controller.openChat();
+      return;
+    }
     if ($session.activityOpen && $session.tab === tab) controller.closeActivity();
     else controller.setTab(tab);
   }
@@ -844,10 +861,8 @@
         onclick={() => controller.commands.openBoardgame()}
         aria-label="About Clash of Cultures"
         ><span class="brand-name" translate="no">Clash <i>of</i> Cultures</span>
-        {#if $session.game?.options?.variant === 'Builder' || (!replaying && view?.civilizationDraft)}
-          <span class="brand-context">
-            {#if $session.game?.options?.variant === 'Builder'}Builder{/if}{#if !replaying && view?.civilizationDraft}{#if $session.game?.options?.variant === 'Builder'} · {/if}Civilization draft{/if}
-          </span>
+        {#if brandContext}
+          <span class="brand-context">{brandContext}</span>
         {/if}</button
       >
       <p class="game-credits">
@@ -974,6 +989,24 @@
       <div class="map-world" bind:this={boardHost}></div>
       <div class="map-vignette"></div>
       <div class="player-list" aria-label="Civilizations in turn order">
+        {#if teams?.length}
+          <div class="team-scoreboard" aria-label="Team scores">
+            {#each teams as team}
+              <button
+                type="button"
+                class="team-pill"
+                data-team={team.id}
+                class:ally={team.id === myTeam}
+                class:leading={team.rank === 1 && teams.some((other) => other.rank > 1)}
+                title={`Team ${team.id}: ${formatPoints(team.score)} VP`}
+                onclick={() => controller.patch({ scorePlayer: team.players[0] ?? 0, scoreTab: 'score' })}
+              >
+                <span class="team-pill-label">Team {team.id}</span>
+                <strong class="team-pill-score">{formatPoints(team.score)}</strong>
+              </button>
+            {/each}
+          </div>
+        {/if}
         {#each playerTurns as { player, order, status }}
           {@const turnLabel = activePlayers.includes(player.index)
             ? (queueControls?.pending ? player.index === (queueControls.pendingPlayer ?? 1) : choosingPlayer)
@@ -987,10 +1020,13 @@
           <button
             class="player-card"
             class:active={!!turnLabel}
+            class:ally={!!myTeam && player.team === myTeam}
+            data-team={player.team ?? undefined}
             style={`--player:${playerColor(player.index, $session.colorBlind, $session.playerColors)}`}
             title={`Inspect ${player.civilization} (${player.index === $session.seat ? 'You' : player.name}): advances and victory points`}
             aria-label={[
               `${translate(player.civilization)}: ${formatPoints(player.score)} ${translate('victory points')}`,
+              player.team ? `Team ${player.team}` : '',
               player.index === $session.seat ? translate('You') : player.name,
               order ? translate(`Turn order ${order}.`).replace(/\.$/u, '') : '',
               turnLabel ? translate(turnLabel) : '',
@@ -1016,7 +1052,15 @@
                   >{order}</span
                 >{/if}</span
             ><span class="player-info"
-              ><strong>{player.civilization}</strong><small
+              ><strong class="player-civ-row"
+                ><span class="player-civ-name">{player.civilization}</span>{#if player.team}<span
+                    class="player-team-badge"
+                    data-team={player.team}
+                    class:ally={!!myTeam && player.team === myTeam}
+                    title={`Team ${player.team}`}
+                    aria-label={`Team ${player.team}`}>{player.team}</span
+                  >{/if}</strong
+              ><small
                 ><span
                   class="player-identity"
                   role="group"
@@ -1574,12 +1618,12 @@
         onclick={() => toggleActivity('journal')}><ScrollText size={19} /><span>Journal</span></button
       >
       <button
-        class:active={$session.activityOpen && $session.tab === 'chat'}
-        title="Chat"
-        aria-label="Open chat"
-        aria-expanded={$session.activityOpen && $session.tab === 'chat'}
+        class:active={!usesPlatformChat && $session.activityOpen && $session.tab === 'chat'}
+        title={usesPlatformChat ? 'Team and table chat' : 'Chat'}
+        aria-label={usesPlatformChat ? 'Open team and table chat' : 'Open chat'}
+        aria-expanded={usesPlatformChat ? undefined : $session.activityOpen && $session.tab === 'chat'}
         onclick={() => toggleActivity('chat')}
-        ><MessageCircle size={19} /><span>Chat</span>{#if $session.unread}<span class="unread"
+        ><MessageCircle size={19} /><span>Chat</span>{#if !usesPlatformChat && $session.unread}<span class="unread"
             >{$session.unread}</span
           >{/if}</button
       >
@@ -1996,11 +2040,12 @@
           class:active={$session.tab === 'journal'}
           onclick={() => controller.setTab('journal')}><ScrollText size={16} /> Journal</button
         ><button
-          role="tab"
-          aria-selected={$session.tab === 'chat'}
-          class:active={$session.tab === 'chat'}
-          onclick={() => controller.setTab('chat')}
-          ><MessageCircle size={16} /> Chat {#if $session.unread}<span class="unread">{$session.unread}</span
+          role={usesPlatformChat ? undefined : 'tab'}
+          aria-selected={usesPlatformChat ? undefined : $session.tab === 'chat'}
+          class:active={!usesPlatformChat && $session.tab === 'chat'}
+          title={usesPlatformChat ? 'Team and table chat' : undefined}
+          onclick={() => controller.openChat()}
+          ><MessageCircle size={16} /> Chat {#if !usesPlatformChat && $session.unread}<span class="unread">{$session.unread}</span
             >{/if}</button
         ><button
           class="icon-button close-activity"
@@ -2021,7 +2066,7 @@
       </div>{/if}
       <div
         class="chat-panel"
-        hidden={$session.tab !== 'chat'}
+        hidden={usesPlatformChat || $session.tab !== 'chat'}
         role="tabpanel"
         aria-label="Chat"
         use:chatPanel

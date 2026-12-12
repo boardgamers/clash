@@ -1,0 +1,10 @@
+{
+  "name": "teams",
+  "label": "[Teams](https://boardgamers.space/page/clash/team-variant)",
+  "type": "checkbox",
+  "default": false,
+  "requiredPlayers": [4],
+  "teamLayout": {
+    "4": ["A", "A", "B", "B"]
+  }
+}

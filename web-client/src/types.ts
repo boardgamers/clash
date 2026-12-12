@@ -83,7 +83,7 @@ export interface Game {
   incidents_discarded?: number[];
   successful_cultural_influence?: boolean;
   // Omitted map preserves Standard geometry in old saves; home-seat ordering is independent.
-  options?: { length?: 'Standard' | 'Epic' | 'Shorter' | 'RollToEnd' | 'WonderfulEnding'; variant?: 'Standard' | 'Builder'; map?: import('./map-layout').MapLayout };
+  options?: { length?: 'Standard' | 'Epic' | 'Shorter' | 'RollToEnd' | 'WonderfulEnding'; variant?: 'Standard' | 'Builder'; teams?: boolean; map?: import('./map-layout').MapLayout };
   variable_end?: 'RollToEnd' | 'WonderfulEnding';
   permanent_effects?: unknown[];
   board_history?: { id: string; frames: BoardFrame[] };
@@ -249,6 +249,7 @@ export interface PlayerView {
   index: number;
   name: string;
   civilization: string;
+  team?: string | null;
   score: number;
   eventTokens: number;
   advances: PublicAdvance[];
@@ -338,7 +339,16 @@ export interface PublicInspection {
   cityDetails?: Pick<CityView, 'position' | 'capacity' | 'canActivate' | 'activationMood' | 'activationCapacity'>[];
   sections: Record<InspectionSection, PublicInspectionRow[]>;
 }
+export interface TeamView {
+  id: string;
+  players: number[];
+  score: number;
+  scoreParts: { name: string; points: number }[];
+  rank: number;
+}
 export interface View {
+  teams?: TeamView[] | null;
+  turnOrder?: number[];
   publicInspection?: PublicInspection[];
   combatSummary?: { round: number; attacker: PublicCombatBonus; defender: PublicCombatBonus } | null;
   /** Live committed roll totals with already-applied modifiers; not a pending-choice prediction. */
@@ -722,6 +732,7 @@ export interface Session {
   availableOnly: boolean;
   skipRazeCity: boolean;
   keepGovernment: boolean;
+  platformChat?: boolean;
 }
 export interface MapPick {
   kind: 'tile' | 'city' | 'unit' | 'units' | 'decision';

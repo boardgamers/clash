@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { assertExistingGuide, guide, publishGuide, renderGuide } from './publish-team-variant-guide.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+
+test('team-variant guide source, option link, and dry run stay aligned', async () => {
+  const source = await fs.readFile(path.join(root, '../docs/team-variant.md'), 'utf8');
+  const option = JSON.parse(await fs.readFile(path.join(root, 'bgs-teams-option.json'), 'utf8'));
+
+  assert.equal(option.name, 'teams');
+  assert.equal(option.type, 'checkbox');
+  assert.equal(option.default, false);
+  assert.deepEqual(option.requiredPlayers, [4]);
+  assert.deepEqual(option.teamLayout, { 4: ['A', 'A', 'B', 'B'] });
+  assert.ok(option.label.includes(guide.url), 'option label must link to the team variant BGS page');
+  assert.ok(
+    source.includes('https://boardgamers.space/discussions/gameplay-variant-team-games-avk_7KBBy1vT5sgT?p=17'),
+    'guide page must link to the community discussion thread',
+  );
+
+  assert.equal(renderGuide(source), source);
+  const plan = await publishGuide({ source, apply: false });
+  assert.equal(plan.page, guide.name);
+  assert.equal(plan.url, guide.url);
+  assert.equal(plan.dryRun, true);
+  assert.match(plan.sha256, /^[0-9a-f]{64}$/);
+});
+
+test('team-variant guide publication refuses unrecognized pages and writes when valid', async () => {
+  assert.throws(() => assertExistingGuide({ _id: { name: 'other', lang: 'en' }, private: false, content: '' }));
+  assert.throws(() =>
+    assertExistingGuide({ _id: { name: guide.name, lang: 'en' }, private: true, content: `${guide.title}\n${guide.marker}` }),
+  );
+  assert.doesNotThrow(() => assertExistingGuide(null));
+
+  const source = await fs.readFile(path.join(root, '../docs/team-variant.md'), 'utf8');
+  let stored = null;
+  let backedUp = false;
+  const api = async (url, options = {}) => {
+    assert.equal(url, guide.endpoint);
+    if (options.method === 'PUT') {
+      stored = { _id: { name: guide.name, lang: guide.lang }, ...options.body };
+      return stored;
+    }
+    return stored;
+  };
+  const first = await publishGuide({
+    source,
+    apply: true,
+    api,
+    backup: async (previous) => {
+      assert.equal(previous, null);
+      backedUp = true;
+    },
+  });
+  assert.equal(backedUp, true);
+  assert.equal(first.unchanged, false);
+
+  const second = await publishGuide({
+    source,
+    apply: true,
+    api,
+    backup: async () => {
+      throw new Error('should not back up unchanged page');
+    },
+  });
+  assert.equal(second.unchanged, true);
+});

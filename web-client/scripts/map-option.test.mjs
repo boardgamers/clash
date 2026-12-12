@@ -45,6 +45,7 @@ test('canonical publisher retains established declarations and cleanup before ad
       { name: 'civilization', label: 'Old' },
       { name: 'length', label: 'Old' },
       { name: 'variant', label: 'Old' },
+      { name: 'teams', label: 'Old' },
       { name: 'map', default: 'Old' },
     ],
   };
@@ -57,7 +58,7 @@ test('canonical publisher retains established declarations and cleanup before ad
     replaceMapOption,
     option,
   );
-  const declarations = ['civilization', 'length', 'variant'].map((name) =>
+  const declarations = ['civilization', 'length', 'variant', 'teams'].map((name) =>
     JSON.parse(readFileSync(new URL(`../bgs-${name}-option.json`, import.meta.url), 'utf8')),
   );
   assert.deepEqual(actual, [previous.options[0], ...declarations, option]);

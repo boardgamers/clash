@@ -27,5 +27,6 @@ export function readPreferences(preferences: Record<string, unknown>) {
     unitBadges: preferences.unitBadges === true,
     replayAutoplay: preferences.replayAutoplay !== false,
     availableOnly: preferences.availableOnly === true,
+    platformChat: preferences.platformChat === true,
   };
 }

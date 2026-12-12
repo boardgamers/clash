@@ -27,8 +27,8 @@
   bind:this={dialog}
   oncancel={(e) => e.preventDefault()}
 >
-  <button class="draft-chat" onclick={() => controller.setTab('chat')}>
-    <MessageCircle size={18} />Chat{#if $session.unread}<span class="unread">{$session.unread}</span>{/if}
+  <button class="draft-chat" onclick={() => controller.openChat()}>
+    <MessageCircle size={18} />Chat{#if !controller.usesPlatformChat($session) && $session.unread}<span class="unread">{$session.unread}</span>{/if}
   </button>
   <h2 id="civilization-title">{draft ? 'Choose your civilization' : 'Choose civilization'}</h2>
   {#if draft}
@@ -42,6 +42,7 @@
               class="draft-pending"
               aria-hidden="true"
             ></span>{/if}
+          {#if player.team}<b class="draft-team-tag" data-team={player.team}>Team {player.team}</b>{/if}
           {player.index === $session.seat ? 'You' : player.name} · {draft.ready[player.index]
             ? 'Submitted'
             : 'Choosing'}

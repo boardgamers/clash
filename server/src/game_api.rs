@@ -16,7 +16,7 @@ use crate::log::{
 use crate::position::Position;
 use crate::status_phase::{StatusPhaseState, StatusPhaseStateType};
 use crate::utils::Shuffle;
-use crate::victory_points::compare_score;
+use crate::victory_points::{compare_score, compare_team_score};
 use crate::wonder::Wonder;
 use crate::{
     action::Action,
@@ -55,6 +55,24 @@ pub fn scores(game: &Game) -> Vec<f32> {
         .filter(|p| p.is_human())
         .map(|player| player.victory_points(game))
         .collect()
+}
+
+#[must_use]
+pub fn teams(game: &Game) -> Option<Vec<String>> {
+    if !game.is_team_game() {
+        return None;
+    }
+    Some(
+        game.players
+            .iter()
+            .filter(|p| p.is_human())
+            .map(|player| {
+                game.player_team(player.index)
+                    .expect("human seat should have a team in a team game")
+                    .to_string()
+            })
+            .collect(),
+    )
 }
 
 #[must_use]
@@ -482,6 +500,32 @@ pub fn rankings(game: &Game) -> Vec<u32> {
             .filter(|p| p.is_human())
             .map(|_| 1)
             .collect();
+    }
+    if game.is_team_game() {
+        let mut rankings = Vec::new();
+        for player in &game.players {
+            if !player.is_human() {
+                continue;
+            }
+            let my_team = game
+                .player_team(player.index)
+                .expect("human seat should belong to a team");
+            let mut rank = 1;
+            for other in &game.players {
+                if !other.is_human() {
+                    continue;
+                }
+                let other_team = game
+                    .player_team(other.index)
+                    .expect("human seat should belong to a team");
+                if other_team != my_team && compare_team_score(other_team, my_team, game) == Greater
+                {
+                    rank += 1;
+                }
+            }
+            rankings.push(rank);
+        }
+        return rankings;
     }
     let mut rankings = Vec::new();
     for player in &game.players {

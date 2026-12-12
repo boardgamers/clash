@@ -539,11 +539,33 @@ impl HomeLayout {
 /// All runtime geometry consumers must use the original human seats, including
 /// withdrawals. NPC seats and current turn participation never change the map.
 pub(crate) fn game_map_setup(game: &Game) -> MapSetup {
-    get_map_setup(
-        game.players.iter().filter(|p| p.is_human()).count(),
-        game.home_layout,
-        game.options.map,
-    )
+    get_map_setup_for_options(game.total_human_players(), game.home_layout, &game.options)
+}
+
+/// Returns the map setup with `home_positions` indexed by BGS seat (`0..player_count`),
+/// assigning clockwise map slots along `turn_order_ring_for` so teammates sit opposite
+/// each other and turns progress clockwise around the board.
+#[must_use]
+pub(crate) fn get_map_setup_for_options(
+    player_count: usize,
+    layout: HomeLayout,
+    options: &crate::game::GameOptions,
+) -> MapSetup {
+    let mut setup = get_map_setup(player_count, layout, options.map);
+    let ring = crate::game::turn_order_ring_for(player_count, options.teams);
+    if ring.len() == setup.home_positions.len()
+        && ring.iter().enumerate().any(|(slot, &seat)| slot != seat)
+    {
+        let mut by_seat: Vec<Option<MapHomePosition>> = (0..ring.len()).map(|_| None).collect();
+        for (home, &seat) in setup.home_positions.into_iter().zip(&ring) {
+            by_seat[seat] = Some(home);
+        }
+        setup.home_positions = by_seat
+            .into_iter()
+            .map(|home| home.expect("every seat should have a home position"))
+            .collect();
+    }
+    setup
 }
 
 #[must_use]

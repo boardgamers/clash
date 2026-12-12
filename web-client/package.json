@@ -1,13 +1,14 @@
 {
   "name": "@boardgamers/clash-web-client",
-  "version": "0.1.281",
+  "version": "0.1.282",
   "private": true,
   "type": "module",
   "scripts": {
     "build:map-previews": "node scripts/build-community-map-previews.mjs",
     "publish:map-previews": "node scripts/publish-community-map-previews.mjs",
     "publish:map-guide": "node scripts/publish-community-map-guide.mjs",
-    "test:community-maps": "node --experimental-strip-types --test src/map-layout.test.ts && node --test scripts/map-option.test.mjs scripts/community-map-previews.test.mjs scripts/publish-community-map-guide.test.mjs scripts/publish-community-map-previews.test.mjs",
+    "publish:team-guide": "node scripts/publish-team-variant-guide.mjs",
+    "test:community-maps": "node --experimental-strip-types --test src/map-layout.test.ts && node --test scripts/map-option.test.mjs scripts/community-map-previews.test.mjs scripts/publish-community-map-guide.test.mjs scripts/publish-community-map-previews.test.mjs scripts/publish-team-variant-guide.test.mjs",
     "test:community-map-smoke": "node scripts/community-map-smoke.mjs",
     "dev": "vite --host 127.0.0.1 --port 8643",
     "build": "vite build",

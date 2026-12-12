@@ -191,3 +191,76 @@ pub(crate) fn compare_score(player: &Player, other: &Player, game: &Game) -> Ord
     }
     Equal
 }
+
+#[must_use]
+pub fn team_victory_points_parts(team: &str, game: &Game) -> [(&'static str, f32); 6] {
+    let mut totals = [
+        ("City pieces", 0.0_f32),
+        ("Advances", 0.0_f32),
+        ("Objectives", 0.0_f32),
+        ("Wonders", 0.0_f32),
+        ("Events", 0.0_f32),
+        ("Captured Leaders", 0.0_f32),
+    ];
+    for seat in game.team_members(team) {
+        let parts = victory_points_parts(game.player(seat), game);
+        for (total, (_, value)) in totals.iter_mut().zip(parts.iter()) {
+            total.1 += *value;
+        }
+    }
+    totals
+}
+
+#[must_use]
+pub fn team_victory_points(team: &str, game: &Game) -> f32 {
+    team_victory_points_parts(team, game)
+        .iter()
+        .map(|(_, value)| *value)
+        .sum()
+}
+
+#[must_use]
+pub fn team_all_dropped(team: &str, game: &Game) -> bool {
+    let members = game.team_members(team);
+    !members.is_empty()
+        && members
+            .iter()
+            .all(|seat| game.dropped_players.contains(seat))
+}
+
+#[must_use]
+pub fn compare_team_score(team_a: &str, team_b: &str, game: &Game) -> Ordering {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+
+    let dropped_a = team_all_dropped(team_a, game);
+    let dropped_b = team_all_dropped(team_b, game);
+    if dropped_a != dropped_b {
+        return if dropped_a { Less } else { Greater };
+    }
+
+    let parts_a = team_victory_points_parts(team_a, game);
+    let parts_b = team_victory_points_parts(team_b, game);
+    let sum_a: f32 = parts_a.iter().map(|(_, v)| *v).sum();
+    let sum_b: f32 = parts_b.iter().map(|(_, v)| *v).sum();
+
+    match sum_a
+        .partial_cmp(&sum_b)
+        .expect("should be able to compare team scores")
+    {
+        Less => return Less,
+        Equal => (),
+        Greater => return Greater,
+    }
+
+    for ((_, a), (_, b)) in parts_a.iter().zip(parts_b.iter()) {
+        match a
+            .partial_cmp(b)
+            .expect("should be able to compare team score parts")
+        {
+            Less => return Less,
+            Equal => (),
+            Greater => return Greater,
+        }
+    }
+    Equal
+}

@@ -1,7 +1,9 @@
 //! Read-only, revisioned achievements derived from authoritative final game state.
 use crate::game::{Game, GameLength, GameState, GameVariant};
 use crate::player::Player;
-use crate::victory_points::{compare_score, victory_points_parts};
+use crate::victory_points::{
+    compare_score, compare_team_score, team_victory_points, victory_points_parts,
+};
 use crate::wonder::{Wonder, wonders_owned_points};
 use serde::Serialize;
 use std::cmp::Ordering;
@@ -239,9 +241,37 @@ fn score_without_pyramids_tiebreaker(player: &Player, game: &Game) -> f32 {
         .sum()
 }
 
+fn team_score_without_pyramids_tiebreaker(team: &str, game: &Game) -> f32 {
+    game.team_members(team)
+        .into_iter()
+        .map(|seat| score_without_pyramids_tiebreaker(game.player(seat), game))
+        .sum()
+}
+
 fn wins_pyramids_tiebreaker(player: &Player, players: &[&Player], game: &Game) -> bool {
     if !player.wonders_built.contains(&Wonder::Pyramids) {
         return false;
+    }
+    if game.is_team_game() {
+        let Some(my_team) = game.player_team(player.index) else {
+            return false;
+        };
+        let active_teams = game.active_teams();
+        let score = team_victory_points(my_team, game);
+        let real_score = team_score_without_pyramids_tiebreaker(my_team, game);
+        let mut tied = false;
+        for other_team in active_teams.into_iter().filter(|t| *t != my_team) {
+            if score <= team_victory_points(other_team, game) {
+                return false;
+            }
+            let other_real_score = team_score_without_pyramids_tiebreaker(other_team, game);
+            match real_score.partial_cmp(&other_real_score) {
+                Some(Ordering::Equal) => tied = true,
+                Some(Ordering::Greater) => (),
+                Some(Ordering::Less) | None => return false,
+            }
+        }
+        return tied;
     }
     let score = player.victory_points(game);
     let real_score = score_without_pyramids_tiebreaker(player, game);
@@ -286,16 +316,52 @@ pub fn achievements(game: &Game) -> Vec<SeatAchievements> {
         .find(|(length, _, _)| *length == game.options.length)
         .expect("all game lengths have achievement IDs");
     let in_final_age = game.age >= game.options.length.ages() || game.variable_end.is_some();
-    let early_withdrawal = !game.dropped_players.is_empty() && players.len() == 1 && !in_final_age;
+    let early_withdrawal = if game.is_team_game() {
+        !game.dropped_players.is_empty() && game.active_teams().len() <= 1 && !in_final_age
+    } else {
+        !game.dropped_players.is_empty() && players.len() == 1 && !in_final_age
+    };
     players
         .iter()
         .map(|p| {
+            let outcome = if game.is_team_game() {
+                let my_team = game
+                    .player_team(p.index)
+                    .expect("human seat should belong to a team");
+                let other_teams: Vec<_> = game
+                    .team_ids()
+                    .into_iter()
+                    .filter(|t| *t != my_team)
+                    .collect();
+                if other_teams
+                    .iter()
+                    .any(|other| compare_team_score(my_team, other, game) == Ordering::Less)
+                {
+                    "loss"
+                } else if other_teams
+                    .iter()
+                    .any(|other| compare_team_score(my_team, other, game) == Ordering::Equal)
+                {
+                    "draw"
+                } else {
+                    "win"
+                }
+            } else if players
+                .iter()
+                .any(|other| compare_score(p, other, game) == Ordering::Less)
+            {
+                "loss"
+            } else if players.iter().any(|other| {
+                p.index != other.index && compare_score(p, other, game) == Ordering::Equal
+            }) {
+                "draw"
+            } else {
+                "win"
+            };
             let mut awards = Vec::new();
             if !early_withdrawal {
                 awards.push(format!("complete-{length}"));
-                if players.iter().all(|other| {
-                    p.index == other.index || compare_score(p, other, game) == Ordering::Greater
-                }) {
+                if outcome == "win" {
                     awards.push(format!("win-{length}"));
                 }
             }
@@ -325,18 +391,6 @@ pub fn achievements(game: &Game) -> Vec<SeatAchievements> {
                     awards.push((*id).into());
                 }
             }
-            let outcome = if players
-                .iter()
-                .any(|other| compare_score(p, other, game) == Ordering::Less)
-            {
-                "loss"
-            } else if players.iter().any(|other| {
-                p.index != other.index && compare_score(p, other, game) == Ordering::Equal
-            }) {
-                "draw"
-            } else {
-                "win"
-            };
             if !early_withdrawal {
                 if game.options.variant == GameVariant::Builder {
                     awards.push("complete-builder".into());

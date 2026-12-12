@@ -448,12 +448,16 @@ fn recruit_cost_options_excluding(
         return Err("Mising building: port".to_string());
     }
     if units.ships > 0
-        && city
+        && let Some(defender) = city
             .port_position
             .and_then(|port| game.enemy_player(player.index, port))
-            .is_some_and(|defender| !game.can_attack_player(player.index, defender))
+        && !game.can_attack_player(player.index, defender)
     {
-        return Err("Builder: you cannot recruit ships into another player's fleet".into());
+        return Err(if game.are_teammates(player.index, defender) {
+            "Teams: you cannot recruit ships into a teammate's fleet".into()
+        } else {
+            "Builder: you cannot recruit ships into another player's fleet".into()
+        });
     }
 
     for (t, a) in units.clone() {

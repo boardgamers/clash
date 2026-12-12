@@ -454,6 +454,12 @@ fn influence_cost_from(
         return Err("Target is already owned".to_string());
     }
 
+    if game.are_teammates(player_index, target_city_owner)
+        || target_owner.is_some_and(|owner| game.are_teammates(player_index, owner))
+    {
+        return Err("Teams: you cannot exert Cultural Influence against a teammate".into());
+    }
+
     if matches!(structure, Structure::Building(Building::Obelisk)) {
         return Err("Obelisk can't be influenced".to_string());
     }
@@ -924,6 +930,9 @@ pub(crate) fn unit_influence_cost(
         || !crate::player::can_add_army_unit(p, unit.position)
     {
         return Err("No matching unit available".into());
+    }
+    if game.are_teammates(player, owner.index) {
+        return Err("Teams: you cannot exert Cultural Influence against a teammate".into());
     }
     if !game.can_attack_player(player, owner.index) && owner.get_units(unit.position).len() > 1 {
         return Err("Builder: this conversion would start a battle with another player".into());

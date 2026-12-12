@@ -12,6 +12,7 @@
     Trophy,
     X,
     UserRound,
+    Users,
     MapPin,
   } from 'lucide-svelte';
   import EventMarkers from './EventMarkers.svelte';
@@ -31,6 +32,17 @@
   const session = $derived(controller.session);
   let player = $derived($session.view?.players.find((p) => p.index === $session.scorePlayer));
   const publicPlayer = $derived($session.game?.players.find((p) => p.id === player?.index));
+  const teams = $derived($session.view?.teams ?? null);
+  const playerTeam = $derived(teams?.find((t) => t.id === player?.team) ?? null);
+  const teamMembers = $derived(
+    playerTeam
+      ? ($session.view?.players ?? []).filter((p) => playerTeam.players.includes(p.index))
+      : [],
+  );
+  const teammates = $derived(teamMembers.filter((p) => p.index !== player?.index));
+  const teamScoreParts = $derived(
+    Object.fromEntries((playerTeam?.scoreParts ?? []).map((part) => [part.name, part.points])),
+  );
   const hand = $derived(($session.playback?.frame?.players ?? $session.game?.players ?? []).find(p => p.id === player?.index));
   const handCounts = $derived([
     { label: 'Action cards', icon: Layers, count: hand?.action_cards?.length ?? (!$session.playback && hand ? 0 : undefined) },
@@ -109,8 +121,26 @@
         ><CivilizationEmblem civilization={player.civilization} size={48} /></span
       >
       <div>
-        <span class="card-eyebrow">Civilization</span>
+        <span class="card-eyebrow"
+          >Civilization{#if playerTeam} · <span class="score-team-tag" data-team={playerTeam.id}
+              >Team {playerTeam.id}</span
+            >{/if}</span
+        >
         <h2 id="score-title">{player.civilization} <EventMarkers remaining={player.eventTokens} /></h2>
+        {#if teammates.length}
+          <p class="score-teammates">
+            <span>Teammate:</span>
+            {#each teammates as mate}
+              <button
+                type="button"
+                class="score-teammate-link"
+                onclick={() => controller.patch({ scorePlayer: mate.index })}
+              >
+                {mate.civilization} ({mate.index === $session.seat ? 'You' : mate.name})
+              </button>
+            {/each}
+          </p>
+        {/if}
       </div>
     </header>
     <div class="civilization-resources" role="group" aria-label={`${player.civilization} resources`}>
@@ -150,13 +180,49 @@
       </button>
     </nav>
     {#if tab === 'score'}
+      {#if teams?.length && playerTeam}
+        <div class="team-score-standings" aria-label="Team standings">
+          {#each teams as team}
+            {@const members = ($session.view?.players ?? []).filter((p) => team.players.includes(p.index))}
+            <button
+              type="button"
+              class="team-standing-card"
+              class:selected={team.id === playerTeam.id}
+              class:leading={team.rank === 1 && teams.some((other) => other.rank > 1)}
+              data-team={team.id}
+              onclick={() => {
+                if (team.id !== playerTeam.id && team.players[0] !== undefined) {
+                  controller.patch({ scorePlayer: team.players[0] });
+                }
+              }}
+            >
+              <div class="team-standing-head">
+                <span class="score-team-tag" data-team={team.id}>Team {team.id}</span>
+                <strong>{formatPoints(team.score)}<small> VP</small></strong>
+              </div>
+              <div class="team-standing-members">
+                {#each members as member}
+                  <span>{member.civilization} <b>{formatPoints(member.score)}</b></span>
+                {/each}
+              </div>
+            </button>
+          {/each}
+        </div>
+        <div class="score-summary team-combined-summary" data-team={playerTeam.id}>
+          <span><Users size={20} /> Team {playerTeam.id} combined</span>
+          <strong>{formatPoints(playerTeam.score)}<small> VP</small></strong>
+        </div>
+      {/if}
       <div class="score-summary">
-        <span><Trophy size={22} /> Total</span><strong>{formatPoints(player.score)}<small> VP</small></strong>
+        <span><Trophy size={22} /> {playerTeam ? `${player.civilization} individual` : 'Total'}</span><strong
+          >{formatPoints(player.score)}<small> VP</small></strong
+        >
       </div>
       <div class="score-breakdown">
         {#each player.scoreParts as part}
           {@const category = categories[part.name]}
           {@const Icon = category?.icon ?? Trophy}
+          {@const teamPart = playerTeam ? teamScoreParts[part.name] : undefined}
           <div class="score-row" class:zero={part.points === 0}>
             <Icon size={19} />
             <div>
@@ -177,7 +243,12 @@
               {:else}<strong>{part.name}</strong>{/if}
               <p>{category?.description}</p>
             </div>
-            <b>{formatPoints(part.points)}</b>
+            <div class="score-row-value">
+              <b>{formatPoints(part.points)}</b>
+              {#if teamPart !== undefined}
+                <small class="score-row-team">Team {formatPoints(teamPart)}</small>
+              {/if}
+            </div>
           </div>
         {/each}
       </div>

@@ -1,0 +1,896 @@
+use common::move_action;
+use server::achievements;
+use server::action::{Action, try_execute_action};
+use server::advance::Advance;
+use server::cache::Cache;
+use server::city::City;
+use server::city_pieces::Building;
+use server::content::advances::trade_routes::find_trade_routes;
+use server::content::persistent_events::SelectedStructure;
+use server::cultural_influence::{
+    InfluenceCultureAttempt, InfluenceUnit, available_influence_culture,
+};
+use server::events::EventOrigin;
+use server::game::{CivSetupOption, Game, GameContext, GameLength, GameOptions, GameState};
+use server::game_api;
+use server::game_setup::{GameSetupBuilder, setup_game};
+use server::map::{MapPreset, Terrain};
+use server::movement::possible_move_routes;
+use server::player::CostTrigger;
+use server::playing_actions::{PlayingAction, PlayingActionType};
+use server::position::Position;
+use server::recruit::{Recruit, recruit_cost_without_replaced};
+use server::resource_pile::ResourcePile;
+use server::structure::Structure;
+use server::unit::{Unit, UnitType, Units};
+use server::victory_points::{SpecialVictoryPoints, VictoryPointAttribution};
+use server::web_view;
+use server::wonder::Wonder;
+
+mod common;
+
+fn team_options() -> GameOptions {
+    GameOptions {
+        teams: true,
+        ..GameOptions::default()
+    }
+}
+
+fn new_team_game(seed: &str) -> Game {
+    game_api::init(4, seed.into(), team_options())
+}
+
+fn add_unit(game: &mut Game, seat: usize, pos: Position, kind: UnitType) -> u32 {
+    let id = game.players[seat].next_unit_id;
+    game.players[seat].next_unit_id += 1;
+    game.players[seat]
+        .units
+        .push(Unit::new(seat, pos, kind, id));
+    id
+}
+
+fn can_move_to(game: &Game, player_index: usize, units: &[u32], destination: Position) -> bool {
+    let player = game.player(player_index);
+    possible_move_routes(
+        player,
+        game,
+        units,
+        player.get_unit(units[0]).position,
+        None,
+    )
+    .unwrap_or_default()
+    .iter()
+    .any(|route| route.destination == destination)
+}
+
+#[test]
+fn teams_export_and_serialization_compatibility() {
+    // Non-team games return None and omit `teams` from serialized options.
+    for count in [2, 3, 4] {
+        let game = game_api::init(count, "ffa".into(), GameOptions::default());
+        assert!(!game.is_team_game());
+        assert_eq!(game_api::teams(&game), None);
+        let serialized = serde_json::to_string(&game.options).unwrap();
+        assert!(
+            !serialized.contains("teams"),
+            "default omits teams: {serialized}"
+        );
+    }
+
+    // Legacy saves without `teams` deserialize cleanly with teams = false.
+    let legacy: GameOptions = serde_json::from_str("{}").unwrap();
+    assert!(!legacy.teams);
+
+    // Non-4p games with teams: true do not activate 2v2 team mode.
+    for count in [2, 3] {
+        let game = game_api::init(count, "non-4p".into(), team_options());
+        assert!(!game.is_team_game());
+        assert_eq!(game_api::teams(&game), None);
+    }
+
+    // 4p team game exposes ["A", "A", "B", "B"] right after init (even before civ draft finishes).
+    let draft_options = GameOptions {
+        civilization: CivSetupOption::DraftThree,
+        teams: true,
+        ..GameOptions::default()
+    };
+    let game = game_api::init(4, "team-draft".into(), draft_options);
+    assert!(game.civilization_draft.is_some());
+    assert!(game.is_team_game());
+    assert_eq!(
+        game_api::teams(&game),
+        Some(vec!["A".into(), "A".into(), "B".into(), "B".into()])
+    );
+
+    // Round-trip save/load preserves teams option and assignments.
+    let saved = serde_json::to_string(&game.cloned_data()).unwrap();
+    let loaded_data = serde_json::from_str(&saved).unwrap();
+    let loaded = Game::from_data(loaded_data, Cache::new(&game.options), GameContext::Play);
+    assert!(loaded.options.teams);
+    assert_eq!(
+        game_api::teams(&loaded),
+        Some(vec!["A".into(), "A".into(), "B".into(), "B".into()])
+    );
+}
+
+#[test]
+fn team_seating_maps_opposite_corners_and_alternating_clockwise_ring() {
+    for map_preset in [MapPreset::Standard, MapPreset::CommunityV1] {
+        let ffa = game_api::init(
+            4,
+            "seat-check".into(),
+            GameOptions {
+                map: map_preset,
+                ..GameOptions::default()
+            },
+        );
+        let team = game_api::init(
+            4,
+            "seat-check".into(),
+            GameOptions {
+                map: map_preset,
+                teams: true,
+                ..GameOptions::default()
+            },
+        );
+
+        assert_eq!(team.player_team(0), Some("A"));
+        assert_eq!(team.player_team(1), Some("A"));
+        assert_eq!(team.player_team(2), Some("B"));
+        assert_eq!(team.player_team(3), Some("B"));
+        assert_eq!(team.player_team(4), None); // Barbarians
+        assert_eq!(team.player_team(5), None); // Pirates
+        assert!(team.are_teammates(0, 1));
+        assert!(team.are_teammates(2, 3));
+        assert!(!team.are_teammates(0, 0));
+        assert!(!team.are_teammates(0, 2));
+        assert!(!team.are_teammates(0, 3));
+
+        // Clockwise ring interleaves teams: [0, 2, 1, 3] (A1 -> B1 -> A2 -> B2).
+        assert_eq!(team.turn_order_ring(), vec![0, 2, 1, 3]);
+        assert_eq!(team.human_players_sorted(0), vec![0, 2, 1, 3]);
+        assert_eq!(team.human_players_sorted(2), vec![2, 1, 3, 0]);
+        assert_eq!(team.human_players_sorted(1), vec![1, 3, 0, 2]);
+        assert_eq!(team.human_players_sorted(3), vec![3, 0, 2, 1]);
+
+        let team_order: Vec<_> = team
+            .human_players_sorted(0)
+            .iter()
+            .map(|&p| team.player_team(p).unwrap())
+            .collect();
+        assert_eq!(team_order, vec!["A", "B", "A", "B"]);
+
+        // Clockwise map corners match FFA slots [0, 1, 2, 3] assigned along ring [0, 2, 1, 3]:
+        // Team A (seats 0 & 1) take opposite corners (FFA slots 0 & 2);
+        // Team B (seats 2 & 3) take opposite corners (FFA slots 1 & 3).
+        let ffa_capitals: Vec<Position> =
+            (0..4).map(|i| ffa.players[i].cities[0].position).collect();
+        let team_capitals: Vec<Position> =
+            (0..4).map(|i| team.players[i].cities[0].position).collect();
+        assert_eq!(team_capitals[0], ffa_capitals[0], "{map_preset:?} seat 0");
+        assert_eq!(team_capitals[2], ffa_capitals[1], "{map_preset:?} seat 2");
+        assert_eq!(
+            team_capitals[1], ffa_capitals[2],
+            "{map_preset:?} seat 1 opposite seat 0"
+        );
+        assert_eq!(
+            team_capitals[3], ffa_capitals[3],
+            "{map_preset:?} seat 3 opposite seat 2"
+        );
+
+        // web_view regions homePlayer matches each seat's actual capital tile.
+        let view = web_view::view(&team, None);
+        let regions = view["regions"].as_array().unwrap();
+        for seat in 0..4 {
+            let cap = team_capitals[seat].to_string();
+            let home_region = regions
+                .iter()
+                .find(|r| r["homePlayer"] == seat)
+                .expect("home region for seat");
+            let tiles: Vec<&str> = home_region["tiles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|t| t.as_str().unwrap())
+                .collect();
+            assert!(
+                tiles.contains(&cap.as_str()),
+                "seat {seat} capital {cap} in region"
+            );
+        }
+    }
+}
+
+#[test]
+fn turn_advancement_wraparound_and_status_phase_follow_alternating_ring() {
+    let mut game = new_team_game("turn-ring");
+    game.starting_player_index = 0;
+    game.current_player_index = 0;
+    game.round = 1;
+    game.age = 1;
+
+    // Full round 1 cycle: 0 (A) -> 2 (B) -> 1 (A) -> 3 (B) -> round 2, 0 (A).
+    let expected_sequence = [
+        (0, 1),
+        (2, 1),
+        (1, 1),
+        (3, 1),
+        (0, 2),
+        (2, 2),
+        (1, 2),
+        (3, 2),
+    ];
+    for &(expected_seat, expected_round) in &expected_sequence {
+        assert_eq!(game.current_player_index, expected_seat);
+        assert_eq!(game.round, expected_round);
+        game.actions_left = 0;
+        game = try_execute_action(game, Action::Playing(PlayingAction::EndTurn), expected_seat)
+            .expect("EndTurn should advance along alternating ring");
+    }
+
+    // Round 3 ends -> enters Status Phase with player order [0, 2, 1, 3].
+    assert_eq!(game.round, 3);
+    assert_eq!(game.current_player_index, 0);
+    for expected_seat in [0, 2, 1, 3] {
+        assert_eq!(game.current_player_index, expected_seat);
+        game.actions_left = 0;
+        game = try_execute_action(game, Action::Playing(PlayingAction::EndTurn), expected_seat)
+            .expect("EndTurn in round 3");
+    }
+    assert_eq!(
+        game.round, 4,
+        "should enter Status Phase after seat 3 finishes round 3"
+    );
+    // First player to act in Status Phase (FreeAdvance) follows starting_player_index = 0, then 2, 1, 3.
+    assert_eq!(
+        game.human_players_sorted(game.starting_player_index),
+        vec![0, 2, 1, 3]
+    );
+
+    // Changing starting_player_index to seat 2 (Team B) starts Age 2 with [2, 1, 3, 0].
+    let mut next_age_game = new_team_game("turn-ring-start2");
+    next_age_game.starting_player_index = 2;
+    next_age_game.current_player_index = 2;
+    next_age_game.round = 1;
+    for expected_seat in [2, 1, 3, 0] {
+        assert_eq!(next_age_game.current_player_index, expected_seat);
+        assert_eq!(next_age_game.round, 1);
+        next_age_game.actions_left = 0;
+        next_age_game = try_execute_action(
+            next_age_game,
+            Action::Playing(PlayingAction::EndTurn),
+            expected_seat,
+        )
+        .expect("EndTurn from seat 2 start");
+    }
+    assert_eq!(next_age_game.round, 2);
+    assert_eq!(next_age_game.current_player_index, 2);
+}
+
+#[test]
+fn single_drop_skips_cleanly_along_ring_and_advances_starting_player_along_ring() {
+    let mut game = new_team_game("ring-drop-skip");
+    game.starting_player_index = 0;
+    game.current_player_index = 0;
+    game.round = 1;
+
+    // Drop seat 2 (Team B, next in ring [0, 2, 1, 3] after seat 0).
+    let mut after_drop = game_api::drop_player(game, 2);
+    assert!(!game_api::ended(&after_drop));
+    assert_eq!(after_drop.human_players_sorted(0), vec![0, 1, 3]);
+
+    // Ending seat 0's turn skips dropped seat 2 -> seat 1 -> seat 3 -> round 2 seat 0!
+    for &(expected_seat, expected_round) in &[(0, 1), (1, 1), (3, 1), (0, 2)] {
+        assert_eq!(after_drop.current_player_index, expected_seat);
+        assert_eq!(after_drop.round, expected_round);
+        after_drop.actions_left = 0;
+        after_drop = try_execute_action(
+            after_drop,
+            Action::Playing(PlayingAction::EndTurn),
+            expected_seat,
+        )
+        .expect("EndTurn skipping dropped seat along ring");
+    }
+
+    // Dropping the starting player (seat 0) while seat 1 is active advances starting_player_index
+    // clockwise along the ring [0, 2, 1, 3] to seat 2 (NOT seat 1!).
+    let mut start_drop = new_team_game("ring-start-drop");
+    start_drop.starting_player_index = 0;
+    start_drop.current_player_index = 1;
+    let after_start_drop = game_api::drop_player(start_drop, 0);
+    assert_eq!(
+        after_start_drop.starting_player_index, 2,
+        "starting_player_index should advance clockwise along [0, 2, 1, 3] from 0 to 2"
+    );
+}
+
+#[test]
+fn teams_cannot_attack_teammates_but_can_attack_opponents_and_npcs() {
+    let mut game = new_team_game("team-combat");
+    game.current_player_index = 0;
+
+    let origin = Position::from_offset("E4");
+    let neighbors = origin.neighbors();
+    let ally_tile = neighbors[0];
+    let enemy_tile = neighbors[1];
+    let barb_tile = neighbors[2];
+    for pos in [origin, ally_tile, enemy_tile, barb_tile] {
+        game.map.tiles.insert(pos, Terrain::Fertile);
+    }
+
+    // Seat 0 (Team A) army at E4 (Tactics enables army movement).
+    game.players[0].advances.insert(Advance::Tactics);
+    let attacker_unit = add_unit(&mut game, 0, origin, UnitType::Infantry);
+    // Seat 1 (Team A teammate) army at ally_tile.
+    let _ally_unit = add_unit(&mut game, 1, ally_tile, UnitType::Infantry);
+    // Seat 2 (Team B opponent) army at enemy_tile.
+    let _enemy_unit = add_unit(&mut game, 2, enemy_tile, UnitType::Infantry);
+    // Barbarian army at barb_tile.
+    let _barb_unit = add_unit(&mut game, 4, barb_tile, UnitType::Infantry);
+
+    assert!(!game.can_attack_player(0, 1));
+    assert!(!game.can_attack_player(1, 0));
+    assert!(!game.can_attack_player(2, 3));
+    assert!(game.can_attack_player(0, 2));
+    assert!(game.can_attack_player(0, 3));
+    assert!(game.can_attack_player(0, 4));
+    assert!(game.can_attack_player(0, 5));
+
+    // Cannot move into / attack teammate (seat 1).
+    assert!(!can_move_to(&game, 0, &[attacker_unit], ally_tile));
+    let err = try_execute_action(game.clone(), move_action(vec![attacker_unit], ally_tile), 0)
+        .err()
+        .expect("must reject attack on teammate");
+    assert!(err.contains("Teams"), "expected Teams error, got: {err}");
+
+    // Undefended teammate settler and city are also protected.
+    let mut settler_game = game.clone();
+    settler_game.players[1]
+        .units
+        .retain(|u| u.position != ally_tile);
+    add_unit(&mut settler_game, 1, ally_tile, UnitType::Settler);
+    assert!(!can_move_to(&settler_game, 0, &[attacker_unit], ally_tile));
+
+    let mut city_game = game.clone();
+    city_game.players[1]
+        .units
+        .retain(|u| u.position != ally_tile);
+    city_game.players[1].cities.push(City::new(1, ally_tile));
+    assert!(!can_move_to(&city_game, 0, &[attacker_unit], ally_tile));
+
+    // Can still attack opponents (seat 2) and Barbarians.
+    assert!(can_move_to(&game, 0, &[attacker_unit], enemy_tile));
+    assert!(can_move_to(&game, 0, &[attacker_unit], barb_tile));
+
+    // Standard space rule: cannot collect from a tile occupied by a teammate.
+    assert_eq!(game.enemy_player(0, ally_tile), Some(1));
+}
+
+#[test]
+fn teams_cannot_recruit_ships_into_teammate_fleet_but_can_into_enemy_fleet() {
+    let mut game = new_team_game("team-port-recruit");
+    game.current_player_index = 0;
+
+    let city_pos = Position::from_offset("E4");
+    let port_pos = Position::from_offset("F4");
+    game.map.tiles.insert(city_pos, Terrain::Fertile);
+    game.map.tiles.insert(port_pos, Terrain::Water);
+
+    let mut city = City::new(0, city_pos);
+    city.pieces.port = Some(0);
+    city.port_position = Some(port_pos);
+    game.players[0].cities.push(city);
+    game.players[0].resources = ResourcePile::wood(10) + ResourcePile::gold(10);
+
+    let units = Units::new(0, 0, 1, 0, 0, None);
+    let recruit_action = Action::Playing(PlayingAction::Recruit(Recruit::new(
+        &units,
+        city_pos,
+        ResourcePile::wood(2),
+    )));
+
+    // Teammate (seat 1) ship in port water blocks ship recruitment.
+    let ally_ship = add_unit(&mut game, 1, port_pos, UnitType::Ship);
+    let err = recruit_cost_without_replaced(
+        &game,
+        &game.players[0],
+        &units,
+        city_pos,
+        CostTrigger::NoModifiers,
+    )
+    .err()
+    .expect("recruiting into teammate fleet must be rejected");
+    assert!(err.contains("Teams"), "expected Teams error, got: {err}");
+    let exec_err = try_execute_action(game.clone(), recruit_action.clone(), 0)
+        .err()
+        .expect("executing recruit into teammate fleet must be rejected");
+    assert!(
+        exec_err.contains("Teams"),
+        "expected Teams error, got: {exec_err}"
+    );
+
+    // Opponent (seat 2) ship in port water is allowed (triggers naval combat).
+    game.players[1].units.retain(|u| u.id != ally_ship);
+    add_unit(&mut game, 2, port_pos, UnitType::Ship);
+    assert!(
+        recruit_cost_without_replaced(
+            &game,
+            &game.players[0],
+            &units,
+            city_pos,
+            CostTrigger::NoModifiers,
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn teams_block_cultural_influence_against_teammates_including_enemy_buildings_in_allied_cities() {
+    let mut game = new_team_game("team-influence");
+    game.current_player_index = 0;
+
+    let my_city_pos = Position::from_offset("E4");
+    let neighbors = my_city_pos.neighbors();
+    let ally_city_pos = neighbors[0];
+    let ally_size1_pos = neighbors[1];
+    let enemy_city_pos = neighbors[2];
+    let reclaim_city_pos = neighbors[3];
+    for pos in [
+        my_city_pos,
+        ally_city_pos,
+        ally_size1_pos,
+        enemy_city_pos,
+        reclaim_city_pos,
+    ] {
+        game.map.tiles.insert(pos, Terrain::Fertile);
+    }
+
+    // Seat 0 uninfluenced origin city + a second city with an enemy-influenced temple (reclaimable).
+    game.players[0].cities.push(City::new(0, my_city_pos));
+    let mut reclaim_city = City::new(0, reclaim_city_pos);
+    reclaim_city.pieces.temple = Some(2);
+    game.players[0].cities.push(reclaim_city);
+    game.players[0].resources = ResourcePile::culture_tokens(5);
+    game.players[0].advances.insert(Advance::Myths);
+    game.players[0].advances.insert(Advance::Bartering);
+
+    // Seat 1 (teammate) cities: one with a teammate temple & enemy-influenced market, plus a size-1 city.
+    let mut ally_city = City::new(1, ally_city_pos);
+    ally_city.pieces.temple = Some(1);
+    ally_city.pieces.market = Some(2); // Enemy-influenced building in allied city!
+    game.players[1].cities.push(ally_city);
+    game.players[1].cities.push(City::new(1, ally_size1_pos));
+
+    // Seat 2 (enemy) city with an enemy temple & teammate-influenced market.
+    let mut enemy_city = City::new(2, enemy_city_pos);
+    enemy_city.pieces.temple = Some(2);
+    enemy_city.pieces.market = Some(1); // Teammate-owned building in enemy city!
+    game.players[2].cities.push(enemy_city);
+
+    let offers = available_influence_culture(&game, 0, &PlayingActionType::InfluenceCultureAttempt);
+    let ok_targets: Vec<SelectedStructure> = offers
+        .into_iter()
+        .filter_map(|(target, res)| res.ok().map(|_| target))
+        .collect();
+
+    // Teammate city center, teammate building, and enemy-influenced building in teammate city are ALL blocked.
+    for blocked in [
+        SelectedStructure::new(ally_size1_pos, Structure::CityCenter),
+        SelectedStructure::new(ally_city_pos, Structure::Building(Building::Temple)),
+        SelectedStructure::new(ally_city_pos, Structure::Building(Building::Market)),
+        // Teammate-owned building in enemy city is also blocked.
+        SelectedStructure::new(enemy_city_pos, Structure::Building(Building::Market)),
+    ] {
+        assert!(!ok_targets.contains(&blocked), "must block {blocked:?}");
+        let err = try_execute_action(
+            game.clone(),
+            Action::Playing(PlayingAction::InfluenceCultureAttempt(
+                InfluenceCultureAttempt::new(
+                    blocked.clone(),
+                    PlayingActionType::InfluenceCultureAttempt,
+                ),
+            )),
+            0,
+        )
+        .err()
+        .expect("must reject cultural influence against teammate");
+        assert!(
+            err.contains("Teams"),
+            "expected Teams error for {blocked:?}, got: {err}"
+        );
+    }
+
+    // Enemy-owned building in enemy city and reclaiming enemy building in own city ARE allowed.
+    for allowed in [
+        SelectedStructure::new(enemy_city_pos, Structure::Building(Building::Temple)),
+        SelectedStructure::new(reclaim_city_pos, Structure::Building(Building::Temple)),
+    ] {
+        let res =
+            available_influence_culture(&game, 0, &PlayingActionType::InfluenceCultureAttempt)
+                .into_iter()
+                .find(|(s, _)| s == &allowed)
+                .map(|(_, r)| r);
+        assert!(
+            ok_targets.contains(&allowed),
+            "should allow {allowed:?}, got {res:?}"
+        );
+    }
+}
+
+#[test]
+fn teams_block_zoroastrianism_unit_influence_on_teammate() {
+    let mut game = new_team_game("team-zoro");
+    game.current_player_index = 0;
+
+    let my_city_pos = Position::from_offset("E4");
+    let neighbors = my_city_pos.neighbors();
+    let ally_pos = neighbors[0];
+    let enemy_pos = neighbors[1];
+    for pos in [my_city_pos, ally_pos, enemy_pos] {
+        game.map.tiles.insert(pos, Terrain::Fertile);
+    }
+
+    game.players[0].civilization = game.cache.get_civilization("Persia");
+    game.players[0].cities.push(City::new(0, my_city_pos));
+    game.players[0].resources = ResourcePile::culture_tokens(5);
+    game.players[0].advances.insert(Advance::Myths);
+    game.players[0].advances.insert(Advance::Rituals);
+    game.players[0].advances.insert(Advance::Priesthood);
+    game.players[0].advances.insert(Advance::StateReligion);
+    let zoro = game.players[0]
+        .civilization
+        .special_advances
+        .iter()
+        .find(|a| a.name == "Zoroastrianism")
+        .expect("Persia has Zoroastrianism")
+        .advance;
+    game.players[0].special_advances.insert(zoro);
+    let mut game = Game::from_data(
+        game.cloned_data(),
+        Cache::new(&game.options),
+        GameContext::Play,
+    );
+
+    let ally_unit = add_unit(&mut game, 1, ally_pos, UnitType::Infantry);
+    let _enemy_unit = add_unit(&mut game, 2, enemy_pos, UnitType::Infantry);
+
+    let mut ally_attempt = InfluenceCultureAttempt::new(
+        SelectedStructure::new(ally_pos, Structure::CityCenter),
+        PlayingActionType::InfluenceCultureAttempt,
+    );
+    ally_attempt.target_unit = Some(InfluenceUnit {
+        player: 1,
+        unit: ally_unit,
+    });
+    let err = try_execute_action(
+        game.clone(),
+        Action::Playing(PlayingAction::InfluenceCultureAttempt(ally_attempt)),
+        0,
+    )
+    .err()
+    .expect("must reject Zoroastrianism on teammate unit");
+    assert!(err.contains("Teams"), "expected Teams error, got: {err}");
+
+    // Opponent unit still shows up in web_view influence offers.
+    let view = web_view::view(&game, Some(0));
+    let zoro_offers: Vec<&str> = view["influence"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["variant"] == "Zoroastrianism")
+        .map(|item| item["position"].as_str().unwrap())
+        .collect();
+    assert!(zoro_offers.contains(&enemy_pos.to_string().as_str()));
+    assert!(!zoro_offers.contains(&ally_pos.to_string().as_str()));
+}
+
+#[test]
+fn trade_routes_allowed_with_teammates_without_viking_raiding() {
+    let mut game = new_team_game("team-trade");
+    game.current_player_index = 0;
+
+    let origin = Position::from_offset("E4");
+    let neighbors = origin.neighbors();
+    let ally_city_pos = neighbors[0];
+    let enemy_city_pos = neighbors[1];
+    game.map.tiles.insert(origin, Terrain::Water);
+    game.map.tiles.insert(ally_city_pos, Terrain::Fertile);
+    game.map.tiles.insert(enemy_city_pos, Terrain::Fertile);
+
+    game.players[0].civilization = game.cache.get_civilization("Vikings");
+    game.players[0].advances.insert(Advance::Bartering);
+    game.players[0].advances.insert(Advance::TradeRoutes);
+    let raiding = game.players[0]
+        .civilization
+        .special_advances
+        .iter()
+        .find(|a| a.name == "Raiding")
+        .expect("Vikings have Raiding")
+        .advance;
+    game.players[0].special_advances.insert(raiding);
+    // Two ships at `origin` so both adjacent cities (teammate and opponent) get a trade route.
+    add_unit(&mut game, 0, origin, UnitType::Ship);
+    add_unit(&mut game, 0, origin, UnitType::Ship);
+
+    game.players[1].cities.push(City::new(1, ally_city_pos));
+    game.players[2].cities.push(City::new(2, enemy_city_pos));
+    let mut game = Game::from_data(
+        game.cloned_data(),
+        Cache::new(&game.options),
+        GameContext::Play,
+    );
+
+    let routes = find_trade_routes(&game, &game.players[0], false);
+    assert!(
+        routes.iter().any(|r| r.to == ally_city_pos),
+        "trade route to teammate city should be allowed"
+    );
+    assert!(
+        routes.iter().any(|r| r.to == enemy_city_pos),
+        "trade route to enemy city should be allowed"
+    );
+
+    // Advancing from seat 3 (previous in ring [0, 2, 1, 3]) to seat 0 triggers start-of-turn
+    // Trade Routes + Viking Raiding: the opponent (seat 2) is raided, the teammate (seat 1) is NOT.
+    game.starting_player_index = 0;
+    game.current_player_index = 3;
+    game.actions_left = 0;
+    let after_trade = try_execute_action(game, Action::Playing(PlayingAction::EndTurn), 3)
+        .expect("ending seat 3's turn should start seat 0's turn and run Trade Routes");
+    assert_eq!(after_trade.current_player_index, 0);
+    assert!(
+        !after_trade.players[1]
+            .event_info
+            .contains_key("viking_raid"),
+        "teammate should not be raided by Viking trade route"
+    );
+    assert!(
+        after_trade.players[2]
+            .event_info
+            .contains_key("viking_raid"),
+        "opponent should still be raided by Viking trade route"
+    );
+}
+
+#[test]
+fn combined_team_scoring_tiebreakers_and_rankings() {
+    let mut game = new_team_game("team-scoring");
+
+    // Reset all players to equal baseline (1 city, 0 advances, 0 special VP) so scores are exact.
+    for player in &mut game.players[0..4] {
+        player.cities.truncate(1);
+        player.advances.clear();
+        player.special_advances.clear();
+        player.completed_objectives.clear();
+        player.wonders_built.clear();
+        player.wonders_owned.clear();
+        player.special_victory_points.clear();
+        player.captured_leaders.clear();
+    }
+
+    // Seat 2 (Team B) has the highest individual VP (10), while Team A (0 + 1) has 6 + 6 = 12 vs Team B's 10 + 1 = 11!
+    let add_events = |game: &mut Game, seat: usize, pts: f32| {
+        game.players[seat]
+            .special_victory_points
+            .push(SpecialVictoryPoints::new(
+                pts,
+                EventOrigin::Ability("Test".into()),
+                VictoryPointAttribution::Events,
+            ));
+    };
+    add_events(&mut game, 0, 5.0); // 1 + 5 = 6
+    add_events(&mut game, 1, 5.0); // 1 + 5 = 6 -> Team A = 12
+    add_events(&mut game, 2, 9.0); // 1 + 9 = 10 -> highest individual
+    // Seat 3 has 1 -> Team B = 11
+
+    assert_eq!(game_api::scores(&game), vec![6.0, 6.0, 10.0, 1.0]);
+    assert_eq!(game_api::rankings(&game), vec![1, 1, 3, 3]);
+
+    // Tie on total VP (12 vs 12), broken by combined City pieces (Team B has an extra city).
+    game.players[3]
+        .cities
+        .push(City::new(3, Position::from_offset("E4"))); // Team B: 3 city pieces + 9 events = 12; Team A: 2 city pieces + 10 events = 12
+    assert_eq!(game_api::scores(&game), vec![6.0, 6.0, 10.0, 2.0]);
+    assert_eq!(game_api::rankings(&game), vec![3, 3, 1, 1]);
+
+    // Full tie on total VP AND all 6 categories -> [1, 1, 1, 1].
+    for player in &mut game.players[0..4] {
+        player.cities.truncate(1);
+        player.special_victory_points.clear();
+    }
+    add_events(&mut game, 0, 3.0);
+    add_events(&mut game, 1, 1.0); // Team A: 2 city + 4 events = 6
+    add_events(&mut game, 2, 2.0);
+    add_events(&mut game, 3, 2.0); // Team B: 2 city + 4 events = 6
+    assert_eq!(game_api::rankings(&game), vec![1, 1, 1, 1]);
+}
+
+#[test]
+fn drop_player_continues_on_single_drop_and_finishes_when_whole_team_drops() {
+    let game = new_team_game("team-drops");
+    // Drop one player on Team B (seat 2) -> game continues (Team A has 2, Team B has 1).
+    let after_one_drop = game_api::drop_player(game, 2);
+    assert!(!game_api::ended(&after_one_drop));
+    assert_eq!(after_one_drop.active_teams(), vec!["A", "B"]);
+
+    // Drop the second player on Team B (seat 3) -> game ends immediately with Team A winning!
+    let after_team_drop = game_api::drop_player(after_one_drop, 3);
+    assert!(game_api::ended(&after_team_drop));
+    assert_eq!(after_team_drop.active_teams(), vec!["A"]);
+    assert_eq!(game_api::rankings(&after_team_drop), vec![1, 1, 3, 3]);
+    assert!(
+        after_team_drop
+            .messages
+            .iter()
+            .any(|m| format!("{m:?}").contains("Team A wins"))
+    );
+
+    // Draft-phase withdrawal of an entire team (Team A = seats 0 & 1) also finishes cleanly.
+    let draft_game = game_api::init(
+        4,
+        "team-draft-drop".into(),
+        GameOptions {
+            civilization: CivSetupOption::DraftThree,
+            teams: true,
+            ..GameOptions::default()
+        },
+    );
+    let draft_after_one = game_api::drop_player(draft_game, 0);
+    assert!(!game_api::ended(&draft_after_one));
+    assert!(draft_after_one.civilization_draft.is_some());
+    let draft_after_two = game_api::drop_player(draft_after_one, 1);
+    assert!(game_api::ended(&draft_after_two));
+    assert!(draft_after_two.civilization_draft.is_none());
+    assert_eq!(game_api::rankings(&draft_after_two), vec![3, 3, 1, 1]);
+}
+
+#[test]
+fn team_achievements_award_both_winning_teammates_and_handle_early_withdrawal_and_pyramids() {
+    let mut game = setup_game(
+        &GameSetupBuilder::new(4)
+            .seed("team-ach".into())
+            .options(GameOptions {
+                length: GameLength::Standard,
+                teams: true,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    for player in &mut game.players[0..4] {
+        player.cities.truncate(1);
+        player.advances.clear();
+        player.special_advances.clear();
+        player.special_victory_points.clear();
+    }
+    game.age = 6;
+    game.players[0].civilization = game.cache.get_civilization("Rome");
+    game.players[1].civilization = game.cache.get_civilization("Egypt");
+    game.players[2].civilization = game.cache.get_civilization("Greece");
+    game.players[3].civilization = game.cache.get_civilization("China");
+
+    // Team A (0 & 1) wins: Seat 0 has 10 VP, Seat 1 has 2 VP (Team A = 12) vs Seat 2 (5) + Seat 3 (5) = 10.
+    game.players[0]
+        .special_victory_points
+        .push(SpecialVictoryPoints::new(
+            9.0,
+            EventOrigin::Ability("Test".into()),
+            VictoryPointAttribution::Events,
+        ));
+    game.players[1]
+        .special_victory_points
+        .push(SpecialVictoryPoints::new(
+            1.0,
+            EventOrigin::Ability("Test".into()),
+            VictoryPointAttribution::Events,
+        ));
+    game.players[2]
+        .special_victory_points
+        .push(SpecialVictoryPoints::new(
+            4.0,
+            EventOrigin::Ability("Test".into()),
+            VictoryPointAttribution::Events,
+        ));
+    game.players[3]
+        .special_victory_points
+        .push(SpecialVictoryPoints::new(
+            4.0,
+            EventOrigin::Ability("Test".into()),
+            VictoryPointAttribution::Events,
+        ));
+    game.state = GameState::Finished;
+
+    let results = achievements::achievements(&game);
+    assert_eq!(results.len(), 4);
+    assert_eq!(results[0].outcome, "win");
+    assert_eq!(results[1].outcome, "win");
+    assert_eq!(results[2].outcome, "loss");
+    assert_eq!(results[3].outcome, "loss");
+
+    assert!(results[0].earned.contains(&"win-standard".into()));
+    assert!(results[0].earned.contains(&"win-rome".into()));
+    assert!(results[1].earned.contains(&"win-standard".into()));
+    assert!(results[1].earned.contains(&"win-egypt".into()));
+    assert!(!results[2].earned.contains(&"win-standard".into()));
+    assert!(!results[3].earned.contains(&"win-standard".into()));
+
+    // Great Pyramids 0.1 VP tiebreaker in team game: Team A ties on real VP and wins solely from Pyramids.
+    let mut pyr = game.clone();
+    for player in &mut pyr.players[0..4] {
+        player.special_victory_points.clear();
+    }
+    pyr.players[0].wonders_built.push(Wonder::Pyramids); // +5.1 VP (real 5.0)
+    pyr.players[2]
+        .special_victory_points
+        .push(SpecialVictoryPoints::new(
+            5.0,
+            EventOrigin::Ability("Test".into()),
+            VictoryPointAttribution::Events,
+        )); // Team A = 7.1 (real 7.0), Team B = 7.0 (real 7.0)
+    let pyr_results = achievements::achievements(&pyr);
+    assert!(
+        pyr_results[0]
+            .earned
+            .contains(&"pyramids-tiebreaker".into())
+    );
+    assert!(
+        !pyr_results[1]
+            .earned
+            .contains(&"pyramids-tiebreaker".into())
+    );
+
+    // Early withdrawal (Age 1, whole opposing team dropped) withholds win/completion achievements.
+    let early = game_api::drop_player(game_api::drop_player(new_team_game("early-drop"), 2), 3);
+    assert!(game_api::ended(&early));
+    let early_ach = achievements::achievements(&early);
+    assert_eq!(early_ach.len(), 2);
+    for seat in &early_ach {
+        assert_eq!(seat.outcome, "win");
+        assert!(!seat.earned.contains(&"complete-standard".into()));
+        assert!(!seat.earned.contains(&"win-standard".into()));
+    }
+}
+
+#[test]
+fn web_view_exposes_team_membership_turn_order_and_combined_team_scores() {
+    let mut game = new_team_game("team-view");
+    for player in &mut game.players[0..4] {
+        player.cities.truncate(1);
+        player.advances.clear();
+        player.special_advances.clear();
+        player.special_victory_points.clear();
+    }
+    game.players[0]
+        .special_victory_points
+        .push(SpecialVictoryPoints::new(
+            3.0,
+            EventOrigin::Ability("Test".into()),
+            VictoryPointAttribution::Events,
+        ));
+
+    for seat in [None, Some(0)] {
+        let view = web_view::view(&game, seat);
+        assert_eq!(view["players"][0]["team"], "A");
+        assert_eq!(view["players"][1]["team"], "A");
+        assert_eq!(view["players"][2]["team"], "B");
+        assert_eq!(view["players"][3]["team"], "B");
+        assert_eq!(view["turnOrder"], serde_json::json!([0, 2, 1, 3]));
+
+        let teams = view["teams"].as_array().expect("teams array in team game");
+        assert_eq!(teams.len(), 2);
+        assert_eq!(teams[0]["id"], "A");
+        assert_eq!(teams[0]["players"], serde_json::json!([0, 1]));
+        assert_eq!(teams[0]["score"], 5.0);
+        assert_eq!(teams[0]["rank"], 1);
+        assert_eq!(teams[1]["id"], "B");
+        assert_eq!(teams[1]["players"], serde_json::json!([2, 3]));
+        assert_eq!(teams[1]["score"], 2.0);
+        assert_eq!(teams[1]["rank"], 2);
+    }
+
+    // Non-team game exposes null teams and linear turnOrder [0, 1, 2, 3].
+    let ffa = game_api::init(4, "ffa-view".into(), GameOptions::default());
+    let ffa_view = web_view::view(&ffa, Some(0));
+    assert!(ffa_view["teams"].is_null());
+    assert!(ffa_view["players"][0]["team"].is_null());
+    assert_eq!(ffa_view["turnOrder"], serde_json::json!([0, 1, 2, 3]));
+}

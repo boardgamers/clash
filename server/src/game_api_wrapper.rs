@@ -175,6 +175,15 @@ pub fn scores(game: String) -> JsValue {
     serde_wasm_bindgen::to_value(&scores).expect("scores should be serializable")
 }
 
+#[wasm_bindgen]
+pub fn teams(game: String) -> JsValue {
+    let game = get_game(game);
+    match game_api::teams(&game) {
+        Some(teams) => serde_wasm_bindgen::to_value(&teams).expect("teams should be serializable"),
+        None => JsValue::UNDEFINED,
+    }
+}
+
 #[wasm_bindgen(js_name = "dropPlayer")]
 pub async fn drop_player(game: String, player_index: usize) -> String {
     let game = get_game(game);

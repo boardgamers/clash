@@ -42,13 +42,15 @@ const civilizationOption = JSON.parse(
 );
 const lengthOption = JSON.parse(await fs.readFile(path.join(root, 'bgs-length-option.json'), 'utf8'));
 const variantOption = JSON.parse(await fs.readFile(path.join(root, 'bgs-variant-option.json'), 'utf8'));
+const teamsOption = JSON.parse(await fs.readFile(path.join(root, 'bgs-teams-option.json'), 'utf8'));
 const declaredOptions = [
   ...(previous.options ?? []).filter(
-    (option) => !['undo', 'civilization', 'length', 'variant', 'map'].includes(option.name),
+    (option) => !['undo', 'civilization', 'length', 'variant', 'teams', 'map'].includes(option.name),
   ),
   civilizationOption,
   lengthOption,
   variantOption,
+  teamsOption,
 ];
 // Apply map after the established source-owned options; leave unowned options untouched.
 const options = replaceMapOption(declaredOptions, mapOption);

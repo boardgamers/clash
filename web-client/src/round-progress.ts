@@ -7,13 +7,22 @@ export interface PlayerTurn {
   status?: RoundStatus;
 }
 
-export function roundProgress(game: Game | null, players: PlayerView[]): PlayerTurn[] {
+export function roundProgress(
+  game: Game | null,
+  players: PlayerView[],
+  turnOrder?: number[],
+): PlayerTurn[] {
+  const ring = turnOrder?.length ? turnOrder : players.map((p) => p.index);
+  const rankInRing = (seat: number) => {
+    const pos = ring.indexOf(seat);
+    return pos < 0 ? ring.length + seat : pos;
+  };
+  const byRing = [...players].sort((a, b) => rankInRing(a.index) - rankInRing(b.index));
   if (!game || game.state === 'Finished' || game.state === 'ChooseCivilization' || game.round < 1)
-    return players.map((player) => ({ player }));
-  const start = game.starting_player_index ?? 0;
-  const ordered = [...players].sort(
-    (a, b) => Number(a.index < start) - Number(b.index < start) || a.index - b.index,
-  );
+    return byRing.map((player) => ({ player }));
+  const start = game.starting_player_index ?? byRing[0]?.index ?? 0;
+  const startPos = byRing.findIndex((p) => p.index === start);
+  const ordered = startPos > 0 ? [...byRing.slice(startPos), ...byRing.slice(0, startPos)] : byRing;
   const playing = ordered.filter((p) => !game.dropped_players?.includes(p.index));
   // The turn owner is distinct from activePlayer: an opponent may currently be
   // choosing casualties, placing a settler, or completing an objective.

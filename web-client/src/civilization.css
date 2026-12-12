@@ -99,6 +99,27 @@
 .draft-status .ready {
   color: var(--text);
 }
+.draft-team-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #1f5c78;
+  background: #1f5c781a;
+}
+.draft-team-tag[data-team='B'] {
+  color: #8c4a2b;
+  background: #8c4a2b1a;
+}
+.dark .draft-team-tag {
+  color: #7bc6e4;
+  background: #7bc6e424;
+}
+.dark .draft-team-tag[data-team='B'] {
+  color: #e5a07d;
+  background: #e5a07d24;
+}
 .draft-pending {
   width: 7px;
   height: 7px;

@@ -146,6 +146,7 @@ test('map view, orientation and unit badges round-trip through BGS preferences a
     unitBadges: true,
     replayAutoplay: true,
     availableOnly: false,
+    platformChat: false,
   });
   assert.equal(writes, 1);
   viewer.updatePreference('unitBadges', false);
