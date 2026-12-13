@@ -2439,3 +2439,17 @@ engine and viewer bridge, options, and updated `clash:team-variant` guide togeth
 These patch versions follow the already-published King Slayer/Win Teams release
 (0.4.207 / 0.1.283). Version-only lockfile changes refresh the achievement asset
 input hash without changing badge artwork or achievement metadata.
+
+# Viewer 0.1.285 — persistent mobile turn actions
+
+Adds a compact mobile HUD line below the round showing the current turn owner's
+civilization and exact remaining action count. It stays visible during opponent
+turns, open reaction prompts (including Subterfuge), and minimized prompts; zero
+and extra actions are shown explicitly. The owner comes from `current_player_index`,
+not the active responder, and the budget comes from public `actions_left`.
+Replay, setup, status phase, and finished games do not show a live turn budget.
+Desktop action pips are unchanged. Light/dark mobile coverage includes 320px and
+390px views, with normal, reaction, minimized, zero-action, and Leadership states.
+
+Publish viewer-only; engine 0.4.208 is unchanged. The version-only lockfile update
+refreshes the achievement asset input hash without changing or republishing artwork.

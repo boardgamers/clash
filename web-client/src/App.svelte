@@ -1,6 +1,7 @@
 <script lang="ts">
   import { printedCardName } from './card-names';
   import { showActionMarkers } from './action-markers';
+  import { turnActions } from './turn-actions';
   import { formatPoints } from './score';
   import { currentLocale, translateText } from './localization';
   const translate = $derived((value: string) => translateText(value, $currentLocale));
@@ -882,6 +883,7 @@
       age={$session.playback?.frame?.age ?? $session.game?.age ?? 1}
       round={$session.playback?.frame?.round ?? $session.game?.round ?? 1}
       {roundHint}
+      turn={turnActions(game, view, !!playback)}
     />
     <nav class="header-actions">
       {#if replaying}

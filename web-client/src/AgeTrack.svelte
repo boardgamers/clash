@@ -18,7 +18,14 @@
     age,
     round,
     roundHint = '',
-  }: { game: Game | null; age: number; round: number; roundHint?: string | null } = $props();
+    turn = null,
+  }: {
+    game: Game | null;
+    age: number;
+    round: number;
+    roundHint?: string | null;
+    turn?: { civilization: string; remaining: number } | null;
+  } = $props();
   const t = $derived((text: string) => translateText(text, $currentLocale));
   let selected = $state<number | null>(null);
   let root: HTMLDivElement;
@@ -126,6 +133,15 @@
       >
     {/if}
   </small>
+  {#if turn}
+    <div class="mobile-turn-actions" role="status" aria-live="polite">
+      <span class="mobile-turn-owner">{t(`${turn.civilization}’s turn`)}</span>
+      <span aria-hidden="true">·</span>
+      <strong class:exhausted={turn.remaining === 0}>
+        {t(`${turn.remaining} ${turn.remaining === 1 ? 'action' : 'actions'} remaining`)}
+      </strong>
+    </div>
+  {/if}
   {#if selected !== null}
     <section id="age-length-details" class="age-length-details" aria-label={t('Game length')}>
       <button class="age-details-close" onclick={close} aria-label={t('Close dialog')}><X size={16} /></button
