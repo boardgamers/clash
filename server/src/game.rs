@@ -240,6 +240,7 @@ pub struct Game {
     pub barbarian_movement_from: Option<usize>,
     pub wonderful_eligibility_from: Option<usize>,
     pub wonderful_instant_from: Option<usize>,
+    pub final_objectives_from: Option<usize>,
     pub warmonger_eligibility_from: Option<usize>,
     pub brutus_rules_from: Option<usize>,
     pub action_modifier_scope_from: Option<usize>,

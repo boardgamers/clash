@@ -17,6 +17,9 @@ use itertools::Itertools;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
+mod final_objectives;
+pub(crate) use final_objectives::complete_final_objectives;
+
 type StatusPhaseCheck = Arc<dyn Fn(&Game, &Player) -> bool + Sync + Send>;
 
 type ProgressCheck = Arc<dyn Fn(&Game, &Player) -> Vec<ObjectiveProgress> + Sync + Send>;

@@ -217,6 +217,7 @@ export function predictUndo(previous: string, current: string): string | null {
     'barbarian_movement_from',
     'wonderful_eligibility_from',
     'wonderful_instant_from',
+    'final_objectives_from',
     'warmonger_eligibility_from',
     'brutus_rules_from',
     'action_modifier_scope_from',

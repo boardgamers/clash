@@ -75,26 +75,23 @@ fn test_large_civ() {
 
 #[test]
 fn test_colony() {
-    // Game ends after this step
-    JSON.test(
-        "colony",
-        vec![
-            TestAction::not_undoable(0, Action::Playing(PlayingAction::EndTurn)).skip_json(),
-            TestAction::undoable(
-                1,
-                Action::Response(EventResponse::SelectHandCards(vec![
-                    HandCard::ObjectiveCard(17),
-                ])),
-            )
-            .skip_json(),
-            TestAction::undoable(
-                1,
-                Action::Response(EventResponse::SelectHandCards(vec![
-                    HandCard::ObjectiveCard(32),
-                ])),
-            ),
-        ],
-    )
+    // Final status now completes Colony and Outpost without either manual response.
+    let game = server::game_api::execute(
+        JSON.load_game("colony"),
+        Action::Playing(PlayingAction::EndTurn),
+        0,
+    );
+    assert_eq!(game.state, server::game::GameState::Finished);
+    assert!(game.events.is_empty());
+    assert!(game.player(1).objective_cards.is_empty());
+    let completed: Vec<_> = game
+        .player(1)
+        .completed_objectives
+        .iter()
+        .map(|o| (o.card, o.name.as_str()))
+        .collect();
+    assert_eq!(completed, [(17, "Colony"), (32, "Outpost")]);
+    assert!(!game.can_undo());
 }
 
 #[test]
@@ -123,10 +120,13 @@ fn colony_does_not_count_distance_through_unexplored_regions() {
         );
     }
     let game = server::game_api::execute(game, Action::Playing(PlayingAction::EndTurn), 0);
-    let event = serde_json::to_value(game.current_event()).unwrap();
-    let choices = event["handler"]["request"]["SelectHandCards"]["choices"]
-        .as_array()
-        .unwrap();
-    assert!(!choices.contains(&serde_json::json!({"ObjectiveCard": 17})));
-    assert!(choices.contains(&serde_json::json!({"ObjectiveCard": 32})));
+    assert_eq!(game.state, server::game::GameState::Finished);
+    assert!(game.events.is_empty());
+    assert_eq!(game.player(1).objective_cards, [17]);
+    let completed = &game.player(1).completed_objectives;
+    assert_eq!(completed.len(), 1);
+    assert_eq!(
+        (completed[0].card, completed[0].name.as_str()),
+        (32, "Outpost")
+    );
 }

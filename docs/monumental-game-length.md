@@ -36,7 +36,10 @@ There is no ambiguous `Short` alias. Missing length still means serialized `Stan
   final status. Undoing a reversible construction also undoes the flag.
 
 Every final status phase checks objectives only: no free advances, cards, razing,
-government changes or first-player selection. Variable modes without a trigger
+government changes or first-player selection. Since engine 0.4.210, these
+objectives complete automatically in the best legal combination; see
+[automatic final-status objectives](final-objectives.md) for rules and replay
+compatibility. Variable modes without a trigger
 finish normally at the end of VII. Existing no-city and withdrawal endings remain.
 
 ## State and UI

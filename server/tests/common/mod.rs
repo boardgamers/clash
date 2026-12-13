@@ -203,6 +203,7 @@ fn clean_json(expected: &str) -> String {
         "brutus_rules_from",
         "action_modifier_scope_from",
         "wonderful_instant_from",
+        "final_objectives_from",
         "trade_route_markets_from",
         "plague_rules_from",
         "great_person_discard_from",
@@ -565,6 +566,7 @@ pub fn load_game(path: &GamePath) -> Game {
     game.warmonger_eligibility_from.get_or_insert(0);
     game.brutus_rules_from.get_or_insert(0);
     game.wonderful_instant_from.get_or_insert(0);
+    game.final_objectives_from.get_or_insert(0);
     game.action_modifier_scope_from.get_or_insert(0);
     game.plague_rules_from.get_or_insert(0);
     game.great_person_discard_from.get_or_insert(0);

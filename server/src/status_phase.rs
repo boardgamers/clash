@@ -11,7 +11,8 @@ use crate::content::persistent_events::{
 use crate::events::{EventOrigin, EventPlayer};
 use crate::log::{TurnType, add_start_turn_action_if_needed, add_turn_log};
 use crate::objective_card::{
-    gain_objective_card_from_pile, present_objective_cards, status_phase_completable,
+    complete_final_objectives, gain_objective_card_from_pile, present_objective_cards,
+    status_phase_completable,
 };
 use crate::payment::PaymentOptions;
 use crate::player_events::{PersistentEvent, PersistentEvents};
@@ -117,14 +118,7 @@ fn play_status_phase(game: &mut Game, mut phase: StatusPhaseState, response: boo
 
         phase = match phase {
             CompleteObjectives => {
-                if game.variable_end.is_some()
-                    || game.age >= game.options.length.ages()
-                    || game
-                        .players
-                        .iter()
-                        .filter(|player| player.is_human())
-                        .any(|player| player.cities.is_empty())
-                {
+                if is_final_status_phase(game) {
                     game.end_game();
                     return;
                 }
@@ -151,6 +145,16 @@ fn play_status_phase(game: &mut Game, mut phase: StatusPhaseState, response: boo
     }
 }
 
+fn is_final_status_phase(game: &Game) -> bool {
+    game.variable_end.is_some()
+        || game.age >= game.options.length.ages()
+        || game
+            .players
+            .iter()
+            .filter(|player| player.is_human())
+            .any(|player| player.cities.is_empty())
+}
+
 pub(crate) fn complete_objectives() -> Ability {
     Ability::builder(
         "Complete Objectives",
@@ -160,6 +164,15 @@ pub(crate) fn complete_objectives() -> Ability {
         |event| &mut event.status_phase,
         0,
         |game, p, _s| {
+            if is_final_status_phase(game)
+                && (!game.historical_actions
+                    || game
+                        .final_objectives_from
+                        .is_some_and(|from| crate::game_api::log_length(game) >= from))
+            {
+                complete_final_objectives(game, p.index);
+                return;
+            }
             let player = game.player(p.index);
             let opportunities = player
                 .objective_cards

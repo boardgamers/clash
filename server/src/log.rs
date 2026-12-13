@@ -485,6 +485,7 @@ pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     game.barbarian_movement_from.get_or_insert(next);
     game.wonderful_eligibility_from.get_or_insert(next);
     game.wonderful_instant_from.get_or_insert(next);
+    game.final_objectives_from.get_or_insert(next);
     game.warmonger_eligibility_from.get_or_insert(next);
     game.brutus_rules_from.get_or_insert(next);
     game.action_modifier_scope_from.get_or_insert(next);
@@ -530,6 +531,7 @@ fn clamp_format_boundaries(game: &mut Game, next: usize) {
     game.barbarian_movement_from = game.barbarian_movement_from.map(|from| from.min(next));
     game.wonderful_eligibility_from = game.wonderful_eligibility_from.map(|from| from.min(next));
     game.wonderful_instant_from = game.wonderful_instant_from.map(|from| from.min(next));
+    game.final_objectives_from = game.final_objectives_from.map(|from| from.min(next));
     game.warmonger_eligibility_from = game.warmonger_eligibility_from.map(|from| from.min(next));
     game.brutus_rules_from = game.brutus_rules_from.map(|from| from.min(next));
     game.action_modifier_scope_from = game.action_modifier_scope_from.map(|from| from.min(next));

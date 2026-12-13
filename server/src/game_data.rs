@@ -57,6 +57,8 @@ pub struct GameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     wonderful_instant_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    final_objectives_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brutus_rules_from: Option<usize>,
@@ -207,6 +209,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         barbarian_movement_from: data.barbarian_movement_from,
         wonderful_eligibility_from: data.wonderful_eligibility_from,
         wonderful_instant_from: data.wonderful_instant_from,
+        final_objectives_from: data.final_objectives_from,
         warmonger_eligibility_from: data.warmonger_eligibility_from,
         brutus_rules_from: data.brutus_rules_from,
         action_modifier_scope_from: data.action_modifier_scope_from,
@@ -294,6 +297,7 @@ pub fn data(game: Game) -> GameData {
         barbarian_movement_from: game.barbarian_movement_from,
         wonderful_eligibility_from: game.wonderful_eligibility_from,
         wonderful_instant_from: game.wonderful_instant_from,
+        final_objectives_from: game.final_objectives_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         brutus_rules_from: game.brutus_rules_from,
         action_modifier_scope_from: game.action_modifier_scope_from,
@@ -371,6 +375,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         barbarian_movement_from: game.barbarian_movement_from,
         wonderful_eligibility_from: game.wonderful_eligibility_from,
         wonderful_instant_from: game.wonderful_instant_from,
+        final_objectives_from: game.final_objectives_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         brutus_rules_from: game.brutus_rules_from,
         action_modifier_scope_from: game.action_modifier_scope_from,

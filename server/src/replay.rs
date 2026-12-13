@@ -29,6 +29,8 @@ pub struct ReplayGameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     wonderful_instant_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    final_objectives_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brutus_rules_from: Option<usize>,
@@ -197,6 +199,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     );
     game.wonderful_instant_from = Some(
         data.wonderful_instant_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
+    game.final_objectives_from = Some(
+        data.final_objectives_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
     game.warmonger_eligibility_from = Some(
@@ -384,6 +390,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .map(|from| from.min(to.saturating_add(1)));
     game.wonderful_instant_from = game
         .wonderful_instant_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.final_objectives_from = game
+        .final_objectives_from
         .map(|from| from.min(to.saturating_add(1)));
     game.trade_route_markets_from = game
         .trade_route_markets_from

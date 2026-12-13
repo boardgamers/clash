@@ -2503,3 +2503,19 @@ unread/zero/older-host fallback, personal counts, and non-interactive teammate
 hands. All locale catalogs include the shared-hand labels. The lockfile and
 achievement input checksum are refreshed for the version and schema dependency;
 no badge artwork or achievement metadata is changed or republished.
+
+# Viewer 0.1.288 / engine 0.4.210 — automatic final objectives
+
+The final status phase automatically completes each player's highest-scoring
+legal combination of eligible objectives, without card-selection prompts. It
+respects shared cards, duplicate names and incompatible pairs, prefers fewer
+payments on equal scores, and resolves free conditions before resource payments.
+All game lengths and variable/no-city endings use the same path. Earlier status
+phases and instant objectives remain manual.
+
+Publish the matching engine and viewer bridge. The `final_objectives_from` action
+boundary preserves old manual replay responses and survives native and predicted
+Undo. Already-open legacy objective prompts are left intact. See
+[final-objective behavior and compatibility](../../docs/final-objectives.md).
+The version-only lockfile update refreshes achievement input checksums without
+changing or republishing artwork.
