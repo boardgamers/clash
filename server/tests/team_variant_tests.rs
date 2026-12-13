@@ -585,7 +585,7 @@ fn teams_block_zoroastrianism_unit_influence_on_teammate() {
 }
 
 #[test]
-fn trade_routes_allowed_with_teammates_without_viking_raiding() {
+fn trade_routes_allowed_with_teammates_and_viking_raiding_applies_to_allies_and_opponents() {
     let mut game = new_team_game("team-trade");
     game.current_player_index = 0;
 
@@ -631,7 +631,7 @@ fn trade_routes_allowed_with_teammates_without_viking_raiding() {
     );
 
     // Advancing from seat 3 (previous in ring [0, 2, 1, 3]) to seat 0 triggers start-of-turn
-    // Trade Routes + Viking Raiding: the opponent (seat 2) is raided, the teammate (seat 1) is NOT.
+    // Trade Routes + Viking Raiding: both the teammate (seat 1) and opponent (seat 2) are raided.
     game.starting_player_index = 0;
     game.current_player_index = 3;
     game.actions_left = 0;
@@ -639,10 +639,10 @@ fn trade_routes_allowed_with_teammates_without_viking_raiding() {
         .expect("ending seat 3's turn should start seat 0's turn and run Trade Routes");
     assert_eq!(after_trade.current_player_index, 0);
     assert!(
-        !after_trade.players[1]
+        after_trade.players[1]
             .event_info
             .contains_key("viking_raid"),
-        "teammate should not be raided by Viking trade route"
+        "teammate should be raided by Viking trade route just like an opponent"
     );
     assert!(
         after_trade.players[2]

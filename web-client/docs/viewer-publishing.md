@@ -2424,3 +2424,18 @@ and rebuilt viewer. Existing named assets are preserved. Version-only lockfile
 changes refresh the faction input hash and generated receipt without changing
 faction artwork. The updated King Slayer rule text is localized in all viewer
 catalogues.
+
+# Viewer 0.1.284 / engine 0.4.208 — standard Viking Raiding in team games
+
+Removes only the Viking Raiding exception for allied Trade Route destinations,
+following the community's minimal-rule-change consensus (discussion posts 19–20).
+Trade Routes with teammates remain allowed, and Viking Raiding now triggers
+normally on allied and opposing cities. Standard teammate attack and Viking
+unloading restrictions remain unchanged.
+
+The team regression tests cover both allied and opposing routes and automatic
+raids; guide publication tests require the matching rule text. Publish the rebuilt
+engine and viewer bridge, options, and updated `clash:team-variant` guide together.
+These patch versions follow the already-published King Slayer/Win Teams release
+(0.4.207 / 0.1.283). Version-only lockfile changes refresh the achievement asset
+input hash without changing badge artwork or achievement metadata.

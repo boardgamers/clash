@@ -16,7 +16,7 @@ When creating a 4-player game, enabling the **Teams** option pairs players into 
 - **No attacking teammates**: Players cannot attack allied units or cities, capture undefended allied settlers or cities, or recruit ships into a sea space occupied by a teammate's fleet.
 - **No Cultural Influence against teammates**: Players cannot exert Cultural Influence against a teammate's city, buildings (including enemy-influenced buildings in an allied city), or units (Zoroastrianism).
 - **Spaces and resources**: Standard space rules remain in effect — allied units cannot share a space, join each other's battles, or collect from spaces occupied by another player (including a teammate).
-- **Trade Routes**: Trade Routes may be established with any player's cities, including teammates, subject to all standard Trade Route requirements. Viking Raiding does not raid allied cities.
+- **Trade Routes**: Trade Routes may be established with any player's cities, including teammates, subject to all standard Trade Route requirements. Standard Trade Route abilities such as Viking Raiding apply normally, including to allied cities.
 - **Objectives and game end**: Objectives are evaluated individually as usual, and standard game-end triggers (including last-city elimination) apply.
 
 ## Scoring and Winning
@@ -28,4 +28,4 @@ When creating a 4-player game, enabling the **Teams** option pairs players into 
 
 ## Source
 
-Developed from the community consensus in [this discussion thread](https://boardgamers.space/discussions/gameplay-variant-team-games-avk_7KBBy1vT5sgT?p=17). Feel free to share feedback or discuss the variant there.
+Developed from the community consensus in [this discussion thread](https://boardgamers.space/discussions/gameplay-variant-team-games-avk_7KBBy1vT5sgT?p=20). Feel free to share feedback or discuss the variant there.

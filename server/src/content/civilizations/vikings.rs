@@ -246,9 +246,6 @@ pub(crate) fn add_raid_bonus(game: &mut Game, player: usize, routes: &[TradeRout
         let u = game.player(player).get_unit(id);
         if u.is_ship() && u.position.distance(r.to) == 1 {
             let city = game.get_any_city(r.to);
-            if game.are_teammates(player, city.player_index) {
-                continue;
-            }
             let position = city.position;
             let opponent = game.player_mut(city.player_index);
             let opponent_name = opponent.get_name();

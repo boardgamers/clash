@@ -18,9 +18,13 @@ test('team-variant guide source, option link, and dry run stay aligned', async (
   assert.deepEqual(option.teamLayout, { 4: ['A', 'A', 'B', 'B'] });
   assert.ok(option.label.includes(guide.url), 'option label must link to the team variant BGS page');
   assert.ok(
-    source.includes('https://boardgamers.space/discussions/gameplay-variant-team-games-avk_7KBBy1vT5sgT?p=17'),
+    source.includes('https://boardgamers.space/discussions/gameplay-variant-team-games-avk_7KBBy1vT5sgT?p=20'),
     'guide page must link to the community discussion thread',
   );
+
+  assert.match(source, /Trade Routes may be established with any player's cities, including teammates/);
+  assert.match(source, /Standard Trade Route abilities such as Viking Raiding apply normally, including to allied cities\./);
+  assert.doesNotMatch(source, /Viking Raiding does not raid allied cities/);
 
   assert.equal(renderGuide(source), source);
   const plan = await publishGuide({ source, apply: false });
