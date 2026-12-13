@@ -8,6 +8,7 @@ import { raidersFixture } from './raiders-fixture.mjs';
 
 const engine = createRequire(import.meta.url)('../.engine/server.js');
 const server = await startPreview(0);
+const screenshotPrefix = process.env.SCREENSHOT_PREFIX ?? '/tmp/clash-action-markers';
 const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader'] });
 try {
   for (const width of [1400, 390]) {
@@ -25,9 +26,10 @@ try {
       for (const actions of [0, 1, 3, 4, 2]) {
         game.actions_left = actions;
         await update();
-        await page.waitForFunction(count => document.querySelectorAll('.action-marker:not(.spent)').length === count &&
+        await page.waitForFunction(count => document.querySelectorAll('.turn-banner .action-marker:not(.spent)').length === count &&
           document.querySelector('.waiting-action')?.textContent === 'Finish moving', actions);
-        const markers = page.locator('.action-markers');
+        // The age-track reuses these dots; this test targets the original turn banner.
+        const markers = page.locator('.turn-banner .action-markers');
         assert(await markers.isVisible());
         assert.equal(await markers.getAttribute('aria-label'), `${actions} ${actions === 1 ? 'action' : 'actions'} remaining`);
         assert.equal(await markers.locator('.action-marker').count(), Math.max(3, actions));
@@ -44,20 +46,20 @@ try {
       }));
       assert.equal(layout.children, 2);
       assert.equal(layout.singleLines, true, 'title and waiting text each occupy one line');
-      const box = await page.locator('.action-markers').boundingBox();
+      const box = await page.locator('.turn-banner .action-markers').boundingBox();
       assert(box.x >= 0 && box.x + box.width <= width, 'dots fit mobile viewport');
-      await page.screenshot({ path: `/tmp/clash-action-markers-${seat === undefined ? 'spectator' : 'waiting'}-${width}.png` });
+      await page.screenshot({ path: `${screenshotPrefix}-${seat === undefined ? 'spectator' : 'waiting'}-${width}.png` });
       // A private choice can interrupt movement; its responder must not inherit the owner's dots.
       game.events = JSON.parse(readFileSync(new URL('../../server/tests/test_games/status_phase/illegal_free_advance.json', import.meta.url), 'utf8')).events;
       game.events[0].player = 0;
       await update();
-      await page.locator('.action-markers').waitFor({ state: 'detached' });
+      await page.locator('.turn-banner .action-markers').waitFor({ state: 'detached' });
       assert.deepEqual(await page.evaluate(() => sent), []);
       assert.deepEqual(errors, []);
       await page.close();
     }
   }
-  console.log('Waiting and spectator Movement: 0–4 main-action dots (not the 1 group move), two-line desktop/mobile banners, no move controls or private-response dots. Screenshots: /tmp/clash-action-markers-{waiting,spectator}-{1400,390}.png');
+  console.log(`Waiting and spectator Movement: 0–4 main-action dots (not the 1 group move), two-line desktop/mobile banners, no move controls or private-response dots. Screenshots: ${screenshotPrefix}-{waiting,spectator}-{1400,390}.png`);
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));

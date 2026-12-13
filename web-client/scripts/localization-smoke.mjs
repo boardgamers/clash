@@ -174,7 +174,7 @@ try {
     for (const actions of [1, 2]) {
       const changed = { ...game, actions_left: actions };
       await page.evaluate((state) => host.emit('state', state), engine.stripSecret(JSON.stringify(changed), 0));
-      await waitText(page, '.action-markers', `Reste : ${actions} action${actions === 1 ? '' : 's'}`, 'aria-label');
+      await waitText(page, '.turn-banner .action-markers', `Reste : ${actions} action${actions === 1 ? '' : 's'}`, 'aria-label');
     }
 
     // Selecting another language after failure must remove that stale retry UI.

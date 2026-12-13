@@ -2453,3 +2453,32 @@ Desktop action pips are unchanged. Light/dark mobile coverage includes 320px and
 
 Publish viewer-only; engine 0.4.208 is unchanged. The version-only lockfile update
 refreshes the achievement asset input hash without changing or republishing artwork.
+
+# Viewer 0.1.286 — inline mobile action pips, zero added height
+
+Replaces 0.1.285's extra mobile turn-status row with the existing filled/spent
+`action-marker` dots immediately beside `Round X/3`. Three empty dots represent
+zero actions; extra actions (including Leadership's fourth action) add dots. The
+title and accessible label identify the current turn owner and exact remaining
+budget, including during another player's Subterfuge response. Desktop pips and
+layout are unchanged.
+
+The personal round-three hints (`Final turn complete`, `Your final turn`, and
+`Final turn ahead`) describe the viewing seat, not necessarily the owner of the
+public action budget. On mobile they remain accessible and in the round tooltip,
+but are visually hidden so the round-and-pips row stays strictly single-line.
+Desktop still displays these hints.
+
+Playwright compares 122 matching fixtures against the pre-status-row baseline
+`b1c857c4`, covering 390px/320px light and dark themes, open/minimized Subterfuge,
+zero and three actions, Leadership to four actions, all final-round hints, and
+RollToEnd/WonderfulEnding; 761px/1400px desktop geometry is unchanged. Every
+header and age-track height delta is exactly 0px. Standard mobile headers remain
+162.296875px tall and age tracks 56.296875px; the variable-ending controls retain
+their existing 166.296875px/60.296875px heights. Run the comparison with
+`BASELINE_DIST=/path/to/baseline/dist node scripts/mobile-turn-actions-smoke.mjs`.
+
+Publish viewer-only; engine 0.4.208 and existing BGS gameinfo/options are unchanged.
+Rebuild the viewer bridge from the unchanged engine source with Rust 1.94.1 and
+wasm-bindgen 0.2.105. The version-only lockfile update refreshes the achievement
+asset input hash and generated receipt without changing or republishing artwork.

@@ -94,10 +94,23 @@
     {/each}
   </div>
   <small class="round-label">
-    <span
-      >{round > 3 ? t('End of age') : `${t('Round')} ${round}/3`}{#if roundHint}
-        · {roundHint}{/if}</span
+    <span class="round-text" title={roundHint || undefined}
+      >{round > 3 ? t('End of age') : `${t('Round')} ${round}/3`}{#if roundHint}<span
+          class="round-hint"> · {roundHint}</span
+        >{/if}</span
     >
+    {#if turn}
+      {@const turnLabel = `${t(`${turn.civilization}’s turn`)} · ${t(`${turn.remaining} ${turn.remaining === 1 ? 'action' : 'actions'} remaining`)}`}
+      <span class="mobile-turn-actions" role="img" aria-label={turnLabel} title={turnLabel}>
+        <span aria-hidden="true">·</span>
+        <span class="action-markers" aria-hidden="true">
+          {#each Array.from({ length: Math.max(3, turn.remaining) }) as _, index}<span
+              class="action-marker"
+              class:spent={index >= turn.remaining}
+            ></span>{/each}
+        </span>
+      </span>
+    {/if}
     {#if mode === 'WonderfulEnding' && (threshold !== null || triggered)}
       <button
         class="age-phase"
@@ -133,15 +146,6 @@
       >
     {/if}
   </small>
-  {#if turn}
-    <div class="mobile-turn-actions" role="status" aria-live="polite">
-      <span class="mobile-turn-owner">{t(`${turn.civilization}’s turn`)}</span>
-      <span aria-hidden="true">·</span>
-      <strong class:exhausted={turn.remaining === 0}>
-        {t(`${turn.remaining} ${turn.remaining === 1 ? 'action' : 'actions'} remaining`)}
-      </strong>
-    </div>
-  {/if}
   {#if selected !== null}
     <section id="age-length-details" class="age-length-details" aria-label={t('Game length')}>
       <button class="age-details-close" onclick={close} aria-label={t('Close dialog')}><X size={16} /></button

@@ -28,6 +28,15 @@ test('mobile budget follows the turn owner through opponent reactions, including
     { civilization: 'Japan', remaining: 3 });
 });
 
+test('round three still exposes the current owner’s budget, including an exhausted final turn', () => {
+  for (const remaining of [0, 3, 4]) {
+    assert.deepEqual(
+      turnActions(game({ round: 3, actions_left: remaining }), view({ activePlayer: 1 }), false),
+      { civilization: 'Greece', remaining },
+    );
+  }
+});
+
 test('mobile budget never presents live actions as replay, setup, status phase or finished actions', () => {
   assert.equal(turnActions(null, view(), false), null);
   assert.equal(turnActions(game(), null, false), null);
