@@ -2482,3 +2482,24 @@ Publish viewer-only; engine 0.4.208 and existing BGS gameinfo/options are unchan
 Rebuild the viewer bridge from the unchanged engine source with Rust 1.94.1 and
 wasm-bindgen 0.2.105. The version-only lockfile update refreshes the achievement
 asset input hash and generated receipt without changing or republishing artwork.
+
+# Viewer 0.1.287 / engine 0.4.209 — team hands and mobile polish
+
+Teammates can inspect each other's Action, Objective, and Wonder hands in labeled,
+read-only sections of the existing dialogs. Toolbar counts remain personal. Only
+those three hands are shared: opponents and spectators retain hidden cards, while
+private historical transfers, queued choices, settings, and undo barriers remain
+protected. Publish the matching engine, viewer bridge, and team-variant guide.
+
+Mobile team score pills use A/B labels with full accessible names; 8.5, 19.5, and
+102.5 fit at both 320px and 390px. Desktop keeps Team A/Team B. The chat badge uses
+optional `chat:state.unread` as BGS's authoritative total across All + Team channels,
+never adding locally tracked unread messages. Older hosts that omit it fall back
+to the primary channel's unread IDs. A validated schema shim preserves the field
+until the installed protocol supports it; native snapshot totals take precedence.
+
+Run `node scripts/team-polish-smoke.mjs` for mobile score geometry, authoritative
+unread/zero/older-host fallback, personal counts, and non-interactive teammate
+hands. All locale catalogs include the shared-hand labels. The lockfile and
+achievement input checksum are refreshed for the version and schema dependency;
+no badge artwork or achievement metadata is changed or republished.

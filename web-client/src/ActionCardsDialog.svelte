@@ -3,6 +3,7 @@
   import { X, Layers, Zap, Swords, Archive, ScrollText, ChevronDown, BookOpen } from 'lucide-svelte';
   import GreatPersonEffect from './GreatPersonEffect.svelte';
   import WonderCard from './WonderCard.svelte';
+  import TeammateCards from './TeammateCards.svelte';
   import GreatPersonAcquisition from './GreatPersonAcquisition.svelte';
   import ResourceText from './ResourceText.svelte';
   import ResourceAmount from './ResourceAmount.svelte';
@@ -46,6 +47,7 @@
     <button class:chosen={tab === 'wonders'} aria-pressed={tab === 'wonders'} onclick={() => tab = 'wonders'}><Archive size={16} />Discarded wonders <span>{piles.wonders.length}</span></button>
   </nav>
   {#if tab === 'hand'}
+  {#if $session.view?.teammateCards?.length}<h3>Your hand</h3>{/if}
   {#each offers as offer (offer.key)}
     {@const card = $session.view?.cardCatalog?.find(c => c.name === offer.title)}
     {@const event = $session.view?.eventCatalog?.find(c => c.name === offer.title)}
@@ -112,6 +114,7 @@
         </section>{/if}
     </article>
   {:else}{#if !offers.length}<p>No action cards in hand.</p>{/if}{/each}
+  <TeammateCards teammates={$session.view?.teammateCards} kind="action" />
   {:else}
     <p class="pile-hint">Top of the pile first. Select a card to read its rules.</p>
     <div class="discard-list">

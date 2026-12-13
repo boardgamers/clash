@@ -598,10 +598,17 @@ pub fn strip_secret(mut game: Game, player_index: Option<usize>) -> Game {
     game.board_history.ensure_id(&game.seed);
     game.seed = String::new();
     game.rng = Rng::default();
+    // Determine authorization before moving players out: are_teammates needs
+    // the complete human seat list to distinguish a real 4-seat team game.
+    let shared_hand_seats: Vec<usize> = (0..game.players.len())
+        .filter(|&i| player_index.is_some_and(|viewer| game.are_teammates(viewer, i)))
+        .collect();
     let mut players = mem::take(&mut game.players);
     for (i, player) in players.iter_mut().enumerate() {
         if player_index != Some(i) {
-            player.strip_secret(&game);
+            // Share only the three hands with a teammate. All other private
+            // player state (settings, secrets, offers) remains private.
+            player.strip_secret(&game, shared_hand_seats.contains(&i));
         }
     }
     game.players = players;
@@ -646,6 +653,9 @@ fn strip_action(action: &mut ActionLogAction, player_index: Option<usize>) {
     }
 }
 
+// Historical transfers are not the current hand. In particular a past
+// face-down tactics commitment must remain secret even from a teammate;
+// sharing hands does not authorize log, prompt, undo or deck access.
 fn is_visible_card_info(
     player_index: Option<usize>,
     from: &HandCardLocation,

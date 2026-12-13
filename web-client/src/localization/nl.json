@@ -5440,5 +5440,16 @@
   "Teams": "Teams",
   "Teams: you cannot attack a teammate's units or cities": "Teams: je kunt eenheden of steden van een teamgenoot niet aanvallen",
   "Teams: you cannot exert Cultural Influence against a teammate": "Teams: je kunt geen culturele invloed uitoefenen op een teamgenoot",
-  "Teams: you cannot recruit ships into a teammate's fleet": "Teams: je kunt geen schepen rekruteren in de vloot van een teamgenoot"
+  "Teams: you cannot recruit ships into a teammate's fleet": "Teams: je kunt geen schepen rekruteren in de vloot van een teamgenoot",
+  "· Your hand": "· Je hand",
+  "(Teammate)": "(Teamgenoot)",
+  "{p0} · {p1} (Teammate)": "{p0} · {p1} (Teamgenoot)",
+  "{p0} · Your hand": "{p0} · Je hand",
+  "No objective cards in hand.": "Geen doelkaarten in je hand.",
+  "Shared hand · Read-only. Only your teammate can use these cards.": "Gedeelde hand · Alleen-lezen. Alleen je teamgenoot kan deze kaarten gebruiken.",
+  "Team {p0}: {p1} victory points": "Team {p0}: {p1} overwinningspunten",
+  "Teammate's card · Read only": "Kaart van teamgenoot · Alleen-lezen",
+  "Your hand ·": "Je hand ·",
+  "Your hand · {p0} {p1}": "Je hand · {p0} {p1}",
+  "Team{p0}": "Team{p0}"
 }

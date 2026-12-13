@@ -362,21 +362,23 @@ impl Player {
         }
     }
 
-    pub fn strip_secret(&mut self, game: &Game) {
+    pub fn strip_secret(&mut self, game: &Game, share_hand: bool) {
         self.settings = PlayerSettings::default();
-        self.wonder_cards = self.wonder_cards.iter().map(|_| Wonder::Hidden).collect();
-        self.action_cards = self
-            .action_cards
-            .iter()
-            .map(|id| {
-                if *id != 0 && game.cache.get_action_card(*id).public {
-                    *id
-                } else {
-                    0
-                }
-            })
-            .collect();
-        self.objective_cards = self.objective_cards.iter().map(|_| 0).collect();
+        if !share_hand {
+            self.wonder_cards = self.wonder_cards.iter().map(|_| Wonder::Hidden).collect();
+            self.action_cards = self
+                .action_cards
+                .iter()
+                .map(|id| {
+                    if *id != 0 && game.cache.get_action_card(*id).public {
+                        *id
+                    } else {
+                        0
+                    }
+                })
+                .collect();
+            self.objective_cards = self.objective_cards.iter().map(|_| 0).collect();
+        }
         self.objective_opportunities.clear();
         self.event_info
             .retain(|key, _| !key.starts_with("Instant objective offered: "));

@@ -174,14 +174,27 @@ export class Controller {
   private battleSoundTimers: ReturnType<typeof setTimeout>[] = [];
   private battleTimer: ReturnType<typeof setTimeout> | undefined;
   private chatOff: () => void;
+  private hostUnread: number | undefined;
   constructor(
     readonly commands: ViewerCommands<string> & { clearReplayInfo?: () => void },
     readonly assetBase: URL,
     options: { predict?: boolean } = {},
   ) {
     this.predictions = options.predict ?? true;
+    // BGS supplies the authoritative total across All + Team channels. Protocol
+    // 0.11 omits it from snapshots; an older host may omit it altogether.
+    const setChatState = this.chat.setState.bind(this.chat);
+    this.chat.setState = (state) => {
+      this.hostUnread = (state as typeof state & { unread?: number }).unread;
+      setChatState(state);
+    };
     this.chat.setOpen(false);
-    this.chatOff = this.chat.subscribe(() => this.patch({ unread: this.chat.unread }));
+    this.chatOff = this.chat.subscribe((snapshot) =>
+      this.patch({
+        unread: (snapshot as typeof snapshot & { unread?: number }).unread
+          ?? this.hostUnread ?? snapshot.unreadIds.length,
+      }),
+    );
   }
   patch(patch: Partial<Session>) {
     this.session.update((s) => {

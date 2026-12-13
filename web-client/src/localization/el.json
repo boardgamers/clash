@@ -5440,5 +5440,16 @@
   "Teams": "Ομάδες",
   "Teams: you cannot attack a teammate's units or cities": "Ομάδες: δεν μπορείτε να επιτεθείτε σε μονάδες ή πόλεις συμπαίκτη",
   "Teams: you cannot exert Cultural Influence against a teammate": "Ομάδες: δεν μπορείτε να ασκήσετε Πολιτιστική Επιρροή εναντίον συμπαίκτη",
-  "Teams: you cannot recruit ships into a teammate's fleet": "Ομάδες: δεν μπορείτε να στρατολογήσετε πλοία στον στόλο συμπαίκτη"
+  "Teams: you cannot recruit ships into a teammate's fleet": "Ομάδες: δεν μπορείτε να στρατολογήσετε πλοία στον στόλο συμπαίκτη",
+  "· Your hand": "· Το χέρι σου",
+  "(Teammate)": "(Συμπαίκτης)",
+  "{p0} · {p1} (Teammate)": "{p0} · {p1} (Συμπαίκτης)",
+  "{p0} · Your hand": "{p0} · Το χέρι σου",
+  "No objective cards in hand.": "Δεν υπάρχουν κάρτες στόχων στο χέρι.",
+  "Shared hand · Read-only. Only your teammate can use these cards.": "Κοινό χέρι · Μόνο για ανάγνωση. Μόνο ο συμπαίκτης σου μπορεί να χρησιμοποιήσει αυτές τις κάρτες.",
+  "Team {p0}: {p1} victory points": "Ομάδα {p0}: {p1} πόντοι νίκης",
+  "Teammate's card · Read only": "Κάρτα συμπαίκτη · Μόνο για ανάγνωση",
+  "Your hand ·": "Το χέρι σου ·",
+  "Your hand · {p0} {p1}": "Το χέρι σου · {p0} {p1}",
+  "Team{p0}": "Ομάδα{p0}"
 }

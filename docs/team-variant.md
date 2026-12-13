@@ -17,6 +17,7 @@ When creating a 4-player game, enabling the **Teams** option pairs players into 
 - **No Cultural Influence against teammates**: Players cannot exert Cultural Influence against a teammate's city, buildings (including enemy-influenced buildings in an allied city), or units (Zoroastrianism).
 - **Spaces and resources**: Standard space rules remain in effect — allied units cannot share a space, join each other's battles, or collect from spaces occupied by another player (including a teammate).
 - **Trade Routes**: Trade Routes may be established with any player's cities, including teammates, subject to all standard Trade Route requirements. Standard Trade Route abilities such as Viking Raiding apply normally, including to allied cities.
+- **Shared card information**: Teammates can view each other's Action, Objective, and Wonder cards directly in the Cards, Objectives, and Wonders dialogs. Shared hands are clearly labeled and read-only; only the owner may play, discard, score, or construct their cards. Opponents and spectators cannot see these hidden hands. Toolbar counts always show your own cards.
 - **Objectives and game end**: Objectives are evaluated individually as usual, and standard game-end triggers (including last-city elimination) apply.
 
 ## Scoring and Winning

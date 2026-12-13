@@ -112,6 +112,7 @@
   import CombatEstimate from './CombatEstimate.svelte';
   import { combatJournal } from './combat-journal';
   import ActionCardsDialog from './ActionCardsDialog.svelte';
+  import TeammateCards from './TeammateCards.svelte';
   import { activeCityAbility } from './abilities';
   import { activeInfluence } from './influence';
   import { mobilePanels } from './mobile-panels';
@@ -1000,10 +1001,11 @@
                 data-team={team.id}
                 class:ally={team.id === myTeam}
                 class:leading={team.rank === 1 && teams.some((other) => other.rank > 1)}
-                title={`Team ${team.id}: ${formatPoints(team.score)} VP`}
+                title={`Team ${team.id}: ${formatPoints(team.score)} victory points`}
+                aria-label={`Team ${team.id}: ${formatPoints(team.score)} victory points`}
                 onclick={() => controller.patch({ scorePlayer: team.players[0] ?? 0, scoreTab: 'score' })}
               >
-                <span class="team-pill-label">Team {team.id}</span>
+                <span class="team-pill-label"><span class="team-pill-label-full">Team{' '}</span>{team.id}</span>
                 <strong class="team-pill-score">{formatPoints(team.score)}</strong>
               </button>
             {/each}
@@ -1625,7 +1627,7 @@
         aria-label={usesPlatformChat ? 'Open team and table chat' : 'Open chat'}
         aria-expanded={usesPlatformChat ? undefined : $session.activityOpen && $session.tab === 'chat'}
         onclick={() => toggleActivity('chat')}
-        ><MessageCircle size={19} /><span>Chat</span>{#if !usesPlatformChat && $session.unread}<span class="unread"
+        ><MessageCircle size={19} /><span>Chat</span>{#if $session.unread}<span class="unread"
             >{$session.unread}</span
           >{/if}</button
       >
@@ -2047,7 +2049,7 @@
           class:active={!usesPlatformChat && $session.tab === 'chat'}
           title={usesPlatformChat ? 'Team and table chat' : undefined}
           onclick={() => controller.openChat()}
-          ><MessageCircle size={16} /> Chat {#if !usesPlatformChat && $session.unread}<span class="unread">{$session.unread}</span
+          ><MessageCircle size={16} /> Chat {#if $session.unread}<span class="unread">{$session.unread}</span
             >{/if}</button
         ><button
           class="icon-button close-activity"
@@ -2134,7 +2136,7 @@
         ><X size={20} /></button
       >
       <h2 id="objectives-title">Objectives</h2>
-      <p class="guide-intro">{identity?.civilization} · Private hand</p>
+      <p class="guide-intro">{identity?.civilization} · Your hand</p>
       {#each $session.view?.objectiveCards ?? [] as card (card.id)}
         <article
           class="objective-card"
@@ -2163,6 +2165,7 @@
       {#if $session.view?.objectiveCards?.length}
         <p class="objectives-note">Complete one objective per card for 2 points.</p>
       {/if}
+      <TeammateCards teammates={$session.view?.teammateCards} kind="objective" />
     </dialog>
   {/if}
   {#if $session.help}<HowToPlay game={$session.game} onClose={closeHelp} />{/if}

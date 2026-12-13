@@ -5440,5 +5440,16 @@
   "Teams": "Echipe",
   "Teams: you cannot attack a teammate's units or cities": "Echipe: nu poți ataca unitățile sau orașele unui coechipier",
   "Teams: you cannot exert Cultural Influence against a teammate": "Echipe: nu poți exercita influență culturală împotriva unui coechipier",
-  "Teams: you cannot recruit ships into a teammate's fleet": "Echipe: nu poți recruta nave în flota unui coechipier"
+  "Teams: you cannot recruit ships into a teammate's fleet": "Echipe: nu poți recruta nave în flota unui coechipier",
+  "· Your hand": "· Mâna ta",
+  "(Teammate)": "(Coechipier)",
+  "{p0} · {p1} (Teammate)": "{p0} · {p1} (Coechipier)",
+  "{p0} · Your hand": "{p0} · Mâna ta",
+  "No objective cards in hand.": "Nu ai cărți de obiective în mână.",
+  "Shared hand · Read-only. Only your teammate can use these cards.": "Mână comună · Doar pentru citire. Numai coechipierul tău poate folosi aceste cărți.",
+  "Team {p0}: {p1} victory points": "Echipa {p0}: {p1} puncte de victorie",
+  "Teammate's card · Read only": "Cartea coechipierului · Doar pentru citire",
+  "Your hand ·": "Mâna ta ·",
+  "Your hand · {p0} {p1}": "Mâna ta · {p0} {p1}",
+  "Team{p0}": "Echipă{p0}"
 }

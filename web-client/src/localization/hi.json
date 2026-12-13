@@ -5440,5 +5440,16 @@
   "Teams": "टीमें",
   "Teams: you cannot attack a teammate's units or cities": "टीमें: आप अपने साथी की इकाइयों या शहरों पर हमला नहीं कर सकते",
   "Teams: you cannot exert Cultural Influence against a teammate": "टीमें: आप अपने साथी के विरुद्ध सांस्कृतिक प्रभाव नहीं डाल सकते",
-  "Teams: you cannot recruit ships into a teammate's fleet": "टीमें: आप अपने साथी के बेड़े में जहाज़ भर्ती नहीं कर सकते"
+  "Teams: you cannot recruit ships into a teammate's fleet": "टीमें: आप अपने साथी के बेड़े में जहाज़ भर्ती नहीं कर सकते",
+  "· Your hand": "· आपके हाथ के कार्ड",
+  "(Teammate)": "(सहयोगी)",
+  "{p0} · {p1} (Teammate)": "{p0} · {p1} (सहयोगी)",
+  "{p0} · Your hand": "{p0} · आपके हाथ के कार्ड",
+  "No objective cards in hand.": "हाथ में कोई लक्ष्य कार्ड नहीं है।",
+  "Shared hand · Read-only. Only your teammate can use these cards.": "साझा हाथ के कार्ड · केवल पढ़ने के लिए। केवल आपका सहयोगी इन कार्डों का उपयोग कर सकता है।",
+  "Team {p0}: {p1} victory points": "टीम {p0}: {p1} विजय अंक",
+  "Teammate's card · Read only": "सहयोगी का कार्ड · केवल पढ़ने के लिए",
+  "Your hand ·": "आपके हाथ के कार्ड ·",
+  "Your hand · {p0} {p1}": "आपके हाथ के कार्ड · {p0} {p1}",
+  "Team{p0}": "टीम{p0}"
 }

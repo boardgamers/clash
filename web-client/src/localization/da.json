@@ -5440,5 +5440,16 @@
   "Teams": "Hold",
   "Teams: you cannot attack a teammate's units or cities": "Hold: du kan ikke angribe en holdkammerats enheder eller byer",
   "Teams: you cannot exert Cultural Influence against a teammate": "Hold: du kan ikke udøve kulturel indflydelse mod en holdkammerat",
-  "Teams: you cannot recruit ships into a teammate's fleet": "Hold: du kan ikke rekruttere skibe til en holdkammerats flåde"
+  "Teams: you cannot recruit ships into a teammate's fleet": "Hold: du kan ikke rekruttere skibe til en holdkammerats flåde",
+  "· Your hand": "· Din hånd",
+  "(Teammate)": "(Holdkammerat)",
+  "{p0} · {p1} (Teammate)": "{p0} · {p1} (Holdkammerat)",
+  "{p0} · Your hand": "{p0} · Din hånd",
+  "No objective cards in hand.": "Ingen målkort på hånden.",
+  "Shared hand · Read-only. Only your teammate can use these cards.": "Fælles hånd · Skrivebeskyttet. Kun din holdkammerat kan bruge disse kort.",
+  "Team {p0}: {p1} victory points": "Hold {p0}: {p1} sejrspoint",
+  "Teammate's card · Read only": "Holdkammeratens kort · Skrivebeskyttet",
+  "Your hand ·": "Din hånd ·",
+  "Your hand · {p0} {p1}": "Din hånd · {p0} {p1}",
+  "Team{p0}": "Hold{p0}"
 }

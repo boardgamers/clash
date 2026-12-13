@@ -2,6 +2,7 @@
   import { printedCardName } from './card-names';
   import { X, Landmark, Hammer, BookOpen, Layers } from 'lucide-svelte';
   import WonderCard from './WonderCard.svelte';
+  import TeammateCards from './TeammateCards.svelte';
   import ResourceText from './ResourceText.svelte';
   import { actionReason } from './model';
   import type { Controller } from './controller';
@@ -49,7 +50,7 @@
     {/each}
   {:else}
     <p class="guide-intro">
-      Private hand · {$session.view?.wonderCards.length ?? 0}
+      Your hand · {$session.view?.wonderCards.length ?? 0}
       {$session.view?.wonderCards.length === 1 ? 'card' : 'cards'}
     </p>
     {#if architect}
@@ -96,6 +97,7 @@
         required advance to gain its effects and points.
       </p>
     {/if}
+    <TeammateCards teammates={$session.view?.teammateCards} kind="wonder" />
   {/if}
   {#if $session.error}<p class="inline-error" role="alert">{$session.error}</p>{/if}
 </dialog>

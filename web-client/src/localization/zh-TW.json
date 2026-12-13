@@ -5440,5 +5440,16 @@
   "Teams": "團隊模式",
   "Teams: you cannot attack a teammate's units or cities": "團隊模式：不能攻擊隊友的單位或城市",
   "Teams: you cannot exert Cultural Influence against a teammate": "團隊模式：不能對隊友施加文化影響",
-  "Teams: you cannot recruit ships into a teammate's fleet": "團隊模式：不能在隊友艦隊所在海域招募船隻"
+  "Teams: you cannot recruit ships into a teammate's fleet": "團隊模式：不能在隊友艦隊所在海域招募船隻",
+  "· Your hand": "· 你的手牌",
+  "(Teammate)": "(隊友)",
+  "{p0} · {p1} (Teammate)": "{p0} · {p1} (隊友)",
+  "{p0} · Your hand": "{p0} · 你的手牌",
+  "No objective cards in hand.": "手牌中沒有目標卡。",
+  "Shared hand · Read-only. Only your teammate can use these cards.": "共用手牌 · 唯讀。只有你的隊友可以使用這些卡牌。",
+  "Team {p0}: {p1} victory points": "隊伍 {p0}：{p1} 點勝利分數",
+  "Teammate's card · Read only": "隊友的卡牌 · 唯讀",
+  "Your hand ·": "你的手牌 ·",
+  "Your hand · {p0} {p1}": "你的手牌 · {p0} {p1}",
+  "Team{p0}": "隊伍{p0}"
 }

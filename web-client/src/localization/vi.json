@@ -5440,5 +5440,16 @@
   "Teams": "Đội",
   "Teams: you cannot attack a teammate's units or cities": "Đội: bạn không thể tấn công đơn vị hoặc thành phố của đồng đội",
   "Teams: you cannot exert Cultural Influence against a teammate": "Đội: bạn không thể gây ảnh hưởng văn hóa lên đồng đội",
-  "Teams: you cannot recruit ships into a teammate's fleet": "Đội: bạn không thể chiêu mộ tàu vào hạm đội của đồng đội"
+  "Teams: you cannot recruit ships into a teammate's fleet": "Đội: bạn không thể chiêu mộ tàu vào hạm đội của đồng đội",
+  "· Your hand": "· Bài trên tay bạn",
+  "(Teammate)": "(Đồng đội)",
+  "{p0} · {p1} (Teammate)": "{p0} · {p1} (Đồng đội)",
+  "{p0} · Your hand": "{p0} · Bài trên tay bạn",
+  "No objective cards in hand.": "Không có bài mục tiêu trên tay.",
+  "Shared hand · Read-only. Only your teammate can use these cards.": "Bài chung trên tay · Chỉ đọc. Chỉ đồng đội của bạn mới có thể sử dụng những lá bài này.",
+  "Team {p0}: {p1} victory points": "Đội {p0}: {p1} điểm chiến thắng",
+  "Teammate's card · Read only": "Lá bài của đồng đội · Chỉ đọc",
+  "Your hand ·": "Bài trên tay bạn ·",
+  "Your hand · {p0} {p1}": "Bài trên tay bạn · {p0} {p1}",
+  "Team{p0}": "Đội{p0}"
 }

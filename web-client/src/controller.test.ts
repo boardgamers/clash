@@ -1,4 +1,6 @@
 import { eventNotices } from './event-notices.ts';
+import { ViewerEmitter, attachChat } from '@boardgamers/protocol/viewer';
+import { installChatStateCompatibility } from './chat-state-compat.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -95,6 +97,52 @@ const fixture = (name: string) => {
       game.players.push({ ...npc, id: game.players.length });
   return JSON.stringify(game);
 };
+
+test('host unread reaches the chat button and clears on the next chat state', () => {
+  const app = paymentController();
+  try {
+    installChatStateCompatibility();
+    const emitter = new ViewerEmitter();
+    const detachChat = attachChat(emitter, app.controller.chat);
+    assert.equal(app.session().unread, 0);
+    // Exercise the real downlink validator as well as ChatController; protocol
+    // 0.11 would otherwise strip unread before the wrapper receives it.
+    assert.equal(emitter.receive('chat:state', { canSend: true, unread: 2 }), true);
+    assert.equal(app.session().unread, 2);
+    emitter.receive('chat:state', { canSend: true, unread: 0 });
+    assert.equal(app.session().unread, 0);
+    emitter.receive('chat:state', { canSend: true, unread: 2 });
+    emitter.receive('chat:state', { canSend: true });
+    assert.equal(app.session().unread, 0);
+    detachChat();
+    emitter.destroy();
+  } finally {
+    app.close();
+  }
+});
+
+test('chat badge uses the authoritative total and falls back only when the host omits unread', () => {
+  const app = paymentController();
+  try {
+    const chat = app.controller.chat;
+    chat.setState({ canSend: true, unread: 2 } as Parameters<typeof chat.setState>[0]);
+    chat.append([{ _id: 'team-polish-primary', type: 'text', author: 'Ally', text: 'Hello', playerIndex: 1 }]);
+    assert.equal(app.session().unread, 2, 'primary messages are already included in the host total');
+    chat.setState({ canSend: true, unread: 0 } as Parameters<typeof chat.setState>[0]);
+    assert.equal(app.session().unread, 0, 'authoritative zero clears even with locally unread messages');
+    chat.setState({ canSend: true });
+    assert.equal(app.session().unread, 1, 'older hosts fall back to primary unread IDs');
+    // Simulate a protocol upgrade exposing the host total on snapshots.
+    Object.assign(chat.snapshot, { unread: 4 });
+    chat.setState({ canSend: true, unread: 2 } as Parameters<typeof chat.setState>[0]);
+    assert.equal(app.session().unread, 4, 'native snapshot total takes precedence');
+    Object.assign(chat.snapshot, { unread: 0 });
+    chat.setState({ canSend: true, unread: 2 } as Parameters<typeof chat.setState>[0]);
+    assert.equal(app.session().unread, 0, 'explicit snapshot zero also overrides the fallback');
+  } finally {
+    app.close();
+  }
+});
 
 test('finishing movement from another snapshot clears its controls before selecting a city', async () => {
   const app = paymentController(),

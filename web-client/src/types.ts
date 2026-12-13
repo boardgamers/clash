@@ -464,6 +464,15 @@ export interface View {
     }[];
   }[];
   wonderCards: WonderCard[];
+  /** Shared team hands are information only, never an action source. */
+  teammateCards?: {
+    playerIndex: number;
+    playerName: string;
+    civilization: string;
+    actionCards: Omit<ActionCard, 'action'>[];
+    objectiveCards: View['objectiveCards'];
+    wonderCards: Omit<WonderCard, 'action'>[];
+  }[];
   wonderCatalog?: WonderCard[];
   explorationDecision?: {
     start: string;

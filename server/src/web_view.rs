@@ -318,8 +318,40 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         "cities": p.cities.iter().map(|c| json!({"position": c.position, "size": c.size(), "capacity": c.mood_modified_size(p), "mood": c.mood_state, "activations": c.activations,"protection":crate::content::civilizations::egypt::protection(p,c.position),"independentPort":crate::content::civilizations::phoenicia::independent_port(game,c.pieces.port),"influenceMarker":c.influence_marker})).collect::<Vec<_>>()
     })).collect::<Vec<_>>();
     let public_inspection = inspection::describe(game);
+    // Only the seat-filtered game is sent to clients. Still gate this explicitly
+    // by team membership so callers cannot infer a hand from another seat's view.
+    let teammate_cards = seat.map_or_else(Vec::new, |viewer| {
+        game.players.iter().filter(|p| game.are_teammates(viewer, p.index)).map(|p| {
+            let action_cards = p.action_cards.iter().filter(|id| **id != 0).map(|id| {
+                let c = game.cache.get_action_card(*id);
+                json!({"id":id,"name":c.civil_card.name,"description":c.civil_card.description,
+                    "free":c.civil_card.action_type.free,"cost":ResourcePile::empty(),
+                    "researchAdvances":[],"freeResearch":research::card_is_free_research(*id),
+                    "tactics":c.tactics_card.as_ref().map(|t|json!({"name":t.name,"description":t.description})),
+                    "reason":"Teammate's card · Read only","action":null})
+            }).collect::<Vec<_>>();
+            let objective_cards = p.objective_cards.iter().filter(|id| **id != 0).map(|id| {
+                let c = game.cache.get_objective_card(*id);
+                // No action/response or teammate-specific scoring calculation is exported.
+                json!({"id":c.id,"objectives":c.objectives.iter()
+                    .map(|o|objective_description(game,o,None)).collect::<Vec<_>>()})
+            }).collect::<Vec<_>>();
+            let wonder_cards = p.wonder_cards.iter().filter(|w| **w != Wonder::Hidden).map(|w| {
+                let info = w.info(game);
+                json!({"id":w,"name":info.name(),"description":info.description,
+                    "reason":"Teammate's card · Read only","action":null,
+                    "cost":info.cost.default_payment(),"requiredAdvance":info.required_advance.name(game),
+                    "requiredAdvanceOwned":p.has_advance(info.required_advance),
+                    "builtPoints":info.built_victory_points,"ownedPoints":info.owned_victory_points})
+            }).collect::<Vec<_>>();
+            json!({"playerIndex":p.index,"playerName":game.player_name(p.index),
+                "civilization":p.civilization.name,"actionCards":action_cards,
+                "objectiveCards":objective_cards,"wonderCards":wonder_cards})
+        }).collect::<Vec<_>>()
+    });
     let Some(seat) = seat else {
-        let mut result = json!({"logOriginNames":log_origin_names,"builtWonders":built_wonders,"cardCatalog":card_catalog,"eventCatalog":event_catalog,"activeEffects":active_effects,"combatSummary":combat_summary::describe(game),"pendingEvent":pending_event,"civilizationDraft":civilization_draft,"waitingFor":waiting_for,"activePlayers":active_players,"activePlayer": active, "canPlay": false, "supportedPhase": supported_phase, "players": players, "cities": [], "advances": [], "objectiveCards": [], "wonderCards": [], "wonderCatalog":wonder_catalog, "objectiveDecision": null, "cityActions": [], "settlers": [], "stopMovement": null, "canUndo": false, "canEndTurn": false, "barbarianGuide":barbarian_guide,"pirateSpawns":pirate_spawns,"seaRoutes":sea_routes});
+        let mut result = json!({"logOriginNames":log_origin_names,"builtWonders":built_wonders,"cardCatalog":card_catalog,"eventCatalog":event_catalog,"activeEffects":active_effects,"combatSummary":combat_summary::describe(game),"pendingEvent":pending_event,"civilizationDraft":civilization_draft,"waitingFor":waiting_for,"activePlayers":active_players,"activePlayer": active, "canPlay": false, "supportedPhase": supported_phase, "players": players, "cities": [], "advances": [], "actionCards": [], "objectiveCards": [], "wonderCards": [], "wonderCatalog":wonder_catalog, "objectiveDecision": null, "cityActions": [], "settlers": [], "stopMovement": null, "canUndo": false, "canEndTurn": false, "barbarianGuide":barbarian_guide,"pirateSpawns":pirate_spawns,"seaRoutes":sea_routes});
+        result["teammateCards"] = json!(teammate_cards);
         result["objectiveCatalog"] = json!(objective_catalog);
         result["tradeRoutes"] = json!(trade_routes);
         result["regions"] = json!(regions);
@@ -498,6 +530,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         "cityActions":actions::cities(game, seat, can_play), "settlers":actions::settlers(game, seat, (can_play && PlayingActionType::MoveUnits.is_available(game,seat).is_ok()) || (moving && seat == active)),
         "stopMovement":if moving && seat == active {Some(Action::Movement(crate::movement::MovementAction::Stop))} else {None},
         "canUndo":seat == active && game.can_undo(),"canRedo":seat == active && game.can_redo(),"canEndTurn":can_play && PlayingActionType::EndTurn.is_available(game, seat).is_ok()});
+    result["teammateCards"] = json!(teammate_cards);
     result["objectiveCatalog"] = json!(objective_catalog);
     result["tradeRoutes"] = json!(trade_routes);
     result["regions"] = json!(regions);

@@ -5440,5 +5440,16 @@
   "Teams": "تیم‌ها",
   "Teams: you cannot attack a teammate's units or cities": "تیم‌ها: نمی‌توانید به نیروها یا شهرهای هم‌تیمی حمله کنید",
   "Teams: you cannot exert Cultural Influence against a teammate": "تیم‌ها: نمی‌توانید علیه هم‌تیمی نفوذ فرهنگی اعمال کنید",
-  "Teams: you cannot recruit ships into a teammate's fleet": "تیم‌ها: نمی‌توانید کشتی به ناوگان هم‌تیمی اضافه کنید"
+  "Teams: you cannot recruit ships into a teammate's fleet": "تیم‌ها: نمی‌توانید کشتی به ناوگان هم‌تیمی اضافه کنید",
+  "· Your hand": "· کارت‌های دست شما",
+  "(Teammate)": "(هم‌تیمی)",
+  "{p0} · {p1} (Teammate)": "{p0} · {p1} (هم‌تیمی)",
+  "{p0} · Your hand": "{p0} · کارت‌های دست شما",
+  "No objective cards in hand.": "هیچ کارت هدفی در دست نیست.",
+  "Shared hand · Read-only. Only your teammate can use these cards.": "دست مشترک · فقط خواندنی. فقط هم‌تیمی شما می‌تواند از این کارت‌ها استفاده کند.",
+  "Team {p0}: {p1} victory points": "تیم {p0}: {p1} امتیاز پیروزی",
+  "Teammate's card · Read only": "کارت هم‌تیمی · فقط خواندنی",
+  "Your hand ·": "کارت‌های دست شما ·",
+  "Your hand · {p0} {p1}": "کارت‌های دست شما · {p0} {p1}",
+  "Team{p0}": "تیم{p0}"
 }

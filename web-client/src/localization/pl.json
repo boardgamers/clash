@@ -5440,5 +5440,16 @@
   "Teams": "Drużyny",
   "Teams: you cannot attack a teammate's units or cities": "Drużyny: nie możesz atakować jednostek ani miast sojusznika",
   "Teams: you cannot exert Cultural Influence against a teammate": "Drużyny: nie możesz wywierać wpływu kulturowego na sojusznika",
-  "Teams: you cannot recruit ships into a teammate's fleet": "Drużyny: nie możesz rekrutować statków na pole floty sojusznika"
+  "Teams: you cannot recruit ships into a teammate's fleet": "Drużyny: nie możesz rekrutować statków na pole floty sojusznika",
+  "· Your hand": "· Twoja ręka",
+  "(Teammate)": "(Członek drużyny)",
+  "{p0} · {p1} (Teammate)": "{p0} · {p1} (Członek drużyny)",
+  "{p0} · Your hand": "{p0} · Twoja ręka",
+  "No objective cards in hand.": "Brak kart celów na ręce.",
+  "Shared hand · Read-only. Only your teammate can use these cards.": "Wspólna ręka · Tylko do odczytu. Tylko członek twojej drużyny może używać tych kart.",
+  "Team {p0}: {p1} victory points": "Drużyna {p0}: {p1} punktów zwycięstwa",
+  "Teammate's card · Read only": "Karta członka drużyny · Tylko do odczytu",
+  "Your hand ·": "Twoja ręka ·",
+  "Your hand · {p0} {p1}": "Twoja ręka · {p0} {p1}",
+  "Team{p0}": "Drużyna{p0}"
 }

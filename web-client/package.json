@@ -1,6 +1,6 @@
 {
   "name": "@boardgamers/clash-web-client",
-  "version": "0.1.286",
+  "version": "0.1.287",
   "private": true,
   "type": "module",
   "scripts": {
@@ -31,7 +31,8 @@
     "@boardgamers/protocol": "0.11.0",
     "lucide-svelte": "^0.577.0",
     "svelte": "^5.0.0",
-    "three": "^0.186.0"
+    "three": "^0.186.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "6.2.4",

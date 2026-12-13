@@ -3,6 +3,7 @@ use server::achievements;
 use server::action::{Action, try_execute_action};
 use server::advance::Advance;
 use server::cache::Cache;
+use server::card::{HandCard, HandCardLocation};
 use server::city::City;
 use server::city_pieces::Building;
 use server::content::advances::trade_routes::find_trade_routes;
@@ -14,6 +15,10 @@ use server::events::EventOrigin;
 use server::game::{CivSetupOption, Game, GameContext, GameLength, GameOptions, GameState};
 use server::game_api;
 use server::game_setup::{GameSetupBuilder, setup_game};
+use server::log::{
+    ActionLogAction, ActionLogAge, ActionLogEntry, ActionLogItem, ActionLogRound, ActionLogTurn,
+    TurnType,
+};
 use server::map::{MapPreset, Terrain};
 use server::movement::possible_move_routes;
 use server::player::CostTrigger;
@@ -61,6 +66,365 @@ fn can_move_to(game: &Game, player_index: usize, units: &[u32], destination: Pos
     .unwrap_or_default()
     .iter()
     .any(|route| route.destination == destination)
+}
+
+// Give each seat distinct private card identities while leaving the game setup intact.
+fn seeded_hands(game: &mut Game) {
+    let action_ids: Vec<_> = game
+        .cache
+        .get_action_cards()
+        .iter()
+        .filter(|c| !c.public)
+        .take(4)
+        .map(|c| c.id)
+        .collect();
+    let objective_ids: Vec<_> = game
+        .cache
+        .get_objective_cards()
+        .iter()
+        .take(4)
+        .map(|c| c.id)
+        .collect();
+    let wonder_ids: Vec<_> = game
+        .cache
+        .get_wonders()
+        .iter()
+        .take(4)
+        .map(|w| w.wonder)
+        .collect();
+    assert_eq!(
+        (action_ids.len(), objective_ids.len(), wonder_ids.len()),
+        (4, 4, 4)
+    );
+    for i in 0..4 {
+        game.players[i].action_cards = vec![action_ids[i]];
+        game.players[i].objective_cards = vec![objective_ids[i]];
+        game.players[i].wonder_cards = vec![wonder_ids[i]];
+    }
+}
+
+#[test]
+fn team_strip_secret_shares_only_teammate_hands() {
+    let mut game = new_team_game("shared-hands");
+    seeded_hands(&mut game);
+    for player in game.players.iter_mut().take(4) {
+        player.secrets.push("Private draw information".into());
+        player.settings.keep_government = Some(true);
+        player
+            .event_info
+            .insert("Instant objective offered: private".into(), "yes".into());
+    }
+    let original = game.clone();
+    for viewer in [Some(0), Some(1), Some(2), Some(3), None, Some(99)] {
+        let stripped = game_api::strip_secret(game.clone(), viewer);
+        for owner in 0..4 {
+            let visible =
+                viewer == Some(owner) || viewer.is_some_and(|v| game.are_teammates(v, owner));
+            let p = &stripped.players[owner];
+            let source = &original.players[owner];
+            assert_eq!(
+                p.action_cards,
+                if visible {
+                    source.action_cards.clone()
+                } else {
+                    vec![0]
+                },
+                "action {viewer:?} {owner}"
+            );
+            assert_eq!(
+                p.objective_cards,
+                if visible {
+                    source.objective_cards.clone()
+                } else {
+                    vec![0]
+                },
+                "objective {viewer:?} {owner}"
+            );
+            assert_eq!(
+                p.wonder_cards,
+                if visible {
+                    source.wonder_cards.clone()
+                } else {
+                    vec![Wonder::Hidden]
+                },
+                "wonder {viewer:?} {owner}"
+            );
+            if viewer != Some(owner) {
+                assert!(p.secrets.is_empty(), "other secrets must stay private");
+                assert!(p.settings.is_empty(), "teammate settings stay private");
+                assert!(
+                    !p.event_info
+                        .contains_key("Instant objective offered: private")
+                );
+            } else {
+                assert_eq!(p.secrets, source.secrets);
+                assert_eq!(p.settings.keep_government, Some(true));
+                assert!(
+                    p.event_info
+                        .contains_key("Instant objective offered: private")
+                );
+            }
+        }
+    }
+    // 4-player free-for-all and unsupported team counts never share hands.
+    game.options.teams = false;
+    let ffa = game_api::strip_secret(game.clone(), Some(0));
+    assert_eq!(ffa.players[1].action_cards, vec![0]);
+    assert_eq!(ffa.players[1].objective_cards, vec![0]);
+    assert_eq!(ffa.players[1].wonder_cards, vec![Wonder::Hidden]);
+}
+
+#[test]
+fn teammate_hands_do_not_unmask_private_log_or_queued_selections() {
+    let mut game = new_team_game("shared-hands-log");
+    seeded_hands(&mut game);
+    game.early_choices.push(server::early_choices::SavedChoice {
+        player: 1,
+        key: "private teammate selection".into(),
+        response: server::content::persistent_events::EventResponse::SelectHandCards(vec![
+            HandCard::ObjectiveCard(game.players[1].objective_cards[0]),
+        ]),
+    });
+    let mut action = ActionLogAction::new(
+        Action::Response(
+            server::content::persistent_events::EventResponse::SelectHandCards(vec![
+                HandCard::ActionCard(game.players[1].action_cards[0]),
+            ]),
+        ),
+        1,
+        None,
+        0,
+    );
+    let ids = (0..4)
+        .map(|i| game.players[i].action_cards[0])
+        .collect::<Vec<_>>();
+    for (card, from, to) in [
+        (
+            ids[1],
+            HandCardLocation::DrawPile,
+            HandCardLocation::Hand(1),
+        ),
+        (
+            ids[2],
+            HandCardLocation::DrawPile,
+            HandCardLocation::Hand(2),
+        ),
+        (
+            ids[3],
+            HandCardLocation::Hand(3),
+            HandCardLocation::PlayToDiscardFaceDown,
+        ),
+        (ids[2], HandCardLocation::Hand(2), HandCardLocation::Public),
+    ] {
+        action.items.push(ActionLogItem::new(
+            1,
+            ActionLogEntry::HandCard {
+                card: HandCard::ActionCard(card),
+                from,
+                to,
+            },
+            server::events::EventOrigin::Advance(Advance::Tactics),
+            vec![],
+        ));
+    }
+    game.log = vec![ActionLogAge {
+        age: 1,
+        rounds: vec![ActionLogRound {
+            round: 1,
+            turns: vec![ActionLogTurn {
+                turn_type: TurnType::Player(1),
+                actions: vec![action],
+            }],
+        }],
+    }];
+    for viewer in [Some(0), Some(1), Some(2), None] {
+        let public = game_api::strip_secret(game.clone(), viewer);
+        assert_eq!(public.early_choices.len(), usize::from(viewer == Some(1)));
+        let logged = &public.log[0].rounds[0].turns[0].actions[0];
+        assert!(logged.undo.is_empty());
+        assert_eq!(
+            logged.action,
+            Action::Response(
+                server::content::persistent_events::EventResponse::SelectHandCards(vec![])
+            )
+        );
+        let seen = logged
+            .items
+            .iter()
+            .map(|item| match &item.entry {
+                ActionLogEntry::HandCard {
+                    card: HandCard::ActionCard(id),
+                    ..
+                } => *id,
+                _ => panic!("expected hand transfer"),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            seen,
+            vec![
+                if viewer == Some(1) { ids[1] } else { 0 },
+                if viewer == Some(2) { ids[2] } else { 0 },
+                if viewer == Some(3) { ids[3] } else { 0 },
+                ids[2]
+            ],
+            "historical secret transfers remain owner-only; public reveals stay public"
+        );
+    }
+}
+
+#[test]
+fn ally_card_gain_blocks_otherwise_safe_team_undo() {
+    let game = new_team_game("shared-hands-undo");
+    let actor = game.active_player();
+    let ally = if actor % 2 == 0 { actor + 1 } else { actor - 1 };
+    let before = game.clone();
+    let after = try_execute_action(game, Action::Playing(PlayingAction::EndTurn), actor)
+        .expect("ordinary end turn should hand off to another team");
+    assert_ne!(after.active_player(), actor);
+    assert!(
+        game_api::can_undo_move(&before, &after, actor),
+        "control: clean handoff must be undoable"
+    );
+    let mut gained = after.clone();
+    let new_card = before
+        .cache
+        .get_action_cards()
+        .iter()
+        .find(|c| !before.players[ally].action_cards.contains(&c.id))
+        .unwrap()
+        .id;
+    gained.players[ally].action_cards.push(new_card);
+    assert!(
+        !game_api::can_undo_move(&before, &gained, actor),
+        "ally gain must lock undo too"
+    );
+    assert!(
+        !game_api::can_undo_move(
+            &game_api::strip_secret(before, Some(actor)),
+            &game_api::strip_secret(after, Some(actor)),
+            actor
+        ),
+        "filtered saves cannot be used to authorize undo"
+    );
+}
+
+#[test]
+fn teammate_card_view_is_read_only_and_absent_for_opponents_and_spectators() {
+    let mut game = new_team_game("shared-hands-view");
+    seeded_hands(&mut game);
+    for viewer in 0..4 {
+        let filtered = game_api::strip_secret(game.clone(), Some(viewer));
+        let view = web_view::view(&filtered, Some(viewer));
+        let ally = if viewer % 2 == 0 {
+            viewer + 1
+        } else {
+            viewer - 1
+        };
+        let teammate = view["teammateCards"].as_array().unwrap();
+        assert_eq!(teammate.len(), 1);
+        let cards = &teammate[0];
+        assert_eq!(cards["playerIndex"], ally);
+        assert_eq!(cards["playerName"], game.player_name(ally));
+        assert_eq!(cards["civilization"], game.players[ally].civilization.name);
+        assert_eq!(
+            cards["actionCards"][0]["id"],
+            game.players[ally].action_cards[0]
+        );
+        assert_eq!(
+            cards["objectiveCards"][0]["id"],
+            game.players[ally].objective_cards[0]
+        );
+        assert_eq!(
+            cards["wonderCards"][0]["id"],
+            serde_json::json!(game.players[ally].wonder_cards[0])
+        );
+        assert!(cards["actionCards"][0]["action"].is_null());
+        assert_eq!(cards["actionCards"][0]["cost"], serde_json::json!({}));
+        assert!(cards["wonderCards"][0]["action"].is_null());
+        assert!(cards["objectiveCards"][0].get("action").is_none());
+        assert!(cards["objectiveCards"][0].get("response").is_none());
+        for objective in cards["objectiveCards"][0]["objectives"].as_array().unwrap() {
+            assert!(objective.get("action").is_none());
+            assert!(objective.get("response").is_none());
+        }
+        assert!(
+            view["actionCards"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|c| c["id"] != cards["actionCards"][0]["id"])
+        );
+        assert!(
+            view["objectiveCards"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|c| c["id"] != cards["objectiveCards"][0]["id"])
+        );
+        assert!(
+            view["wonderCards"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|c| c["id"] != cards["wonderCards"][0]["id"])
+        );
+        assert!(!cards["actionCards"][0]["reason"].is_null());
+        assert!(
+            cards["actionCards"][0]["researchAdvances"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        for enemy in 0..4 {
+            if enemy != viewer && enemy != ally {
+                assert_eq!(view["players"][enemy]["handCounts"]["action"], 1);
+                assert_eq!(filtered.players[enemy].action_cards, vec![0]);
+                assert_eq!(filtered.players[enemy].objective_cards, vec![0]);
+                assert_eq!(filtered.players[enemy].wonder_cards, vec![Wonder::Hidden]);
+                assert_eq!(view["players"][enemy]["handCounts"]["objective"], 1);
+                assert_eq!(view["players"][enemy]["handCounts"]["wonder"], 1);
+                assert_ne!(cards["playerIndex"], enemy);
+                assert_ne!(
+                    cards["objectiveCards"][0]["id"],
+                    serde_json::json!(game.players[enemy].objective_cards[0])
+                );
+                assert_ne!(
+                    cards["wonderCards"][0]["id"],
+                    serde_json::json!(game.players[enemy].wonder_cards[0])
+                );
+            }
+        }
+    }
+    let public = game_api::strip_secret(game.clone(), None);
+    let spectator = web_view::view(&public, None);
+    for key in [
+        "teammateCards",
+        "actionCards",
+        "objectiveCards",
+        "wonderCards",
+    ] {
+        assert_eq!(spectator[key], serde_json::json!([]), "spectator {key}");
+    }
+    assert!(
+        web_view::view(&public, None)["teammateCards"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        web_view::view(&public, Some(99))["teammateCards"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    game.options.teams = false;
+    let ffa = game_api::strip_secret(game, Some(0));
+    assert!(
+        web_view::view(&ffa, Some(0))["teammateCards"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]

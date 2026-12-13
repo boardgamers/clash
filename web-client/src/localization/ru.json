@@ -5440,5 +5440,16 @@
   "Teams": "Команды",
   "Teams: you cannot attack a teammate's units or cities": "Команды: нельзя атаковать отряды или города союзника",
   "Teams: you cannot exert Cultural Influence against a teammate": "Команды: нельзя оказывать культурное влияние на союзника",
-  "Teams: you cannot recruit ships into a teammate's fleet": "Команды: нельзя нанимать корабли в клетку с флотом союзника"
+  "Teams: you cannot recruit ships into a teammate's fleet": "Команды: нельзя нанимать корабли в клетку с флотом союзника",
+  "· Your hand": "· Ваша рука",
+  "(Teammate)": "(Союзник по команде)",
+  "{p0} · {p1} (Teammate)": "{p0} · {p1} (Союзник по команде)",
+  "{p0} · Your hand": "{p0} · Ваша рука",
+  "No objective cards in hand.": "В руке нет карт целей.",
+  "Shared hand · Read-only. Only your teammate can use these cards.": "Общая рука · Только для чтения. Только ваш союзник по команде может использовать эти карты.",
+  "Team {p0}: {p1} victory points": "Команда {p0}: {p1} победных очков",
+  "Teammate's card · Read only": "Карта союзника по команде · Только для чтения",
+  "Your hand ·": "Ваша рука ·",
+  "Your hand · {p0} {p1}": "Ваша рука · {p0} {p1}",
+  "Team{p0}": "Команда{p0}"
 }

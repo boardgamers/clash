@@ -4,10 +4,12 @@ import { registerViewer } from '@boardgamers/protocol/viewer';
 import App from './App.svelte';
 import { mountTutorial } from './tutorial/mount';
 import { Controller } from './controller';
+import { installChatStateCompatibility } from './chat-state-compat';
 import { listenPlatformUndoMessages } from './platform-undo';
 import css from './style.css?inline';
 const source = document.currentScript?.getAttribute('src');
 const assetBase = new URL(source ? '.' : '/', source ? new URL(source, location.href) : location.href);
+installChatStateCompatibility();
 export const viewer = registerViewer<string, string>(
   'clash3d',
   ({ target, ...commands }) => {
