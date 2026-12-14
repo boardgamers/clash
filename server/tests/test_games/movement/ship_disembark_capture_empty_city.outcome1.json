@@ -401,19 +401,6 @@
                       }
                     },
                     {
-                      "player": 1,
-                      "Units": {
-                        "units": {
-                          "settlers": 1
-                        },
-                        "balance": "Gain",
-                        "position": "C1"
-                      },
-                      "origin": {
-                        "Ability": "Place Settler"
-                      }
-                    },
-                    {
                       "player": 0,
                       "Resources": {
                         "resources": {
@@ -455,9 +442,22 @@
                       "origin": {
                         "Ability": "Complete Objectives"
                       }
+                    },
+                    {
+                      "player": 1,
+                      "Units": {
+                        "units": {
+                          "settlers": 1
+                        },
+                        "balance": "Gain",
+                        "position": "C1"
+                      },
+                      "origin": {
+                        "Ability": "Place Settler"
+                      }
                     }
                   ],
-                  "active_events": 1
+                  "active_events": 2
                 }
               ]
             }
