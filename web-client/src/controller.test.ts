@@ -1656,6 +1656,83 @@ test('BGS full-game replay clears recap notifications and stays silent while see
   }
 });
 
+test('BGS replay seeks directionally across cursor gaps and reports the landed cursor', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const app = paymentController(),
+    c = app.controller;
+  const report = t.mock.method(c.commands, 'setReplayInfo');
+  try {
+    const game = JSON.parse(await engine.init(2, [], {}, 'sparse-replay', {}));
+    game.state = 'Finished';
+    game.board_history = {
+      id: 'sparse-replay',
+      frames: [0, 282, 287, 402].map((cursor) => ({
+        cursor,
+        actor: 0,
+        title: cursor >= 287 ? 'End turn' : 'Move',
+        ended_turn: cursor >= 287,
+        players: game.players.map(({ id, civilization, cities = [], units = [] }: any) => ({
+          id,
+          civilization,
+          cities,
+          units,
+        })),
+        tiles: game.map.tiles,
+        age: game.age,
+        round: game.round,
+      })),
+    };
+    await c.load(JSON.stringify(game));
+    const landed = (cursor: number, end = 402) => {
+      assert.equal(app.session().playback!.frame!.cursor, cursor);
+      assert.equal(app.session().playback!.range, 'all');
+      assert.equal(app.session().playback!.playing, false);
+      assert.deepEqual(report.mock.calls.at(-1)?.arguments, [{ start: 0, current: cursor, end }]);
+    };
+
+    c.seekPlayback(285);
+    landed(282); // Without an existing replay position, preserve rounding down.
+    assert.deepEqual(app.session().playback!.steps, [0, 1, 2, 3], 'full replay retains quiet frames');
+    for (const [requested, expected] of [
+      [283, 287], // BGS Next: current + 1.
+      [286, 282], // BGS Prev: current - 1.
+      [285, 287], // Jump forward into a gap.
+      [285, 282], // Jump backward into the same gap.
+      [287, 287], // Exact forward hit.
+      [287, 287], // Same cursor.
+      [282, 282], // Exact backward hit.
+      [1000, 402], // Beyond the final (quiet) frame.
+      [403, 402],
+      [-1, 0],
+      [-1, 0],
+      [1, 282],
+      [285, 287],
+    ]) {
+      c.seekPlayback(requested);
+      landed(expected);
+    }
+
+    // A refreshed game must not reintroduce recap filtering or move us backward.
+    await c.load(JSON.stringify({ ...game, actions_left: 0 }));
+    assert.equal(app.session().playback!.frame!.cursor, 287);
+    assert.deepEqual(app.session().playback!.steps, [0, 1, 2, 3]);
+    c.seekPlayback(288);
+    landed(402);
+
+    c.startPlayback(false, 0, 2);
+    c.seekPlayback(1000);
+    landed(287, 287); // Respect the active replay's end as well as the frame list.
+
+    c.startPlayback(false, 1, 3, 'last-turn');
+    assert.deepEqual(app.session().playback!.steps, [1], 'recaps still filter quiet frames');
+    c.seekPlayback(285);
+    landed(287); // Switching out of a recap uses its current cursor for direction.
+    assert.deepEqual(app.sent, [], 'replay never submits game moves');
+  } finally {
+    app.close();
+  }
+});
+
 test('finished games open on the final state and stop an automatic recap already in progress', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const game = JSON.parse(await engine.init(2, [], {}, 'finished-recap', {}));
@@ -2597,8 +2674,8 @@ test('recap navigation skips empty phases across multiple opponents while keepin
     c.seekPlayback(3);
     assert.equal(
       app.session().playback!.frame!.cursor,
-      1,
-      'seeking an empty phase shows the preceding action',
+      3,
+      'BGS seeking switches to full replay and preserves exact quiet-frame cursors',
     );
     assert.deepEqual(app.sent, []);
   } finally {

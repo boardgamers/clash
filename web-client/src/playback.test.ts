@@ -1,7 +1,7 @@
 import { frameHasContent } from './replay-actions.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recapStart, sinceLastTurn, frameAt, frameEffects, frameDetails } from './playback.ts';
+import { recapStart, sinceLastTurn, frameAt, seekFrame, frameEffects, frameDetails } from './playback.ts';
 import type { BoardFrame, Game, LoggedAction } from './types.ts';
 const frames = [
   { cursor: 10, actor: 0, ended_turn: true },
@@ -38,6 +38,38 @@ test('replay cursors clamp to the recorded range; effects identify card types on
     { player: 1, kind: 'action', label: 'Drew an action card', key: 'public-key:12:0' },
   ]);
   assert.deepEqual(frameEffects(game, 13), []);
+});
+
+test('directional seeks cross non-consecutive cursors and clamp to recorded frames', () => {
+  const frames = [0, 282, 287, 402].map((cursor) => ({ cursor })) as BoardFrame[];
+  for (const [currentIndex, cursor, expected] of [
+    [1, 283, 2], // Next from 282.
+    [1, 285, 2], // Jump forward into a gap.
+    [1, 287, 2], // Exact forward hit.
+    [2, 286, 1], // Prev from 287.
+    [2, 285, 1], // Jump backward into the same gap.
+    [2, 282, 1], // Exact backward hit.
+    [2, 287, 2], // Current cursor is unchanged.
+    [0, 1, 1],
+    [2, 288, 3],
+    [3, 401, 2],
+    [1, 1000, 3],
+    [3, 403, 3],
+    [2, -1, 0],
+    [0, -1, 0],
+  ]) {
+    assert.equal(
+      seekFrame(frames, cursor, currentIndex),
+      expected,
+      `from ${frames[currentIndex].cursor} to ${cursor}`,
+    );
+  }
+  assert.equal(seekFrame(frames, 285), 1, 'initial seeks still round down');
+  assert.equal(seekFrame(frames, 287), 2);
+  assert.equal(seekFrame(frames, -1), 0);
+  assert.equal(seekFrame(frames, 1000), 3);
+  assert.equal(seekFrame(frames, 285, 99), 1, 'missing current frame rounds down');
+  assert.equal(seekFrame([], 1), 0, 'empty history retains frameAt behavior');
 });
 
 test('since last turn includes all intervening players, even after starting your own turn', () => {

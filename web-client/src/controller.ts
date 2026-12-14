@@ -24,7 +24,7 @@ import { CardDrawTracker } from './card-draws';
 import { canMoveOnMap, moveOrigins, passengerLandings } from './map-actions';
 import { movementBonus } from './movement-bonus';
 import { activeCityAbility, groupAbilities } from './abilities';
-import { recapStart, sinceLastTurn, frameAt, frameEffects } from './playback';
+import { recapStart, sinceLastTurn, frameAt, seekFrame, frameEffects } from './playback';
 import { groupPlaybackFrames, playbackSteps } from './replay-actions';
 import { battleCues, battleCursor, BATTLE_DURATION, type BattleCue } from './battle-playback';
 import { contextualCards, type CardContext } from './contextual-cards';
@@ -970,7 +970,10 @@ export class Controller {
           s.playback.range === 'all'
             ? frames.length - 1
             : frameAt(frames, previous[s.playback.end]?.cursor ?? frames.at(-1)!.cursor);
-        const steps = playbackSteps(game, start, end);
+        const steps =
+          s.playback.range === 'all'
+            ? Array.from({ length: end - start + 1 }, (_, i) => start + i)
+            : playbackSteps(game, start, end);
         const visibleIndex = steps.filter((step) => step <= index).at(-1) ?? start;
         this.patch({
           playback: {
@@ -1046,7 +1049,12 @@ export class Controller {
     this.patch({ liveAction: undefined });
     clearTimeout(this.playbackTimer);
     const frames = s.game.board_history?.frames ?? [];
-    const steps = playbackSteps(s.game, index, end ?? Math.max(0, frames.length - 1));
+    const last = end ?? Math.max(0, frames.length - 1);
+    // Recaps skip quiet frames, but BGS must be able to seek every recorded cursor.
+    const steps =
+      range === 'all'
+        ? Array.from({ length: last - index + 1 }, (_, i) => index + i)
+        : playbackSteps(s.game, index, last);
     this.dismissEffects(true);
     this.showBattles([]);
     this.patch({
@@ -1092,9 +1100,11 @@ export class Controller {
       });
   }
   seekPlayback(cursor: number) {
-    const frames = get(this.session).game?.board_history?.frames ?? [];
-    if (get(this.session).playback?.range !== 'all') this.startPlayback();
-    this.showPlaybackFrame(frameAt(frames, cursor), false);
+    const s = get(this.session),
+      frames = s.game?.board_history?.frames ?? [];
+    const index = seekFrame(frames, cursor, s.playback?.index);
+    if (s.playback?.range !== 'all') this.startPlayback();
+    this.showPlaybackFrame(index, false);
   }
   stepPlayback(direction: number) {
     const p = get(this.session).playback;

@@ -2541,3 +2541,18 @@ legacy continuation, and recorded old/new response reconstruction. The full
 frontend/WASM suite and desktop/390px mobile queue smoke pass. The lockfile-only
 version change refreshes the achievement input hash/receipt; artwork and public
 metadata are unchanged.
+
+# Viewer 0.1.290 / engine unchanged (0.4.211) — forward replay across cursor gaps
+
+Full-game replay now rounds forward seeks up to the next recorded board frame,
+so Next from cursor 282 and jumps to 285 reach frame 287. Backward seeks still
+round down, and initial seeks retain their previous rounding behavior. Exact
+cursor hits and replay boundaries are preserved; BGS receives the landed cursor.
+Full-game replay retains quiet frames, including after state refreshes, while
+last-turn and catch-up recaps continue to filter them.
+
+Regression coverage uses cursors 0, 282, 287 and 402 and checks stepping, jumping,
+clamping, recap transitions, refreshes and replay-info reporting. Publish only the
+viewer to clash/1; preserve the deployed engine and all existing options and
+metadata. The version-only lockfile change refreshes the achievement input hash;
+no artwork or achievement metadata is changed or republished.

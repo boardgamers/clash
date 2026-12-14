@@ -30,6 +30,16 @@ export function frameAt(frames: BoardFrame[], cursor: number): number {
   );
 }
 
+/** Round forward seeks up across cursor gaps; backward and initial seeks round down. */
+export function seekFrame(frames: BoardFrame[], cursor: number, currentIndex?: number): number {
+  const currentCursor = currentIndex === undefined ? undefined : frames[currentIndex]?.cursor;
+  if (currentCursor !== undefined && cursor > currentCursor) {
+    const index = frames.findIndex((frame) => frame.cursor >= cursor);
+    return index < 0 ? frames.length - 1 : index;
+  }
+  return frameAt(frames, cursor);
+}
+
 /** Replay all intervening turns, including the position before their first action. */
 export function sinceLastTurn(game: Game, seat: number | undefined) {
   const frames = game.board_history?.frames ?? [];
