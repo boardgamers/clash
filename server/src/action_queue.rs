@@ -25,7 +25,7 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
         || player != game.current_player_index
         || player == game.active_player()
         || game.round > 3
-        || game.events.len() != 1
+        || !(game.events.len() == 1 || nested_battle_objective(game, player))
         || game.civilization_draft.is_some()
     {
         return None;
@@ -245,6 +245,59 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
     Some((key, label.into()))
 }
 
+/// Only the defender's checkpoint after the attacker has finished all rewards
+/// can be projected away. Other nested events remain deliberately unsupported.
+fn nested_battle_objective(game: &Game, player: usize) -> bool {
+    let [parent, child] = game.events.as_slice() else {
+        return false;
+    };
+    let PersistentEventType::CombatEnd(stats) = &parent.event_type else {
+        return false;
+    };
+    stats.objectives_before_settler
+        && stats.result.is_some()
+        && stats.attacker.player == player
+        && parent.players_used.contains(&player)
+        && parent.player.index == stats.defender.player
+        && parent.player.handler.is_none()
+        && parent.player.last_priority_used == Some(crate::combat_listeners::BATTLE_OBJECTIVES_PRIORITY)
+        && [stats.attacker.player, stats.defender.player].contains(&child.player.index)
+        && matches!(&child.event_type, PersistentEventType::SelectObjectives(info)
+            if info.combat_turn_owner == Some(player))
+        && child.player.handler.as_ref().is_some_and(|handler| {
+            matches!((&handler.origin, &handler.request),
+                (EventOrigin::Ability(name), PersistentEventRequest::SelectHandCards(request))
+                if name == "Select Objective Cards to Complete"
+                    && request.needed == (0..=1)
+                    && request.choices.iter().all(|card| matches!(card, crate::card::HandCard::ObjectiveCard(_))))
+        })
+}
+
+fn own_objective_prompt(game: &Game, player: usize) -> bool {
+    (game.events.len() == 1 || nested_battle_objective(game, player))
+        && game.events.last().is_some_and(|event| {
+            event.player.index == player
+                && matches!(event.event_type, PersistentEventType::SelectObjectives(_))
+        })
+}
+
+fn late_battle_settler(game: &Game, player: usize) -> bool {
+    let [event] = game.events.as_slice() else {
+        return false;
+    };
+    matches!(&event.event_type, PersistentEventType::CombatEnd(stats)
+        if stats.objectives_before_settler && stats.result.is_some()
+            && stats.attacker.player == player
+            && event.players_used.contains(&player)
+            && event.player.index == stats.defender.player)
+        && event.player.handler.as_ref().is_some_and(|handler| {
+            handler.priority == crate::combat_listeners::BATTLE_OBJECTIVES_PRIORITY - 1
+                && matches!((&handler.origin, &handler.request),
+                    (EventOrigin::Ability(name), PersistentEventRequest::SelectPositions(_))
+                    if name == "Place Settler")
+        })
+}
+
 fn is_off_turn_all_players_incident_prompt(
     incident_id: u8,
     priority: i32,
@@ -297,12 +350,8 @@ fn safe_step(game: Game, action: Action, player: usize) -> Result<Game, String> 
             return Err("Wait for the earlier choice before attacking".into());
         }
     }
-    let pre_step_own_objectives = game.events.len() == 1
-        && game.events[0].player.index == player
-        && matches!(
-            game.events[0].event_type,
-            PersistentEventType::SelectObjectives(_)
-        );
+    let pre_step_nested_objectives = nested_battle_objective(&game, player);
+    let pre_step_own_objectives = own_objective_prompt(&game, player);
     let before = serde_json::to_value(game.cloned_data()).map_err(|e| e.to_string())?;
     let result = try_execute_action(game, action, player)?;
     // Exploration can draw a hidden block into a pending placement event before
@@ -316,12 +365,11 @@ fn safe_step(game: Game, action: Action, player: usize) -> Result<Game, String> 
         return Err("Wait for the earlier choice before exploring a hidden region".into());
     }
     let objective_handoff = pre_step_own_objectives
-        && result.events.len() == 1
-        && matches!(
-            &result.events[0].event_type,
-            PersistentEventType::SelectObjectives(info)
-                if info.combat_turn_owner == Some(player)
-        );
+        && ((result.events.len() == 1
+            && matches!(&result.events[0].event_type, PersistentEventType::SelectObjectives(info)
+                if info.combat_turn_owner == Some(player)))
+            || nested_battle_objective(&result, player)
+            || (pre_step_nested_objectives && late_battle_settler(&result, player)));
     let after = serde_json::to_value(result.cloned_data()).map_err(|e| e.to_string())?;
     if before["rng"] != after["rng"]
         || before["dice_roll_log"] != after["dice_roll_log"]
@@ -432,11 +480,7 @@ pub fn resume(mut game: Game) -> Game {
     let ready_to_replay = plan.error.is_none()
         && game.active_player() == plan.player
         && (game.events.is_empty()
-            || (game.events.len() == 1
-                && matches!(
-                    game.events[0].event_type,
-                    PersistentEventType::SelectObjectives(_)
-                )
+            || (own_objective_prompt(&game, plan.player)
                 && matches!(
                     plan.actions.first(),
                     Some(Action::Response(

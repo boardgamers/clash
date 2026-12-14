@@ -2519,3 +2519,25 @@ Undo. Already-open legacy objective prompts are left intact. See
 [final-objective behavior and compatibility](../../docs/final-objectives.md).
 The version-only lockfile update refreshes achievement input checksums without
 changing or republishing artwork.
+
+# Viewer 0.1.289 / engine 0.4.211 — battle objectives before Settlers
+
+Newly finishing city battles offer eligible objectives for both participants
+before replacement Settler placement. This includes Defiance (internal
+Resistance), Naval Assault, and Warlord; Martyr casualties retain their normal
+army-loss accounting. Combat-end rewards and checks finish before the objective
+checkpoint. Queued actions and End turn remain suspended until both objectives
+and Settler placement resolve; a queued response can complete the owner's own
+objective when it becomes active.
+
+Publish the matching engine and viewer bridge. `battle_objectives_from` preserves
+historical response order and survives native/predicted Undo. The timing flag on
+an active CombatEnd is frozen at creation: already-open legacy Settler prompts
+keep their original order and are not migrated. No live-game repair is included.
+See [postcombat objective timing and planning](../../docs/postcombat-objective-queue.md).
+
+Native regressions cover Martyr, claim/skip, both seat orders, queued End turn,
+legacy continuation, and recorded old/new response reconstruction. The full
+frontend/WASM suite and desktop/390px mobile queue smoke pass. The lockfile-only
+version change refreshes the achievement input hash/receipt; artwork and public
+metadata are unchanged.

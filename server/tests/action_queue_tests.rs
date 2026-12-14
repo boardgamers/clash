@@ -1138,7 +1138,7 @@ fn stop_movement() -> Action {
 
 fn select_objectives_info(game: &Game) -> serde_json::Value {
     let data = serde_json::to_value(game.cloned_data()).unwrap();
-    data["events"][0]["event_type"]["SelectObjectives"].clone()
+    data["events"].as_array().unwrap().last().unwrap()["event_type"]["SelectObjectives"].clone()
 }
 
 #[test]
@@ -1150,72 +1150,74 @@ fn earned_objectives_project_immediately_and_writing_idea_funds_followup() {
         &["Farming", "Mining", "Tactics", "Writing"],
         serde_json::json!({}),
     );
-    assert_eq!(game.active_player(), 1, "defender places settler first");
+    // The attacker now answers both objectives before the defender's Settler.
+    assert_eq!(game.active_player(), 0);
+    assert_eq!(game.events.len(), 2);
+    assert_eq!(
+        select_objectives_info(&game)["shown_objective"],
+        serde_json::json!("Conqueror")
+    );
+    assert!(board_history::execute(game.clone(), end_turn(), 0).is_err());
+    let mut skipped = board_history::execute(game.clone(), select_cards(&[]), 0).unwrap();
+    assert_eq!(
+        select_objectives_info(&skipped)["shown_objective"],
+        serde_json::json!("General")
+    );
+    assert!(board_history::execute(skipped.clone(), end_turn(), 0).is_err());
+    skipped = board_history::execute(skipped, select_cards(&[]), 0).unwrap();
+    assert_eq!(skipped.active_player(), 1);
+
+    game = board_history::execute(game, select_cards(&[]), 0).unwrap();
+    game = board_history::execute(game, select_cards(&[5]), 0).unwrap();
+    assert_eq!(
+        game.active_player(),
+        1,
+        "objectives precede defender's Settler"
+    );
+    assert_eq!(game.player(0).completed_objectives[0].name, "General");
+    assert_eq!(
+        game.player(0).resources.ideas,
+        1,
+        "Writing pays before Settler"
+    );
     let (key, label) = action_queue::offer(&game, 0).expect("attacker can plan");
     assert_eq!(label, "Placing a settler");
 
-    // Authoritative and stripped projections must both open Conqueror first.
-    let stripped = server::game_api::strip_secret(game.clone(), Some(0));
-    let projected = action_queue::project(&game, 0, &[]).unwrap();
-    let stripped_projected = action_queue::project(&stripped, 0, &[]).unwrap();
-    for view in [&projected, &stripped_projected] {
-        assert_eq!(view.active_player(), 0);
-        assert_eq!(view.events.len(), 1);
-        assert_eq!(
-            select_objectives_info(view)["shown_objective"],
-            serde_json::json!("Conqueror")
-        );
-    }
-
-    // EndTurn is blocked until all earned objectives are answered.
-    assert!(action_queue::project(&game, 0, &[stop_movement(), end_turn()]).is_err());
-    assert!(
-        action_queue::project(&game, 0, &[select_cards(&[2]), stop_movement(), end_turn()])
-            .is_err(),
-        "second objective (General) must also be answered before EndTurn"
-    );
-
-    // Wait for choice saves cleanly and clears when defender finishes Place Settler.
+    // Wait for the defender's Settler saves cleanly, then clears on response.
     let mut waiting_game = game.clone();
     action_queue::save(&mut waiting_game, 0, &key, vec![], true).unwrap();
     assert!(waiting_game.action_plan.as_ref().unwrap().waiting);
     waiting_game = board_history::execute(waiting_game, place_settler("B1"), 1).unwrap();
     assert!(waiting_game.action_plan.is_none());
     assert_eq!(waiting_game.active_player(), 0);
-    assert_eq!(
-        select_objectives_info(&waiting_game)["shown_objective"],
-        serde_json::json!("Conqueror")
-    );
+    assert!(waiting_game.events.is_empty());
 
     // Attacker started with 0 resources and gained 1 gold from capturing C1.
-    // Skip Conqueror, claim Warlord (General, card 5) -> Writing grants +1 idea ->
-    // 1 idea + 1 gold funds Irrigation in the follow-up queued action.
+    // Claiming Warlord (General, card 5) grants +1 idea from Writing before
+    // planning: 1 idea + 1 gold funds Irrigation in the follow-up queued action.
     let research_irrigation = action(serde_json::json!({
         "Playing": {"Advance": {"advance": "Irrigation", "payment": {"ideas": 1, "gold": 1}}}
     }));
     // Skipping both leaves only 1 gold (0 ideas), so Irrigation cannot be researched.
     assert!(
-        action_queue::project(
-            &game,
-            0,
-            &[
-                select_cards(&[]),
-                select_cards(&[]),
-                stop_movement(),
-                research_irrigation.clone(),
-            ],
-        )
-        .is_err()
+        action_queue::project(&skipped, 0, &[stop_movement(), research_irrigation.clone()],)
+            .is_err()
     );
 
-    let actions = vec![
-        select_cards(&[]),
-        select_cards(&[5]),
-        stop_movement(),
-        research_irrigation,
-        end_turn(),
-    ];
+    let actions = vec![stop_movement(), research_irrigation, end_turn()];
     let after_plan = action_queue::project(&game, 0, &actions).unwrap();
+    let stripped = server::game_api::strip_secret(game.clone(), Some(0));
+    let stripped_plan = action_queue::project(&stripped, 0, &actions).unwrap();
+    assert_eq!(
+        stripped_plan.player(0).completed_objectives[0].name,
+        "General"
+    );
+    assert!(
+        stripped_plan
+            .player(0)
+            .advances
+            .contains(server::advance::Advance::Irrigation)
+    );
     assert_eq!(after_plan.player(0).completed_objectives.len(), 1);
     assert_eq!(after_plan.player(0).completed_objectives[0].name, "General");
     assert!(
@@ -1254,77 +1256,105 @@ fn dual_objective_postcombat_queue_works_in_both_seat_orders() {
             &["Farming", "Mining", "Tactics"],
             serde_json::json!({"food": 1}),
         );
+        // Both players' objectives precede the replacement Settler in ascending
+        // seat order. Seat 0 attacker must answer manually before planning opens;
+        // seat 1 attacker can queue their own objective while defender chooses.
+        if attacker == 0 {
+            assert_eq!(game.active_player(), attacker);
+            assert_eq!(select_objectives_info(&game)["shown_objective"], "General");
+            game = board_history::execute(game, select_cards(&[5]), attacker).unwrap();
+            assert_eq!(
+                game.player(attacker).completed_objectives[0].name,
+                "General"
+            );
+        }
         assert_eq!(game.active_player(), defender);
+        assert_eq!(game.events.len(), 2);
+        let info = select_objectives_info(&game);
+        assert_eq!(info["shown_objective"], "Resistance");
+        assert_eq!(info["combat_turn_owner"], attacker);
         let (key, label) = action_queue::offer(&game, attacker).expect("attacker can plan");
-        assert_eq!(label, "Placing a settler");
+        assert_eq!(label, "Choosing an objective");
 
-        // Authoritative project must clear opponent's objective_opportunities so
-        // answering attacker's own objective never opens defender's prompt.
-        let actions = vec![
-            select_cards(&[5]),
-            stop_movement(),
-            collect_at_a1(),
-            end_turn(),
-        ];
+        let mut actions = vec![];
+        if attacker == 1 {
+            actions.push(select_cards(&[5]));
+            assert!(
+                action_queue::project(&game, attacker, &[stop_movement(), end_turn()]).is_err()
+            );
+        }
+        actions.extend([stop_movement(), collect_at_a1(), end_turn()]);
+        // Both authoritative and attacker-stripped projections must exclude
+        // defender's private objective and complete only the attacker's own.
         let auth_projected = action_queue::project(&game, attacker, &actions).unwrap();
         let stripped = server::game_api::strip_secret(game.clone(), Some(attacker));
+        assert_eq!(
+            action_queue::offer(&stripped, attacker),
+            Some((key.clone(), label.clone()))
+        );
         let stripped_projected = action_queue::project(&stripped, attacker, &actions).unwrap();
-        assert!(auth_projected.events.is_empty());
-        assert!(stripped_projected.events.is_empty());
-        assert_eq!(
-            auth_projected.player(attacker).completed_objectives.len(),
-            1
-        );
-        assert_eq!(
-            stripped_projected
-                .player(attacker)
-                .completed_objectives
-                .len(),
-            1
-        );
+        for view in [&auth_projected, &stripped_projected] {
+            assert!(view.events.is_empty());
+            assert_eq!(view.player(attacker).completed_objectives.len(), 1);
+            assert_eq!(
+                view.player(attacker).completed_objectives[0].name,
+                "General"
+            );
+            assert!(view.player(defender).completed_objectives.is_empty());
+        }
 
         action_queue::save(&mut game, attacker, &key, actions, false).unwrap();
-        // Reload before defender resolves Place Settler.
+        assert!(
+            server::game_api::strip_secret(game.clone(), Some(defender))
+                .action_plan
+                .is_none()
+        );
+        assert!(
+            server::game_api::strip_secret(game.clone(), Some(attacker))
+                .action_plan
+                .is_some()
+        );
+        // Reload while the defender is choosing Resistance.
         let reloaded: GameData =
             serde_json::from_str(&serde_json::to_string(&game.cloned_data()).unwrap()).unwrap();
         game = Game::from_data(reloaded, game.cache.clone(), GameContext::Play);
+        let planning_raw = server::game_api_wrapper::web_planning_json(&game, attacker).unwrap();
+        let planning_val: serde_json::Value = serde_json::from_str(&planning_raw).unwrap();
+        assert_eq!(planning_val["key"], key);
+        assert_eq!(planning_val["label"], "Choosing an objective");
 
-        game = board_history::execute(game, place_settler("B1"), defender).unwrap();
+        // After the defender claims, seat 1 attacker's queued General response
+        // automatically executes before the late Settler; later actions wait.
+        game = board_history::execute(game, select_cards(&[27]), defender).unwrap();
         assert_eq!(
-            game.active_player(),
-            defender,
-            "seat order attacker={attacker}: defender must now answer their own SelectObjectives"
+            game.player(defender).completed_objectives[0].name,
+            "Resistance"
         );
+        assert_eq!(
+            game.player(attacker).completed_objectives[0].name,
+            "General"
+        );
+        assert_eq!(game.active_player(), defender);
         assert_eq!(game.events.len(), 1);
-        let info = select_objectives_info(&game);
-        assert_eq!(info["shown_objective"], serde_json::json!("Resistance"));
-        assert_eq!(info["combat_turn_owner"], serde_json::json!(attacker));
+        let handler = game.current_event_handler().unwrap();
+        assert_eq!(handler.priority, -10000, "attacker={attacker}");
+        assert!(matches!(
+            handler.request,
+            PersistentEventRequest::SelectPositions(_)
+        ));
         let paused = game
             .action_plan
             .as_ref()
-            .expect("remaining plan stays paused across defender's objective");
-        assert!(paused.error.is_none());
-        if attacker == 0 {
-            // Seat 0 went first: Warlord already claimed, remaining [Stop, Collect, EndTurn] paused.
-            assert_eq!(game.player(0).completed_objectives.len(), 1);
-            assert_eq!(game.player(0).completed_objectives[0].name, "General");
-            assert_eq!(paused.actions.len(), 3);
-        } else {
-            // Seat 0 (defender) goes first: seat 1's entire 4-action plan stays paused.
-            assert!(game.player(1).completed_objectives.is_empty());
-            assert_eq!(paused.actions.len(), 4);
-        }
-        // Planning remains available and projects cleanly while defender chooses their objective.
-        let planning_raw = server::game_api_wrapper::web_planning_json(&game, attacker).unwrap();
-        let planning_val: serde_json::Value = serde_json::from_str(&planning_raw).unwrap();
-        assert_eq!(planning_val["key"], serde_json::json!(key));
-        assert_eq!(
-            planning_val["label"],
-            serde_json::json!("Choosing an objective")
+            .expect("remaining plan waits for Settler");
+        assert!(
+            paused.error.is_none(),
+            "attacker={attacker}: {:?}",
+            paused.error
         );
+        assert_eq!(paused.actions.len(), 3, "attacker={attacker}");
+        assert_eq!(game.player(attacker).resources.food, 1);
 
-        // Defender claims Resistance (Defiance) -> remaining attacker plan replays cleanly.
-        game = board_history::execute(game, select_cards(&[27]), defender).unwrap();
+        game = board_history::execute(game, place_settler("B1"), defender).unwrap();
         assert!(game.events.is_empty(), "attacker={attacker}");
         assert!(game.action_plan.is_none(), "attacker={attacker}");
         assert_eq!(game.player(attacker).completed_objectives.len(), 1);
@@ -1351,6 +1381,24 @@ fn legacy_live_save_with_queued_plan_and_objective_opportunities_stays_compatibl
         &["Farming", "Mining", "Tactics"],
         serde_json::json!({"food": 1}),
     );
+    // Reconstruct the old live priority-102 Settler save from the new fixture:
+    // return the earned opportunity extracted into the objective child to its
+    // owner, remove that child, and restore the pending old Settler handler.
+    let after_objective = board_history::execute(game.clone(), select_cards(&[5]), 0).unwrap();
+    let settler_data = serde_json::to_value(after_objective.cloned_data()).unwrap();
+    let mut legacy_data = serde_json::to_value(game.cloned_data()).unwrap();
+    legacy_data["events"].as_array_mut().unwrap().truncate(1);
+    legacy_data["players"][0]["objective_opportunities"] = serde_json::json!(["General"]);
+    legacy_data["events"][0]["event_type"]["CombatEnd"]["objectives_before_settler"] =
+        serde_json::json!(false);
+    legacy_data["events"][0]["last_priority_used"] = serde_json::json!(102);
+    legacy_data["events"][0]["handler"] = settler_data["events"][0]["handler"].clone();
+    legacy_data["events"][0]["handler"]["priority"] = serde_json::json!(102);
+    let data: GameData = serde_json::from_value(legacy_data).unwrap();
+    game = Game::from_data(data, game.cache.clone(), GameContext::Play);
+    assert_eq!(game.active_player(), 1);
+    assert_eq!(game.current_event_handler().unwrap().priority, 102);
+    assert!(serde_json::to_value(game.cloned_data()).unwrap()["events"][0]["event_type"]["CombatEnd"]["objectives_before_settler"].is_null());
     let (key, _) = action_queue::offer(&game, 0).unwrap();
     // Simulate a legacy save created before projected objectives existed:
     // action_plan has [Stop, Collect, EndTurn] without a leading SelectHandCards response.
@@ -1364,6 +1412,11 @@ fn legacy_live_save_with_queued_plan_and_objective_opportunities_stays_compatibl
     });
 
     // 1. Loading webPlanning on the legacy save must NOT error: falls back to empty actions + base (showing SelectObjectives).
+    let authoritative = action_queue::project(&game, 0, &[]).unwrap();
+    assert_eq!(
+        select_objectives_info(&authoritative)["shown_objective"],
+        "General"
+    );
     let stripped = server::game_api::strip_secret(game.clone(), Some(0));
     let planning_str = server::game_api_wrapper::web_planning_json(&stripped, 0)
         .expect("legacy save webPlanning must not error");

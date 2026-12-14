@@ -249,7 +249,8 @@ pub struct SelectObjectivesInfo {
     pub(crate) objective_opportunities: Vec<String>,
     pub(crate) shown_objective: Option<String>,
     // Provenance survives reload and successive players' objective prompts.
-    // Only a completed CombatEnd event sets this; old saves fail closed.
+    // Set by a completed CombatEnd or its post-reward objective checkpoint.
+    // Planning validates the parent for nested prompts; old saves fail closed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) combat_turn_owner: Option<usize>,
 }

@@ -22,6 +22,14 @@ use crate::unit::{Unit, UnitType, Units};
 const CARDS: [u8; 2] = [27, 28];
 
 fn test_game(owner: usize, cards: &[u8], barbarians: bool) -> Game {
+    test_game_with_cards(
+        if owner == 0 { cards } else { &[] },
+        if owner == 1 { cards } else { &[] },
+        barbarians,
+    )
+}
+
+fn test_game_with_cards(attacker_cards: &[u8], defender_cards: &[u8], barbarians: bool) -> Game {
     let mut data: serde_json::Value = serde_json::from_str(include_str!(
         "../../../tests/test_games/tactics_cards/heavy_resistance.json"
     ))
@@ -31,9 +39,11 @@ fn test_game(owner: usize, cards: &[u8], barbarians: bool) -> Game {
         p["action_cards"] = serde_json::json!([]);
         p["advances"] = serde_json::json!(["Farming", "Mining", "Tactics"]);
     }
-    data["players"][owner]["objective_cards"] = serde_json::json!(cards);
+    data["players"][0]["objective_cards"] = serde_json::json!(attacker_cards);
+    data["players"][1]["objective_cards"] = serde_json::json!(defender_cards);
     if barbarians {
-        data["players"][1 - owner]["civilization"] = serde_json::json!("Barbarians");
+        let opponent = usize::from(!attacker_cards.is_empty());
+        data["players"][opponent]["civilization"] = serde_json::json!("Barbarians");
     }
     let data: GameData = serde_json::from_value(data).unwrap();
     let cache = Cache::new(&data.options);
@@ -306,7 +316,7 @@ fn defiance_can_be_claimed_after_a_real_defender_loss_or_draw_and_save_reload() 
                 .map(|id| Unit::new(0, Position::from_offset("C2"), UnitType::Infantry, id))
                 .collect();
             game.players[0].next_unit_id = attacker_count;
-            // A lost city offers a replacement settler before the objective prompt.
+            // A lost city offers a replacement settler after the objective prompt.
             for position in ["B1", "B3"] {
                 game.players[1]
                     .cities
@@ -336,23 +346,8 @@ fn defiance_can_be_claimed_after_a_real_defender_loss_or_draw_and_save_reload() 
             assert_eq!(stats.attacker.losses, infantry(2));
             assert_eq!(stats.defender.losses, infantry(2));
 
-            if result == CombatResult::AttackerWins {
-                assert!(matches!(
-                    game.current_event_handler().map(|h| &h.request),
-                    Some(PersistentEventRequest::SelectPositions(_))
-                ));
-                assert!(!has_defiance_prompt(&game));
-                assert!(game.players[1].objective_opportunities.is_empty());
-                game = game_api::execute(
-                    game.clone(),
-                    Action::Response(EventResponse::SelectPositions(vec![Position::from_offset(
-                        "B1",
-                    )])),
-                    1,
-                );
-            }
-
             assert!(has_defiance_prompt(&game));
+            assert!(game.players[1].objective_opportunities.is_empty());
             assert_eq!(game.active_player(), 1);
             let PersistentEventRequest::SelectHandCards(request) =
                 &game.current_event_handler().unwrap().request
@@ -365,8 +360,8 @@ fn defiance_can_be_claimed_after_a_real_defender_loss_or_draw_and_save_reload() 
             );
             assert!(game.players[1].completed_objectives.is_empty());
 
-            let game = game_api::execute(
-                game.clone(), // persistence must preserve the pending objective choice
+            game = game_api::execute(
+                reload(game), // persistence must preserve the pending objective choice
                 Action::Response(EventResponse::SelectHandCards(vec![
                     HandCard::ObjectiveCard(card),
                 ])),
@@ -384,8 +379,221 @@ fn defiance_can_be_claimed_after_a_real_defender_loss_or_draw_and_save_reload() 
                     .collect::<Vec<_>>(),
                 "one battle only completes one copy of Defiance"
             );
+            if result == CombatResult::AttackerWins {
+                assert_settler_prompt(&game);
+                game = place_replacement_settler(game);
+                assert_eq!(settler_count(&game), 1);
+            }
             assert!(game.events.is_empty());
         }
+    }
+}
+
+// Exercise the printed objective through the actual Martyr tactics request, die
+// casualties, postcombat request ordering, and serialized pending choices.
+fn reload(game: Game) -> Game {
+    let data = serde_json::from_str(&serde_json::to_string(&game.cloned_data()).unwrap()).unwrap();
+    Game::from_data(data, game.cache.clone(), GameContext::Play)
+}
+
+fn assert_settler_prompt(game: &Game) {
+    assert!(matches!(
+        game.current_event_handler().map(|h| &h.request),
+        Some(PersistentEventRequest::SelectPositions(_))
+    ));
+    assert_eq!(game.active_player(), 1);
+}
+
+fn settler_count(game: &Game) -> usize {
+    game.players[1]
+        .units
+        .iter()
+        .filter(|unit| unit.unit_type == UnitType::Settler)
+        .count()
+}
+
+fn place_replacement_settler(game: Game) -> Game {
+    assert_settler_prompt(&game);
+    assert_eq!(settler_count(&game), 0);
+    let game = game_api::execute(
+        reload(game),
+        Action::Response(EventResponse::SelectPositions(vec![Position::from_offset(
+            "B1",
+        )])),
+        1,
+    );
+    assert_eq!(settler_count(&game), 1);
+    game
+}
+
+fn assert_objective_choice(game: &Game, name: &str, cards: &[u8]) {
+    assert!(matches!(
+        &game.events.last().unwrap().event_type,
+        PersistentEventType::SelectObjectives(info) if info.shown_objective.as_deref() == Some(name)
+    ));
+    assert!(matches!(
+        &game.current_event_handler().unwrap().request,
+        PersistentEventRequest::SelectHandCards(request)
+            if request.choices == cards.iter().map(|&id| HandCard::ObjectiveCard(id)).collect::<Vec<_>>()
+    ));
+}
+
+fn martyr_battle(card: u8, die_casualty: bool) -> Game {
+    let mut game = test_game(1, &[6, card], false);
+    game.players[1].action_cards = vec![24];
+    game.players[0].units = (0..4)
+        .map(|id| Unit::new(0, Position::from_offset("C2"), UnitType::Infantry, id))
+        .collect();
+    game.players[0].next_unit_id = 4;
+    // Six starting army units also qualify Great Battle (card 6).
+    // Martyr sacrifices one defender and one attacker; the defender's die
+    // determines whether there is a second attacking casualty.
+    game.players[1].units = (0..2)
+        .map(|id| Unit::new(1, Position::from_offset("C1"), UnitType::Infantry, id))
+        .collect();
+    game.players[1].next_unit_id = 2;
+    for position in ["B1", "B3"] {
+        game.players[1]
+            .cities
+            .push(City::new(1, Position::from_offset(position)));
+    }
+    // Rolls pop from the end: the attacker eliminates the remaining defender;
+    // the defender's single die eliminates either one or zero attackers.
+    game.dice_roll_outcomes = vec![if die_casualty { 11 } else { 0 }, 11, 11, 11];
+    let game = game_api::execute(
+        game,
+        Action::Movement(MovementAction::Move(MoveUnits::new(
+            vec![0, 1, 2, 3],
+            Position::from_offset("C1"),
+            None,
+            ResourcePile::empty(),
+        ))),
+        0,
+    );
+    assert!(matches!(
+        &game.current_event_handler().unwrap().request,
+        PersistentEventRequest::SelectHandCards(_)
+    ));
+    assert_eq!(game.active_player(), 1);
+    let game = game_api::execute(
+        reload(game),
+        Action::Response(EventResponse::SelectHandCards(vec![HandCard::ActionCard(
+            24,
+        )])),
+        1,
+    );
+    assert!(matches!(
+        &game.current_event_handler().unwrap().request,
+        PersistentEventRequest::SelectUnits(request) if request.request.choices.len() == 4
+    ));
+    let game = game_api::execute(
+        reload(game),
+        Action::Response(EventResponse::SelectUnits(vec![0])),
+        0,
+    );
+    assert!(matches!(
+        &game.current_event_handler().unwrap().request,
+        PersistentEventRequest::SelectUnits(request) if request.request.choices.len() == 2
+    ));
+    let game = game_api::execute(
+        reload(game),
+        Action::Response(EventResponse::SelectUnits(vec![0])),
+        1,
+    );
+    assert_eq!(
+        game.players[0].units.len(),
+        if die_casualty { 2 } else { 3 }
+    );
+    assert!(game.players[1].units.is_empty());
+    assert_objective_choice(&game, "Great Battle", &[6]);
+    assert_eq!(settler_count(&game), 0);
+    game
+}
+
+#[test]
+fn martyr_and_one_die_casualty_offer_defiance_before_replacement_settler() {
+    for card in CARDS {
+        for claim in [false, true] {
+            let mut game = martyr_battle(card, true);
+            let log = current_turn_log_without_redo(&game);
+            let stats = log
+                .actions
+                .iter()
+                .find_map(|action| action.combat_stats.as_ref())
+                .expect("finished battle must record losses");
+            assert_eq!(stats.attacker.losses, infantry(2));
+            assert!(matches!(
+                &game.events[0].event_type,
+                PersistentEventType::CombatEnd(stats) if stats.objectives_before_settler
+            ));
+            assert!(!has_defiance_prompt(&game), "Great Battle is offered first");
+            assert_objective_choice(&game, "Great Battle", &[6]);
+            game = game_api::execute(
+                reload(game),
+                Action::Response(EventResponse::SelectHandCards(vec![])),
+                1,
+            );
+            assert!(has_defiance_prompt(&game), "card {card}");
+            assert_objective_choice(&game, "Resistance", &[card]);
+            assert_eq!(settler_count(&game), 0);
+            game = game_api::execute(
+                reload(game),
+                Action::Response(EventResponse::SelectHandCards(if claim {
+                    vec![HandCard::ObjectiveCard(card)]
+                } else {
+                    vec![]
+                })),
+                1,
+            );
+            assert_eq!(
+                game.players[1].completed_objectives.len(),
+                usize::from(claim)
+            );
+            if claim {
+                assert_eq!(game.players[1].completed_objectives[0].name, "Resistance");
+                assert_eq!(game.players[1].completed_objectives[0].card, card);
+            }
+            assert_eq!(game.players[1].objective_cards.contains(&card), !claim);
+            assert_settler_prompt(&game);
+            game = place_replacement_settler(game);
+            assert!(game.events.is_empty());
+            assert_eq!(settler_count(&reload(game.clone())), 1);
+            assert_eq!(
+                game.players[1].completed_objectives.len(),
+                usize::from(claim)
+            );
+        }
+    }
+}
+
+#[test]
+fn martyr_only_one_attacking_casualty_does_not_offer_defiance_after_battle_end() {
+    for card in CARDS {
+        let game = martyr_battle(card, false);
+        let log = current_turn_log_without_redo(&game);
+        let stats = log
+            .actions
+            .iter()
+            .find_map(|action| action.combat_stats.as_ref())
+            .expect("finished battle must record losses");
+        assert_eq!(stats.attacker.losses, infantry(1));
+        assert!(!has_defiance_prompt(&game));
+        assert_objective_choice(&game, "Great Battle", &[6]);
+        let game = game_api::execute(
+            reload(game),
+            Action::Response(EventResponse::SelectHandCards(vec![])),
+            1,
+        );
+        assert!(
+            !has_defiance_prompt(&game),
+            "card {card}: one Martyr loss is insufficient"
+        );
+        assert_settler_prompt(&game);
+        let game = place_replacement_settler(game);
+        assert!(game.events.is_empty());
+        assert_eq!(settler_count(&game), 1);
+        assert!(game.players[1].completed_objectives.is_empty());
+        assert!(game.players[1].objective_cards.contains(&card));
     }
 }
 
@@ -453,17 +661,17 @@ fn postcombat_queue_survives_settler_objective_reload_and_claim_or_skip() {
             )
             .unwrap();
             assert_eq!(crate::game_api::log_length(&game), before_log);
-            if result == CombatResult::AttackerWins {
-                game = board_history::execute(
-                    game,
-                    Action::Response(EventResponse::SelectPositions(vec![Position::from_offset(
-                        "B1",
-                    )])),
-                    1,
-                )
-                .unwrap();
-            }
             assert!(has_defiance_prompt(&game));
+            if result == CombatResult::AttackerWins {
+                assert_eq!(game.events.len(), 2);
+                assert!(matches!(
+                    game.events[0].event_type,
+                    PersistentEventType::CombatEnd(_)
+                ));
+                assert_eq!(settler_count(&game), 0);
+            } else {
+                assert_eq!(game.events.len(), 1);
+            }
             let mut fresh = game.clone();
             fresh.action_plan = None;
             let stripped = game_api::strip_secret(fresh.clone(), Some(0));
@@ -505,13 +713,13 @@ fn postcombat_queue_survives_settler_objective_reload_and_claim_or_skip() {
                     0 => blocked.round = 4,
                     1 => {
                         if let PersistentEventType::SelectObjectives(i) =
-                            &mut blocked.events[0].event_type
+                            &mut blocked.events.last_mut().unwrap().event_type
                         {
                             i.combat_turn_owner = None;
                         }
                     }
-                    2 => blocked.events.push(blocked.events[0].clone()),
-                    _ => blocked.events[0].player.index = 0,
+                    2 => blocked.events.push(blocked.events.last().unwrap().clone()),
+                    _ => blocked.events.last_mut().unwrap().player.index = 0,
                 }
                 assert!(action_queue::offer(&blocked, 0).is_none());
             }
@@ -525,6 +733,20 @@ fn postcombat_queue_survives_settler_objective_reload_and_claim_or_skip() {
                 1,
             )
             .unwrap();
+            if result == CombatResult::AttackerWins {
+                assert_settler_prompt(&game);
+                assert!(game.action_plan.as_ref().unwrap().waiting);
+                assert_eq!(settler_count(&game), 0);
+                game = board_history::execute(
+                    reload(game),
+                    Action::Response(EventResponse::SelectPositions(vec![Position::from_offset(
+                        "B1",
+                    )])),
+                    1,
+                )
+                .unwrap();
+                assert_eq!(settler_count(&game), 1);
+            }
             assert!(game.events.is_empty());
             assert!(game.action_plan.is_none());
             assert_eq!(game.state, crate::game::GameState::Playing);
@@ -535,4 +757,186 @@ fn postcombat_queue_survives_settler_objective_reload_and_claim_or_skip() {
             );
         }
     }
+}
+
+#[test]
+fn queued_stop_and_end_turn_wait_for_both_objectives_and_replacement_settler() {
+    use crate::{action::try_execute_action, action_queue, board_history};
+
+    let mut game = test_game_with_cards(&[6], &[6, 27], false);
+    game.players[0].units = (0..4)
+        .map(|id| Unit::new(0, Position::from_offset("C2"), UnitType::Infantry, id))
+        .collect();
+    game.players[0].next_unit_id = 4;
+    for position in ["B1", "B3"] {
+        game.players[1]
+            .cities
+            .push(City::new(1, Position::from_offset(position)));
+    }
+    game.dice_roll_outcomes = vec![11; 8];
+    let mut game = board_history::execute(
+        game,
+        Action::Movement(MovementAction::Move(MoveUnits::new(
+            vec![0, 1, 2, 3],
+            Position::from_offset("C1"),
+            None,
+            ResourcePile::empty(),
+        ))),
+        0,
+    )
+    .unwrap();
+    // The turn owner's Great Battle must be answered before the defender's
+    // nested checkpoint can offer an off-turn plan.
+    assert_objective_choice(&game, "Great Battle", &[6]);
+    assert_eq!(game.active_player(), 0);
+    game = board_history::execute(
+        reload(game),
+        Action::Response(EventResponse::SelectHandCards(vec![
+            HandCard::ObjectiveCard(6),
+        ])),
+        0,
+    )
+    .unwrap();
+    assert_eq!(game.players[0].completed_objectives.len(), 1);
+    assert_objective_choice(&game, "Great Battle", &[6]);
+    assert_eq!(game.active_player(), 1);
+    assert_eq!(game.events.len(), 2);
+    assert!(matches!(
+        game.events[0].event_type,
+        PersistentEventType::CombatEnd(_)
+    ));
+    assert!(try_execute_action(game.clone(), Action::Playing(PlayingAction::EndTurn), 0).is_err());
+
+    let (key, label) =
+        action_queue::offer(&game, 0).expect("nested defender objective should allow planning");
+    assert_eq!(label, "Choosing an objective");
+    let mut fresh = game.clone();
+    fresh.action_plan = None;
+    assert_eq!(
+        action_queue::offer(&fresh, 0),
+        action_queue::offer(&game_api::strip_secret(fresh, Some(0)), 0)
+    );
+    let actions = vec![
+        Action::Movement(MovementAction::Stop),
+        Action::Playing(PlayingAction::EndTurn),
+    ];
+    assert!(action_queue::project(&game, 0, &actions).is_ok());
+    let round = game.round;
+    let before_log = game_api::log_length(&game);
+    game = board_history::execute(
+        game,
+        Action::QueueMoves {
+            key: key.clone(),
+            actions: actions.clone(),
+            waiting: true,
+        },
+        0,
+    )
+    .unwrap();
+    assert_eq!(game_api::log_length(&game), before_log);
+    assert_eq!(game.round, round);
+    assert_eq!(game.current_player_index, 0);
+    assert_eq!(game.action_plan.as_ref().unwrap().actions, actions);
+    assert!(try_execute_action(game.clone(), Action::Playing(PlayingAction::EndTurn), 0).is_err());
+    game = board_history::execute(
+        reload(game),
+        Action::Response(EventResponse::SelectHandCards(vec![])),
+        1,
+    )
+    .unwrap();
+    assert_objective_choice(&game, "Resistance", &[27]);
+    assert_eq!(game.action_plan.as_ref().unwrap().actions, actions);
+    assert_eq!(game_api::log_length(&game), before_log + 1);
+    assert_eq!(game.round, round);
+    assert_eq!(game.current_player_index, 0);
+    assert!(try_execute_action(game.clone(), Action::Playing(PlayingAction::EndTurn), 0).is_err());
+    game = board_history::execute(
+        reload(game),
+        Action::Response(EventResponse::SelectHandCards(vec![
+            HandCard::ObjectiveCard(27),
+        ])),
+        1,
+    )
+    .unwrap();
+    assert_eq!(game.players[1].completed_objectives.len(), 1);
+    assert_settler_prompt(&game);
+    assert_eq!(game.action_plan.as_ref().unwrap().actions, actions);
+    assert_eq!(game.round, round);
+    assert_eq!(game.current_player_index, 0);
+    assert!(try_execute_action(game.clone(), Action::Playing(PlayingAction::EndTurn), 0).is_err());
+    game = board_history::execute(
+        reload(game),
+        Action::Response(EventResponse::SelectPositions(vec![Position::from_offset(
+            "B1",
+        )])),
+        1,
+    )
+    .unwrap();
+    assert!(game.events.is_empty());
+    assert!(game.action_plan.is_none());
+    assert_eq!(settler_count(&game), 1);
+    assert_eq!(game.players[0].completed_objectives.len(), 1);
+    assert_eq!(game.players[1].completed_objectives.len(), 1);
+    assert_ne!(game.current_player_index, 0);
+    assert!(game_api::log_length(&game) >= before_log + 4);
+}
+
+#[test]
+fn legacy_pending_settler_continues_before_objectives_after_reload() {
+    let mut game = test_game(1, &[6, 27], false);
+    for position in ["B1", "B3"] {
+        game.players[1]
+            .cities
+            .push(City::new(1, Position::from_offset(position)));
+    }
+    game.historical_actions = true;
+    game.battle_objectives_from = Some(usize::MAX);
+    game.players[0].units = (0..4)
+        .map(|id| Unit::new(0, Position::from_offset("C2"), UnitType::Infantry, id))
+        .collect();
+    game.players[0].next_unit_id = 4;
+    game.dice_roll_outcomes = vec![11; 8];
+    let game = game_api::execute(
+        game,
+        Action::Movement(MovementAction::Move(MoveUnits::new(
+            vec![0, 1, 2, 3],
+            Position::from_offset("C1"),
+            None,
+            ResourcePile::empty(),
+        ))),
+        0,
+    );
+    assert!(matches!(
+        &game.events[0].event_type,
+        PersistentEventType::CombatEnd(stats) if !stats.objectives_before_settler
+    ));
+    assert_eq!(game.current_event_handler().unwrap().priority, 102);
+    let mut game = reload(game);
+    assert!(!game.historical_actions);
+    assert!(matches!(
+        &game.events[0].event_type,
+        PersistentEventType::CombatEnd(stats) if !stats.objectives_before_settler
+    ));
+    assert_eq!(game.current_event_handler().unwrap().priority, 102);
+    assert_settler_prompt(&game);
+    game = place_replacement_settler(game);
+    assert_objective_choice(&game, "Great Battle", &[6]);
+    game = game_api::execute(
+        reload(game),
+        Action::Response(EventResponse::SelectHandCards(vec![])),
+        1,
+    );
+    assert_objective_choice(&game, "Resistance", &[27]);
+    game = game_api::execute(
+        reload(game),
+        Action::Response(EventResponse::SelectHandCards(vec![
+            HandCard::ObjectiveCard(27),
+        ])),
+        1,
+    );
+    assert!(game.events.is_empty());
+    assert_eq!(settler_count(&game), 1);
+    assert_eq!(game.players[1].completed_objectives.len(), 1);
+    assert_eq!(game.players[1].completed_objectives[0].name, "Resistance");
+    assert_eq!(reload(game).players[1].completed_objectives.len(), 1);
 }

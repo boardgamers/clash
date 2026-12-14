@@ -48,7 +48,7 @@ fn naval_assault_game() -> server::game::Game {
 }
 
 #[test]
-fn naval_assault_survives_the_defenders_settler_choice_and_save_reload() {
+fn naval_assault_precedes_the_defenders_settler_choice_and_survives_reload() {
     use server::content::persistent_events::PersistentEventRequest;
     use server::game_api;
     let game = game_api::execute(
@@ -58,36 +58,29 @@ fn naval_assault_survives_the_defenders_settler_choice_and_save_reload() {
     );
     assert_eq!(
         game.active_player(),
-        1,
-        "defender places their replacement settler first"
+        0,
+        "attacker claims Naval Assault before the defender's replacement Settler"
     );
     for seat in [Some(0), Some(1), None] {
         let visible = game_api::strip_secret(game.clone(), seat);
         let data = serde_json::to_value(visible.cloned_data()).unwrap();
+        let info =
+            &data["events"].as_array().unwrap().last().unwrap()["event_type"]["SelectObjectives"];
         if seat == Some(0) {
-            assert_eq!(
-                data["players"][0]["objective_opportunities"],
-                serde_json::json!(["Naval Assault"])
-            );
+            assert_eq!(info["shown_objective"], "Naval Assault");
         } else {
             assert!(
-                data["players"][0].get("objective_opportunities").is_none(),
-                "queued objectives stay private"
+                info["shown_objective"].is_null(),
+                "nested objectives stay private"
             );
+            assert!(data["players"][0].get("objective_opportunities").is_none());
         }
     }
-    let game = game.clone(); // mirrors the server saving and loading between players
-    let mut game = game_api::execute(
-        game,
-        Action::Response(EventResponse::SelectPositions(vec![Position::from_offset(
-            "B1",
-        )])),
-        1,
-    );
+    let mut game = game.clone(); // mirrors the server saving and loading between players
     assert_eq!(game.active_player(), 0);
     let handler = game
         .current_event_handler_mut()
-        .expect("Naval Assault claim must be offered after the settler placement");
+        .expect("Naval Assault claim must be offered before the settler placement");
     let PersistentEventRequest::SelectHandCards(request) = &handler.request else {
         panic!("expected an objective card choice")
     };
@@ -110,6 +103,19 @@ fn naval_assault_survives_the_defenders_settler_choice_and_save_reload() {
         vec![10],
         "one capture only completes one copy"
     );
+    assert_eq!(game.active_player(), 1);
+    assert!(matches!(
+        game.current_event_handler().map(|h| &h.request),
+        Some(PersistentEventRequest::SelectPositions(_))
+    ));
+    let game = game_api::execute(
+        game.clone(),
+        Action::Response(EventResponse::SelectPositions(vec![Position::from_offset(
+            "B1",
+        )])),
+        1,
+    );
+    assert_eq!(game.player(0).completed_objectives.len(), 1);
     assert!(game.events.is_empty());
 }
 

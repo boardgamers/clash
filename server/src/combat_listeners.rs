@@ -11,13 +11,16 @@ use crate::log::current_action_log_mut;
 use crate::movement::{MovementRestriction, move_units};
 use crate::player::gain_unit;
 use crate::player_events::{PersistentEvent, PersistentEvents};
-use crate::position::Position;
 use crate::special_advance::SpecialAdvance;
 use crate::tactics_card::{CombatRole, TacticsCard, TacticsCardTarget};
 use crate::unit::{UnitType, kill_units};
 use itertools::Itertools;
 use num::Zero;
 use serde::{Deserialize, Serialize};
+
+#[cfg(test)]
+#[path = "battle_objective_timing_tests.rs"]
+mod timing_tests;
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct CombatStrength {
@@ -561,7 +564,16 @@ pub(crate) fn end_combat(game: &mut Game, s: CombatStats) {
     }
 }
 
-pub(crate) fn on_end_combat(game: &mut Game, stats: CombatStats) {
+pub(crate) fn on_end_combat(game: &mut Game, mut stats: CombatStats) {
+    if !matches!(
+        game.events.last().map(|event| &event.event_type),
+        Some(PersistentEventType::CombatEnd(_))
+    ) {
+        stats.objectives_before_settler = !game.historical_actions
+            || game
+                .battle_objectives_from
+                .is_some_and(|from| crate::game_api::log_length(game) >= from);
+    }
     let _ = game.trigger_persistent_event(
         &[stats.attacker.player, stats.defender.player],
         |events| &mut events.combat_end,
@@ -856,6 +868,9 @@ fn resolve_retreat(game: &mut Game, s: &SelectedWithoutChoices<bool>, e: &mut Co
     }
 }
 
+// After every combat-end reward/check, but before replacement Settler placement.
+pub(crate) const BATTLE_OBJECTIVES_PRIORITY: i32 = -9999;
+
 pub(crate) fn place_settler() -> Ability {
     Ability::builder(
         "Place Settler",
@@ -864,32 +879,66 @@ pub(crate) fn place_settler() -> Ability {
     .add_position_request(
         |event| &mut event.combat_end,
         102,
-        |game, p, i| {
-            let player_index = p.index;
-            let p = game.player(player_index);
-            if i.is_defender(player_index)
-                && i.is_loser(player_index)
-                && i.battleground.is_city()
-                && !p.cities.is_empty()
-                && p.available_units().settlers > 0
-                && p.is_human()
+        |game, p, stats| {
+            if stats.objectives_before_settler {
+                None
+            } else {
+                replacement_settler_request(game, p.index, stats)
+            }
+        },
+        |game, s, _| gain_unit(game, &s.player(), s.choice[0], UnitType::Settler),
+    )
+    .add_simple_persistent_event_listener(
+        |event| &mut event.combat_end,
+        BATTLE_OBJECTIVES_PRIORITY,
+        |game, p, stats| {
+            if stats.objectives_before_settler
+                && replacement_settler_request(game, p.index, stats).is_some()
             {
-                let choices: Vec<Position> = p.cities.iter().map(|c| c.position).collect();
-                let needed = 1..=1;
-                Some(PositionRequest::new(
-                    choices,
-                    needed,
-                    "Select a city to place the free Settler Unit",
-                ))
+                // Only the losing defender can reach this checkpoint. The
+                // attacker's listeners and all the defender's rewards/checks
+                // have finished, so offer both sides exactly as at completion.
+                crate::objective_card::present_instant_objective_cards(
+                    game,
+                    stats.result.as_ref().map(|_| stats.attacker.player),
+                );
+            }
+        },
+    )
+    .add_position_request(
+        |event| &mut event.combat_end,
+        BATTLE_OBJECTIVES_PRIORITY - 1,
+        |game, p, stats| {
+            if stats.objectives_before_settler {
+                replacement_settler_request(game, p.index, stats)
             } else {
                 None
             }
         },
-        |game, s, _e| {
-            gain_unit(game, &s.player(), s.choice[0], UnitType::Settler);
-        },
+        |game, s, _| gain_unit(game, &s.player(), s.choice[0], UnitType::Settler),
     )
     .build()
+}
+
+fn replacement_settler_request(
+    game: &Game,
+    player: usize,
+    stats: &CombatStats,
+) -> Option<PositionRequest> {
+    let p = game.player(player);
+    (stats.is_defender(player)
+        && stats.is_loser(player)
+        && stats.battleground.is_city()
+        && !p.cities.is_empty()
+        && p.available_units().settlers > 0
+        && p.is_human())
+    .then(|| {
+        PositionRequest::new(
+            p.cities.iter().map(|city| city.position).collect(),
+            1..=1,
+            "Select a city to place the free Settler Unit",
+        )
+    })
 }
 
 pub(crate) fn kill_combat_units(

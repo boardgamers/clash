@@ -215,6 +215,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         wonderful_eligibility_from: Some(0),
         wonderful_instant_from: Some(0),
         final_objectives_from: Some(0),
+        battle_objectives_from: Some(0),
         warmonger_eligibility_from: Some(0),
         brutus_rules_from: Some(0),
         action_modifier_scope_from: Some(0),

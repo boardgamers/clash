@@ -57,16 +57,17 @@ function waiting(state: string, expected: NonNullable<View['waitingFor']>) {
   for (const seat of [0, 1, undefined]) assert.deepEqual(view(state, seat).waitingFor, expected);
 }
 
-test('waiting follows the defender through Fanaticism, Settler, objective choice, and back to End turn', async () => {
+test('waiting follows Fanaticism, objective choice, Settler, and back to End turn', async () => {
   let state = await capture();
   waiting(state, { player: 1, action: 'Place an infantry', source: 'Fanaticism' });
   assert.ok(!view(state, 0).decision);
   state = chooseFirst(state);
-  waiting(state, { player: 1, action: 'Place a settler after losing a city', source: null });
-  state = chooseFirst(state);
   waiting(state, { player: 0, action: 'Choose an objective to complete', source: null });
   assert.deepEqual(view(state, 1).players[0].completedObjectives, []);
   assert.ok(!JSON.stringify(view(state, 1).waitingFor).includes('Conqueror'));
+  state = chooseFirst(state);
+  waiting(state, { player: 1, action: 'Place a settler after losing a city', source: null });
+  assert.throws(() => engine.tryMove(state, JSON.stringify({ Playing: 'EndTurn' }), 0));
   state = chooseFirst(state);
   waiting(state, { player: 0, action: 'End their turn', source: null });
   for (const seat of [0, 1, undefined]) {

@@ -81,6 +81,10 @@ impl Battleground {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct CombatStats {
+    // Frozen when CombatEnd starts, not when a saved response resumes it.
+    // Missing on legacy pending events, whose priority-102 Settler stays valid.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) objectives_before_settler: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ignored_tactics_cards: Vec<u8>,
     pub round: u32, //starts with one,
@@ -121,6 +125,7 @@ impl CombatStats {
         city_mood: Option<MoodState>,
     ) -> Self {
         Self {
+            objectives_before_settler: false,
             battleground,
             disembarked,
             attacker,

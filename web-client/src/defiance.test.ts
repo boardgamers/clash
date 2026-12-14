@@ -81,9 +81,10 @@ test('the engine offers and persists one Defiance claim after an actual defensiv
       assert.equal(engine.currentPlayer(state), 1);
       if (attackerCount === 3) {
         const view: View = JSON.parse(engine.webView(engine.stripSecret(state, 1), 1));
-        assert.equal(view.decision?.name, 'Place Settler');
-        assert.ok(!afterBattle.events.some((event: any) => event.event_type.SelectObjectives));
-        state = engine.tryMove(state, JSON.stringify({ Response: { SelectPositions: ['B1'] } }), 1);
+        assert.equal(view.objectiveDecision?.name, 'Resistance');
+        assert.equal(afterBattle.events.length, 2);
+        assert.ok(afterBattle.events[0].event_type.CombatEnd);
+        assert.equal(afterBattle.players[1].units?.length ?? 0, 0, 'Settler placement must wait');
       }
       const pending = JSON.parse(state);
       const objective = pending.events.find((event: any) => event.event_type.SelectObjectives);
@@ -93,7 +94,7 @@ test('the engine offers and persists one Defiance claim after an actual defensiv
         { ObjectiveCard: 28 },
       ]);
       // The WASM API reloads this serialized pending choice before claiming it.
-      const claimed = JSON.parse(
+      let claimed = JSON.parse(
         engine.tryMove(
           JSON.stringify(pending),
           JSON.stringify({ Response: { SelectHandCards: [{ ObjectiveCard: card }] } }),
@@ -104,7 +105,15 @@ test('the engine offers and persists one Defiance claim after an actual defensiv
       assert.equal(claimed.players[1].completed_objectives[0].name, 'Resistance');
       assert.equal(claimed.players[1].completed_objectives[0].card, card);
       assert.deepEqual(claimed.players[1].objective_cards, [card === 27 ? 28 : 27]);
-      assert.equal(claimed.events?.length ?? 0, 0, 'the second copy is not offered again');
+      if (attackerCount === 3) {
+        const raw = JSON.stringify(claimed);
+        const view: View = JSON.parse(engine.webView(engine.stripSecret(raw, 1), 1));
+        assert.equal(view.decision?.name, 'Place Settler');
+        assert.ok(!view.objectiveDecision, 'the second copy is not offered again');
+        claimed = JSON.parse(engine.tryMove(raw, JSON.stringify({ Response: { SelectPositions: ['B1'] } }), 1));
+        assert.equal(claimed.players[1].units.filter((unit: any) => unit.unit_type === 'Settler').length, 1);
+      }
+      assert.equal(claimed.events?.length ?? 0, 0, 'no duplicate objective or Settler prompt');
     }
   }
 });

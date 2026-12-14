@@ -20,12 +20,19 @@ function battle(result = 'win', extraObjectives = false, configure = () => {}) {
   if (result === 'loss' || extraObjectives) game.players[1].units.push({ id: 20, position: 'C1', unit_type: 'Infantry' });
   for (const position of ['B1', 'B3']) game.players[1].cities.push({ position, mood_state: 'Neutral' });
   game.dice_roll_outcomes = Array(10).fill(11);
+  // Synthetic battle is on the new side of the historical objective/Settler boundary.
+  game.battle_objectives_from = 0;
   configure(game);
   return move(game, { Movement: { Move: { units: Array.from({ length: count }, (_, id) => id), destination: 'C1', payment: {} } } }, 0);
 }
+function placeSettler(game) {
+  if (!game.events.at(-1)?.event_type.CombatEnd) throw new Error('Expected defender Place Settler');
+  return move(game, { Response: { SelectPositions: ['B1'] } }, 1);
+}
 function objectives(game) {
-  if (game.events[0]?.event_type.CombatEnd) return move(game, { Response: { SelectPositions: ['B1'] } }, 1);
-  return game;
+  // No-Settler battles already show a flat SelectObjectives. Legacy saves still
+  // finish their old priority-102 Settler before offering objectives.
+  return game.events.at(-1)?.event_type.CombatEnd ? placeSettler(game) : game;
 }
 
-module.exports = { battle, objectives, engine, move, planning, stripped };
+module.exports = { battle, objectives, placeSettler, engine, move, planning, stripped };
