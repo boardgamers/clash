@@ -2,6 +2,13 @@ import type { Decision, Game, MapPick, TradeRouteMarketOutcome, View } from './t
 
 export const researchDecision = (view: View | null | undefined) => !!view?.decision?.advanceSelection;
 
+/** Selected ships become Settlers; every unselected ship becomes Infantry. */
+export function shipConversionDecision(decision?: Decision | null): boolean {
+  return decision?.origin?.SpecialAdvance === 'ShipConstruction' &&
+    decision.fields.length === 0 && decision.options.length > 0 &&
+    decision.options.every((option) => option.mapTarget?.kind === 'unit' && option.mapTarget.unitType === 'Ship');
+}
+
 export function defaultDecisionSelection(decision?: Decision | null): number[] {
   const defaults = decision?.tradeRouteMarkets?.defaultSelected;
   if (!defaults?.length) return [];

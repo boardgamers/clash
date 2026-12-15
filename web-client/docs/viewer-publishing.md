@@ -2587,3 +2587,22 @@ See [Roads retreat behavior and tests](../../docs/roads-retreat.md).
 The full Rust workspace (921 passing tests), frontend/WASM suite, and focused
 history/retreat tests passed. Refresh achievement input checksums and the generated
 receipt for the version-only lockfile change; do not republish artwork.
+
+# Viewer 0.1.293 / engine unchanged (0.4.212) — explicit Viking conversion choices
+
+Single-ship Ship Construction conversions now offer **Convert · Infantry** and
+**Convert · Settler** directly. Multi-ship conversions display the resulting
+Settler/Infantry counts and use **Convert**, not the misleading **Skip** label
+when no ships are selected as Settlers. Engine validation remains authoritative.
+
+This changes presentation only: any eligible ship could already become either
+unit type, regardless of its original type. Piece supply and army stack limits
+still apply; event and response formats are unchanged. See
+[Viking Ship Construction choices](../../docs/viking-ship-construction.md).
+
+Regression tests cover cross-type conversions, originally built ships, supply
+and stack limits. `node scripts/viking-cargo-smoke.mjs` verifies single and mixed
+conversions with cargo at desktop and touch-enabled 390px mobile widths.
+Publish viewer-only to clash/1, retaining engine 0.4.212 and existing metadata.
+Refresh the lockfile input checksum and generated achievement receipt for the
+version bump; do not republish artwork or achievement metadata.

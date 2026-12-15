@@ -30,7 +30,7 @@
   import UnitPicker, { type UnitChoice } from './UnitPicker.svelte';
   import StructurePicker, { type StructureChoice } from './StructurePicker.svelte';
   import { researchPresentation } from './research';
-  import { canCancelAbility, mapDecisionOptions, opponentTacticsLabel, tradeRouteMarketOutcome } from './decision-controls';
+  import { canCancelAbility, mapDecisionOptions, opponentTacticsLabel, shipConversionDecision, tradeRouteMarketOutcome } from './decision-controls';
   import { steelWeaponsBenefit } from './active-combat';
   let {
     controller,
@@ -54,6 +54,23 @@
     decision.description === 'Choose a region to explore' &&
     (decision.origin?.CivilCard === 21 || decision.origin?.CivilCard === 22),
   );
+  const shipConversion = $derived(shipConversionDecision(decision));
+  const singleShipConversion = $derived(shipConversion && decision.options.length === 1);
+  const conversionChoices = $derived.by(() => {
+    if (!singleShipConversion) return [];
+    return (['Infantry', 'Settler'] as const).map((type) => {
+      try {
+        return {
+          type,
+          ...controller.query<{ action: Move }>({
+            kind: 'decision', values: type === 'Settler' ? [decision.options[0].value] : [], payments: [],
+          }),
+        };
+      } catch {
+        return { type, action: null };
+      }
+    });
+  });
   const firstPlayerChoice = $derived(decision.name === 'Determine First Player');
   const mapChoice = $derived(mapDecisionOptions(decision).length > 0);
   const combatBenefit = $derived(
@@ -66,6 +83,7 @@
     ? decision.eventContext.card : null);
   const description = $derived(
     decision.objectiveExchange ? 'Exchange one objective from your hand for one new objective, or keep your current hand.' :
+    singleShipConversion ? 'Choose a unit type' :
     razeChoice ? 'Select a highlighted city on the map.' : combatBenefit ??
       (decision.tacticsSelection && decision.name === 'Tactics'
         ? ''
@@ -383,7 +401,7 @@
   {#if opponentTactics}<p class="tactics-opponent-status" role="status">
     <Layers size={16} aria-hidden="true" /><span>{opponentTactics}</span>
   </p>{/if}
-  {#if decision.options.length}
+  {#if decision.options.length && !singleShipConversion}
     {#if decision.tacticsSelection}
       <div class="decision-options tactics-options">
         {#each decision.options as option, i}
@@ -596,8 +614,21 @@
       <CombatEstimate {controller} action={preview.action} />
     {/if}
     {#if Object.values(footerWaste).some(Boolean)}<p class="decision-storage-warning" role="status"><TriangleAlert size={15} aria-hidden="true" /><ResourceText text="Storage limit:" /> <ResourceText text={`${pileText(footerWaste)} will be lost to the storage limit`} /></p>{/if}
+    {#if shipConversion && !singleShipConversion}
+      <div class="decision-count ship-conversion-outcome" role="status">
+        <span>{selected.length} <span>Settler</span></span>
+        <span>{decision.options.length - selected.length} <span>Infantry</span></span>
+      </div>
+    {/if}
     <div class="decision-footer" class:objective-exchange-footer={decision.objectiveExchange} class:trade-market-footer={!!decision.tradeRouteMarkets} class:map-decision-footer={mapChoice}>
-      {#if razeChoice}
+      {#if singleShipConversion}
+        {#each conversionChoices as choice}
+          <button class="primary" disabled={!choice.action || $session.pending}
+            onclick={() => choice.action && controller.submit(choice.action)}>
+            <span>Convert</span> · <span>{choice.type}</span><Check size={16} />
+          </button>
+        {/each}
+      {:else if razeChoice}
         <RazeActions selected={selected.length ? decision.options[selected[0]].position : null} pending={$session.pending}
           onkeep={() => { const response = controller.query<{action: Move}>({kind:'decision', values:[], payments:[]}); controller.submit(response.action); }}
           onraze={() => preview.action && controller.submit(preview.action)} />
@@ -673,14 +704,14 @@
         <button
           class="primary"
           class:wide={!mapChoice}
-          aria-label={mapChoice && decision.max > 1 && selected.length
+          aria-label={!shipConversion && mapChoice && decision.max > 1 && selected.length
             ? `Confirm · ${selected.length}/${decision.max}`
             : undefined}
           disabled={!preview.action || $session.pending || (queuedExplorer && selected.length > 0)}
           title={queuedExplorer && selected.length ? 'Wait for choice' : preview.error || 'Confirm selection'}
           onclick={() => { if (!(queuedExplorer && selected.length) && preview.action) controller.submit(preview.action); }}
         >
-          {selected.length === 0 && !decision.fields.length && decision.min === 0 ? queuedExplorer ? 'Skip exploration' : 'Skip' : tribalStopChoice ? 'Continue' : 'Confirm'}{#if tribalStopChoice && selected.length}<ResourceAmount pile={{ food: 1 }} compact />{/if}<Check
+          {shipConversion ? 'Convert' : selected.length === 0 && !decision.fields.length && decision.min === 0 ? queuedExplorer ? 'Skip exploration' : 'Skip' : tribalStopChoice ? 'Continue' : 'Confirm'}{#if tribalStopChoice && selected.length}<ResourceAmount pile={{ food: 1 }} compact />{/if}<Check
             size={16}
           />
         </button>
