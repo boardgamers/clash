@@ -2556,3 +2556,17 @@ clamping, recap transitions, refreshes and replay-info reporting. Publish only t
 viewer to clash/1; preserve the deployed engine and all existing options and
 metadata. The version-only lockfile change refreshes the achievement input hash;
 no artwork or achievement metadata is changed or republished.
+
+# Viewer 0.1.291 / engine unchanged (0.4.211) — dismiss single queued advance
+
+Saving a queued free advance closes the research window when only one advance
+slot is available, including Standard and Epic games. The queued choice remains
+saved and can be reopened for editing. With two advance slots, the window stays
+open so the other slot can be edited. Controller regressions cover saving and
+editing a single slot and preserve the existing two-slot save/clear behavior.
+Run `node scripts/free-advance-queue-smoke.mjs` for desktop/390px browser coverage
+of Standard, Epic and Shorter; `CLASH_VIEWER_URL` also verifies the hosted build.
+
+Publish viewer-only to clash/1, retaining engine 0.4.211 and existing public
+metadata. The version-only lockfile change refreshes the achievement input hash
+and generated receipt without changing or republishing artwork.

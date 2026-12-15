@@ -724,12 +724,12 @@ export class Controller {
         old.game.round !== game.round ||
         old.game.age !== game.age);
     const resetMovement = movementEnded || turnChanged || (!view.canPlay && !view.stopMovement);
-    // Queue updates are metadata, not completed research. Keep the dialog open
-    // so the other free-advance slot can be edited without reopening it.
+    // Keep the dialog open only when another free-advance slot can be edited.
+    // Saving the single slot in regular games should dismiss it like other choices.
     const keepEarlyResearch = old.mode === 'research' && !turnChanged &&
       typeof this.submittedMove === 'object' && this.submittedMove !== null &&
       'QueueChoice' in this.submittedMove &&
-      view.earlyChoices?.some((offer) => offer.key.endsWith('/advance'));
+      (view.earlyChoices?.filter((offer) => offer.key.endsWith('/advance')).length ?? 0) > 1;
     const ability = groupAbilities(view.specialActions).find((group) => group.key === old.abilityChoice);
     const influenceTarget = view.influence?.find((offer) => influenceKey(offer) === old.influenceTarget);
     this.patch({

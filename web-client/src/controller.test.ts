@@ -4076,6 +4076,33 @@ test('Cultural Awe continuation is not opened for spectator, opponent, analysis 
   } finally { app.close(); }
 });
 
+test('single free-advance queue closes research after saving and can be reopened to edit', async () => {
+  for (const length of ['Standard', 'Epic']) {
+    const app = paymentController(), c = app.controller;
+    try {
+      let raw = await engine.init(2, [], { length }, 'single-advance-queue-controller', {});
+      for (let turn = 0; turn < 5; turn++)
+        raw = engine.tryMove(raw, JSON.stringify({ Playing: 'EndTurn' }), engine.currentPlayer(raw));
+      const player = 1 - engine.currentPlayer(raw);
+      c.setPlayer(player);
+      await c.load(engine.stripSecret(raw, player));
+      for (const advance of ['Math', 'Storage']) {
+        c.patch({ mode: 'research', selectedAdvance: advance });
+        const offers = app.session().view!.earlyChoices!.filter((o) => o.key.endsWith('/advance'));
+        assert.equal(offers.length, 1);
+        const response = { SelectAdvance: advance };
+        c.submit({ QueueChoice: { key: offers[0].key, response } });
+        raw = engine.tryMove(raw, app.sent.at(-1)!, player);
+        await c.load(engine.stripSecret(raw, player));
+        assert.equal(app.session().mode, 'overview', `${length}: saving the only slot closes research`);
+        assert.equal(app.session().pending, false);
+        assert.deepEqual(app.session().view!.earlyChoices!.find((o) => o.key === offers[0].key)!.selected, response);
+      }
+      assert.equal(app.sent.length, 2);
+    } finally { app.close(); }
+  }
+});
+
 test('free-advance queue saves and clears keep research open for editing the other slot', async () => {
   const app = paymentController(), c = app.controller;
   try {
