@@ -8,7 +8,7 @@ use crate::content::persistent_events::{PersistentEventType, PositionRequest, Un
 use crate::events::{EventOrigin, EventPlayer};
 use crate::game::Game;
 use crate::log::current_action_log_mut;
-use crate::movement::{MovementRestriction, move_units};
+use crate::movement::{MovementRestriction, move_units, move_units_with_terrain};
 use crate::player::gain_unit;
 use crate::player_events::{PersistentEvent, PersistentEvents};
 use crate::special_advance::SpecialAdvance;
@@ -459,6 +459,7 @@ pub(crate) fn combat_round_end(game: &mut Game, r: CombatRoundEnd) -> Option<Com
         }
         None
     } else if matches!(e.combat.retreat, CombatRetreatState::EndAfterCurrentRound) {
+        retreat_road_attackers(game, &e.combat);
         if game.context == crate::game::GameContext::CombatPreview {
             // A forced retreat (notably Solar Eclipse) finishes a real battle
             // without a victory event in live play. Record the defender holding
@@ -472,6 +473,32 @@ pub(crate) fn combat_round_end(game: &mut Game, r: CombatRoundEnd) -> Option<Com
         c.stats.round += 1;
         log_round(game, &c);
         Some(c)
+    }
+}
+
+fn retreat_road_attackers(game: &mut Game, combat: &Combat) {
+    let Some(to) = combat.roads_retreat_position else {
+        // Adjacent attacks and battles loaded from older saves already leave
+        // the attackers at their original position.
+        return;
+    };
+    let attacker = combat.attacker();
+    let origin = combat.stats.attacker.position;
+    let survivors = combat
+        .attackers
+        .iter()
+        .copied()
+        .filter(|id| {
+            game.player(attacker)
+                .try_get_unit(*id)
+                .is_some_and(|unit| unit.position == origin)
+        })
+        .collect_vec();
+    if !survivors.is_empty() {
+        // Roads ignored forest/mountain arrival restrictions on the attack;
+        // the retreat is the same paid move, not a second movement action.
+        // Move the entire surviving group, including accompanying settlers.
+        move_units_with_terrain(game, attacker, &survivors, to, None, true);
     }
 }
 

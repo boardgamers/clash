@@ -5,7 +5,7 @@ use crate::movement::execute_movement_action;
 use json_patch::{PatchOperation, patch};
 use serde_json::Value;
 
-const IGNORE_PATHS: [&str; 26] = [
+const IGNORE_PATHS: [&str; 27] = [
     "/calendar_knowledge",
     "/log/",
     "/log_index",
@@ -27,6 +27,7 @@ const IGNORE_PATHS: [&str; 26] = [
     "/wonderful_instant_from",
     "/final_objectives_from",
     "/battle_objectives_from",
+    "/roads_retreat_from",
     "/warmonger_eligibility_from",
     "/brutus_rules_from",
     "/action_modifier_scope_from",

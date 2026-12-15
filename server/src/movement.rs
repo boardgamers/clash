@@ -5,7 +5,7 @@ use crate::unit::{Unit, UnitType, Units, set_unit_position, ship_capacity};
 use std::collections::HashSet;
 
 use crate::action::pay_action;
-use crate::combat::move_with_possible_combat;
+use crate::combat::move_with_possible_combat_on_route;
 use crate::consts::{ARMY_MOVEMENT_REQUIRED_ADVANCE, MOVEMENT_ACTIONS};
 use crate::content::civilizations::vikings::is_ship_construction_move;
 use crate::content::persistent_events::{PaymentRequest, PersistentEventType};
@@ -164,7 +164,7 @@ pub(crate) fn move_units(
     move_units_with_terrain(game, player_index, units, to, embark_carrier_id, false);
 }
 
-fn move_units_with_terrain(
+pub(crate) fn move_units_with_terrain(
     game: &mut Game,
     player_index: usize,
     units: &[u32],
@@ -841,7 +841,7 @@ fn execute_move_action(game: &mut Game, player: &EventPlayer, m: &MoveUnits) -> 
             true,
         );
     } else {
-        move_with_possible_combat(game, player.index, m);
+        move_with_possible_combat_on_route(game, player.index, m, dest.roads_retreat_position);
     }
 
     Ok(())
@@ -908,6 +908,7 @@ fn move_units_destinations(
                 destination: start,
                 cost: PaymentOptions::free(),
                 ignore_terrain_movement_restrictions: false,
+                roads_retreat_position: None,
             });
         }
         routes

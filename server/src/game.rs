@@ -242,6 +242,7 @@ pub struct Game {
     pub wonderful_instant_from: Option<usize>,
     pub final_objectives_from: Option<usize>,
     pub battle_objectives_from: Option<usize>,
+    pub roads_retreat_from: Option<usize>,
     pub warmonger_eligibility_from: Option<usize>,
     pub brutus_rules_from: Option<usize>,
     pub action_modifier_scope_from: Option<usize>,

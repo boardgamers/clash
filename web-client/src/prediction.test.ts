@@ -1077,6 +1077,7 @@ test('predicted undo preserves all independent persisted rule boundaries', () =>
     wonderful_instant_from: 9,
     final_objectives_from: 15,
     battle_objectives_from: 16,
+    roads_retreat_from: 17,
     warmonger_eligibility_from: 7,
     brutus_rules_from: 14,
     action_modifier_scope_from: 8,

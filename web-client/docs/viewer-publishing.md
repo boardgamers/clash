@@ -2570,3 +2570,20 @@ of Standard, Epic and Shorter; `CLASH_VIEWER_URL` also verifies the hosted build
 Publish viewer-only to clash/1, retaining engine 0.4.211 and existing public
 metadata. The version-only lockfile change refreshes the achievement input hash
 and generated receipt without changing or republishing artwork.
+
+# Viewer 0.1.292 / engine 0.4.212 — one-space Roads retreats
+
+Attacking via a two-space Roads route now retains its validated intermediate
+land space. Voluntary and forced retreats move surviving attackers there without
+another payment or movement action; accompanying settlers move with the group.
+Adjacent attacks and ships retain their original retreat destinations, and
+victory/defeat handling is unchanged.
+
+Publish the matching engine and viewer bridge. `roads_retreat_from` preserves
+historical execution and native/predicted Undo; each new combat saves its Roads
+retreat position. Already-open legacy battles retain their original behavior.
+See [Roads retreat behavior and tests](../../docs/roads-retreat.md).
+
+The full Rust workspace (921 passing tests), frontend/WASM suite, and focused
+history/retreat tests passed. Refresh achievement input checksums and the generated
+receipt for the version-only lockfile change; do not republish artwork.

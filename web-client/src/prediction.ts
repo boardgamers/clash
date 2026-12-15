@@ -219,6 +219,7 @@ export function predictUndo(previous: string, current: string): string | null {
     'wonderful_instant_from',
     'final_objectives_from',
     'battle_objectives_from',
+    'roads_retreat_from',
     'warmonger_eligibility_from',
     'brutus_rules_from',
     'action_modifier_scope_from',

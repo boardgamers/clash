@@ -18,6 +18,9 @@ pub struct MoveRoute {
     pub destination: Position,
     pub cost: PaymentOptions,
     pub ignore_terrain_movement_restrictions: bool,
+    /// The last legal intermediate tile of a two-step Roads attack, selected
+    /// alongside the route rather than recomputed when combat ends.
+    pub roads_retreat_position: Option<Position>,
 }
 
 impl MoveRoute {
@@ -33,6 +36,7 @@ impl MoveRoute {
             destination,
             cost: options,
             ignore_terrain_movement_restrictions: false,
+            roads_retreat_position: None,
         }
     }
 }
@@ -140,24 +144,31 @@ fn reachable_with_roads(
                 .into_iter()
                 .flat_map(|middle| {
                     next_road_step(player, game, middle, stack_size, moving_xerxes, |_| true)
+                        .into_iter()
+                        .map(move |destination| (destination, Some(middle)))
                 })
-                .chain(next_road_step(
-                    player,
-                    game,
-                    start,
-                    stack_size,
-                    moving_xerxes,
-                    |_| true,
-                ))
-                .unique()
-                .filter_map(|destination| {
-                    road_route(
+                .chain(
+                    next_road_step(player, game, start, stack_size, moving_xerxes, |_| true)
+                        .into_iter()
+                        .map(|destination| (destination, None)),
+                )
+                // Preserve the existing destination-first route ordering. The
+                // predecessor comes from that same validated two-step path.
+                .unique_by(|(destination, _)| *destination)
+                .filter_map(|(destination, middle)| {
+                    let mut route = road_route(
                         player,
                         start,
                         destination,
                         roman_roads,
                         vec![EventOrigin::Advance(Advance::Roads)],
-                    )
+                    )?;
+                    // A paid Roads attack on an adjacent tile retreats to its
+                    // real origin, even if a two-step detour was enumerated first.
+                    if !start.is_neighbor(destination) {
+                        route.roads_retreat_position = middle;
+                    }
+                    Some(route)
                 })
                 .collect();
 

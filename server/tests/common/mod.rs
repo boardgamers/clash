@@ -205,6 +205,7 @@ fn clean_json(expected: &str) -> String {
         "wonderful_instant_from",
         "final_objectives_from",
         "battle_objectives_from",
+        "roads_retreat_from",
         "trade_route_markets_from",
         "plague_rules_from",
         "great_person_discard_from",
@@ -569,6 +570,7 @@ pub fn load_game(path: &GamePath) -> Game {
     game.wonderful_instant_from.get_or_insert(0);
     game.final_objectives_from.get_or_insert(0);
     game.battle_objectives_from.get_or_insert(0);
+    game.roads_retreat_from.get_or_insert(0);
     game.action_modifier_scope_from.get_or_insert(0);
     game.plague_rules_from.get_or_insert(0);
     game.great_person_discard_from.get_or_insert(0);

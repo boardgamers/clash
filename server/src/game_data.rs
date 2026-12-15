@@ -61,6 +61,8 @@ pub struct GameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     battle_objectives_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    roads_retreat_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brutus_rules_from: Option<usize>,
@@ -213,6 +215,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         wonderful_instant_from: data.wonderful_instant_from,
         final_objectives_from: data.final_objectives_from,
         battle_objectives_from: data.battle_objectives_from,
+        roads_retreat_from: data.roads_retreat_from,
         warmonger_eligibility_from: data.warmonger_eligibility_from,
         brutus_rules_from: data.brutus_rules_from,
         action_modifier_scope_from: data.action_modifier_scope_from,
@@ -302,6 +305,7 @@ pub fn data(game: Game) -> GameData {
         wonderful_instant_from: game.wonderful_instant_from,
         final_objectives_from: game.final_objectives_from,
         battle_objectives_from: game.battle_objectives_from,
+        roads_retreat_from: game.roads_retreat_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         brutus_rules_from: game.brutus_rules_from,
         action_modifier_scope_from: game.action_modifier_scope_from,
@@ -381,6 +385,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         wonderful_instant_from: game.wonderful_instant_from,
         final_objectives_from: game.final_objectives_from,
         battle_objectives_from: game.battle_objectives_from,
+        roads_retreat_from: game.roads_retreat_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         brutus_rules_from: game.brutus_rules_from,
         action_modifier_scope_from: game.action_modifier_scope_from,

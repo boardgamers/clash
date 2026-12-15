@@ -25,6 +25,10 @@ use combat_stats::active_attackers;
 use itertools::Itertools;
 use serde::{Deserialize, Serialize};
 
+#[cfg(test)]
+#[path = "roads_retreat_history_tests.rs"]
+mod roads_retreat_history_tests;
+
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug, Copy)]
 pub enum CombatModifier {
     WayOfTheSwordAttacker,
@@ -55,6 +59,8 @@ pub struct Combat {
     pub finalized_round_end: bool,
     pub attackers: Vec<u32>,
     pub retreat: CombatRetreatState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roads_retreat_position: Option<Position>,
     #[serde(default)]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub modifiers: Vec<CombatModifier>,
@@ -69,6 +75,7 @@ impl Combat {
             finalized_round_end: false,
             attackers,
             modifiers: vec![],
+            roads_retreat_position: None,
             retreat: if can_retreat {
                 CombatRetreatState::CanRetreat
             } else {
@@ -217,6 +224,27 @@ pub fn initiate_combat(
     attackers: Vec<u32>,
     can_retreat: bool,
 ) {
+    initiate_combat_on_route(
+        game,
+        defender,
+        defender_position,
+        attacker,
+        attackers,
+        can_retreat,
+        None,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn initiate_combat_on_route(
+    game: &mut Game,
+    defender: usize,
+    defender_position: Position,
+    attacker: usize,
+    attackers: Vec<u32>,
+    can_retreat: bool,
+    roads_retreat_position: Option<Position>,
+) {
     let stats = new_combat_stats(
         game,
         defender,
@@ -226,8 +254,13 @@ pub fn initiate_combat(
         None,
     );
     let mut combat = Combat::new(attackers, can_retreat, stats);
-    // Persist the history boundary, rather than reinterpret old logged responses.
+    // Historical actions from before the rules boundary must keep their old
+    // origin-based retreat, including when a saved combat has no new field.
     let index = crate::game_api::log_length(game);
+    if !game.historical_actions || game.roads_retreat_from.is_some_and(|from| from <= index) {
+        combat.roads_retreat_position = roads_retreat_position;
+    }
+    // Persist the history boundary, rather than reinterpret old logged responses.
     let from = *game.asynchronous_combat_from.get_or_insert(index);
     combat.asynchronous_preparation = index >= from;
     let from = *game.finalized_combat_from.get_or_insert(index);
@@ -508,6 +541,7 @@ fn move_to_enemy_player_tile(
     unit_ids: &Vec<u32>,
     destination: Position,
     defender: usize,
+    roads_retreat_position: Option<Position>,
 ) -> MoveResult {
     let has_defending_units = game
         .player(defender)
@@ -545,7 +579,7 @@ fn move_to_enemy_player_tile(
     }
 
     if has_defending_units || has_fortress {
-        initiate_combat(
+        initiate_combat_on_route(
             game,
             defender,
             destination,
@@ -553,6 +587,7 @@ fn move_to_enemy_player_tile(
             unit_ids.clone(),
             game.player(player_index).is_human()
                 && game.player(player_index).get_unit(unit_ids[0]).position != destination,
+            roads_retreat_position,
         );
         return MoveResult::Combat;
     }
@@ -601,6 +636,15 @@ pub(crate) fn apply_battle_movement_restriction(
 }
 
 pub(crate) fn move_with_possible_combat(game: &mut Game, player_index: usize, m: &MoveUnits) {
+    move_with_possible_combat_on_route(game, player_index, m, None);
+}
+
+pub(crate) fn move_with_possible_combat_on_route(
+    game: &mut Game,
+    player_index: usize,
+    m: &MoveUnits,
+    roads_retreat_position: Option<Position>,
+) {
     let mut joined = m.clone();
     if m.attack_pirates {
         if let Some(ids) = game
@@ -616,8 +660,14 @@ pub(crate) fn move_with_possible_combat(game: &mut Game, player_index: usize, m:
     let m = &joined;
     let enemy = game.enemy_player(player_index, m.destination);
     if let Some(defender) = enemy {
-        if move_to_enemy_player_tile(game, player_index, &m.units, m.destination, defender)
-            == MoveResult::Combat
+        if move_to_enemy_player_tile(
+            game,
+            player_index,
+            &m.units,
+            m.destination,
+            defender,
+            roads_retreat_position,
+        ) == MoveResult::Combat
         {
             return;
         }

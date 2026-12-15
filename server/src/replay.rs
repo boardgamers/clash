@@ -33,6 +33,8 @@ pub struct ReplayGameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     battle_objectives_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    roads_retreat_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brutus_rules_from: Option<usize>,
@@ -209,6 +211,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     );
     game.battle_objectives_from = Some(
         data.battle_objectives_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
+    game.roads_retreat_from = Some(
+        data.roads_retreat_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
     game.warmonger_eligibility_from = Some(
@@ -402,6 +408,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .map(|from| from.min(to.saturating_add(1)));
     game.battle_objectives_from = game
         .battle_objectives_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.roads_retreat_from = game
+        .roads_retreat_from
         .map(|from| from.min(to.saturating_add(1)));
     game.trade_route_markets_from = game
         .trade_route_markets_from
