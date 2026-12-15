@@ -65,7 +65,14 @@ for (const mixed of [false, true])
       );
       assert.deepEqual(g.players[0].units, opponent.units);
       assert.equal(g.state.Movement.movement_actions_left, 2);
-      assert.deepEqual(g.state.Movement.moved_units, [3]);
+      assert.deepEqual(g.state.Movement.moved_units, mixed ? [3, 4, 5] : [3, 4]);
+      assert.equal(g.map.tiles.find(([position]) => position === "C2")[1], "Forest");
+      assert.equal(units[0].movement_restrictions?.includes("Forest") ?? false, !settler);
+      assert.ok(units[0].movement_restrictions?.includes("Mountain") !== true);
+      for (const cargo of units.slice(1)) {
+        assert.ok(cargo.movement_restrictions?.includes("Forest"), `cargo ${cargo.id} is an army`);
+        assert.ok(!cargo.movement_restrictions?.includes("Mountain"));
+      }
       const log = JSON.stringify(g.log);
       const expected = `Unloaded ${mixed ? "1 infantry and " : ""}Ragnar Lodbrok from ships`;
       assert.equal(log.split(expected).length - 1, 1);

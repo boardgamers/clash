@@ -1,4 +1,4 @@
-use crate::ability_initializer::AbilityInitializerSetup;
+use crate::ability_initializer::{AbilityInitializerSetup, SelectedMultiChoice};
 use crate::advance::Advance;
 use crate::city::MoodState;
 use crate::city_pieces::Building;
@@ -16,7 +16,9 @@ use crate::leader::{Leader, LeaderInfo, leader_position};
 use crate::leader_ability::{LeaderAbility, activate_leader_city, can_activate_leader_city};
 use crate::log::{ActionLogEntry, add_start_turn_action_if_needed};
 use crate::map::{Block, Terrain, block_for_position, capital_city_position};
-use crate::movement::MoveUnits;
+use crate::movement::{
+    MoveUnits, complete_ship_construction_landing, uses_ship_conversion_movement_rules,
+};
 use crate::player::{Data, Player};
 use crate::position::Position;
 use crate::resource::ResourceType;
@@ -59,58 +61,34 @@ fn ship_construction() -> SpecialAdvanceInfo {
             let player_index = p.index;
             let dest = p.get(game).get_unit(units[0]).position;
 
+            let range = convert_to_settler_range(
+                &units
+                    .iter()
+                    .map(|&id| p.get(game).get_unit(id))
+                    .collect_vec(),
+                player_index,
+                dest,
+                game,
+            )
+            .expect("Ship construction should always have a valid range");
+            // Generic optional selections skip their callback when max == 0.
+            // Here an empty selection means mandatory conversion to Infantry.
+            if *range.end() == 0 && uses_ship_conversion_movement_rules(game) {
+                convert_ships(
+                    game,
+                    &SelectedMultiChoice::new(p, false, units.clone(), vec![]),
+                    units,
+                );
+                return None;
+            }
             Some(UnitsRequest::new(
                 player_index,
                 units.clone(),
-                convert_to_settler_range(
-                    &units
-                        .iter()
-                        .map(|&id| p.get(game).get_unit(id))
-                        .collect_vec(),
-                    player_index,
-                    dest,
-                    game,
-                )
-                .expect("Ship construction should always have a valid range"),
+                range,
                 "Select units to convert to settlers (instead of infantry)",
             ))
         },
-        |game, s, all_ships| {
-            let player = game.player_mut(s.player_index);
-            let mut units = Units::empty();
-            let mut unload = vec![];
-            for id in all_ships.iter() {
-                let target = if s.choice.contains(id) {
-                    UnitType::Settler
-                } else {
-                    UnitType::Infantry
-                };
-                units += &target;
-                let unit = player.get_unit_mut(*id);
-                unit.unit_type = target;
-                unload.extend(carried_units(*id, player));
-            }
-            let mut unload_units = Units::empty();
-            for id in unload {
-                let unit = player.get_unit_mut(id);
-                unit.carrier_id = None;
-                unload_units += &unit.unit_type;
-            }
-            if !unload_units.is_empty() {
-                s.log(
-                    game,
-                    &format!("Unloaded {} from ships", unload_units.to_string(Some(game))),
-                );
-            }
-            s.log(
-                game,
-                &format!(
-                    "Converted {} to {}",
-                    Units::new(0, 0, all_ships.len() as u8, 0, 0, None).to_string(None),
-                    units.to_string(None)
-                ),
-            );
-        },
+        |game, s, all_ships| convert_ships(game, s, all_ships),
     )
     .add_transient_event_listener(
         |event| &mut event.advance_cost,
@@ -122,6 +100,43 @@ fn ship_construction() -> SpecialAdvanceInfo {
         },
     )
     .build()
+}
+
+fn convert_ships(game: &mut Game, s: &SelectedMultiChoice<Vec<u32>>, all_ships: &[u32]) {
+    let player = game.player_mut(s.player_index);
+    let mut units = Units::empty();
+    let mut unload = vec![];
+    for id in all_ships {
+        let target = if s.choice.contains(id) {
+            UnitType::Settler
+        } else {
+            UnitType::Infantry
+        };
+        units += &target;
+        player.get_unit_mut(*id).unit_type = target;
+        unload.extend(carried_units(*id, player));
+    }
+    let mut unload_units = Units::empty();
+    for id in &unload {
+        let unit = player.get_unit_mut(*id);
+        unit.carrier_id = None;
+        unload_units += &unit.unit_type;
+    }
+    complete_ship_construction_landing(game, s.player_index, all_ships, &unload);
+    if !unload_units.is_empty() {
+        s.log(
+            game,
+            &format!("Unloaded {} from ships", unload_units.to_string(Some(game))),
+        );
+    }
+    s.log(
+        game,
+        &format!(
+            "Converted {} to {}",
+            Units::new(0, 0, all_ships.len() as u8, 0, 0, None).to_string(None),
+            units.to_string(None)
+        ),
+    );
 }
 
 pub(crate) fn is_ship_construction_move(game: &Game, units: &Vec<&Unit>, dest: Position) -> bool {

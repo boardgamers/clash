@@ -132,7 +132,14 @@ try {
         1,
       );
       assert.equal(state.state.Movement.movement_actions_left, 2);
-      assert.deepEqual(state.state.Movement.moved_units, scenario.ships);
+      assert.deepEqual(state.state.Movement.moved_units, [...scenario.ships, 4, 5]);
+      assert.equal(state.map.tiles.find(([position]) => position === 'C2')[1], 'Forest');
+      assert.equal(state.players[1].units[0].movement_restrictions?.includes('Forest') ?? false, !scenario.settlers.length);
+      assert.ok(state.players[1].units[1].movement_restrictions?.includes('Forest'), 'Ragnar is an army');
+      assert.ok(state.players[1].units[2].movement_restrictions?.includes('Forest'), 'infantry cargo is an army');
+      if (scenario.ships.length === 2)
+        assert.ok(state.players[1].units[3].movement_restrictions?.includes('Forest'));
+      assert.ok(state.players[1].units.every((u) => !u.movement_restrictions?.includes('Mountain')));
       assert.ok(!(state.events || []).length);
       assert.doesNotThrow(() => engine.webView(raw, 1));
       assert.doesNotMatch(

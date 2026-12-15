@@ -34,6 +34,9 @@ pub struct ReplayGameData {
     battle_objectives_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     roads_retreat_from: Option<usize>,
+    /// First action with corrected Viking ship landing terrain and unloaded-cargo movement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ship_conversion_movement_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -215,6 +218,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     );
     game.roads_retreat_from = Some(
         data.roads_retreat_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
+    game.ship_conversion_movement_from = Some(
+        data.ship_conversion_movement_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
     game.warmonger_eligibility_from = Some(
@@ -411,6 +418,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .map(|from| from.min(to.saturating_add(1)));
     game.roads_retreat_from = game
         .roads_retreat_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.ship_conversion_movement_from = game
+        .ship_conversion_movement_from
         .map(|from| from.min(to.saturating_add(1)));
     game.trade_route_markets_from = game
         .trade_route_markets_from

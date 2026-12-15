@@ -234,7 +234,10 @@ fn converting_ship_unloads_leader_cargo() {
                 );
                 if let server::game::GameState::Movement(m) = &game.state {
                     assert_eq!(m.movement_actions_left, 2);
-                    assert_eq!(m.moved_units, vec![3]);
+                    assert_eq!(
+                        m.moved_units,
+                        if mixed { vec![3, 4, 5] } else { vec![3, 4] }
+                    );
                 } else {
                     panic!("expected movement");
                 }

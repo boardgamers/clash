@@ -2606,3 +2606,23 @@ conversions with cargo at desktop and touch-enabled 390px mobile widths.
 Publish viewer-only to clash/1, retaining engine 0.4.212 and existing metadata.
 Refresh the lockfile input checksum and generated achievement receipt for the
 version bump; do not republish artwork or achievement metadata.
+
+# Viewer 0.1.294 / engine 0.4.213 — Viking landing terrain and cargo movement
+
+Ship Construction now applies arrival terrain restrictions to the final land
+unit types and unloaded passengers. Forest armies cannot attack later that turn;
+Mountain stops ordinary further movement. Unloaded passengers count as moved in
+the current Move action. Ordinary sea transport and later explicit disembarking
+are unchanged. Forced all-Infantry conversion with no available Settler pieces
+also resolves correctly instead of leaving ships on land.
+
+Publish the matching engine and viewer bridge. `ship_conversion_movement_from`
+preserves recorded historical effects and survives native/predicted Undo.
+New live responses to saved pending conversions use corrected landing effects;
+completed old landings are not retroactively rewritten. See
+[Viking landing behavior and tests](../../docs/viking-ship-construction.md).
+
+The full Rust workspace (932 passing tests), frontend/WASM suite, and eight
+desktop/touch-mobile conversion scenarios passed. Refresh the achievement input
+checksum and generated receipt for the version-only lockfile change; do not
+republish artwork or achievement metadata.

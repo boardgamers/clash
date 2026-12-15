@@ -4,6 +4,10 @@ use crate::resource_pile::ResourcePile;
 use crate::unit::{Unit, UnitType, Units, set_unit_position, ship_capacity};
 use std::collections::HashSet;
 
+#[cfg(test)]
+#[path = "ship_conversion_history_tests.rs"]
+mod ship_conversion_history_tests;
+
 use crate::action::pay_action;
 use crate::combat::move_with_possible_combat_on_route;
 use crate::consts::{ARMY_MOVEMENT_REQUIRED_ADVANCE, MOVEMENT_ACTIONS};
@@ -195,6 +199,7 @@ pub(crate) fn move_units_with_terrain(
     let terracing = game
         .player(player_index)
         .has_special_advance(SpecialAdvance::Terracing);
+    let defer_conversion_terrain = uses_ship_conversion_movement_rules(game);
     let mut ask_conversion = vec![]; // from ship construction
     let mut to_ship = Units::empty();
 
@@ -210,19 +215,19 @@ pub(crate) fn move_units_with_terrain(
         }
         unit.carrier_id = embark_carrier_id;
 
-        if let Some(terrain) = terrain_movement_restriction(&game.map, to, unit) {
-            if !(ignore_terrain
-                && matches!(
-                    terrain,
-                    MovementRestriction::Mountain | MovementRestriction::Forest
-                ))
-                && !(hannibal && terrain == MovementRestriction::Mountain)
-                && !(terracing
-                    && terrain == MovementRestriction::Mountain
-                    && (unit.is_settler() || unit.unit_type.is_leader()))
-            {
-                unit.movement_restrictions.push(terrain);
-            }
+        // New landings apply terrain after the final unit types are known.
+        // Historical moves retain their original pre-conversion effects.
+        if !(defer_conversion_terrain && ask_conversion.contains(unit_id))
+            && let Some(terrain) = terrain_movement_restriction(
+                &game.map,
+                to,
+                unit,
+                ignore_terrain,
+                hannibal,
+                terracing,
+            )
+        {
+            unit.movement_restrictions.push(terrain);
         }
 
         for id in carried_units(*unit_id, &game.players[player_index]) {
@@ -251,6 +256,48 @@ pub(crate) fn move_units_with_terrain(
 
     if !ask_conversion.is_empty() {
         on_ship_construction_conversion(game, player_index, ask_conversion);
+    }
+}
+
+pub(crate) fn uses_ship_conversion_movement_rules(game: &Game) -> bool {
+    !game.historical_actions
+        || game
+            .ship_conversion_movement_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+}
+
+/// Finish only a Ship Construction landing, not ordinary sea transport.
+/// The response may belong to a prompt saved before the rules boundary.
+pub(crate) fn complete_ship_construction_landing(
+    game: &mut Game,
+    player_index: usize,
+    ships: &[u32],
+    unloaded: &[u32],
+) {
+    if !uses_ship_conversion_movement_rules(game) {
+        return;
+    }
+    let landed = ships.iter().chain(unloaded).copied().unique().collect_vec();
+    let player = game.player(player_index);
+    let hannibal = crate::content::civilizations::carthage::ignores_mountains(player, &landed);
+    let terracing = player.has_special_advance(SpecialAdvance::Terracing);
+    for id in landed {
+        let unit = game.players[player_index].get_unit_mut(id);
+        // Sea-to-land Ship Construction cannot use a Roads route. Apply the
+        // ordinary arrival policy to the final types, including army cargo.
+        if let Some(terrain) =
+            terrain_movement_restriction(&game.map, unit.position, unit, false, hannibal, terracing)
+            && !unit.movement_restrictions.contains(&terrain)
+        {
+            unit.movement_restrictions.push(terrain);
+        }
+    }
+    if let Movement(state) = &mut game.state {
+        for id in unloaded {
+            if !state.moved_units.contains(id) {
+                state.moved_units.push(*id);
+            }
+        }
     }
 }
 
@@ -1149,6 +1196,9 @@ fn terrain_movement_restriction(
     map: &Map,
     destination: Position,
     unit: &Unit,
+    ignore_terrain: bool,
+    hannibal: bool,
+    terracing: bool,
 ) -> Option<MovementRestriction> {
     let terrain = map
         .get(destination)
@@ -1159,6 +1209,17 @@ fn terrain_movement_restriction(
         Forest if unit.is_army_unit() => Some(MovementRestriction::Forest),
         _ => None,
     }
+    .filter(|terrain| {
+        !(ignore_terrain
+            && matches!(
+                terrain,
+                MovementRestriction::Mountain | MovementRestriction::Forest
+            ))
+            && !(hannibal && *terrain == MovementRestriction::Mountain)
+            && !(terracing
+                && *terrain == MovementRestriction::Mountain
+                && (unit.is_settler() || unit.unit_type.is_leader()))
+    })
 }
 
 #[must_use]
