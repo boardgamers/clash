@@ -713,16 +713,24 @@
   margin: 20px 0;
 }
 
+.research-node.queued:not(.selected) {
+  border-color: #4b7c63;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #4b7c63 22%, transparent);
+}
 .research-payment.early-payment {
   display: flex;
-  align-items: stretch;
-  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
 }
 .early-payment .clear-choice {
+  min-height: 43px;
   padding: 10px 16px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
   background: var(--paper);
+  white-space: nowrap;
+}
+.early-payment .clear-choice:hover:not(:disabled) {
+  background: var(--paper2);
 }
 .early-payment .primary { flex: 1; width: auto; }
 

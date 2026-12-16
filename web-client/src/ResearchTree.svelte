@@ -64,10 +64,12 @@
     ? (view?.earlyChoices ?? []).filter((o) => o.key.endsWith('/advance')) : []);
   let earlyKey = $state<string | null>(null);
   const early = $derived(earlyAdvances.find((o) => o.key === earlyKey) ?? earlyAdvances[0]);
-  const hasQueuedAdvance = $derived(earlyAdvances.some((o) => o.selected != null));
   const secondEarly = $derived(early?.key.endsWith('/second/advance') ?? false);
   function queuedAdvance(response: unknown): string | null {
     return (response as { SelectAdvance?: string } | null)?.SelectAdvance ?? null;
+  }
+  function queuedOfferFor(id: string) {
+    return earlyAdvances.find((o) => queuedAdvance(o.selected) === id);
   }
   $effect(() => {
     const key = early?.key;
@@ -193,6 +195,7 @@
   );
   let groups = $derived([...new Set(advances.map((a) => a.group))]);
   let selected = $derived(availableAdvances.find((a) => a.id === selectedId));
+  const selectedIsQueued = $derived(!!early && !!selected && queuedAdvance(early.selected) === selected.id);
   let selectedPayment = $derived(
     selected?.payments.find((p) =>
       samePayment(
@@ -302,7 +305,11 @@
           ? choice.description
           : 'Each advance scores ½ point. Branches unlock from their first advance.'}
       </p>
-      {/if}
+      {:else if earlyAdvances.length > 1}<p>
+        {secondEarly
+          ? 'Second pass · No event marker. Prerequisites may include your queued first advance.'
+          : 'First pass · Uses an event marker.'}
+      </p>{/if}
       {#if eventImminent}<p
           class="research-event-notice"
           id="research-event-notice"
@@ -321,27 +328,33 @@
       /></label
     >
   </header>
-  {#if early && hasQueuedAdvance}
-    <div class="early-advance-slots" role="group" aria-label="Queued free advances">
+  {#if early && earlyAdvances.length > 1}
+    <div class="early-advance-bar" role="group" aria-label="Queued free advances">
       {#each earlyAdvances as offer (offer.key)}
-        <div>
-          <button class:active={early.key === offer.key} aria-pressed={early.key === offer.key}
-            disabled={$session.pending} onclick={() => { earlyKey = offer.key; }}>
-            <strong>{offer.title}</strong>
-            <span>{offer.options.find((o) => queuedAdvance(o.response) === queuedAdvance(offer.selected))?.label ?? 'Not queued'}</span>
+        {@const savedId = queuedAdvance(offer.selected)}
+        {@const savedLabel = offer.options.find((o) => queuedAdvance(o.response) === savedId)?.label}
+        <div class="early-slot-pill" class:active={early.key === offer.key} class:queued={!!savedId}>
+          <button
+            class="early-slot-select"
+            aria-pressed={early.key === offer.key}
+            disabled={$session.pending}
+            onclick={() => { earlyKey = offer.key; if (savedId) void showAdvance(savedId); }}
+          >
+            {#if savedId}<Check size={13} aria-hidden="true" />{/if}
+            <span class="early-slot-kicker">{offer.title}</span>
+            {#if savedLabel}<span class="early-slot-sep" aria-hidden="true">·</span><strong>{savedLabel}</strong>{/if}
           </button>
-          {#if offer.selected}<button class="clear-choice" aria-label={`Clear ${offer.title.toLowerCase()}`}
-            disabled={$session.pending} onclick={() => controller.submit({ QueueChoice: { key: offer.key, response: null } })}>Clear</button>{/if}
+          {#if offer.selected}
+            <button
+              class="early-slot-clear"
+              aria-label={`Clear ${offer.title.toLowerCase()}`}
+              title="Clear"
+              disabled={$session.pending}
+              onclick={() => controller.submit({ QueueChoice: { key: offer.key, response: null } })}
+            ><X size={13} /></button>
+          {/if}
         </div>
       {/each}
-    </div>
-    <p class="early-advance-help">{secondEarly
-      ? 'Second pass · No event marker. Prerequisites may include your queued first advance.'
-      : 'First pass · Uses an event marker.'} Choices resolve in turn order and are checked again when your turn arrives.</p>
-  {:else if early && earlyAdvances.length > 1}
-    <div class="early-advance-switch">
-      <button onclick={() => { earlyKey = earlyAdvances.find((offer) => offer.key !== early.key)?.key ?? null; }}
-        disabled={$session.pending}>{secondEarly ? 'First free advance' : 'Second free advance'}</button>
     </div>
   {/if}
   {#if !choice && !reference && !$session.playback}<ContextualCards {controller} context="research" />{/if}
@@ -413,11 +426,13 @@
           )}
           {@const warnsEvent = !reference && !!advance.action && !!advance.triggersEvent}
           {@const granted = manGodAbility(advance, player?.advances)}
+          {@const queuedOffer = queuedOfferFor(advance.id)}
           <article
             id={`research-${advance.id}`}
             class="research-node"
             class:child={statusFilter === 'all' && index > 0}
             class:owned={advance.owned}
+            class:queued={!!queuedOffer}
             class:ability-granted={granted}
             class:available={researchAvailable(advance)}
             class:choice-available={!!choice && !!advance.action}
@@ -447,6 +462,9 @@
                         : actionReason(advance.reason)}
                   />{/if}</span
               >
+              {#if queuedOffer}<span class="research-queued-badge"
+                ><Check size={13} aria-hidden="true" />{earlyAdvances.length > 1 ? queuedOffer.title : 'Queued'}</span
+              >{/if}
               {#if granted}<span class="research-granted-badge" id={`research-${advance.id}-granted`}
                 title="Ability only: not researched, no extra advance or victory points."
                 ><Link size={13} aria-hidden="true" />Ability active · Man God</span>{/if}
@@ -696,36 +714,45 @@
                 >Free Education: keep 1 idea after research to gain 1 mood token.</small
               >{/if}
           {/if}
-          <button
-            class="primary"
-            title={unavailableReason(selected) || (eventImminent ? 'Research triggers an event' : undefined)}
-            aria-describedby={eventImminent ? 'research-event-notice' : undefined}
-            disabled={!selectedAction || $session.pending}
-            onclick={() =>
-              selectedAction &&
-              (!choice
-                ? controller.submitResearch(selectedAction, buyFreeEducation, selected?.actionPayment)
-                : controller.submit(selectedAction))}
-          >
-            {$session.pending
-              ? 'Confirming…'
-              : selected.owned
-                ? 'Researched'
-                : early ? `Queue ${early.title.toLowerCase()}` : borrowing ? `Use ${selected.name}` : choice?.advanceMode === 'paid' ? `Choose ${selected.name}` : `Advance · ${selected.name}`}
-            {#if !selected.owned && !early}<span
-                >{#if eventImminent}<ScrollText size={13} aria-hidden="true" />{/if}{#if borrowing}Until end
-                  of turn{:else if freeResearch}Free{:else if choice}{selected.costAmount === 0
-                    ? 'Free'
-                    : 'Pay research cost next'}{:else}{#if selectedPayment}Pay
-                    <ResourceAmount
-                      pile={buyFreeEducation && researchPlan.affordable
-                        ? { ...selectedPayment.payment, ideas: (selectedPayment.payment.ideas ?? 0) + 1 }
-                        : selectedPayment.payment}
-                      compact
-                    /> ·
-                  {/if}<span class="research-action-cost" title="Costs 1 action" aria-label="Costs 1 action">1<Zap size={13} aria-hidden="true" /></span>{/if}</span
-              >{/if}
-          </button>
+          {#if selectedIsQueued && early}
+            <span class="early-queued-status"><Check size={15} aria-hidden="true" />Queued</span>
+            <button
+              class="secondary clear-choice"
+              disabled={$session.pending}
+              onclick={() => controller.submit({ QueueChoice: { key: early.key, response: null } })}
+            >Cancel queued choice</button>
+          {:else}
+            <button
+              class="primary"
+              title={unavailableReason(selected) || (eventImminent ? 'Research triggers an event' : undefined)}
+              aria-describedby={eventImminent ? 'research-event-notice' : undefined}
+              disabled={!selectedAction || $session.pending}
+              onclick={() =>
+                selectedAction &&
+                (!choice
+                  ? controller.submitResearch(selectedAction, buyFreeEducation, selected?.actionPayment)
+                  : controller.submit(selectedAction))}
+            >
+              {$session.pending
+                ? 'Confirming…'
+                : selected.owned
+                  ? 'Researched'
+                  : early ? `Queue ${early.title.toLowerCase()}` : borrowing ? `Use ${selected.name}` : choice?.advanceMode === 'paid' ? `Choose ${selected.name}` : `Advance · ${selected.name}`}
+              {#if !selected.owned && !early}<span
+                  >{#if eventImminent}<ScrollText size={13} aria-hidden="true" />{/if}{#if borrowing}Until end
+                    of turn{:else if freeResearch}Free{:else if choice}{selected.costAmount === 0
+                      ? 'Free'
+                      : 'Pay research cost next'}{:else}{#if selectedPayment}Pay
+                      <ResourceAmount
+                        pile={buyFreeEducation && researchPlan.affordable
+                          ? { ...selectedPayment.payment, ideas: (selectedPayment.payment.ideas ?? 0) + 1 }
+                          : selectedPayment.payment}
+                        compact
+                      /> ·
+                    {/if}<span class="research-action-cost" title="Costs 1 action" aria-label="Costs 1 action">1<Zap size={13} aria-hidden="true" /></span>{/if}</span
+                >{/if}
+            </button>
+          {/if}
         </div>{/if}
       {#if !early}<button class="icon-button" aria-label="Close research details" onclick={() => selectAdvance(null)}
         ><X size={18} /></button
@@ -745,13 +772,71 @@
 
 {#if cardReference}<CardReferenceDialog card={cardReference} onDismiss={() => (cardReference = null)} />{/if}
 <style>
-  .early-advance-slots { display: flex; flex-wrap: wrap; gap: .5rem; padding: .5rem 1rem; }
-  .early-advance-slots > div { display: flex; flex: 1; min-width: 13rem; gap: .25rem; }
-  .early-advance-slots button:not(.clear-choice) { display: grid; flex: 1; gap: .25rem; text-align: left; padding: .5rem; border: 1px solid currentColor; border-radius: .4rem; }
-  .early-advance-slots button.active { background: #355948; color: #f7f3e8; }
-  .early-advance-help { margin: 0; padding: .25rem 1rem .5rem; font-size: .85rem; }
-  .early-advance-switch { padding: .25rem 1rem .5rem; }
-  .early-advance-switch button { font-size: .85rem; text-decoration: underline; text-underline-offset: .15em; }
+  .early-advance-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: -4px; padding: 0 25px 12px; flex-shrink: 0; }
+  .early-slot-pill {
+    display: inline-flex;
+    align-items: stretch;
+    max-width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper2);
+    color: var(--ink);
+    overflow: hidden;
+    font-size: 12px;
+  }
+  .early-slot-pill.queued { border-color: color-mix(in srgb, #4b7c63 55%, var(--line)); }
+  .early-slot-pill.active { background: #355948; border-color: #4b7c63; color: #f7f3e8; }
+  .early-slot-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    min-height: 30px;
+    min-width: 0;
+  }
+  .early-slot-select:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
+  .early-slot-kicker { opacity: 0.85; }
+  .early-slot-sep { opacity: 0.55; }
+  .early-slot-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    border-left: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+    opacity: 0.8;
+  }
+  .early-slot-clear:hover:not(:disabled) { opacity: 1; background: rgba(255, 255, 255, 0.14); }
+  .research-queued-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    width: fit-content;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, #355948 14%, var(--paper2));
+    border: 1px solid color-mix(in srgb, #4b7c63 45%, var(--line));
+    color: #2b5944;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  :global(.dark) .research-queued-badge {
+    background: color-mix(in srgb, #4b7c63 26%, var(--paper2));
+    color: #b9e2cb;
+  }
+  .early-queued-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #2b5944;
+    white-space: nowrap;
+  }
+  :global(.dark) .early-queued-status { color: #b9e2cb; }
+  @media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
+    .early-advance-bar { padding: 0 15px 10px; }
+  }
 
   .research-card-hint { display: flex; align-items: center; gap: .4rem; padding: .35rem .6rem; border-top: 1px solid var(--border); }
   .research-card-hint .research-advance-link { display: flex; align-items: center; gap: .35rem; text-align: left; font-size: .8rem; }

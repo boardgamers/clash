@@ -2721,3 +2721,27 @@ Published and byte-verified on BGS `clash/1`:
 Validation passed: 24 targeted Rust tests, Svelte checks, Vitest, the full
 frontend/WASM suite, all locale checks, production bridge/viewer builds, and
 desktop/mobile objective-comparison and free-advance queue smoke tests.
+
+# Viewer 0.1.299 / engine unchanged (0.4.215) — cleaner queued free-advance UI
+
+Removed the full-width queued-advance banner and floating `Clear` text from the
+Research dialog:
+- Single-slot games (Standard / Epic) show no top queued-advance bar at all.
+  The queued advance card displays a compact `Queued` badge, and the bottom
+  detail bar shows `Queued` + `Cancel queued choice` when viewing the already-
+  queued advance (instead of a redundant active `Queue free advance` button).
+- Two-slot games (Shorter) use compact side-by-side slot switcher pills with an
+  integrated clear button and a quiet muted pass subtitle under the heading.
+
+Viewer presentation only; engine rules, WASM bridge, and saved games are
+unchanged (retaining engine `0.4.215`). Reuses existing translations across all
+17 locales. The achievement manifest's lockfile checksum is refreshed for the
+version bump; no artwork or achievement metadata publication is required.
+
+Published and byte-verified on BGS `clash/1`:
+- Viewer (`0.1.299`, SHA-256 `773704b8b639a9fddcd37c61d83cafcb2c45a7e8bfe9bcb7cd8ff914ceacae78`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-f552a002140dadf0ad29/viewer.js`
+- Engine remains `0.4.215`.
+
+Validation passed: Svelte checks, Vitest, full `npm test` (including all 17
+locales and achievement asset verification), production build, and desktop/mobile
+`free-advance-queue-smoke.mjs`.

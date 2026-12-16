@@ -43,12 +43,15 @@ try {
       await page.getByRole('button', { name: 'Advances', exact: true }).click();
       const dialog = page.locator('.research-dialog');
       const queuedSummary = dialog.getByRole('group', { name: 'Queued free advances' });
-      assert.equal(await queuedSummary.count(), 0, 'No empty queued-choice summary');
-      assert.equal(await dialog.locator('.early-advance-help').count(), 0, 'No empty queue explanation');
+      assert.equal(await dialog.locator('.early-advance-help').count(), 0, 'No queue explanation banner');
       if (length === 'Shorter') {
+        assert.equal(await queuedSummary.count(), 1, 'Two-slot games show compact slot switcher');
+        assert.doesNotMatch(await queuedSummary.innerText(), /Not queued/);
         await dialog.getByRole('button', { name: 'Second free advance' }).click();
         assert.match(await dialog.locator('#research-title').innerText(), /Second free advance/i);
         await dialog.getByRole('button', { name: 'First free advance' }).click();
+      } else {
+        assert.equal(await queuedSummary.count(), 0, 'No empty queued-choice summary');
       }
       for (const advance of ['Math', 'Storage']) {
         await page.locator(`#research-${advance} .research-pick`).click();
@@ -60,17 +63,31 @@ try {
           await dialog.waitFor({ state: 'detached' });
           await page.getByRole('button', { name: 'Advances', exact: true }).click();
         }
-        await page.waitForFunction(() => !document.querySelector('.research-dialog .primary')?.disabled);
-        assert.equal(await queuedSummary.count(), 1, 'Saved choices remain visible and editable');
+        await dialog.getByRole('button', { name: 'Cancel queued choice', exact: true }).waitFor();
+        assert.equal(await queuedSummary.count(), length === 'Shorter' ? 1 : 0, 'Top slot bar only appears in two-slot games');
+        assert.equal(await dialog.locator(`#research-${advance} .research-queued-badge`).count(), 1, 'Queued card shows badge');
+        if (length === 'Shorter' && width >= 1000) {
+          const dialogBox = await dialog.boundingBox();
+          const pillBox = await dialog.locator('.early-slot-pill').first().boundingBox();
+          assert(pillBox && dialogBox && pillBox.width < dialogBox.width * 0.45, `Queued pill should stay compact: ${pillBox?.width} vs ${dialogBox?.width}`);
+        }
         assert.equal(sent.at(-1).QueueChoice.response.SelectAdvance, advance);
       }
       assert.equal(sent.length, 2);
+      if (process.env.CLASH_SCREENSHOT_PREFIX && (length === 'Standard' || length === 'Shorter')) {
+        await page.evaluate(() => host.emit('theme', { dark: true }));
+        await page.waitForTimeout(250);
+        await page.screenshot({ path: `${process.env.CLASH_SCREENSHOT_PREFIX}-${length.toLowerCase()}-${width}-dark.png` });
+        await page.evaluate(() => host.emit('theme', { dark: false }));
+        await page.waitForTimeout(250);
+        await page.screenshot({ path: `${process.env.CLASH_SCREENSHOT_PREFIX}-${length.toLowerCase()}-${width}-light.png` });
+      }
       if (length !== 'Shorter') {
-        await dialog.getByRole('button', { name: 'Clear free advance', exact: true }).click();
-        await queuedSummary.waitFor({ state: 'detached' });
+        await dialog.getByRole('button', { name: 'Cancel queued choice', exact: true }).click();
+        await dialog.getByRole('button', { name: 'Cancel queued choice', exact: true }).waitFor({ state: 'detached' });
         if (!await dialog.count()) await page.getByRole('button', { name: 'Advances', exact: true }).click();
         assert.equal(await queuedSummary.count(), 0);
-        assert.equal(await dialog.locator('.early-advance-help').count(), 0);
+        assert.equal(await dialog.locator('.research-queued-badge').count(), 0);
         assert.equal(await dialog.locator('#research-Math .research-pick').count(), 1, 'Research remains selectable');
       }
       assert.deepEqual(errors, []);
