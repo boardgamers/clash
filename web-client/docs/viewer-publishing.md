@@ -2745,3 +2745,21 @@ Published and byte-verified on BGS `clash/1`:
 Validation passed: Svelte checks, Vitest, full `npm test` (including all 17
 locales and achievement asset verification), production build, and desktop/mobile
 `free-advance-queue-smoke.mjs`.
+
+# Viewer 0.1.300 / engine 0.4.216 — Routing after Protector and casualties
+
+Routing now waits for both players' hit modifiers (including Pygmalion's
+Protector), then ordinary casualty removal. Equal losses include 0–0. On a 5 or
+6, Routing removes one additional unit; that hit cannot be canceled. Opposing
+Routing cards compare the same ordinary casualty counts. Extra casualties finish
+before retreat, Dido's survivor ability, and Solar Eclipse's winner reward.
+
+An independent `routing_casualties_from` boundary preserves historical replay and
+already-started battle response/dice sequences. No live game is repaired. The
+viewer bridge and authoritative engine must be published together. All 17 locale
+catalogs include the corrected timing text. See
+[Routing after casualties](../../docs/routing-casualties.md) for rule provenance,
+phase ordering, and regression coverage.
+
+The viewer version-only lockfile change refreshes the achievement input checksum;
+no artwork or achievement metadata publication is required.

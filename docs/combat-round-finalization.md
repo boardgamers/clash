@@ -1,5 +1,9 @@
 # Combat round finalization — viewer 0.1.235 / engine 0.4.166
 
+This records the original finalized-hit pipeline. New battles now additionally
+resolve Routing after ordinary casualties; see [Routing after casualties](routing-casualties.md).
+The pipeline below remains the compatibility path for older battles.
+
 Baseline: `60484d3d`, viewer 0.1.234 / engine 0.4.165. Prepared for release;
 publication follows source push and green CI. No production game writes or save repair.
 

@@ -1694,6 +1694,7 @@
   "If you just captured a city: Gain 1 advance from the loser for free without changing the Game Event counter.": "Se você acabou de capturar uma cidade: Ganhe 1 avanço do perdedor grátis sem alterar o contador de Eventos do Jogo.",
   "If you won a land battle this turn: Increase the mood in a city by 1. You may pay 1 mood token to increase the mood in a city by 1.": "Se você venceu uma batalha terrestre neste turno: Aumente o humor em uma cidade em 1. Você pode pagar 1 ficha de humor para aumentar o humor em uma cidade em 1.",
   "If your opponent loses the same number of units as you or more: Roll a die. On a 5 or 6, add 1 hit, which cannot be ignored": "Se seu oponente perder o mesmo número de unidades que você ou mais: Role um dado. Em 5 ou 6, adicione 1 acerto, que não pode ser ignorado",
+  "After removing casualties, if your opponent lost the same number of units as you or more: Roll a die. On a 5 or 6, eliminate one more unit. This hit cannot be cancelled": "Após remover as baixas, se seu oponente perdeu o mesmo número de unidades que você ou mais: role um dado. Com 5 ou 6, elimine mais uma unidade. Esse acerto não pode ser cancelado",
   "Ignore 1 hit": "Ignore 1 acerto",
   "Ignore 1 hit.": "Ignore 1 acerto.",
   "Ignore battle movement restrictions for ships. Ships can carry up to 3 units.": "Ignore as restrições de movimento de batalha para navios. Navios podem transportar até 3 unidades.",

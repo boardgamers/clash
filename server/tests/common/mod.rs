@@ -169,6 +169,12 @@ fn clean_json(expected: &str) -> String {
             .unwrap()
             .remove("finalized_combat_from");
     }
+    if value["routing_casualties_from"] == serde_json::json!(usize::MAX) {
+        value
+            .as_object_mut()
+            .unwrap()
+            .remove("routing_casualties_from");
+    }
     if value["aggressor_eligibility_from"] == serde_json::json!(usize::MAX) {
         value
             .as_object_mut()
@@ -545,6 +551,9 @@ pub fn load_game(path: &GamePath) -> Game {
     // that compatibility path; new sequencing has dedicated preparation tests.
     if game.finalized_combat_from.is_none() {
         game.finalized_combat_from = Some(usize::MAX);
+    }
+    if game.routing_casualties_from.is_none() {
+        game.routing_casualties_from = Some(usize::MAX);
     }
     if game.asynchronous_combat_from.is_none() {
         game.asynchronous_combat_from = Some(usize::MAX);

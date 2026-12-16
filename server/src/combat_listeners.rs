@@ -79,6 +79,9 @@ pub enum CombatEventPhase {
     Retreat,
     RoundEndModifiers,
     RoundEndFinalize,
+    Routing,
+    RoutingCasualties,
+    RoundEndSurvivors,
     Done,
 }
 
@@ -258,6 +261,18 @@ impl CombatRoundEnd {
         }
     }
 
+    // Both Routing cards compare the ordinary casualties, not casualties added
+    // by whichever Routing card happens to resolve first.
+    pub(crate) fn losses_before_routing(&self, role: CombatRole) -> u8 {
+        let mut hits = if role.is_attacker() {
+            self.defender.clone()
+        } else {
+            self.attacker.clone()
+        };
+        hits.extra_hits = 0;
+        hits.hits()
+    }
+
     pub(crate) fn update_hits(
         &mut self,
         role: CombatRole,
@@ -315,6 +330,9 @@ pub(crate) fn combat_round_start(
             CombatEventPhase::Retreat
             | CombatEventPhase::RoundEndModifiers
             | CombatEventPhase::RoundEndFinalize
+            | CombatEventPhase::Routing
+            | CombatEventPhase::RoutingCasualties
+            | CombatEventPhase::RoundEndSurvivors
             | CombatEventPhase::Done => panic!("Invalid round type"),
         },
         |s| &mut s.phase,
@@ -418,8 +436,35 @@ const FINALIZED_ROUND_END_TYPES: &[CombatEventPhase] = &[
     CombatEventPhase::Retreat,
 ];
 
+// Routing is printed as "After removing casualties". Its extra casualties must
+// also finish before surviving-leader effects (Dido) and the retreat decision.
+const ROUTING_ROUND_END_TYPES: &[CombatEventPhase] = &[
+    CombatEventPhase::TacticsCard,
+    CombatEventPhase::RoundEndModifiers,
+    CombatEventPhase::RoundEndFinalize,
+    CombatEventPhase::Routing,
+    CombatEventPhase::RoutingCasualties,
+    CombatEventPhase::RoundEndSurvivors,
+    CombatEventPhase::Retreat,
+];
+
 pub(crate) fn combat_round_end(game: &mut Game, r: CombatRoundEnd) -> Option<Combat> {
-    let phases = if r.combat.finalized_round_end {
+    let phases = if r.combat.routing_after_casualties {
+        for player in r.combat.players() {
+            let events = &mut game.player_mut(player).events.persistent;
+            events.combat_round_end_modifiers = events.combat_round_end.priority_band(|p| p > 10);
+            events.combat_round_end_finalize = events
+                .combat_round_end
+                .priority_band(|p| (0..10).contains(&p));
+            // Reuse only casualty selection/reporting, never rewards or modifiers.
+            events.combat_routing_casualties =
+                events.combat_round_end.priority_band(|p| p == 1 || p == 9);
+            // Solar Eclipse's winner reward (10) also needs Routing's result.
+            events.combat_round_end_survivors =
+                events.combat_round_end.priority_band(|p| p < 0 || p == 10);
+        }
+        ROUTING_ROUND_END_TYPES
+    } else if r.combat.finalized_round_end {
         for player in r.combat.players() {
             let events = &mut game.player_mut(player).events.persistent;
             events.combat_round_end_modifiers = events.combat_round_end.priority_band(|p| p > 10);
@@ -438,6 +483,9 @@ pub(crate) fn combat_round_end(game: &mut Game, r: CombatRoundEnd) -> Option<Com
             CombatEventPhase::Default => |e| &mut e.combat_round_end,
             CombatEventPhase::RoundEndModifiers => |e| &mut e.combat_round_end_modifiers,
             CombatEventPhase::RoundEndFinalize => |e| &mut e.combat_round_end_finalize,
+            CombatEventPhase::Routing => |e| &mut e.combat_round_end_routing,
+            CombatEventPhase::RoutingCasualties => |e| &mut e.combat_routing_casualties,
+            CombatEventPhase::RoundEndSurvivors => |e| &mut e.combat_round_end_survivors,
             CombatEventPhase::TacticsCard => |e| &mut e.combat_round_end_tactics,
             CombatEventPhase::Retreat => |e| &mut e.combat_retreat,
             _ => panic!("Invalid round type"),
@@ -640,24 +688,26 @@ pub(crate) fn event_with_tactics<T: Clone + PartialEq>(
             | CombatEventPhase::AllowTacticsCard
             | CombatEventPhase::Retreat
             | CombatEventPhase::RoundEndModifiers
-            | CombatEventPhase::RoundEndFinalize => game.trigger_persistent_event(
+            | CombatEventPhase::RoundEndFinalize
+            | CombatEventPhase::RoutingCasualties
+            | CombatEventPhase::RoundEndSurvivors => game.trigger_persistent_event(
                 &get_combat(&event_type).players(),
                 event,
                 event_type,
                 store_type,
             ),
-            CombatEventPhase::RevealTacticsCard | CombatEventPhase::TacticsCard => {
-                trigger_tactics_event(
-                    game,
-                    event_type,
-                    event,
-                    get_combat,
-                    |s| attacker_tactics_card(s),
-                    |s| defender_tactics_card(s),
-                    store_type,
-                    reveal_card,
-                )
-            }
+            CombatEventPhase::RevealTacticsCard
+            | CombatEventPhase::TacticsCard
+            | CombatEventPhase::Routing => trigger_tactics_event(
+                game,
+                event_type,
+                event,
+                get_combat,
+                |s| attacker_tactics_card(s),
+                |s| defender_tactics_card(s),
+                store_type,
+                reveal_card,
+            ),
             CombatEventPhase::Loyalty => {
                 if let Some(player) = crate::content::civilizations::celts::loyalty_controller(
                     game,
@@ -776,10 +826,16 @@ pub(crate) fn choose_fighter_casualties() -> Ability {
             9,
             |game, player, r| {
                 if r.combat.finalized_round_end && r.role(player.index).is_attacker() {
-                    // Publish both finalized totals before either casualty prompt,
-                    // even if the attacker must choose among different unit types.
-                    r.attacker.report(game, r.combat.attacker());
-                    r.defender.report(game, r.combat.defender());
+                    // Publish both ordinary totals before either casualty prompt.
+                    // Routing publishes only changed totals, without duplicating
+                    // the other side's unchanged report.
+                    let routing = r.phase == CombatEventPhase::RoutingCasualties;
+                    if !routing || r.attacker.extra_hits > 0 {
+                        r.attacker.report(game, r.combat.attacker());
+                    }
+                    if !routing || r.defender.extra_hits > 0 {
+                        r.defender.report(game, r.combat.defender());
+                    }
                 }
             },
         )
@@ -805,7 +861,15 @@ pub(crate) fn choose_fighter_casualties() -> Ability {
                         r.attacker.report(game, r.combat.attacker());
                     }
                 }
-                let casualties = r.losses(role);
+                let casualties = if r.phase == CombatEventPhase::RoutingCasualties {
+                    if role.is_attacker() {
+                        r.defender.extra_hits
+                    } else {
+                        r.attacker.extra_hits
+                    }
+                } else {
+                    r.losses(role)
+                };
                 if casualties == 0 {
                     return None;
                 }

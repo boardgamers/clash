@@ -1694,6 +1694,7 @@
   "If you just captured a city: Gain 1 advance from the loser for free without changing the Game Event counter.": "Hvis du lige har erobret en by: Få 1 fremskridt fra taberen gratis uden at ændre spilbegivenhedstælleren.",
   "If you won a land battle this turn: Increase the mood in a city by 1. You may pay 1 mood token to increase the mood in a city by 1.": "Hvis du vandt et landslag denne tur: Øg humøret i en by med 1. Du kan betale 1 humørpolet for at øge humøret i en by med 1.",
   "If your opponent loses the same number of units as you or more: Roll a die. On a 5 or 6, add 1 hit, which cannot be ignored": "Hvis din modstander mister lige så mange enheder som dig eller flere: Slå en terning. Ved 5 eller 6 tilføjes 1 træffer, som ikke kan ignoreres",
+  "After removing casualties, if your opponent lost the same number of units as you or more: Roll a die. On a 5 or 6, eliminate one more unit. This hit cannot be cancelled": "Efter tabene er fjernet, hvis din modstander har mistet lige så mange enheder som dig eller flere: Slå med en terning. Ved 5 eller 6 elimineres yderligere én enhed. Dette træf kan ikke annulleres",
   "Ignore 1 hit": "Ignorer 1 træffer",
   "Ignore 1 hit.": "Ignorer 1 træffer.",
   "Ignore battle movement restrictions for ships. Ships can carry up to 3 units.": "Ignorer kampbevægelsesrestriktioner for skibe. Skibe kan bære op til 3 enheder.",

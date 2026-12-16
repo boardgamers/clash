@@ -1683,6 +1683,7 @@
   "If you just captured a city: Gain 1 advance from the loser for free without changing the Game Event counter.": "若你刚占领城市：免费获得败者的一项进步，不改变游戏事件计数器。",
   "If you won a land battle this turn: Increase the mood in a city by 1. You may pay 1 mood token to increase the mood in a city by 1.": "若你本回合赢得陆地战斗：使一座城市的心情提升1级。你可支付1枚心情标记，再使一座城市的心情提升1级。",
   "If your opponent loses the same number of units as you or more: Roll a die. On a 5 or 6, add 1 hit, which cannot be ignored": "若对手损失单位数量不少于你：掷一颗骰子。结果为5或6时，额外造成1次无法抵消的命中",
+  "After removing casualties, if your opponent lost the same number of units as you or more: Roll a die. On a 5 or 6, eliminate one more unit. This hit cannot be cancelled": "移除伤亡单位后，若对手损失的单位数量不少于你：掷一颗骰子。掷出5或6时，再消灭一个单位。此次命中无法取消",
   "Ignore 1 hit": "抵消1次命中",
   "Ignore 1 hit.": "抵消1次命中。",
   "Ignore battle movement restrictions for ships. Ships can carry up to 3 units.": "船只忽略战斗移动限制。船只最多搭载3个单位。",

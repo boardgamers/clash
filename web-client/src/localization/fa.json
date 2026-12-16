@@ -1627,6 +1627,7 @@
   "If you just captured a city: Gain 1 advance from the loser for free without changing the Game Event counter.": "اگر همین حالا شهری فتح کردید، ۱ پیشرفت از بازنده رایگان و بدون تغییر شمارندهٔ رویداد بگیرید.",
   "If you won a land battle this turn: Increase the mood in a city by 1. You may pay 1 mood token to increase the mood in a city by 1.": "اگر این نوبت نبرد زمینی بردید، روحیهٔ یک شهر را ۱ زیاد کنید. می‌توانید با ۱ نشان روحیه، روحیهٔ یک شهر را ۱ بیشتر کنید.",
   "If your opponent loses the same number of units as you or more: Roll a die. On a 5 or 6, add 1 hit, which cannot be ignored": "اگر تلفات حریف برابر یا بیشتر از شماست، تاس بریزید. با ۵ یا ۶، یک ضربهٔ غیرقابل خنثی‌کردن اضافه کنید",
+  "After removing casualties, if your opponent lost the same number of units as you or more: Roll a die. On a 5 or 6, eliminate one more unit. This hit cannot be cancelled": "پس از برداشتن تلفات، اگر حریف به اندازهٔ شما یا بیشتر واحد از دست داده است: تاس بریزید. با ۵ یا ۶، یک واحد دیگر را حذف کنید. این ضربه قابل خنثی‌کردن نیست",
   "Ignore 1 hit": "نادیده‌گرفتن ۱ ضربه",
   "Ignore 1 hit.": "۱ ضربه را نادیده بگیرید.",
   "Ignore Famine events. Sanitation cost is reduced to 0 resources or a free action": "قحطی را نادیده بگیرید. بهداشت را با اقدام عادی بدون هزینهٔ منابع، یا با اقدام آزاد با هزینهٔ عادی منابع بگیرید.",

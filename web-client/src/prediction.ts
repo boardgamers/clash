@@ -214,6 +214,7 @@ export function predictUndo(previous: string, current: string): string | null {
   for (const field of [
     'asynchronous_combat_from',
     'finalized_combat_from',
+    'routing_casualties_from',
     'great_architect_action_cost_from',
     'aggressor_eligibility_from',
     'provinces_from',

@@ -307,6 +307,24 @@ impl TacticsCardBuilder {
         )
     }
 
+    pub(crate) fn add_after_casualties_listener(
+        self,
+        priority: i32,
+        listener: impl Fn(&EventPlayer, &mut Game, &mut CombatRoundEnd) + Clone + 'static + Sync + Send,
+    ) -> Self {
+        let target = self.target;
+        let id = self.id;
+        self.add_simple_persistent_event_listener(
+            |event| &mut event.combat_round_end_routing,
+            priority,
+            move |game, p, s| {
+                if s.is_active(p.index, id, target) {
+                    listener(p, game, s);
+                }
+            },
+        )
+    }
+
     #[must_use]
     pub fn build(self) -> TacticsCard {
         // The printed cards express these restrictions with icons. Include them

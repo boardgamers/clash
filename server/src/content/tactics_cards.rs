@@ -50,11 +50,14 @@ pub(crate) fn encircled(id: u8) -> TacticsCard {
     TacticsCard::builder(
         id,
         "Encircled",
-        "If your opponent loses the same number of units as you or more: \
-        Roll a die. On a 5 or 6, add 1 hit, which cannot be ignored",
+        "After removing casualties, if your opponent lost the same number of units as you or more: \
+        Roll a die. On a 5 or 6, eliminate one more unit. This hit cannot be cancelled",
     )
     .fighter_requirement(FighterRequirement::Army)
     .add_resolve_listener(0, |p, game, e| {
+        if e.combat.routing_after_casualties {
+            return;
+        }
         let combat = &e.combat;
         let opponent = combat.opponent(p.index);
         let role = combat.role(p.index);
@@ -80,6 +83,27 @@ pub(crate) fn encircled(id: u8) -> TacticsCard {
             }
         } else {
             p.log(game, "Cannot do damage - opponent has fewer losses");
+        }
+    })
+    .add_after_casualties_listener(0, |p, game, e| {
+        let role = e.combat.role(p.index);
+        let opponent = e.combat.opponent(p.index);
+        let opponent_role = e.combat.role(opponent);
+        if e.losses_before_routing(opponent_role) < e.losses_before_routing(role) {
+            p.log(game, "Cannot do damage - opponent has fewer losses");
+        } else if e.combat.fighting_units(game, opponent).is_empty() {
+            p.log(game, "Cannot do damage - all units already die");
+        } else {
+            let roll = game.next_dice_roll().value;
+            if roll >= 5 {
+                p.log(
+                    game,
+                    &format!("rolls a {roll} and added a hit that cannot be ignored"),
+                );
+                e.update_hits(role, true, |h| h.extra_hits += 1);
+            } else {
+                p.log(game, &format!("rolls a {roll} (no 5 or 6)"));
+            }
         }
     })
     .build()

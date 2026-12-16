@@ -1627,6 +1627,7 @@
   "If you just captured a city: Gain 1 advance from the loser for free without changing the Game Event counter.": "Если вы только что захватили город: получите 1 достижение проигравшего бесплатно, не меняя счётчик игровых событий.",
   "If you won a land battle this turn: Increase the mood in a city by 1. You may pay 1 mood token to increase the mood in a city by 1.": "Если вы выиграли сухопутную битву в этом ходу: повысьте настроение в городе на 1. Вы можете заплатить 1 жетон настроения, чтобы повысить настроение в городе на 1.",
   "If your opponent loses the same number of units as you or more: Roll a die. On a 5 or 6, add 1 hit, which cannot be ignored": "Если ваш противник теряет столько же или больше подразделений, чем вы: бросьте кубик. При 5 или 6 добавьте 1 попадание, которое нельзя игнорировать",
+  "After removing casualties, if your opponent lost the same number of units as you or more: Roll a die. On a 5 or 6, eliminate one more unit. This hit cannot be cancelled": "После удаления потерь, если противник потерял столько же или больше отрядов, чем вы: бросьте кубик. При выпадении 5 или 6 уничтожьте ещё один отряд. Это попадание нельзя отменить",
   "Ignore 1 hit": "Игнорируйте 1 попадание",
   "Ignore 1 hit.": "Игнорируйте 1 попадание.",
   "Ignore Famine events. Sanitation cost is reduced to 0 resources or a free action": "Игнорируйте Голод. Получите Санитарию обычным действием без затрат ресурсов или свободным действием за обычную стоимость в ресурсах.",

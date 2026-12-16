@@ -2243,6 +2243,7 @@
   "If you just captured a city: Gain 1 advance from the loser for free without changing the Game Event counter.": "If you just captured a city: Gain 1 advance from the loser for free without changing the Game Event counter.",
   "If you won a land battle this turn: Increase the mood in a city by 1. You may pay 1 mood token to increase the mood in a city by 1.": "If you won a land battle this turn: Increase the mood in a city by 1. You may pay 1 mood token to increase the mood in a city by 1.",
   "If your opponent loses the same number of units as you or more: Roll a die. On a 5 or 6, add 1 hit, which cannot be ignored": "If your opponent loses the same number of units as you or more: Roll a die. On a 5 or 6, add 1 hit, which cannot be ignored",
+  "After removing casualties, if your opponent lost the same number of units as you or more: Roll a die. On a 5 or 6, eliminate one more unit. This hit cannot be cancelled": "After removing casualties, if your opponent lost the same number of units as you or more: Roll a die. On a 5 or 6, eliminate one more unit. This hit cannot be cancelled",
   "Ignore 1 hit": "Ignore 1 hit",
   "Ignore 1 hit.": "Ignore 1 hit.",
   "Ignore battle movement restrictions": "Ignore battle movement restrictions",

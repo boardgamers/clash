@@ -212,6 +212,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         context: GameContext::Play,
         asynchronous_combat_from: Some(0),
         finalized_combat_from: Some(0),
+        routing_casualties_from: Some(0),
         great_architect_action_cost_from: Some(0),
         aggressor_eligibility_from: Some(0),
         provinces_from: Some(0),

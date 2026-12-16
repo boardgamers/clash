@@ -5,7 +5,7 @@ use crate::movement::execute_movement_action;
 use json_patch::{PatchOperation, patch};
 use serde_json::Value;
 
-const IGNORE_PATHS: [&str; 32] = [
+const IGNORE_PATHS: [&str; 33] = [
     "/calendar_knowledge",
     "/trade_offers",
     "/trade_marks",
@@ -23,6 +23,7 @@ const IGNORE_PATHS: [&str; 32] = [
     // point and accidentally make redo execute a newly recorded battle as legacy.
     "/asynchronous_combat_from",
     "/finalized_combat_from",
+    "/routing_casualties_from",
     "/great_architect_action_cost_from",
     "/aggressor_eligibility_from",
     "/provinces_from",

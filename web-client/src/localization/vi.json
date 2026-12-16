@@ -1520,6 +1520,7 @@
   "If you just captured a city: Gain 1 advance from the loser for free without changing the Game Event counter.": "Nếu bạn vừa chiếm một thành phố: Nhận 1 tiến bộ từ người thua miễn phí mà không thay đổi bộ đếm Sự kiện Trò chơi.",
   "If you won a land battle this turn: Increase the mood in a city by 1. You may pay 1 mood token to increase the mood in a city by 1.": "Nếu bạn thắng một trận chiến trên bộ lượt này: Tăng tâm trạng ở một thành phố thêm 1. Bạn có thể trả 1 token tâm trạng để tăng tâm trạng ở một thành phố thêm 1.",
   "If your opponent loses the same number of units as you or more: Roll a die. On a 5 or 6, add 1 hit, which cannot be ignored": "Nếu đối thủ mất số đơn vị bằng hoặc nhiều hơn bạn: Tung xúc xắc. Với 5 hoặc 6, thêm 1 đòn đánh, không thể bị bỏ qua",
+  "After removing casualties, if your opponent lost the same number of units as you or more: Roll a die. On a 5 or 6, eliminate one more unit. This hit cannot be cancelled": "Sau khi loại bỏ các đơn vị thương vong, nếu đối thủ đã mất số đơn vị bằng hoặc nhiều hơn bạn: Tung xúc xắc. Nếu ra 5 hoặc 6, loại bỏ thêm một đơn vị. Đòn đánh này không thể bị hủy",
   "Ignore 1 hit": "Bỏ qua 1 đòn đánh",
   "Ignore 1 hit.": "Bỏ qua 1 đòn đánh.",
   "Ignore Famine events. Sanitation cost is reduced to 0 resources or a free action": "Bỏ qua Nạn đói. Nhận Vệ sinh bằng hành động thường mà không trả tài nguyên, hoặc bằng hành động tự do nhưng vẫn trả chi phí tài nguyên thông thường.",
