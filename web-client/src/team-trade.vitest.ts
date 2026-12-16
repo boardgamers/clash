@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasTeams, incomingCount, sameCardKind, teammateIndex, validateTradeSides, handTradeCard } from './team-trade';
+import { hasTeams, hasTradeSelection, incomingCount, sameCardKind, teammateIndex, validateTradeSides, handTradeCard } from './team-trade';
 import type { View, Game } from './types';
 import { CardDrawTracker } from './card-draws';
 import { predictMove } from './prediction';
@@ -65,5 +65,11 @@ describe('trade builder validation', () => {
     ];
     expect(incomingCount(offers, 0)).toBe(1);
     expect(incomingCount(offers, undefined)).toBe(0);
+  });
+  it('detects whether the user has started selecting trade items', () => {
+    expect(hasTradeSelection({ resources: {}, cards: [] }, { resources: {}, cards: [] })).toBe(false);
+    expect(hasTradeSelection({ resources: { food: 0 }, cards: [] }, { resources: {}, cards: [] })).toBe(false);
+    expect(hasTradeSelection({ resources: { food: 1 }, cards: [] }, { resources: {}, cards: [] })).toBe(true);
+    expect(hasTradeSelection({ resources: {}, cards: [] }, { resources: {}, cards: [handTradeCard('wonder', 'Pyramids')] })).toBe(true);
   });
 });

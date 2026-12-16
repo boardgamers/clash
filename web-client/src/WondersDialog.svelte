@@ -4,11 +4,10 @@
   import WonderCard from './WonderCard.svelte';
   import TeammateCards from './TeammateCards.svelte';
   import CardTradeControls from './CardTradeControls.svelte';
-  import type { TradeItem } from './team-trade';
   import ResourceText from './ResourceText.svelte';
   import { actionReason } from './model';
   import type { Controller } from './controller';
-  let { controller, selected = null, onSelect = () => {} }: { controller: Controller; selected?: TradeItem | null; onSelect?: (item: TradeItem | null) => void } = $props();
+  let { controller }: { controller: Controller } = $props();
   const session = $derived(controller.session);
   const architect = $derived($session.view?.actionCards?.find((card) => card.id === 155));
   let tab = $state<'hand' | 'reference'>('hand');
@@ -78,7 +77,7 @@
     {#each $session.view?.wonderCards ?? [] as card (card.id)}
       <div class="wonder-hand-entry">
         <WonderCard {card} />
-        {#if $session.seat !== undefined}<CardTradeControls {controller} {selected} {onSelect} kind="wonder" id={card.id} owner={$session.seat} />{/if}
+        {#if $session.seat !== undefined}<CardTradeControls {controller} kind="wonder" id={card.id} owner={$session.seat} />{/if}
         <button
           class="primary wide"
           disabled={!card.action || $session.pending}
@@ -100,7 +99,7 @@
         required advance to gain its effects and points.
       </p>
     {/if}
-    <TeammateCards {controller} {selected} {onSelect} teammates={$session.view?.teammateCards} kind="wonder" />
+    <TeammateCards {controller} teammates={$session.view?.teammateCards} kind="wonder" />
   {/if}
   {#if $session.error}<p class="inline-error" role="alert">{$session.error}</p>{/if}
 </dialog>

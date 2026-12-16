@@ -54,8 +54,11 @@ for (const mode of ['opposite', 'adjacent']) {
     unchangedTurn(raw, marked);
     assert.equal(engine.isLiveUpdate(marked), true);
     assert.equal(marks(marked).length, 1);
-    for (const player of [undefined, actor ^ 2]) {
-      const branch = engine.createAnalysisScenario(marked, { player, seed: 'private-trade-analysis' });
+    for (const branch of [
+      engine.createAnalysisScenario(marked, { player: undefined, seed: 'private-trade-analysis' }),
+      engine.createAnalysisScenario(marked, { player: actor ^ 2, seed: 'private-trade-analysis' }),
+      engine.createAnalysis(marked, { to: engine.logLength(marked) }),
+    ]) {
       assert.deepEqual(offers(branch), []);
       assert.deepEqual(marks(branch), []);
       assert.equal(read(branch).next_trade_id ?? 0, 0);

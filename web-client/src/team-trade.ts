@@ -67,6 +67,12 @@ export function validateTradeSides(give: TeamTradeSide, take: TeamTradeSide, ava
   return null;
 }
 
+export function hasTradeSelection(give: TeamTradeSide, take: TeamTradeSide): boolean {
+  return [give, take].some(
+    side => side.cards.length > 0 || Object.values(side.resources).some(n => (n ?? 0) > 0),
+  );
+}
+
 /** A pending offer is incoming only if the other teammate sent it to this seat. */
 export function incomingCount<T extends { to: number }>(offers: T[] | undefined, seat: number | undefined): number {
   return seat === undefined ? 0 : (offers ?? []).filter(offer => offer.to === seat).length;

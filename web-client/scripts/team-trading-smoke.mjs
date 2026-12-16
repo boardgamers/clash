@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 const engine = createRequire(import.meta.url)('../.engine/server.js');
-const prefix = process.env.CLASH_SCREENSHOT_PREFIX ?? '/tmp/moon-17504876-team-trading';
+const prefix = process.env.CLASH_SCREENSHOT_PREFIX ?? '/tmp/clash-team-trading';
 const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader'] });
 let currentPage;
 try {
@@ -28,6 +28,17 @@ try {
     }
     let raw = JSON.stringify(game), seat = 0;
     const emit = () => page.evaluate(state => window.host.emit('state', state), engine.stripSecret(raw, seat));
+    const setDark = dark => page.evaluate(value => window.host.emit('theme', { dark: value }), dark);
+    const snap = async (name, withDark = false) => {
+      await page.screenshot({ path: `${prefix}-${size}-${name}.png` });
+      if (withDark) {
+        await setDark(true);
+        await page.waitForTimeout(80);
+        await page.screenshot({ path: `${prefix}-${size}-dark-${name}.png` });
+        await setDark(false);
+        await page.waitForTimeout(80);
+      }
+    };
     const showSeat = async player => {
       seat = player;
       await page.evaluate(index => window.host.emit('player', { index }), seat);
@@ -37,7 +48,6 @@ try {
       await page.waitForTimeout(300);
       const back = page.locator('.playback-exit');
       if (await back.isVisible()) await back.click();
-
     };
     await page.exposeFunction('applyMove', async action => {
       if (engine.currentPlayer(raw) !== seat)
@@ -63,7 +73,7 @@ try {
     });
     await emit();
     await page.getByRole('button', { name: 'Trade', exact: true }).waitFor();
-    await page.screenshot({ path: `${prefix}-${size}-adjacent-seating.png` });
+    await snap('adjacent-seating');
     const clickMove = async button => {
       const count = sent.length + 1;
       await button.click();
@@ -76,20 +86,37 @@ try {
       await dialog.waitFor();
     };
     const closeTrade = async () => { if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Close trade' }).click(); };
-    const fillResources = async () => {
-      await dialog.getByRole('spinbutton', { name: 'You give Food', exact: true }).fill('1');
-      await dialog.getByRole('spinbutton', { name: 'You receive Wood', exact: true }).fill('1');
+    const pickResources = async () => {
+      await dialog.getByRole('button', { name: 'You give: add Food', exact: true }).click();
+      await dialog.getByRole('button', { name: 'You receive: add Wood', exact: true }).click();
     };
     await openTrade();
-    await fillResources();
-    await page.screenshot({ path: `${prefix}-${size}-trade-builder.png` });
+    assert.equal(await dialog.getByRole('heading', { name: 'New offer', exact: true }).count(), 0, 'no redundant New offer heading when no pending offers');
+    assert.equal(await dialog.locator('.trade-error').count(), 0, 'no error hint before selecting items');
+    // Check Tokens and Cards tabs work cleanly and reset draft on tab switch.
+    await dialog.getByRole('button', { name: 'Tokens', exact: true }).click();
+    await dialog.getByRole('button', { name: 'You give: add Mood', exact: true }).waitFor();
+    await snap('trade-builder-tokens');
+    await dialog.getByRole('button', { name: 'Cards', exact: true }).click();
+    await snap('trade-builder-cards');
+    await dialog.getByRole('button', { name: 'Resources', exact: true }).click();
+    await pickResources();
+    // Verify dialog fits cleanly without horizontal overflow and without vertical scroll on Resources tab.
+    const dialogFit = await dialog.evaluate(el => ({
+      overflowX: el.scrollWidth > el.clientWidth,
+      overflowY: el.scrollHeight > el.clientHeight,
+    }));
+    assert.equal(dialogFit.overflowX, false, 'no horizontal dialog overflow');
+    assert.equal(dialogFit.overflowY, false, 'Resources tab fits without vertical scroll');
+    await snap('trade-builder', true);
     await clickMove(dialog.getByRole('button', { name: 'Ask now', exact: true }));
     assert.equal(engine.currentPlayer(raw), 1);
     await closeTrade();
     await showSeat(1);
     await dialog.waitFor(); // Ask now opens its exact offer automatically for the responder.
     await dialog.getByRole('button', { name: 'Accept', exact: true }).waitFor();
-    await page.screenshot({ path: `${prefix}-${size}-ask-now.png` });
+    assert.equal(await dialog.locator('.trade-builder').count(), 0, 'blocking Ask now hides New offer builder');
+    await snap('ask-now', true);
     await clickMove(dialog.getByRole('button', { name: 'Accept', exact: true }));
     assert.equal(engine.currentPlayer(raw), 0);
     assert.equal(JSON.parse(raw).players[0].resources.wood, 4);
@@ -98,7 +125,7 @@ try {
     // Off-turn persistent offer; no active-player, cursor, or clock change.
     const before = { active: engine.currentPlayer(raw), cursor: engine.logLength(raw), clocks: engine.timeIncrements(raw) };
     await openTrade();
-    await fillResources();
+    await pickResources();
     assert.equal(await dialog.getByRole('button', { name: 'Ask now', exact: true }).isEnabled(), false);
     await clickMove(dialog.getByRole('button', { name: 'Leave open', exact: true }));
     assert.equal(engine.currentPlayer(raw), before.active);
@@ -108,14 +135,14 @@ try {
     await showSeat(0);
     const tradeButton = page.getByRole('button', { name: 'Trade · 1 incoming', exact: true });
     await tradeButton.waitFor();
-    await page.screenshot({ path: `${prefix}-${size}-incoming-badge.png` });
+    await snap('incoming-badge');
     await openTrade();
-    await page.screenshot({ path: `${prefix}-${size}-leave-open.png` });
+    await snap('leave-open', true);
     await clickMove(dialog.getByRole('button', { name: 'Accept', exact: true }));
     assert.equal(engine.currentPlayer(raw), 0);
     await closeTrade();
 
-    // Off-turn marks then active-turn instant swaps in all three hand dialogs.
+    // Off-turn marks then active-turn inline-picker instant swaps in all three hand dialogs.
     for (const [kind, buttonName, selector, cardKey, handKey] of [
       ['action', /^Action cards: 1$/, '.cards-dialog', 'ActionCard', 'action_cards'],
       ['objective', /^Objectives: 1 card$/, '.objectives-dialog', 'ObjectiveCard', 'objective_cards'],
@@ -124,20 +151,25 @@ try {
       await showSeat(1);
       await page.getByRole('button', { name: buttonName }).click();
       let panel = page.locator(selector);
+      assert.equal(await panel.getByRole('button', { name: 'Choose for swap', exact: true }).count(), 0, 'no permanent Choose for swap button on own cards');
       const markedCard = JSON.parse(raw).players[1][handKey][0];
       await clickMove(panel.getByRole('button', { name: 'Mark tradable', exact: true }));
-      await panel.getByRole('button', { name: 'Tradable ✓', exact: true }).waitFor();
+      await panel.getByRole('button', { name: 'Tradable', exact: true }).waitFor();
       await panel.locator('[data-panel-close]').click();
       await showSeat(0);
       await page.getByRole('button', { name: buttonName }).click();
       panel = page.locator(selector);
-      await panel.getByRole('button', { name: 'Choose for swap', exact: true }).click();
       const shared = panel.locator('.teammate-cards');
       await shared.locator('.trade-pill').waitFor();
-      await shared.getByRole('button', { name: 'Swap', exact: true }).scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `${prefix}-${size}-${kind}-tradable-swap.png` });
+      assert.match(await shared.locator('.teammate-note').innerText(), /Marked cards can be swapped on your turn/);
+      const swapBtn = shared.getByRole('button', { name: 'Swap', exact: true });
+      await swapBtn.scrollIntoViewIfNeeded();
+      await swapBtn.click();
+      const choice = shared.locator('.swap-choice').first();
+      await choice.waitFor();
+      await snap(`${kind}-tradable-swap`, kind === 'action');
       const length = engine.logLength(raw), count = sent.length;
-      await clickMove(shared.getByRole('button', { name: 'Swap', exact: true }));
+      await clickMove(choice);
       assert.equal(sent.length, count + 1, 'one submission, no confirmation round trip');
       assert.equal(engine.logLength(raw), length + 1);
       assert.ok(JSON.parse(raw).players[0][handKey].includes(markedCard));
@@ -147,7 +179,7 @@ try {
     const bounds = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
     assert.ok(bounds.scroll <= bounds.width, `no horizontal page overflow: ${JSON.stringify(bounds)}`);
     assert.deepEqual(errors, []);
-    console.log(`${size}: adjacent seating, builder, Ask now, live Leave open, notification, and Action/Objective/Wonder marks + instant swaps passed (${sent.length} engine submissions)`);
+    console.log(`${size}: adjacent seating, tabbed builder, Ask now, live Leave open, notification, and Action/Objective/Wonder marks + inline swaps passed (${sent.length} engine submissions)`);
     await context.close();
   }
   console.log(`Screenshots: ${prefix}-*.png`);

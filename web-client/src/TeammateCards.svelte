@@ -7,27 +7,37 @@
   import WonderCard from './WonderCard.svelte';
   import type { View } from './types';
   import type { Controller } from './controller';
-  import type { TradeItem } from './team-trade';
+  import { cardMarked, handTradeCard } from './team-trade';
   import CardTradeControls from './CardTradeControls.svelte';
 
-  let { teammates = [], kind, controller, selected = null, onSelect = () => {} }: {
+  let { teammates = [], kind, controller }: {
     teammates?: View['teammateCards'];
     kind: 'action' | 'objective' | 'wonder';
-    controller?: Controller;
-    selected?: TradeItem | null;
-    onSelect?: (item: TradeItem | null) => void;
+    controller: Controller;
   } = $props();
+
+  const session = $derived(controller.session);
+  function hasMarked(teammate: NonNullable<View['teammateCards']>[number]): boolean {
+    const view = $session.view;
+    if (!view?.teamTrading?.marks.length) return false;
+    const ids = kind === 'action'
+      ? teammate.actionCards.map(c => c.id)
+      : kind === 'objective'
+        ? teammate.objectiveCards.map(c => c.id)
+        : teammate.wonderCards.map(c => c.id);
+    return ids.some(id => cardMarked(view, teammate.playerIndex, handTradeCard(kind, id)));
+  }
 </script>
 
 {#each teammates as teammate (teammate.playerIndex)}
   <section class="teammate-cards" aria-label={`${teammate.civilization} · ${teammate.playerName} (Teammate)`}>
     <h3 class="teammate-heading">{teammate.civilization} · {teammate.playerName} (Teammate)</h3>
-    <p class="teammate-note">Shared hand · Only your teammate can play, score, or construct these cards. Marked cards can be swapped on your turn.</p>
+    <p class="teammate-note">{hasMarked(teammate) ? 'Shared hand · Marked cards can be swapped on your turn' : 'Shared hand · Read-only'}</p>
     {#if kind === 'action'}
       {#each teammate.actionCards as card (card.id)}
         <article class="play-card">
           <header class="play-card-header"><h3>{printedCardName(card.name)}</h3></header>
-          {#if controller}<CardTradeControls {controller} {selected} {onSelect} kind="action" id={card.id} owner={teammate.playerIndex} />{/if}
+          <CardTradeControls {controller} kind="action" id={card.id} owner={teammate.playerIndex} />
           <p><ResourceText text={handCardDescription(card.description)} /></p>
           {#if card.tactics}
             <section class="card-battle-use" aria-label={`Battle use: ${printedCardName(card.tactics.name)}`}>
@@ -41,7 +51,7 @@
     {:else if kind === 'objective'}
       {#each teammate.objectiveCards as card (card.id)}
         <article class="objective-card" aria-label={`Objective card: ${card.objectives.map(o => printedCardName(o.name, 'objective')).join(' / ')}`}>
-          {#if controller}<CardTradeControls {controller} {selected} {onSelect} kind="objective" id={card.id} owner={teammate.playerIndex} />{/if}
+          <CardTradeControls {controller} kind="objective" id={card.id} owner={teammate.playerIndex} />
           {#each card.objectives as objective, index}
             {#if index > 0}<div class="objective-divider">or</div>{/if}
             <ObjectiveCondition {objective} />
@@ -50,8 +60,10 @@
       {:else}<p>No objective cards in hand.</p>{/each}
     {:else}
       {#each teammate.wonderCards as card (card.id)}
-        <WonderCard {card} />
-        {#if controller}<CardTradeControls {controller} {selected} {onSelect} kind="wonder" id={card.id} owner={teammate.playerIndex} />{/if}
+        <div class="wonder-hand-entry">
+          <WonderCard {card} />
+          <CardTradeControls {controller} kind="wonder" id={card.id} owner={teammate.playerIndex} />
+        </div>
       {:else}<p>No wonder cards yet.</p>{/each}
     {/if}
   </section>

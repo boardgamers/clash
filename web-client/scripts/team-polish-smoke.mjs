@@ -102,7 +102,7 @@ try {
     const shared = panel.locator('.teammate-cards');
     await shared.waitFor();
     assert.match(await shared.innerText(), /Geode \(Teammate\)/);
-    assert.match(await shared.innerText(), /Only your teammate can play, score, or construct/);
+    assert.match(await shared.innerText(), /Shared hand · Read-only/);
     assert.equal(await shared.locator('.card-play-button, input, select').count(), 0, 'teammate cards cannot be played or edited');
     assert.equal(await shared.locator(kind === 'action' ? '.play-card' : kind === 'objective' ? '.objective-card' : '.wonder-card').count(), 1);
     assert.equal(await page.evaluate(() => sent.length), 0);

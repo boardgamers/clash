@@ -118,6 +118,10 @@ pub fn create_analysis(data: String, options: JsValue) -> Result<String, JsValue
         ));
     }
     game.board_history = Default::default();
+    game.trade_offers.clear();
+    game.trade_marks.clear();
+    game.next_trade_id = 0;
+    game.early_choice_update = false;
     for player in &mut game.players {
         player.settings = Default::default();
     }
