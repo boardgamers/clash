@@ -2626,3 +2626,22 @@ The full Rust workspace (932 passing tests), frontend/WASM suite, and eight
 desktop/touch-mobile conversion scenarios passed. Refresh the achievement input
 checksum and generated receipt for the version-only lockfile change; do not
 republish artwork or achievement metadata.
+
+# Viewer 0.1.295 / engine 0.4.214 — recruitment stacks after replacements
+
+Recruitment stack validation now counts surviving local army units plus the new
+recruits. A retiring leader at the recruiting city frees its slot; retiring a
+leader elsewhere does not. Xerxes grants five slots only while surviving in the
+city or when he is the incoming leader. Availability previews account for local
+pieces that must be replaced, while final queries and execution validate the
+actual replacement IDs. Draft attribution uses the same replacement-aware quote.
+
+Publish the matching engine and viewer bridge. Recruitment execution and action
+formats are unchanged, and previously legal actions remain legal; no new replay
+boundary or live-game repair is needed. See
+[recruitment replacements](../../docs/recruitment-replacements.md).
+
+The full Rust workspace (940 passing tests), frontend/WASM suite, and four
+desktop/touch-mobile recruitment scenarios passed. The browser regression is
+included in CI. Refresh the achievement input checksum and generated receipt
+for the version-only lockfile change without republishing artwork or metadata.

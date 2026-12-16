@@ -86,6 +86,7 @@ jobs:
               node scripts/withdrawal-smoke.mjs &&
               node scripts/horse-master-smoke.mjs &&
               node scripts/carthage-recruit-smoke.mjs &&
+              node scripts/recruit-replacement-stack-smoke.mjs &&
               node scripts/payment-defaults-smoke.mjs &&
               node scripts/wonder-payment-perf.mjs &&
               node scripts/combat-reaction-smoke.mjs

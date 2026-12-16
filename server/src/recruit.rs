@@ -101,6 +101,7 @@ pub(crate) fn execute_recruit(
             game.player(player_index),
             &r.units,
             r.city_position,
+            &r.replaced_units,
             game.execute_cost_trigger(),
             r.ballcourts,
             r.draft_card,
@@ -301,13 +302,8 @@ pub(crate) fn recruit_cost_with_options(
     if !game.historical_actions && replaced_units.iter().any(|id| player.get_unit(*id).pirate) {
         return Err("Invalid replacement".to_string());
     }
-    let mut require_replace = units.clone();
-    for t in player.available_units().to_vec() {
-        if require_replace.has_unit(&t) {
-            require_replace -= &t;
-        }
-    }
-    let replaced_units = replaced_units
+    let require_replace = required_recruit_replacements(player, units);
+    let replaced_types = replaced_units
         .iter()
         .map(|id| {
             let unit_type = player.get_unit(*id).unit_type;
@@ -318,7 +314,7 @@ pub(crate) fn recruit_cost_with_options(
             }
         })
         .collect();
-    if require_replace != replaced_units {
+    if require_replace != replaced_types {
         return Err("Invalid replacement".to_string());
     }
     recruit_cost_options(
@@ -326,6 +322,7 @@ pub(crate) fn recruit_cost_with_options(
         player,
         units,
         city_position,
+        replaced_units,
         execute,
         ballcourts,
         draft_card,
@@ -343,7 +340,42 @@ pub fn recruit_cost_without_replaced(
     city_position: Position,
     execute: CostTrigger,
 ) -> Result<CostInfo, String> {
-    recruit_cost_options(game, player, units, city_position, execute, false, false)
+    // Availability is quoted before the player selects supply replacements.
+    // Credit only local pieces that must be replaced, including an old leader.
+    // The final quote and execution validate the actual selected IDs instead.
+    let mut required = required_recruit_replacements(player, units);
+    let replaced = player
+        .get_units(city_position)
+        .into_iter()
+        .filter_map(|unit| {
+            if !unit.pirate && required.has_unit(&unit.unit_type) {
+                required -= &unit.unit_type;
+                Some(unit.id)
+            } else {
+                None
+            }
+        })
+        .collect_vec();
+    recruit_cost_options(
+        game,
+        player,
+        units,
+        city_position,
+        &replaced,
+        execute,
+        false,
+        false,
+    )
+}
+
+fn required_recruit_replacements(player: &Player, units: &Units) -> Units {
+    let mut required = units.clone();
+    for unit_type in player.available_units().to_vec() {
+        if required.has_unit(&unit_type) {
+            required -= &unit_type;
+        }
+    }
+    required
 }
 
 // Public rule price only: no activation, supply, stack or affordability checks.
@@ -376,11 +408,13 @@ fn recruit_base_cost(player: &Player, units: &Units, city_position: Position) ->
     cost
 }
 
+#[allow(clippy::too_many_arguments)]
 fn recruit_cost_options(
     game: &Game,
     player: &Player,
     units: &Units,
     city_position: Position,
+    replaced_units: &[u32],
     execute: CostTrigger,
     ballcourts: bool,
     draft_card: bool,
@@ -390,6 +424,7 @@ fn recruit_cost_options(
         player,
         units,
         city_position,
+        replaced_units,
         execute,
         ballcourts,
         draft_card,
@@ -403,6 +438,7 @@ fn recruit_cost_options_excluding(
     player: &Player,
     units: &Units,
     city_position: Position,
+    replaced_units: &[u32],
     execute: CostTrigger,
     ballcourts: bool,
     draft_card: bool,
@@ -498,10 +534,22 @@ fn recruit_cost_options_excluding(
     {
         return Err("Too many units".to_string());
     }
-    let city_stack_limit = if units.leader == Some(crate::leader::Leader::Xerxes) {
+    // Recruitment removes replacement pieces before placing the new units.
+    // Only survivors in this city occupy its stack; remote replacements cannot
+    // create room here. Likewise a retired Xerxes no longer grants a fifth slot.
+    let surviving_armies = player
+        .get_units(city_position)
+        .into_iter()
+        .filter(|unit| unit.is_army_unit() && !replaced_units.contains(&unit.id))
+        .collect_vec();
+    let city_stack_limit = if units.leader == Some(crate::leader::Leader::Xerxes)
+        || surviving_armies
+            .iter()
+            .any(|unit| unit.unit_type == UnitType::Leader(crate::leader::Leader::Xerxes))
+    {
         5
     } else {
-        crate::content::civilizations::persia::stack_limit(player, city_position)
+        crate::consts::STACK_LIMIT
     };
     let deployment_capacity = crate::content::civilizations::celts::rapid_recruitment_capacity(
         game,
@@ -509,12 +557,7 @@ fn recruit_cost_options_excluding(
         units,
         city_position,
     );
-    if player
-        .get_units(city_position)
-        .iter()
-        .filter(|unit| unit.is_army_unit())
-        .count()
-        + usize::from(units.amount() - units.settlers - units.ships)
+    if surviving_armies.len() + usize::from(units.amount() - units.settlers - units.ships)
         > city_stack_limit + deployment_capacity
     {
         return Err("Too many units in stack".to_string());
