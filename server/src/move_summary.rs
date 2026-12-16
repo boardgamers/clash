@@ -174,6 +174,7 @@ fn fallback(game: &Game, entry: &ActionLogAction) -> String {
                 .map_or_else(|| "Used an ability".into(), |origin| origin.name(game)),
         },
         Action::Movement(_) => "Moved units".into(),
+        Action::Trade(_) => "Teammate trade".into(),
         Action::ChooseCivilization(name) => format!("Chose {name}"),
         Action::CalendarBury { .. } => "Used an ability".into(),
         Action::QueueMoves { .. } => "Updated queued actions".into(),

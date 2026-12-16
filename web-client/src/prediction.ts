@@ -88,12 +88,15 @@ function excluded(raw: string, move: unknown, seat: number) {
       [7, 8].includes(type?.ActionCard?.id);
   })) return true;
   if (typeof move !== 'object' || move === null) return false;
+  // Cross-seat offers, card marks and live responses depend on the other seat's
+  // private holdings. Always wait for the authoritative host snapshot.
+  if ('Trade' in move) return true;
   // Ending a turn in the last round may start the status phase.
   if ((move as Json).Playing === 'EndTurn' && game.round >= 3) {
     const humanIds = game.players
       .filter((p: Json) => !['Barbarians', 'Pirates'].includes(p.civilization))
       .map((p: Json) => p.id as number);
-    const ring = game.options?.teams && humanIds.length === 4 ? [0, 2, 1, 3] : humanIds;
+    const ring = (game.options?.teams === true || game.options?.teams === 'opposite' || game.options?.teams === 'adjacent') && humanIds.length === 4 ? [0, 2, 1, 3] : humanIds;
     const pos = ring.indexOf(game.current_player_index);
     if (pos >= 0 && ring.length > 0) {
       let step = (pos + 1) % ring.length;

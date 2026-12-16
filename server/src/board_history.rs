@@ -167,6 +167,18 @@ fn title(action: &Action) -> String {
 }
 
 pub fn execute(mut game: Game, action: Action, player: usize) -> Result<Game, String> {
+    if let Action::Trade(ref trade) = action {
+        // Metadata-only negotiations never consume the replay cursor, clocks, or
+        // board snapshot. Logged settlements still bypass automatic turn plans.
+        let metadata = crate::team_trading::is_metadata(&game, trade);
+        let mut next = if metadata {
+            try_execute_action(game, action, player)?
+        } else {
+            execute_one(game, action, player)?
+        };
+        crate::early_choices::prune_objectives(&mut next);
+        return Ok(next);
+    }
     if matches!(
         action,
         Action::QueueChoice { .. } | Action::QueueMoves { .. }

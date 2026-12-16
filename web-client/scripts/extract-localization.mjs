@@ -30,7 +30,7 @@ function frontend(directory) {
       continue;
     }
     const name = entry.name;
-    if (/\.test\.ts$/.test(name) || !/\.(ts|svelte)$/.test(name)) continue;
+    if (/\.(?:test|vitest)\.ts$/.test(name) || !/\.(ts|svelte)$/.test(name)) continue;
     const absolute = path.join(directory, name);
     const content = fs.readFileSync(absolute, 'utf8');
     const file = path.relative(root, absolute);

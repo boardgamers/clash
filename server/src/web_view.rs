@@ -86,8 +86,9 @@ pub fn query(game: &Game, seat: usize, input: Value) -> Result<Value, String> {
 
 pub fn view(game: &Game, seat: Option<usize>) -> Value {
     let seat = seat.filter(|i| *i < game.players.len() && game.player(*i).is_human());
-    let active = game.active_player();
-    let active_players = game.active_players();
+    let active = crate::team_trading::prompt(game).map_or_else(|| game.active_player(), |o| o.to);
+    let active_players =
+        crate::team_trading::prompt(game).map_or_else(|| game.active_players(), |o| vec![o.to]);
     let waiting_for = waiting::describe(game);
     let civilization_draft = game.civilization_draft.as_ref().map(|draft| {
         json!({
@@ -118,7 +119,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
             game.state,
             GameState::ChooseCivilization | GameState::Finished
         );
-    let can_play = seat == Some(active) && playing;
+    let can_play = seat == Some(active) && playing && crate::team_trading::prompt(game).is_none();
     let event_catalog = journal::catalog(game);
     let active_effects = effects::describe(game);
     // Static rules reference: includes no hand identities or deck order.
@@ -349,9 +350,26 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
                 "objectiveCards":objective_cards,"wonderCards":wonder_cards})
         }).collect::<Vec<_>>()
     });
+    let team_trading = seat.map_or_else(|| json!({"offers":[],"marks":[],"teammate":null,"canPost":false,"blocking":false}), |viewer| {
+        let teammate = game.players.iter().find(|p| game.are_teammates(viewer,p.index)).map(|p|p.index);
+        let offers = game.trade_offers.iter().filter(|o| o.from==viewer || o.to==viewer).map(|o| {
+            let accept = crate::team_trading::TradeAction::Respond{id:o.id,accept:true};
+            let decline = crate::team_trading::TradeAction::Respond{id:o.id,accept:false};
+            let cancel = crate::team_trading::TradeAction::Cancel{id:o.id};
+            json!({"id":o.id,"from":o.from,"to":o.to,"give":o.give,"take":o.take,"mode":o.mode,
+                "acceptAction":(o.to==viewer && crate::team_trading::validate(game,viewer,&accept).is_ok()).then_some(Action::Trade(accept)),
+                "declineAction":(o.to==viewer && crate::team_trading::validate(game,viewer,&decline).is_ok()).then_some(Action::Trade(decline)),
+                "cancelAction":(o.from==viewer && crate::team_trading::validate(game,viewer,&cancel).is_ok()).then_some(Action::Trade(cancel))})
+        }).collect::<Vec<_>>();
+        let marks = game.trade_marks.iter().filter(|m| m.player == viewer || game.are_teammates(viewer,m.player)).collect::<Vec<_>>();
+        json!({"offers":offers,"marks":marks,"teammate":teammate,
+            "canPost":teammate.is_some_and(|ally|crate::team_trading::eligible(game,viewer,ally)) && game.trade_offers.iter().filter(|o|o.from==viewer).count() < 16,
+            "blocking":crate::team_trading::prompt(game).is_some_and(|o|o.to==viewer || o.from==viewer)})
+    });
     let Some(seat) = seat else {
         let mut result = json!({"logOriginNames":log_origin_names,"builtWonders":built_wonders,"cardCatalog":card_catalog,"eventCatalog":event_catalog,"activeEffects":active_effects,"combatSummary":combat_summary::describe(game),"pendingEvent":pending_event,"civilizationDraft":civilization_draft,"waitingFor":waiting_for,"activePlayers":active_players,"activePlayer": active, "canPlay": false, "supportedPhase": supported_phase, "players": players, "cities": [], "advances": [], "actionCards": [], "objectiveCards": [], "wonderCards": [], "wonderCatalog":wonder_catalog, "objectiveDecision": null, "cityActions": [], "settlers": [], "stopMovement": null, "canUndo": false, "canEndTurn": false, "barbarianGuide":barbarian_guide,"pirateSpawns":pirate_spawns,"seaRoutes":sea_routes});
         result["teammateCards"] = json!(teammate_cards);
+        result["teamTrading"] = team_trading;
         result["objectiveCatalog"] = json!(objective_catalog);
         result["tradeRoutes"] = json!(trade_routes);
         result["regions"] = json!(regions);
@@ -531,6 +549,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         "stopMovement":if moving && seat == active {Some(Action::Movement(crate::movement::MovementAction::Stop))} else {None},
         "canUndo":seat == active && game.can_undo(),"canRedo":seat == active && game.can_redo(),"canEndTurn":can_play && PlayingActionType::EndTurn.is_available(game, seat).is_ok()});
     result["teammateCards"] = json!(teammate_cards);
+    result["teamTrading"] = team_trading;
     result["objectiveCatalog"] = json!(objective_catalog);
     result["tradeRoutes"] = json!(trade_routes);
     result["regions"] = json!(regions);

@@ -4,6 +4,8 @@
   import GreatPersonEffect from './GreatPersonEffect.svelte';
   import WonderCard from './WonderCard.svelte';
   import TeammateCards from './TeammateCards.svelte';
+  import CardTradeControls from './CardTradeControls.svelte';
+  import type { TradeItem } from './team-trade';
   import GreatPersonAcquisition from './GreatPersonAcquisition.svelte';
   import ResourceText from './ResourceText.svelte';
   import ResourceAmount from './ResourceAmount.svelte';
@@ -11,7 +13,7 @@
   import { actionReason } from './model';
   import { handCardDescription } from './card-text';
   import { discardedCards, type DiscardTab } from './discard-piles';
-  let { controller }: { controller: Controller } = $props();
+  let { controller, selected = null, onSelect = () => {} }: { controller: Controller; selected?: TradeItem | null; onSelect?: (item: TradeItem | null) => void } = $props();
   const session = $derived(controller.session);
   const offers = $derived(!$session.playback ? $session.view?.earlyChoices?.filter(o => o.key.endsWith('/offer')) ?? [] : []);
   let tab = $state<'hand' | DiscardTab>($session.seat === undefined ? 'actions' : 'hand');
@@ -102,6 +104,7 @@
           ></button
         >
       </header>
+      {#if $session.seat !== undefined}<CardTradeControls {controller} {selected} {onSelect} kind="action" id={card.id} owner={$session.seat} />{/if}
       <p><ResourceText text={handCardDescription(card.description)} /></p>
       {#if actionReason(card.reason)}<small>{printedCardText(actionReason(card.reason) ?? '')}</small>{/if}
       {#if card.tactics}<section
@@ -114,7 +117,7 @@
         </section>{/if}
     </article>
   {:else}{#if !offers.length}<p>No action cards in hand.</p>{/if}{/each}
-  <TeammateCards teammates={$session.view?.teammateCards} kind="action" />
+  <TeammateCards {controller} {selected} {onSelect} teammates={$session.view?.teammateCards} kind="action" />
   {:else}
     <p class="pile-hint">Top of the pile first. Select a card to read its rules.</p>
     <div class="discard-list">

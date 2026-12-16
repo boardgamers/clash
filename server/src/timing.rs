@@ -39,7 +39,8 @@ pub(crate) fn execute(mut game: Game, action: Action, actor: usize) -> Result<Ga
     let eligible = game.context == GameContext::Play
         && !matches!(
             action,
-            Action::Undo
+            Action::Trade(_)
+                | Action::Undo
                 | Action::Redo
                 | Action::StartTurn
                 | Action::QueueChoice { .. }

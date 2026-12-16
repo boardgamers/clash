@@ -2645,3 +2645,30 @@ The full Rust workspace (940 passing tests), frontend/WASM suite, and four
 desktop/touch-mobile recruitment scenarios passed. The browser regression is
 included in CI. Refresh the achievement input checksum and generated receipt
 for the version-only lockfile change without republishing artwork or metadata.
+
+# Viewer 0.1.296 / engine 0.4.215 — team seating and teammate trading
+
+Prepared locally for independent review; **not published**. Both `origin/main`
+and `coyogit/main` were checked at `abae4619` (viewer 0.1.295 / engine 0.4.214)
+before selecting these versions.
+
+Teams is now a three-way lobby selection: None, Opposite, or Side by side.
+Legacy boolean saves remain compatible (`true` means Opposite; `false` or an
+omitted value means None). Both enabled modes retain lobby teams A/A/B/B and
+the alternating turn ring 0 → 2 → 1 → 3; only home placement differs.
+
+Both modes add unlimited free 1:1 teammate trades: Ask now for an immediate
+Accept/Decline response, Leave open for a persistent offer, and Tradable card
+marks for advance permission to swap same-category cards. Resources, tokens,
+Action cards (including Great People in hand), Objectives, and Wonders balance
+separately. Captives cannot be traded. Offers and marks are teammate-private;
+execution revalidates ownership, conserves cards and updates Objective listeners.
+Trades and teammate decisions establish undo boundaries. Live offer/mark edits
+do not advance turns, clocks, or history. See [Team Variant](../../docs/team-variant.md).
+
+After approval, deliver the matching engine package, viewer/WASM bundle, updated
+`bgs-teams-option.json`, and Team Variant guide together. Do not upload from this
+preparation branch. Generated bridge, package, and viewer outputs remain ignored;
+source-owned release metadata and reproducible verification scripts are committed.
+The achievement manifest's lockfile checksum must match the new Vitest dependency
+and viewer version; no artwork or achievement metadata publication is required.

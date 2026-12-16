@@ -106,6 +106,13 @@ pub fn can_undo_move(before: &Game, after: &Game, player: usize) -> bool {
         || !before.player(player).is_human()
         || before.dropped_players != after.dropped_players
         || before.withdrawals != after.withdrawals
+        || !before.trade_offers.is_empty()
+        || !after.trade_offers.is_empty()
+        || !before.trade_marks.is_empty()
+        || !after.trade_marks.is_empty()
+        || before.trade_offers != after.trade_offers
+        || before.trade_marks != after.trade_marks
+        || before.next_trade_id != after.next_trade_id
         || before.active_player() != player
         || after.active_player() == player
     {
@@ -126,7 +133,7 @@ pub fn can_undo_move(before: &Game, after: &Game, player: usize) -> bool {
     }
     let new_actions = &after_log[before_log.len()..];
     for entry in new_actions {
-        if matches!(entry.action, Action::Undo | Action::Redo) {
+        if matches!(entry.action, Action::Undo | Action::Redo | Action::Trade(_)) {
             return false;
         }
         if entry.action != Action::StartTurn && entry.player != player {
@@ -453,6 +460,11 @@ pub fn log_slice(game: &Game, options: &LogSliceOptions) -> Vec<Action> {
     log.get(options.start..end).unwrap_or_default().to_vec()
 }
 
+// logSlice can be called on authoritative state, independently of stripSecret.
+// Trade history stays private even in that path; replay uses the saved log instead.
+const REDACTED_TRADE_ACTION: Action =
+    Action::Trade(crate::team_trading::TradeAction::Cancel { id: 0 });
+
 /// BGS consumes `text` for its ongoing-game list; replay keeps using saved actions.
 #[derive(serde::Serialize)]
 pub struct PlatformLogEntry<'a> {
@@ -476,7 +488,11 @@ pub fn platform_log_slice<'a>(
         .unwrap_or_default()
         .iter()
         .map(|entry| PlatformLogEntry {
-            action: &entry.action,
+            action: if matches!(entry.action, Action::Trade(_)) {
+                &REDACTED_TRADE_ACTION
+            } else {
+                &entry.action
+            },
             player: entry.player,
             kind: (matches!(entry.action, Action::StartTurn) && entry.items.is_empty())
                 .then_some("phase"),
@@ -563,6 +579,16 @@ pub fn civilizations(game: Game) -> Vec<String> {
 pub fn strip_secret(mut game: Game, player_index: Option<usize>) -> Game {
     // Platform bookkeeping is not public evidence of a private commitment.
     game.early_choice_update = false;
+    game.trade_offers
+        .retain(|o| player_index.is_some_and(|viewer| viewer == o.from || viewer == o.to));
+    game.next_trade_id = 0;
+    let visible_marks: Vec<usize> = (0..game.players.len())
+        .filter(|&i| {
+            player_index.is_some_and(|viewer| viewer == i || game.are_teammates(viewer, i))
+        })
+        .collect();
+    game.trade_marks
+        .retain(|m| visible_marks.contains(&m.player));
     crate::calendar_knowledge::strip(&mut game, player_index);
     if game
         .action_plan
@@ -635,6 +661,13 @@ fn strip_action(action: &mut ActionLogAction, player_index: Option<usize>) {
     // undo has secret information, like gained action cards
     action.undo.clear();
 
+    if let Action::Trade(trade) = &mut action.action {
+        // Actions in the history are a separate privacy channel from current offers.
+        // Never expose card identities or negotiation terms through replay metadata.
+        // Keep the opaque placeholder within JavaScript's exact integer range:
+        // viewers parse/stringify this filtered save before asking for a view.
+        *trade = crate::team_trading::TradeAction::Cancel { id: 0 };
+    }
     if let Action::Response(EventResponse::SelectHandCards(c)) = &mut action.action {
         // player shouldn't see other player's hand cards
         c.clear();

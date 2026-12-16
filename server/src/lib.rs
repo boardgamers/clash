@@ -77,6 +77,7 @@ mod special_advance;
 pub mod status_phase;
 pub mod structure;
 pub mod tactics_card;
+pub mod team_trading;
 pub mod timing;
 mod undo;
 pub mod unit;

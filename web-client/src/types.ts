@@ -83,7 +83,7 @@ export interface Game {
   incidents_discarded?: number[];
   successful_cultural_influence?: boolean;
   // Omitted map preserves Standard geometry in old saves; home-seat ordering is independent.
-  options?: { length?: 'Standard' | 'Epic' | 'Shorter' | 'RollToEnd' | 'WonderfulEnding'; variant?: 'Standard' | 'Builder'; teams?: boolean; map?: import('./map-layout').MapLayout };
+  options?: { length?: 'Standard' | 'Epic' | 'Shorter' | 'RollToEnd' | 'WonderfulEnding'; variant?: 'Standard' | 'Builder'; teams?: boolean | 'none' | 'opposite' | 'adjacent'; map?: import('./map-layout').MapLayout };
   variable_end?: 'RollToEnd' | 'WonderfulEnding';
   permanent_effects?: unknown[];
   board_history?: { id: string; frames: BoardFrame[] };
@@ -346,7 +346,28 @@ export interface TeamView {
   scoreParts: { name: string; points: number }[];
   rank: number;
 }
+export type HandTradeCard = { ActionCard: number } | { ObjectiveCard: number } | { Wonder: string };
+export interface TeamTradeSide { resources: Pile; cards: HandTradeCard[] }
+export interface TeamTradeOffer {
+  id: number;
+  from: number;
+  to: number;
+  give: TeamTradeSide;
+  take: TeamTradeSide;
+  mode: 'AskNow' | 'LeaveOpen';
+  acceptAction?: Move | null;
+  declineAction?: Move | null;
+  cancelAction?: Move | null;
+}
+export interface TeamTradeView {
+  offers: TeamTradeOffer[];
+  marks: { player: number; card: HandTradeCard }[];
+  teammate: number | null;
+  canPost: boolean;
+  blocking: boolean;
+}
 export interface View {
+  teamTrading?: TeamTradeView;
   teams?: TeamView[] | null;
   turnOrder?: number[];
   publicInspection?: PublicInspection[];

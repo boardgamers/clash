@@ -1,10 +1,20 @@
 {
   "name": "teams",
   "label": "[Teams](https://boardgamers.space/page/clash/team-variant)",
-  "type": "checkbox",
-  "default": false,
+  "type": "select",
+  "default": "none",
   "requiredPlayers": [4],
-  "teamLayout": {
-    "4": ["A", "A", "B", "B"]
-  }
+  "items": [
+    { "name": "none", "label": "None" },
+    {
+      "name": "opposite",
+      "label": "Opposite",
+      "teamLayout": { "4": ["A", "A", "B", "B"] }
+    },
+    {
+      "name": "adjacent",
+      "label": "Side by side",
+      "teamLayout": { "4": ["A", "A", "B", "B"] }
+    }
+  ]
 }

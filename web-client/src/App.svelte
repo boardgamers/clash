@@ -42,6 +42,7 @@
     ScrollText,
     MessageCircle,
     ArrowRight,
+    ArrowRightLeft,
     ArrowLeft,
     Check,
     Plus,
@@ -134,6 +135,9 @@
   import { headerResources } from './header-resources';
   import AgeTrack from './AgeTrack.svelte';
   import { roundProgress, personalRoundLabel } from './round-progress';
+  import { hasTeams, incomingCount, type TradeItem } from './team-trade';
+  import CardTradeControls from './CardTradeControls.svelte';
+  import TeamTradeDialog from './TeamTradeDialog.svelte';
   let { controller, concurrentPreview }: { controller: Controller; concurrentPreview?: { pending: boolean; waiting: boolean; seat: number; other: string; label?: string; pendingPlayer?: number; queued: number; ended: boolean; onUndo: () => void; onWait: () => void } } = $props();
   const session = $derived(controller.panelSession);
   const queueControls = $derived(concurrentPreview ?? ($session.planning ? {
@@ -175,6 +179,18 @@
   let world: World;
   let boardError = $state('');
   let effectsOpen = $state(false);
+  let tradeOpen = $state(false);
+  let immediateTradeSeen = $state<string | null>(null);
+  $effect(() => {
+    const offer = view?.teamTrading?.offers.find(o => o.to === seat && o.mode === 'AskNow');
+    const key = offer ? `${seat}:${offer.id}` : null;
+    if (!key) immediateTradeSeen = null;
+    else if (!replaying && key !== immediateTradeSeen) {
+      immediateTradeSeen = key;
+      tradeOpen = true;
+    }
+  });
+  let selectedSwap = $state<TradeItem | null>(null);
   let fullscreenEnabled = $state(false);
   let fullscreen = $state(false);
   let confirmEnd = $state(false);
@@ -268,11 +284,12 @@
   let identity = $derived($session.view?.players.find((p) => p.index === $session.seat));
   const teams = $derived($session.view?.teams ?? null);
   const myTeam = $derived(identity?.team ?? null);
+  const incomingTrades = $derived(incomingCount(view?.teamTrading?.offers, seat));
   const usesPlatformChat = $derived(Boolean($session.platformChat && teams?.length));
   const brandContext = $derived(
     [
       $session.game?.options?.variant === 'Builder' ? 'Builder' : '',
-      teams?.length || $session.game?.options?.teams ? 'Teams' : '',
+      teams?.length || hasTeams($session.game?.options) ? 'Teams' : '',
       !replaying && view?.civilizationDraft ? 'Civilization draft' : '',
     ]
       .filter(Boolean)
@@ -1631,6 +1648,13 @@
             >{$session.unread}</span
           >{/if}</button
       >
+      {#if seat !== undefined && view?.teamTrading?.teammate != null && !replaying}
+        <button class:active={tradeOpen} title="Teammate trade" aria-label={incomingTrades ? `Trade · ${incomingTrades} incoming` : 'Trade'}
+          aria-expanded={tradeOpen} onclick={() => tradeOpen = !tradeOpen}>
+          <ArrowRightLeft size={18} /><span>Trade</span>
+          {#if incomingTrades}<span class="trade-count" aria-label={`${incomingTrades} incoming offers`}>{incomingTrades}</span>{/if}
+        </button>
+      {/if}
       <span class="tool-divider" aria-hidden="true"></span>
       <button
         class:active={$session.sound}
@@ -2102,8 +2126,9 @@
       {controller}
       onLocate={(position) => world?.locateCoordinate(position)}
     />{/if}
-  {#if $session.wondersOpen && $session.seat !== undefined}<WondersDialog {controller} />{/if}
-  {#if $session.cardsOpen}<ActionCardsDialog {controller} />{/if}
+  {#if $session.wondersOpen && $session.seat !== undefined}<WondersDialog {controller} selected={selectedSwap} onSelect={(item) => selectedSwap = item} />{/if}
+  {#if $session.cardsOpen}<ActionCardsDialog {controller} selected={selectedSwap} onSelect={(item) => selectedSwap = item} />{/if}
+  {#if tradeOpen && seat !== undefined}<TeamTradeDialog {controller} onClose={() => tradeOpen = false} />{/if}
   {#if !$session.playback && !$session.eventNotices?.length}<CardReveal {controller} />{/if}
   {#if $session.mode !== 'research'}<EventReveal {controller}/>{/if}
   {#if $session.playback?.range === 'all'}<PlaybackPanel {controller} />{/if}
@@ -2142,6 +2167,7 @@
           class="objective-card"
           aria-label={`Objective card: ${card.objectives.map((o) => printedCardName(o.name, 'objective')).join(' / ')}`}
         >
+          <CardTradeControls {controller} selected={selectedSwap} onSelect={(item) => selectedSwap = item} kind="objective" id={card.id} owner={$session.seat} />
           {#each card.objectives as objective, index}
             {#if index > 0}<div class="objective-divider">or</div>{/if}
             <ObjectiveCondition {objective} />
@@ -2165,7 +2191,7 @@
       {#if $session.view?.objectiveCards?.length}
         <p class="objectives-note">Complete one objective per card for 2 points.</p>
       {/if}
-      <TeammateCards teammates={$session.view?.teammateCards} kind="objective" />
+      <TeammateCards {controller} selected={selectedSwap} onSelect={(item) => selectedSwap = item} teammates={$session.view?.teammateCards} kind="objective" />
     </dialog>
   {/if}
   {#if $session.help}<HowToPlay game={$session.game} onClose={closeHelp} />{/if}

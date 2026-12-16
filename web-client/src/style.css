@@ -2603,6 +2603,17 @@ small {
 .table-tools button:hover {
   background: var(--paper2);
 }
+.table-tools .trade-count {
+  background: #ad6536;
+  color: white;
+  border-radius: 999px;
+  min-width: 16px;
+  height: 16px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+}
 .table-tools .tool-divider {
   width: 1px;
   height: 20px;
@@ -2804,7 +2815,7 @@ small {
     bottom: 63px;
     right: 12px;
   }
-  .table-tools button > span:not(.unread) {
+  .table-tools button > span:not(.unread):not(.trade-count) {
     display: none;
   }
   .floating-panel {

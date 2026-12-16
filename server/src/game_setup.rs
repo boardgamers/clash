@@ -197,6 +197,9 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         .shuffled(&mut rng);
     let all = &cache.get_abilities().clone();
     let mut game = Game {
+        trade_offers: Vec::new(),
+        trade_marks: Vec::new(),
+        next_trade_id: 0,
         home_layout: setup.home_layout,
         action_plan: None,
         early_choices: vec![],

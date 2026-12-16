@@ -27,7 +27,7 @@ use crate::victory_points::compare_score;
 use crate::wonder::Wonder;
 use crate::{city::City, game_data, map::Map, player::Player, position::Position};
 use itertools::Itertools;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
 
 #[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Default)]
@@ -151,8 +151,63 @@ pub struct GameOptions {
     pub length: GameLength,
     #[serde(default, skip_serializing_if = "GameVariant::is_default")]
     pub variant: GameVariant,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub teams: bool,
+    #[serde(default, skip_serializing_if = "TeamMode::is_default")]
+    pub teams: TeamMode,
+}
+
+/// Team seating choice. Lobby seats remain AABB; only home positions differ.
+#[derive(Serialize, PartialEq, Eq, Clone, Copy, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum TeamMode {
+    #[default]
+    None,
+    Opposite,
+    Adjacent,
+}
+
+impl TeamMode {
+    #[must_use]
+    pub fn is_default(&self) -> bool {
+        *self == Self::None
+    }
+
+    #[must_use]
+    pub fn is_enabled(self) -> bool {
+        self != Self::None
+    }
+}
+
+impl<'de> Deserialize<'de> for TeamMode {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ModeVisitor;
+
+        impl serde::de::Visitor<'_> for ModeVisitor {
+            type Value = TeamMode;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a team mode (none, opposite, adjacent) or legacy boolean")
+            }
+
+            fn visit_bool<E: serde::de::Error>(self, value: bool) -> Result<Self::Value, E> {
+                Ok(if value {
+                    TeamMode::Opposite
+                } else {
+                    TeamMode::None
+                })
+            }
+
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                match value {
+                    "none" | "None" => Ok(TeamMode::None),
+                    "opposite" | "Opposite" => Ok(TeamMode::Opposite),
+                    "adjacent" | "Adjacent" => Ok(TeamMode::Adjacent),
+                    _ => Err(E::unknown_variant(value, &["none", "opposite", "adjacent"])),
+                }
+            }
+        }
+
+        deserializer.deserialize_any(ModeVisitor)
+    }
 }
 
 #[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Default)]
@@ -179,8 +234,8 @@ impl GameOptions {
 /// Team ID per human seat index (`0..player_count`) when team mode is active.
 /// Groups consecutive lobby seats per team (`["A", "A", "B", "B"]` for 4p 2v2).
 #[must_use]
-pub fn team_assignments_for(player_count: usize, teams: bool) -> Option<Vec<&'static str>> {
-    if !teams {
+pub fn team_assignments_for(player_count: usize, teams: TeamMode) -> Option<Vec<&'static str>> {
+    if !teams.is_enabled() {
         return None;
     }
     match player_count {
@@ -190,11 +245,11 @@ pub fn team_assignments_for(player_count: usize, teams: bool) -> Option<Vec<&'st
 }
 
 /// Clockwise turn-order ring of human seat indices (`0..player_count`).
-/// In team games, interleaves one seat from each team round-robin so turns alternate
-/// across teams and teammates sit opposite on the clockwise map (`[0, 2, 1, 3]` for 4p 2v2;
-/// naturally generalizes to `[0, 2, 4, 1, 3, 5]` for 6p 2v2v2 or `[0, 3, 1, 4, 2, 5]` for 6p 3v3).
+/// In both team modes, interleaves teams so turns alternate (`[0, 2, 1, 3]`
+/// for 4p 2v2). Map seating is separate: only Opposite mode uses this order
+/// for home placement.
 #[must_use]
-pub fn turn_order_ring_for(player_count: usize, teams: bool) -> Vec<usize> {
+pub fn turn_order_ring_for(player_count: usize, teams: TeamMode) -> Vec<usize> {
     let Some(assignments) = team_assignments_for(player_count, teams) else {
         return (0..player_count).collect();
     };
@@ -229,6 +284,9 @@ pub enum GameContext {
 }
 
 pub struct Game {
+    pub trade_offers: Vec<crate::team_trading::TradeOffer>,
+    pub trade_marks: Vec<crate::team_trading::TradeMark>,
+    pub next_trade_id: u64,
     pub cache: Cache,
     pub context: GameContext, // transient
     pub options: GameOptions,
@@ -541,7 +599,7 @@ impl Game {
 
     #[must_use]
     pub fn is_team_game(&self) -> bool {
-        self.options.teams && self.total_human_players() == 4
+        self.options.teams.is_enabled() && self.total_human_players() == 4
     }
 
     /// Team identifier for a human seat (`["A", "A", "B", "B"]` in 4p 2v2).
@@ -580,8 +638,8 @@ impl Game {
     }
 
     /// Clockwise turn-order ring of all human seats (independent of drops).
-    /// Interleaves teams (`[0, 2, 1, 3]` for 4p `["A", "A", "B", "B"]`) so turns alternate
-    /// and teammates sit on opposite sides of the board.
+    /// Interleaves teams (`[0, 2, 1, 3]` for 4p `["A", "A", "B", "B"]`)
+    /// regardless of whether teammates sit opposite or adjacent on the board.
     #[must_use]
     pub fn turn_order_ring(&self) -> Vec<usize> {
         turn_order_ring_for(self.total_human_players(), self.options.teams)
@@ -865,6 +923,8 @@ impl Game {
     }
 
     pub(crate) fn end_game(&mut self) {
+        self.trade_offers.clear();
+        self.trade_marks.clear();
         add_start_turn_action_if_needed(self, 0);
         if self.is_team_game() {
             let teams = self.team_ids();
@@ -977,6 +1037,8 @@ impl Game {
                 );
             }
             self.state = GameState::Finished;
+            self.trade_offers.clear();
+            self.trade_marks.clear();
             return true;
         }
         if self.human_players_count() > 1 {
@@ -1054,6 +1116,9 @@ impl Game {
     /// # Panics
     /// Panics if the saved human-seat layout is inconsistent with its active players.
     pub fn drop_player(&mut self, player_index: usize) {
+        self.trade_offers
+            .retain(|o| o.from != player_index && o.to != player_index);
+        self.trade_marks.retain(|m| m.player != player_index);
         if self.civilization_draft.is_some() {
             crate::game_setup::drop_draft_player(self, player_index);
             crate::withdrawal::discard_plans(self);
@@ -1094,6 +1159,9 @@ impl Game {
     /// Replay calls this at the saved action boundary before playing the recorded
     /// automatic responses, so skipped future turns reconstruct identically.
     pub(crate) fn apply_withdrawal(&mut self, player_index: usize) {
+        self.trade_offers
+            .retain(|o| o.from != player_index && o.to != player_index);
+        self.trade_marks.retain(|m| m.player != player_index);
         if !self.dropped_players.contains(&player_index) {
             self.dropped_players.push(player_index);
             self.add_keyed_message(

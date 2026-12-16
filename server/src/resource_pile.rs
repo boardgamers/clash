@@ -217,19 +217,25 @@ impl ResourcePile {
 
     #[must_use]
     pub fn amount(&self) -> u8 {
-        self.captives
-            + self.food
-            + self.wood
-            + self.ore
-            + self.ideas
-            + self.gold
-            + self.mood_tokens
-            + self.culture_tokens
+        // Large legitimate exchanges may contain several full resource stacks.
+        // The public API returns u8, so saturate rather than wrapping/panicking.
+        [
+            self.captives,
+            self.food,
+            self.wood,
+            self.ore,
+            self.ideas,
+            self.gold,
+            self.mood_tokens,
+            self.culture_tokens,
+        ]
+        .into_iter()
+        .fold(0_u8, u8::saturating_add)
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.amount() == 0
+        *self == Self::empty()
     }
 
     #[must_use]

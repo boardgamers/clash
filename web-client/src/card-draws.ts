@@ -21,6 +21,11 @@ export class CardDrawTracker {
     this.previous = { seat, game, view };
     if (!before || seat === undefined || before.seat !== seat || progress(game) <= progress(before.game))
       return [];
+    // A card received from a teammate is a trade, not a draw from the deck.
+    // Metadata-only offers/marks do not advance progress; committed swaps do.
+    const turns = (game.log ?? []).flatMap(age => age.rounds.flatMap(round => round.turns));
+    const lastAction = turns.at(-1)?.actions?.[game.log_index - 1]?.action;
+    if (lastAction && typeof lastAction === 'object' && 'Trade' in lastAction) return [];
     return [
       ...(view.actionCards ?? [])
         .filter((card) => !before.view.actionCards?.some((old) => old.id === card.id))

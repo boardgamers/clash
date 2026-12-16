@@ -31,6 +31,12 @@ use std::mem;
 
 #[derive(Serialize, Deserialize, PartialEq)]
 pub struct GameData {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trade_offers: Vec<crate::team_trading::TradeOffer>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trade_marks: Vec<crate::team_trading::TradeMark>,
+    #[serde(default, skip_serializing_if = "u64::is_zero")]
+    pub next_trade_id: u64,
     // Preserve execution mode through Game::clone, but never trust it from JSON.
     #[serde(skip)]
     historical_actions: bool,
@@ -193,6 +199,9 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         cache.retain_legacy_builder_aggressor();
     }
     let mut game = Game {
+        trade_offers: data.trade_offers,
+        trade_marks: data.trade_marks,
+        next_trade_id: data.next_trade_id,
         action_plan: data.action_plan,
         early_choices: data
             .early_choices
@@ -296,6 +305,9 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
 #[must_use]
 pub fn data(game: Game) -> GameData {
     GameData {
+        trade_offers: game.trade_offers,
+        trade_marks: game.trade_marks,
+        next_trade_id: game.next_trade_id,
         historical_actions: game.historical_actions,
         options: game.options,
         version: game.version,
@@ -377,6 +389,9 @@ pub(crate) fn cloned_data_without_log(game: &Game) -> GameData {
 
 fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
     GameData {
+        trade_offers: game.trade_offers.clone(),
+        trade_marks: game.trade_marks.clone(),
+        next_trade_id: game.next_trade_id,
         historical_actions: game.historical_actions,
         options: game.options.clone(),
         version: game.version,

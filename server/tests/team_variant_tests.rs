@@ -12,19 +12,23 @@ use server::cultural_influence::{
     InfluenceCultureAttempt, InfluenceUnit, available_influence_culture,
 };
 use server::events::EventOrigin;
-use server::game::{CivSetupOption, Game, GameContext, GameLength, GameOptions, GameState};
+use server::game::{
+    CivSetupOption, Game, GameContext, GameLength, GameOptions, GameState, TeamMode,
+};
 use server::game_api;
+use server::game_data::GameData;
 use server::game_setup::{GameSetupBuilder, setup_game};
 use server::log::{
     ActionLogAction, ActionLogAge, ActionLogEntry, ActionLogItem, ActionLogRound, ActionLogTurn,
     TurnType,
 };
-use server::map::{MapPreset, Terrain};
+use server::map::{HomeLayout, MapPreset, Terrain};
 use server::movement::possible_move_routes;
 use server::player::CostTrigger;
 use server::playing_actions::{PlayingAction, PlayingActionType};
 use server::position::Position;
 use server::recruit::{Recruit, recruit_cost_without_replaced};
+use server::replay::{ReplayGameData, replay};
 use server::resource_pile::ResourcePile;
 use server::structure::Structure;
 use server::unit::{Unit, UnitType, Units};
@@ -34,9 +38,75 @@ use server::wonder::Wonder;
 
 mod common;
 
+#[test]
+fn team_mode_options_accept_legacy_booleans_and_canonical_strings() {
+    for (input, mode, serialized) in [
+        ("{}", TeamMode::None, None),
+        (r#"{"teams":false}"#, TeamMode::None, None),
+        (r#"{"teams":true}"#, TeamMode::Opposite, Some("opposite")),
+        (r#"{"teams":"none"}"#, TeamMode::None, None),
+        (
+            r#"{"teams":"opposite"}"#,
+            TeamMode::Opposite,
+            Some("opposite"),
+        ),
+        (
+            r#"{"teams":"adjacent"}"#,
+            TeamMode::Adjacent,
+            Some("adjacent"),
+        ),
+        (r#"{"teams":"None"}"#, TeamMode::None, None),
+        (
+            r#"{"teams":"Opposite"}"#,
+            TeamMode::Opposite,
+            Some("opposite"),
+        ),
+        (
+            r#"{"teams":"Adjacent"}"#,
+            TeamMode::Adjacent,
+            Some("adjacent"),
+        ),
+    ] {
+        let options: GameOptions = serde_json::from_str(input).unwrap();
+        assert_eq!(options.teams, mode, "{input}");
+        let value = serde_json::to_value(&options).unwrap();
+        assert_eq!(value.get("teams").and_then(|v| v.as_str()), serialized);
+        assert_eq!(
+            serde_json::from_value::<GameOptions>(value).unwrap().teams,
+            mode
+        );
+    }
+    for (mode, canonical) in [
+        (TeamMode::None, "none"),
+        (TeamMode::Opposite, "opposite"),
+        (TeamMode::Adjacent, "adjacent"),
+    ] {
+        assert_eq!(serde_json::to_value(mode).unwrap(), canonical);
+        assert_eq!(
+            serde_json::from_str::<TeamMode>(&format!("\"{canonical}\"")).unwrap(),
+            mode
+        );
+    }
+    for invalid in [
+        "null",
+        "0",
+        "1",
+        "\"true\"",
+        "\"false\"",
+        "\"Side by side\"",
+        "{}",
+        "[]",
+    ] {
+        assert!(
+            serde_json::from_str::<GameOptions>(&format!(r#"{{"teams":{invalid}}}"#)).is_err(),
+            "should reject {invalid}"
+        );
+    }
+}
+
 fn team_options() -> GameOptions {
     GameOptions {
-        teams: true,
+        teams: TeamMode::Opposite,
         ..GameOptions::default()
     }
 }
@@ -167,7 +237,7 @@ fn team_strip_secret_shares_only_teammate_hands() {
         }
     }
     // 4-player free-for-all and unsupported team counts never share hands.
-    game.options.teams = false;
+    game.options.teams = TeamMode::None;
     let ffa = game_api::strip_secret(game.clone(), Some(0));
     assert_eq!(ffa.players[1].action_cards, vec![0]);
     assert_eq!(ffa.players[1].objective_cards, vec![0]);
@@ -417,7 +487,7 @@ fn teammate_card_view_is_read_only_and_absent_for_opponents_and_spectators() {
             .unwrap()
             .is_empty()
     );
-    game.options.teams = false;
+    game.options.teams = TeamMode::None;
     let ffa = game_api::strip_secret(game, Some(0));
     assert!(
         web_view::view(&ffa, Some(0))["teammateCards"]
@@ -443,9 +513,9 @@ fn teams_export_and_serialization_compatibility() {
 
     // Legacy saves without `teams` deserialize cleanly with teams = false.
     let legacy: GameOptions = serde_json::from_str("{}").unwrap();
-    assert!(!legacy.teams);
+    assert_eq!(legacy.teams, TeamMode::None);
 
-    // Non-4p games with teams: true do not activate 2v2 team mode.
+    // Non-4p games with teams: TeamMode::Opposite do not activate 2v2 team mode.
     for count in [2, 3] {
         let game = game_api::init(count, "non-4p".into(), team_options());
         assert!(!game.is_team_game());
@@ -455,7 +525,7 @@ fn teams_export_and_serialization_compatibility() {
     // 4p team game exposes ["A", "A", "B", "B"] right after init (even before civ draft finishes).
     let draft_options = GameOptions {
         civilization: CivSetupOption::DraftThree,
-        teams: true,
+        teams: TeamMode::Opposite,
         ..GameOptions::default()
     };
     let game = game_api::init(4, "team-draft".into(), draft_options);
@@ -470,7 +540,7 @@ fn teams_export_and_serialization_compatibility() {
     let saved = serde_json::to_string(&game.cloned_data()).unwrap();
     let loaded_data = serde_json::from_str(&saved).unwrap();
     let loaded = Game::from_data(loaded_data, Cache::new(&game.options), GameContext::Play);
-    assert!(loaded.options.teams);
+    assert_eq!(loaded.options.teams, TeamMode::Opposite);
     assert_eq!(
         game_api::teams(&loaded),
         Some(vec!["A".into(), "A".into(), "B".into(), "B".into()])
@@ -493,7 +563,7 @@ fn team_seating_maps_opposite_corners_and_alternating_clockwise_ring() {
             "seat-check".into(),
             GameOptions {
                 map: map_preset,
-                teams: true,
+                teams: TeamMode::Opposite,
                 ..GameOptions::default()
             },
         );
@@ -1095,7 +1165,7 @@ fn drop_player_continues_on_single_drop_and_finishes_when_whole_team_drops() {
         "team-draft-drop".into(),
         GameOptions {
             civilization: CivSetupOption::DraftThree,
-            teams: true,
+            teams: TeamMode::Opposite,
             ..GameOptions::default()
         },
     );
@@ -1115,7 +1185,7 @@ fn team_achievements_award_both_winning_teammates_and_handle_early_withdrawal_an
             .seed("team-ach".into())
             .options(GameOptions {
                 length: GameLength::Standard,
-                teams: true,
+                teams: TeamMode::Opposite,
                 ..GameOptions::default()
             })
             .build(),
@@ -1194,13 +1264,13 @@ fn team_achievements_award_both_winning_teammates_and_handle_early_withdrawal_an
     assert_eq!(results, achievements::achievements(&restored));
 
     let mut ineligible = game.clone();
-    ineligible.options.teams = false;
+    ineligible.options.teams = TeamMode::None;
     assert!(
         achievements::achievements(&ineligible)
             .iter()
             .all(|r| !r.earned.contains(&"win-teams".into()))
     );
-    ineligible.options.teams = true;
+    ineligible.options.teams = TeamMode::Opposite;
     ineligible.state = GameState::Playing;
     assert!(achievements::achievements(&ineligible).is_empty());
     ineligible.state = GameState::Finished;
@@ -1322,4 +1392,265 @@ fn web_view_exposes_team_membership_turn_order_and_combined_team_scores() {
     assert!(ffa_view["teams"].is_null());
     assert!(ffa_view["players"][0]["team"].is_null());
     assert_eq!(ffa_view["turnOrder"], serde_json::json!([0, 1, 2, 3]));
+}
+
+/// Compute the *physical* corner order from the capital coordinates, not
+/// the seat/home indices (Legacy indexes are not clockwise).
+fn physical_corner_ring(capitals: &[Position]) -> Vec<usize> {
+    let points: Vec<_> = capitals
+        .iter()
+        .map(|p| {
+            (
+                1.5 * f64::from(p.q),
+                3.0_f64.sqrt() * (f64::from(p.r) + f64::from(p.q) / 2.0),
+            )
+        })
+        .collect();
+    let center = points.iter().fold((0.0, 0.0), |(x, y), p| {
+        (x + p.0 / points.len() as f64, y + p.1 / points.len() as f64)
+    });
+    let mut seats: Vec<usize> = (0..points.len()).collect();
+    seats.sort_by(|&a, &b| {
+        let angle = |p: (f64, f64)| (p.1 - center.1).atan2(p.0 - center.0);
+        angle(points[a]).total_cmp(&angle(points[b]))
+    });
+    seats
+}
+
+#[test]
+fn team_modes_keep_assignments_and_ring_but_change_home_geometry_in_both_layouts() {
+    for preset in [MapPreset::Standard, MapPreset::CommunityV1] {
+        for layout in [HomeLayout::Legacy, HomeLayout::ClockwiseV1] {
+            let setup = |mode| {
+                setup_game(
+                    &GameSetupBuilder::new(4)
+                        .seed("team-modes-layout".into())
+                        .home_layout(layout)
+                        .options(GameOptions {
+                            map: preset,
+                            teams: mode,
+                            ..GameOptions::default()
+                        })
+                        .build(),
+                )
+            };
+            let ffa = setup(TeamMode::None);
+            let ffa_homes: Vec<_> = (0..4).map(|i| ffa.players[i].cities[0].position).collect();
+            for mode in [TeamMode::Opposite, TeamMode::Adjacent] {
+                let slots = match (mode, layout) {
+                    // Exact pre-mode `teams: true` permutation, including Legacy.
+                    (TeamMode::Opposite, _) => [0, 2, 1, 3],
+                    (TeamMode::Adjacent, _) => [0, 1, 2, 3],
+                    _ => unreachable!(),
+                };
+                let game = setup(mode);
+                let capitals: Vec<_> = (0..4)
+                    .map(|seat| game.players[seat].cities[0].position)
+                    .collect();
+                let physical = physical_corner_ring(&capitals);
+                for (a, b) in [(0, 1), (2, 3)] {
+                    let i = physical.iter().position(|&s| s == a).unwrap();
+                    let j = physical.iter().position(|&s| s == b).unwrap();
+                    let separation = (i.max(j) - i.min(j)).min(4 - i.max(j) + i.min(j));
+                    assert_eq!(
+                        separation,
+                        // Legacy boolean saves must retain their original geometry,
+                        // even though their home indexes were not clockwise.
+                        if mode == TeamMode::Opposite && layout == HomeLayout::ClockwiseV1 {
+                            2
+                        } else {
+                            1
+                        },
+                        "{mode:?} teammates ({a}, {b}) at {capitals:?}, physical ring {physical:?}, {preset:?} {layout:?}"
+                    );
+                }
+                assert_eq!(game.options.teams, mode);
+                assert!(game.is_team_game());
+                assert_eq!(game.turn_order_ring(), vec![0, 2, 1, 3]);
+                assert_eq!(game.human_players_sorted(0), vec![0, 2, 1, 3]);
+                assert_eq!(
+                    game_api::teams(&game),
+                    Some(vec!["A".into(), "A".into(), "B".into(), "B".into()])
+                );
+                assert!(game.are_teammates(0, 1));
+                assert!(game.are_teammates(2, 3));
+                assert!(!game.are_teammates(0, 2));
+                for seat in 0..4 {
+                    assert_eq!(
+                        game.players[seat].cities[0].position, ffa_homes[slots[seat]],
+                        "{mode:?} {preset:?} {layout:?} seat {seat}"
+                    );
+                    let regions = web_view::view(&game, None)["regions"]
+                        .as_array()
+                        .unwrap()
+                        .clone();
+                    let home = regions.iter().find(|r| r["homePlayer"] == seat).unwrap();
+                    assert!(
+                        home["tiles"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .any(|tile| tile == &game.players[seat].cities[0].position.to_string())
+                    );
+                }
+                // Civilizations can supply different starting blocks, so moving
+                // those civilizations changes home terrain, but not the board footprint
+                // or any of the dealt unexplored tiles.
+                assert_eq!(
+                    game.map
+                        .tiles
+                        .keys()
+                        .collect::<std::collections::HashSet<_>>(),
+                    ffa.map
+                        .tiles
+                        .keys()
+                        .collect::<std::collections::HashSet<_>>()
+                );
+                assert_eq!(
+                    game.map
+                        .tiles
+                        .iter()
+                        .filter(|(_, t)| **t == Terrain::Unexplored)
+                        .map(|(p, _)| p)
+                        .collect::<std::collections::HashSet<_>>(),
+                    ffa.map
+                        .tiles
+                        .iter()
+                        .filter(|(_, t)| **t == Terrain::Unexplored)
+                        .map(|(p, _)| p)
+                        .collect::<std::collections::HashSet<_>>()
+                );
+            }
+            assert_eq!(ffa.turn_order_ring(), vec![0, 1, 2, 3]);
+        }
+    }
+}
+
+#[test]
+fn team_modes_survive_save_full_and_partial_seed_replay_and_branch() {
+    for mode in [TeamMode::Opposite, TeamMode::Adjacent] {
+        for preset in [MapPreset::Standard, MapPreset::CommunityV1] {
+            for layout in [HomeLayout::Legacy, HomeLayout::ClockwiseV1] {
+                let game = setup_game(
+                    &GameSetupBuilder::new(4)
+                        .seed("team-mode-replay".into())
+                        .home_layout(layout)
+                        .options(GameOptions {
+                            map: preset,
+                            teams: mode,
+                            ..GameOptions::default()
+                        })
+                        .build(),
+                );
+                let initial_log_length = game_api::log_length(&game);
+                let actor = game.active_player();
+                let progressed = try_execute_action(
+                    game.clone(),
+                    Action::Playing(PlayingAction::EndTurn),
+                    actor,
+                )
+                .unwrap();
+                let saved = serde_json::to_value(progressed.cloned_data()).unwrap();
+                assert_eq!(saved["options"]["teams"], serde_json::json!(mode));
+                let data = serde_json::from_value(saved.clone()).unwrap();
+                let loaded = Game::from_data(data, Cache::new(&game.options), GameContext::Play);
+                let full =
+                    server::replay::replay(serde_json::from_value(saved.clone()).unwrap(), None)
+                        .unwrap();
+                let partial = server::replay::replay(
+                    serde_json::from_value(saved).unwrap(),
+                    Some(initial_log_length),
+                )
+                .unwrap();
+                for restored in [loaded, full, partial] {
+                    assert_eq!(restored.options.teams, mode);
+                    assert_eq!(restored.home_layout, layout);
+                    assert_eq!(restored.turn_order_ring(), vec![0, 2, 1, 3]);
+                    assert_eq!(restored.map.tiles, game.map.tiles);
+                    assert_eq!(
+                        restored
+                            .players
+                            .iter()
+                            .take(4)
+                            .map(|p| p.cities[0].position)
+                            .collect::<Vec<_>>(),
+                        game.players
+                            .iter()
+                            .take(4)
+                            .map(|p| p.cities[0].position)
+                            .collect::<Vec<_>>()
+                    );
+                    let next = restored.active_player();
+                    let branched =
+                        try_execute_action(restored, Action::Playing(PlayingAction::EndTurn), next)
+                            .unwrap();
+                    assert_eq!(branched.options.teams, mode);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn legacy_boolean_teams_roundtrip_through_full_save_and_replay() {
+    for (legacy, mode) in [(false, TeamMode::None), (true, TeamMode::Opposite)] {
+        for layout in [HomeLayout::Legacy, HomeLayout::ClockwiseV1] {
+            let game = setup_game(
+                &GameSetupBuilder::new(4)
+                    .seed(format!("legacy-bool-{legacy}-{layout:?}"))
+                    .home_layout(layout)
+                    .options(GameOptions {
+                        teams: mode,
+                        ..GameOptions::default()
+                    })
+                    .build(),
+            );
+            let actor = game.active_player();
+            let played =
+                try_execute_action(game, Action::Playing(PlayingAction::EndTurn), actor).unwrap();
+            let mut saved = serde_json::to_value(played.cloned_data()).unwrap();
+            saved["options"]["teams"] = serde_json::json!(legacy);
+
+            let data: GameData = serde_json::from_value(saved.clone()).unwrap();
+            assert_eq!(data.options.teams, mode);
+            let canonical = serde_json::to_value(&data).unwrap();
+            if legacy {
+                assert_eq!(canonical["options"]["teams"], "opposite");
+            } else {
+                assert!(canonical["options"].get("teams").is_none());
+            }
+            let loaded = Game::from_data(data, Cache::new(&played.options), GameContext::Play);
+            assert_eq!(loaded.options.teams, mode);
+            assert_eq!(loaded.turn_order_ring(), played.turn_order_ring());
+
+            let history: ReplayGameData = serde_json::from_value(saved).unwrap();
+            let replay_json = serde_json::to_value(&history).unwrap();
+            if legacy {
+                assert_eq!(replay_json["options"]["teams"], "opposite");
+            } else {
+                assert!(replay_json["options"].get("teams").is_none());
+            }
+            let roundtripped: ReplayGameData = serde_json::from_value(replay_json).unwrap();
+            let restored = replay(roundtripped, None).unwrap();
+            assert_eq!(restored.options.teams, mode);
+            assert_eq!(restored.home_layout, layout);
+            assert_eq!(restored.turn_order_ring(), played.turn_order_ring());
+            assert_eq!(restored.current_player_index, played.current_player_index);
+            assert_eq!(restored.map.tiles, played.map.tiles);
+            assert_eq!(
+                restored
+                    .players
+                    .iter()
+                    .take(4)
+                    .map(|p| p.cities[0].position)
+                    .collect::<Vec<_>>(),
+                played
+                    .players
+                    .iter()
+                    .take(4)
+                    .map(|p| p.cities[0].position)
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
 }

@@ -543,8 +543,9 @@ pub(crate) fn game_map_setup(game: &Game) -> MapSetup {
 }
 
 /// Returns the map setup with `home_positions` indexed by BGS seat (`0..player_count`),
-/// assigning clockwise map slots along `turn_order_ring_for` so teammates sit opposite
-/// each other and turns progress clockwise around the board.
+/// Opposite mode assigns clockwise map slots along `turn_order_ring_for`.
+/// Adjacent mode leaves the original neighboring lobby seats in their map slots;
+/// both modes retain the same alternating turn ring.
 #[must_use]
 pub(crate) fn get_map_setup_for_options(
     player_count: usize,
@@ -552,6 +553,13 @@ pub(crate) fn get_map_setup_for_options(
     options: &crate::game::GameOptions,
 ) -> MapSetup {
     let mut setup = get_map_setup(player_count, layout, options.map);
+    // Keep the exact legacy `teams: true` permutation for Opposite saves.
+    // In particular, do not normalize Legacy homes to ClockwiseV1 here:
+    // doing so would move saved capitals and break historical replay.
+    // Natural slots put Adjacent teammates on neighboring corners in both layouts.
+    if options.teams != crate::game::TeamMode::Opposite {
+        return setup;
+    }
     let ring = crate::game::turn_order_ring_for(player_count, options.teams);
     if ring.len() == setup.home_positions.len()
         && ring.iter().enumerate().any(|(slot, &seat)| slot != seat)

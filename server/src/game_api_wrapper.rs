@@ -194,6 +194,9 @@ pub async fn drop_player(game: String, player_index: usize) -> String {
 #[wasm_bindgen(js_name = "currentPlayer")]
 pub fn current_player(game: String) -> JsValue {
     let game = get_game(game);
+    if let Some(prompt) = crate::team_trading::prompt(&game) {
+        return JsValue::from_f64(prompt.to as f64);
+    }
     if game.civilization_draft.is_some() {
         serde_wasm_bindgen::to_value(&game.active_players()).expect("players should serialize")
     } else {
@@ -204,6 +207,11 @@ pub fn current_player(game: String) -> JsValue {
 #[wasm_bindgen(js_name = "canMoveOutOfTurn")]
 pub fn can_move_out_of_turn(data: String, move_data: JsValue, player: usize) -> bool {
     let game = get_game(data);
+    if let Some(raw) = move_data.as_string()
+        && let Ok(crate::action::Action::Trade(trade)) = serde_json::from_str(&raw)
+    {
+        return crate::team_trading::validate(&game, player, &trade).is_ok();
+    }
     if let Some(raw) = move_data.as_string()
         && let Ok(crate::action::Action::QueueMoves { key, .. }) = serde_json::from_str(&raw)
     {

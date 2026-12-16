@@ -415,9 +415,17 @@ impl ActionLogItem {
 
 #[derive(Serialize, Deserialize)]
 pub struct LogSliceOptions {
+    #[serde(default, deserialize_with = "deserialize_log_player")]
     pub player: Option<usize>,
     pub start: usize,
     pub end: Option<usize>,
+}
+
+// BGS uses -1 for a spectator's public log request.
+fn deserialize_log_player<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<usize>, D::Error> {
+    Ok(Option::<i64>::deserialize(deserializer)?.and_then(|seat| usize::try_from(seat).ok()))
 }
 
 pub(crate) fn linear_action_entries(game: &Game) -> Vec<&ActionLogAction> {
@@ -556,7 +564,8 @@ fn action_origin(a: &Action, player: &Player) -> Option<EventOrigin> {
         Action::Movement(_) => Some(move_event_origin()),
         Action::Undo => panic!("Unexpected undo in log"),
         Action::Redo => panic!("Unexpected redo in log"),
-        Action::CalendarBury { .. }
+        Action::Trade(_)
+        | Action::CalendarBury { .. }
         | Action::QueueMoves { .. }
         | Action::QueueChoice { .. }
         | Action::StartTurn

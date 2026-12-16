@@ -64,6 +64,14 @@ pub struct ReplayGameData {
     calendar_knowledge: Option<crate::calendar_knowledge::CalendarKnowledge>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     early_choices: Vec<crate::early_choices::SavedChoice>,
+    #[serde(default)]
+    early_choice_update: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    trade_offers: Vec<crate::team_trading::TradeOffer>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    trade_marks: Vec<crate::team_trading::TradeMark>,
+    #[serde(default)]
+    next_trade_id: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     action_plan: Option<crate::action_queue::Plan>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -490,6 +498,16 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     } else {
         // Historical cursors are not live private disclosures.
         game.calendar_knowledge = None;
+    }
+    if full_replay {
+        // Leave-open negotiations and hand marks are editable, unlogged private
+        // metadata. Only restore their current snapshot at the exact live tip;
+        // a historical replay must never inherit future private offers.
+        game.early_choice_update = data.early_choice_update;
+        game.trade_offers = data.trade_offers;
+        game.trade_marks = data.trade_marks;
+        game.next_trade_id = game.next_trade_id.max(data.next_trade_id);
+        crate::team_trading::prune(&mut game);
     }
     let choices: Vec<_> = data
         .early_choices

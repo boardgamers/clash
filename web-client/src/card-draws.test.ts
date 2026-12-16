@@ -84,6 +84,28 @@ test('Writing reveals the drawn action and objective cards once with full card d
   );
 });
 
+test('teammate swaps in filtered history are not presented as new card draws', async () => {
+  let raw = await engine.init(4, [], { teams: 'adjacent', civilization: 'Random' }, 'trade-card-reveals', {});
+  const seat = engine.currentPlayer(raw), ally = seat ^ 1;
+  const initial = JSON.parse(raw);
+  const give = { ActionCard: initial.players[seat].action_cards[0] };
+  const take = { ActionCard: initial.players[ally].action_cards[0] };
+  const tracker = new CardDrawTracker();
+  const snapshot = () => {
+    const game: Game = JSON.parse(engine.stripSecret(raw, seat));
+    return { game, view: JSON.parse(engine.webView(JSON.stringify(game), seat)) as View };
+  };
+  const before = snapshot();
+  tracker.update(seat, before.game, before.view);
+  raw = engine.tryMove(raw, JSON.stringify({ Trade: { Mark: { card: take, marked: true } } }), ally);
+  const marked = snapshot();
+  assert.deepEqual(tracker.update(seat, marked.game, marked.view), []);
+  raw = engine.tryMove(raw, JSON.stringify({ Trade: { Swap: { with: ally, give, take } } }), seat);
+  const after = snapshot();
+  assert.ok(after.view.actionCards?.some(card => card.id === take.ActionCard));
+  assert.deepEqual(tracker.update(seat, after.game, after.view), []);
+});
+
 test('end-of-age draws reveal action and objective cards for the viewing player', async () => {
   const initial = JSON.parse(
     readFileSync(

@@ -671,6 +671,9 @@ export class Controller {
     } else if (changed && !automaticPayment) this.quotedFreeEducation = null;
     const researchChoice = researchDecision(view);
     const newDecision = changed || JSON.stringify(view.decision) !== JSON.stringify(old.view?.decision);
+    // Marking/swapping cards is a server-acknowledged trade, not playing a card.
+    // Keep its hand dialog open so the new mark or received card is immediately visible.
+    const tradeSubmitted = typeof this.submittedMove === 'object' && this.submittedMove !== null && 'Trade' in this.submittedMove;
     const intent = this.deferredExplorer;
     let deferredIndex = -1;
     let explorerNotice = '';
@@ -808,8 +811,8 @@ export class Controller {
         view.decision || view.objectiveDecision || view.choiceDecision || view.explorationDecision
           ? false
           : old.objectivesOpen,
-      cardsOpen: old.pending || view.decision ? false : old.cardsOpen,
-      wondersOpen: old.pending || view.decision ? false : old.wondersOpen,
+      cardsOpen: (old.pending && !tradeSubmitted) || view.decision ? false : old.cardsOpen,
+      wondersOpen: (old.pending && !tradeSubmitted) || view.decision ? false : old.wondersOpen,
       abilitiesOpen:
         old.pending ||
         view.decision ||
@@ -2293,7 +2296,18 @@ export class Controller {
       typeof move.Response === 'object' && move.Response !== null && 'SelectPositions' in move.Response &&
       Array.isArray(move.Response.SelectPositions) && !move.Response.SelectPositions.length)
       this.deferredExplorer = null;
-    if(this.planningInfo && this.planningQueue && !s.playback) {
+    // Trades are cross-seat, server-authoritative metadata, not planned turn actions.
+    const trade = typeof move === 'object' && move !== null && 'Trade' in move
+      ? move.Trade as Record<string, unknown> : null;
+    const trading = s.view?.teamTrading;
+    const offturnTrade = !!trade && trading?.teammate != null && (
+      ('Post' in trade && (trade.Post as { mode?: string })?.mode === 'LeaveOpen' && trading.canPost) ||
+      ('Cancel' in trade && trading.offers.some(o => o.cancelAction && JSON.stringify(o.cancelAction) === JSON.stringify(move))) ||
+      ('Respond' in trade && trading.offers.some(o => (o.acceptAction && JSON.stringify(o.acceptAction) === JSON.stringify(move)) ||
+        (o.declineAction && JSON.stringify(o.declineAction) === JSON.stringify(move)))) ||
+      'Mark' in trade
+    );
+    if(this.planningInfo && this.planningQueue && !s.playback && !trade) {
       if(s.pending) return;
       if(move==='Undo') {this.undoQueuedAction();return;}
       if(this.planningInfo.waiting) return;
@@ -2310,6 +2324,7 @@ export class Controller {
       s.playback ||
       s.seat === undefined ||
       (!(s.view?.activePlayers ?? [s.view?.activePlayer]).includes(s.seat) &&
+        !offturnTrade &&
         !(
           typeof move === 'object' && 'QueueChoice' in move &&
           s.view?.earlyChoices?.some((c) => c.key === (move.QueueChoice as { key?: string })?.key)

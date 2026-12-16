@@ -53,6 +53,7 @@ pub enum Action {
     },
     Undo,
     Redo,
+    Trade(crate::team_trading::TradeAction),
     #[serde(alias = "Setup")]
     StartTurn, // created for trade routes and status phase
     ChooseCivilization(String),
@@ -88,6 +89,13 @@ pub fn try_execute_action(
     player_index: usize,
 ) -> Result<Game, String> {
     game.early_choice_update = false;
+    if let Action::Trade(trade) = &action {
+        crate::team_trading::execute(&mut game, player_index, trade.clone())?;
+        return Ok(game);
+    }
+    if crate::team_trading::prompt(&game).is_some() {
+        return Err("Answer the pending trade first".into());
+    }
     if let Action::QueueMoves {
         key,
         actions,
@@ -174,6 +182,12 @@ pub fn execute_without_undo(
     action: Action,
     player_index: usize,
 ) -> Result<(), String> {
+    if let Action::Trade(trade) = &action {
+        return crate::team_trading::execute(game, player_index, trade.clone());
+    }
+    if crate::team_trading::prompt(game).is_some() {
+        return Err("Answer the pending trade first".into());
+    }
     if matches!(action, Action::Redo) {
         if !game.can_redo() {
             return Err("action can't be redone".to_string());
@@ -280,6 +294,9 @@ pub(crate) fn after_action(game: &mut Game, player_index: usize) {
         add_dynamic_victory_points(game, p);
     }
     crate::objective_card::present_current_condition_objectives(game);
+    // Listeners above can consume or discard a hand card after the primary
+    // action. Do not retain offers/marks for a card that vanished this turn.
+    crate::team_trading::prune(game);
 }
 
 pub(crate) fn on_city_activated(game: &mut Game, player_index: usize, pos: Position) {

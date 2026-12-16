@@ -6,22 +6,28 @@
   import ResourceText from './ResourceText.svelte';
   import WonderCard from './WonderCard.svelte';
   import type { View } from './types';
+  import type { Controller } from './controller';
+  import type { TradeItem } from './team-trade';
+  import CardTradeControls from './CardTradeControls.svelte';
 
-  // Deliberately accepts data only: no controller, callbacks, or playable actions.
-  let { teammates = [], kind }: {
+  let { teammates = [], kind, controller, selected = null, onSelect = () => {} }: {
     teammates?: View['teammateCards'];
     kind: 'action' | 'objective' | 'wonder';
+    controller?: Controller;
+    selected?: TradeItem | null;
+    onSelect?: (item: TradeItem | null) => void;
   } = $props();
 </script>
 
 {#each teammates as teammate (teammate.playerIndex)}
   <section class="teammate-cards" aria-label={`${teammate.civilization} · ${teammate.playerName} (Teammate)`}>
     <h3 class="teammate-heading">{teammate.civilization} · {teammate.playerName} (Teammate)</h3>
-    <p class="teammate-note">Shared hand · Read-only. Only your teammate can use these cards.</p>
+    <p class="teammate-note">Shared hand · Only your teammate can play, score, or construct these cards. Marked cards can be swapped on your turn.</p>
     {#if kind === 'action'}
       {#each teammate.actionCards as card (card.id)}
         <article class="play-card">
           <header class="play-card-header"><h3>{printedCardName(card.name)}</h3></header>
+          {#if controller}<CardTradeControls {controller} {selected} {onSelect} kind="action" id={card.id} owner={teammate.playerIndex} />{/if}
           <p><ResourceText text={handCardDescription(card.description)} /></p>
           {#if card.tactics}
             <section class="card-battle-use" aria-label={`Battle use: ${printedCardName(card.tactics.name)}`}>
@@ -35,6 +41,7 @@
     {:else if kind === 'objective'}
       {#each teammate.objectiveCards as card (card.id)}
         <article class="objective-card" aria-label={`Objective card: ${card.objectives.map(o => printedCardName(o.name, 'objective')).join(' / ')}`}>
+          {#if controller}<CardTradeControls {controller} {selected} {onSelect} kind="objective" id={card.id} owner={teammate.playerIndex} />{/if}
           {#each card.objectives as objective, index}
             {#if index > 0}<div class="objective-divider">or</div>{/if}
             <ObjectiveCondition {objective} />
@@ -44,6 +51,7 @@
     {:else}
       {#each teammate.wonderCards as card (card.id)}
         <WonderCard {card} />
+        {#if controller}<CardTradeControls {controller} {selected} {onSelect} kind="wonder" id={card.id} owner={teammate.playerIndex} />{/if}
       {:else}<p>No wonder cards yet.</p>{/each}
     {/if}
   </section>

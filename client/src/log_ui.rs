@@ -386,6 +386,7 @@ fn draw_action(drawer: &mut RichTextDrawer, body: &ActionLogBody) {
             }
         },
         Action::Response(r) => draw_response_action(drawer, r),
+        Action::Trade(_) => drawer.text("trades with teammate"),
         // The live command expands into ordinary Calendar start/payment entries.
         Action::CalendarBury { .. } => panic!("Unexpected Calendar command in log"),
         // Private queue revisions are live updates, never committed log entries.

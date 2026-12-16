@@ -15,6 +15,7 @@ use crate::utils::{Rng, Shuffle};
 pub fn can_create(game: &Game) -> bool {
     matches!(game.state, GameState::Playing | GameState::ChooseCivilization | GameState::Movement(_))
         && game.events.iter().all(public_continuation)
+        && crate::team_trading::prompt(game).is_none()
         && !game.permanent_effects.iter().any(|e| matches!(e, PermanentEffect::GreatSeer(_)))
         // Spy's prose records cannot reliably be mapped back to card identities.
         && game.players.iter().all(|p| p.secrets.is_empty())
@@ -90,6 +91,12 @@ pub fn create(mut game: Game, seat: Option<usize>, seed: &str) -> Result<Game, S
     game.context = GameContext::Play;
     game.messages.clear();
     game.board_history = Default::default();
+    // Negotiations and permissions belong to the live game, not a simulation.
+    // In particular their card identities must not survive hidden-hand redealing.
+    game.trade_offers.clear();
+    game.trade_marks.clear();
+    game.next_trade_id = 0;
+    game.early_choice_update = false;
     for player in &mut game.players {
         player.settings = Default::default();
         if Some(player.index) != seat {
