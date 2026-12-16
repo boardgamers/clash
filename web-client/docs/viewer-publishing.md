@@ -2648,9 +2648,9 @@ for the version-only lockfile change without republishing artwork or metadata.
 
 # Viewer 0.1.296 / engine 0.4.215 — team seating and teammate trading
 
-Prepared locally for independent review; **not published**. Both `origin/main`
-and `coyogit/main` were checked at `abae4619` (viewer 0.1.295 / engine 0.4.214)
-before selecting these versions.
+Published to BGS `clash/1` together with the updated 3-way `teams` select option
+(`bgs-teams-option.json`) and the updated Team Variant guide
+(`https://boardgamers.space/page/clash/team-variant`).
 
 Teams is now a three-way lobby selection: None, Opposite, or Side by side.
 Legacy boolean saves remain compatible (`true` means Opposite; `false` or an
@@ -2668,9 +2668,10 @@ execution revalidates ownership, conserves cards and updates Objective listeners
 Trades and teammate decisions establish undo boundaries. Live offer/mark edits
 do not advance turns, clocks, or history. See [Team Variant](../../docs/team-variant.md).
 
-After approval, deliver the matching engine package, viewer/WASM bundle, updated
-`bgs-teams-option.json`, and Team Variant guide together. Do not upload from this
-preparation branch. Generated bridge, package, and viewer outputs remain ignored;
-source-owned release metadata and reproducible verification scripts are committed.
-The achievement manifest's lockfile checksum must match the new Vitest dependency
-and viewer version; no artwork or achievement metadata publication is required.
+Published artifacts (verified byte-for-byte against the local build):
+- Viewer (`0.1.296`, 39 assets): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-49be8da40c4d776efc61/viewer.js`
+- Engine (`0.4.215`, SHA-256 `8e28b049fd38ea0f695aca8f447818f37b4fea0c10b9f726f8e6e318a880856a`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/8e28b049fd38ea0f/boardgamers-clash-server-0.4.215.tgz`
+- Team Variant guide (SHA-256 `04ffbf3afbc40236b45b4910b7db11df7ee0f1de61cf89e5f9fa6501313e506b`): `https://boardgamers.space/page/clash/team-variant`
+
+The achievement manifest's lockfile checksum matches the Vitest dependency and
+viewer version; no artwork or achievement metadata publication was required.
