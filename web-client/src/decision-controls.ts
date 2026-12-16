@@ -9,12 +9,44 @@ export function shipConversionDecision(decision?: Decision | null): boolean {
     decision.options.every((option) => option.mapTarget?.kind === 'unit' && option.mapTarget.unitType === 'Ship');
 }
 
+export function captiveUnitType(value: unknown): 'Infantry' | 'Cavalry' | 'Elephant' | null {
+  if (!value || typeof value !== 'object' || !('unit_type' in value)) return null;
+  const type = (value as { unit_type?: unknown }).unit_type;
+  return type === 'Infantry' || type === 'Cavalry' || type === 'Elephant' ? type : null;
+}
+
+/** Post-battle Aztecs Captives capture choice (excludes Human Sacrifice spending). */
+export function captiveCaptureDecision(decision?: Decision | null): boolean {
+  return (
+    decision?.origin?.SpecialAdvance === 'Captives' &&
+    decision.fields.length === 0 &&
+    decision.min === 0 &&
+    decision.max > 0 &&
+    decision.options.length > 0
+  );
+}
+
 export function defaultDecisionSelection(decision?: Decision | null): number[] {
   const defaults = decision?.tradeRouteMarkets?.defaultSelected;
-  if (!defaults?.length) return [];
-  return decision!.options.flatMap((option, index) =>
-    typeof option.value === 'number' && defaults.includes(option.value) ? [index] : [],
-  );
+  if (defaults?.length) {
+    return decision!.options.flatMap((option, index) =>
+      typeof option.value === 'number' && defaults.includes(option.value) ? [index] : [],
+    );
+  }
+  if (captiveCaptureDecision(decision)) {
+    const priority = { Elephant: 0, Cavalry: 1, Infantry: 2 } as const;
+    const limit = Math.min(decision!.max, decision!.options.length);
+    return decision!.options
+      .map((option, index) => ({
+        index,
+        rank: priority[captiveUnitType(option.value) ?? 'Infantry'],
+      }))
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .slice(0, limit)
+      .map(({ index }) => index)
+      .sort((a, b) => a - b);
+  }
+  return [];
 }
 
 export function tradeRouteMarketOutcome(

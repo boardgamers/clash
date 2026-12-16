@@ -5539,5 +5539,8 @@
   "Trade limit reached for this turn": "Trade limit reached for this turn",
   "Waiting for {p0}…": "Waiting for {p0}…",
   "Waiting for": "Waiting for",
-  "Ask now limit reached for this turn": "Ask now limit reached for this turn"
+  "Ask now limit reached for this turn": "Ask now limit reached for this turn",
+  "Keep captives": "Păstrează captivii",
+  "Take no captives": "Nu lua captivi",
+  "{p0} → {p1}/4": "{p0} → {p1}/4"
 }

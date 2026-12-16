@@ -11,7 +11,7 @@
   import { printedCardName } from './card-names';
   import { onDestroy } from 'svelte';
   import { untrack } from 'svelte';
-  import { Check, Sparkles, Layers, BookOpen, ChevronRight, ArrowLeft, Undo2, X, Zap, Wheat, TriangleAlert, Coins, Route, Store } from 'lucide-svelte';
+  import { Check, Sparkles, Layers, BookOpen, ChevronRight, ArrowLeft, Undo2, X, Zap, Wheat, TriangleAlert, Coins, Route, Store, Link } from 'lucide-svelte';
   import type { Controller } from './controller';
   import type { Decision, Move, Pile, UnitKind } from './types';
   import { unitInfo } from './city';
@@ -30,7 +30,7 @@
   import UnitPicker, { type UnitChoice } from './UnitPicker.svelte';
   import StructurePicker, { type StructureChoice } from './StructurePicker.svelte';
   import { researchPresentation } from './research';
-  import { canCancelAbility, mapDecisionOptions, opponentTacticsLabel, shipConversionDecision, tradeRouteMarketOutcome } from './decision-controls';
+  import { canCancelAbility, captiveCaptureDecision, captiveUnitType, mapDecisionOptions, opponentTacticsLabel, shipConversionDecision, tradeRouteMarketOutcome } from './decision-controls';
   import { steelWeaponsBenefit } from './active-combat';
   let {
     controller,
@@ -54,6 +54,8 @@
     decision.description === 'Choose a region to explore' &&
     (decision.origin?.CivilCard === 21 || decision.origin?.CivilCard === 22),
   );
+  const captiveCapture = $derived(captiveCaptureDecision(decision));
+  const heldCaptives = $derived(rewardPlayer?.resources?.captives ?? 0);
   const shipConversion = $derived(shipConversionDecision(decision));
   const singleShipConversion = $derived(shipConversion && decision.options.length === 1);
   const conversionChoices = $derived.by(() => {
@@ -257,7 +259,8 @@
       {@const foodRecipient = decision.description === 'Select a player to gain 1 food'
         ? $session.game?.players.find((player) => player.id === option.value)
         : undefined}
-      {@const Icon = unit?.icon ?? (advance ? researchPresentation(advance).icon : null)}
+      {@const captiveUnit = captiveUnitType(option.value)}
+      {@const Icon = unit?.icon ?? (captiveUnit ? unitInfo[captiveUnit].icon : null) ?? (advance ? researchPresentation(advance).icon : null)}
       <button
         class="decision-option"
         class:has-description={!!presented.description || !!option.handCounts}
@@ -328,7 +331,7 @@
     {/if}
     {#if $session.view?.influenceContext}
       <InfluenceFlow context={$session.view.influenceContext} />
-    {:else}<h2>{#if decision.tradeRouteMarkets}<Route size={20} />{:else}<Sparkles size={resourceChoice ? 18 : 21} />{/if}{title}</h2>{/if}
+    {:else}<h2>{#if decision.tradeRouteMarkets}<Route size={20} />{:else if captiveCapture}<Link size={20} />{:else}<Sparkles size={resourceChoice ? 18 : 21} />{/if}{title}</h2>{/if}
     {#if decision.eventContext && !decision.calendarPreview}
       {@const context = decision.eventContext}
       <div class="decision-event-context" class:full-context={!!context.card}>
@@ -614,13 +617,19 @@
       <CombatEstimate {controller} action={preview.action} />
     {/if}
     {#if Object.values(footerWaste).some(Boolean)}<p class="decision-storage-warning" role="status"><TriangleAlert size={15} aria-hidden="true" /><ResourceText text="Storage limit:" /> <ResourceText text={`${pileText(footerWaste)} will be lost to the storage limit`} /></p>{/if}
+    {#if captiveCapture}
+      <div class="decision-count captive-capture-summary" role="status">
+        <span class="captive-capture-label"><Link size={14} aria-hidden="true" /><span>Captives</span></span>
+        <span>{heldCaptives} → {heldCaptives + selected.length}/4</span>
+      </div>
+    {/if}
     {#if shipConversion && !singleShipConversion}
       <div class="decision-count ship-conversion-outcome" role="status">
         <span>{selected.length} <span>Settler</span></span>
         <span>{decision.options.length - selected.length} <span>Infantry</span></span>
       </div>
     {/if}
-    <div class="decision-footer" class:objective-exchange-footer={decision.objectiveExchange} class:trade-market-footer={!!decision.tradeRouteMarkets} class:map-decision-footer={mapChoice}>
+    <div class="decision-footer" class:objective-exchange-footer={decision.objectiveExchange} class:trade-market-footer={!!decision.tradeRouteMarkets} class:captive-capture-footer={captiveCapture} class:map-decision-footer={mapChoice}>
       {#if singleShipConversion}
         {#each conversionChoices as choice}
           <button class="primary" disabled={!choice.action || $session.pending}
@@ -687,6 +696,36 @@
         >
           {#if selected.length === 0}Skip Markets{:else}Confirm{/if}<Check size={16} />
         </button>
+      {:else if captiveCapture}
+        {#if selected.length > 0}
+          <button
+            class="secondary"
+            disabled={$session.pending}
+            onclick={() => {
+              const response = controller.query<{ action: Move }>({
+                kind: 'decision',
+                values: [],
+                payments: [],
+              });
+              controller.submit(response.action);
+            }}
+          >Take no captives</button>
+          <button
+            class="primary"
+            disabled={!preview.action || $session.pending}
+            onclick={() => preview.action && controller.submit(preview.action)}
+          >
+            Keep captives<Check size={16} />
+          </button>
+        {:else}
+          <button
+            class="secondary wide"
+            disabled={!preview.action || $session.pending}
+            onclick={() => preview.action && controller.submit(preview.action)}
+          >
+            Take no captives<Check size={16} />
+          </button>
+        {/if}
       {:else}
         {#if decision.options.length && !mapChoice && !firstPlayerChoice}<div class="decision-count">
             {count}<span>{selected.length}/{decision.max}</span>
@@ -845,12 +884,19 @@
     font-size: 0.75rem;
     color: var(--muted);
   }
-  .trade-market-footer {
+  .trade-market-footer,
+  .captive-capture-footer {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
-  .trade-market-footer button {
+  .trade-market-footer button,
+  .captive-capture-footer button {
     flex: 1 1 130px;
+  }
+  .captive-capture-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
   }
 </style>

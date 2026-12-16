@@ -2675,3 +2675,22 @@ Published artifacts (verified byte-for-byte against the local build):
 
 The achievement manifest's lockfile checksum matches the Vitest dependency and
 viewer version; no artwork or achievement metadata publication was required.
+
+# Viewer 0.1.297 / engine unchanged (0.4.215) — default Aztec Captives selection
+
+Post-battle Aztecs **Captives** prompts now preselect defeated non-leader enemy
+army pieces up to the remaining captive capacity (prioritizing rarer unit types
+when losses exceed remaining slots). The decision panel displays unit icons, a
+compact `Captives` slot count (`held → next/4`), a primary **Keep captives**
+action, and a secondary **Take no captives** opt-out instead of a primary
+**Skip** button. **Human Sacrifice** captive spending is never preselected.
+
+This changes viewer presentation only; engine rules, validation, and replay
+history are unchanged. All 17 locales include the new strings, and the full
+`svelte-check`, Vitest, and `web-client` test suites passed.
+
+Published viewer (`0.1.297`, SHA-256 `b000957aeb7f6c7f79c2721666b94e9ebc51ef338fe2241e8f98556427b21ec8`):
+`https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-d3a41f39286fb05ca327/viewer.js`
+(retaining engine `0.4.215` and existing BGS metadata). The achievement
+manifest's lockfile checksum matches the viewer version bump; no artwork or
+achievement metadata publication was required.
