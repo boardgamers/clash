@@ -2763,3 +2763,22 @@ phase ordering, and regression coverage.
 
 The viewer version-only lockfile change refreshes the achievement input checksum;
 no artwork or achievement metadata publication is required.
+
+Published and byte-verified on BGS `clash/1` from source
+`baa06e2ab2c14f7b2b3626888e9304b613d8101a` (Rust 1.94.1, wasm-bindgen 0.2.105):
+- Engine (`0.4.216`, SHA-256 `692db4cc917e994800bf13bec35fc7c9ce8d076975aa0a73ea95e24367f69223`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/692db4cc917e9948/boardgamers-clash-server-0.4.216.tgz`
+- Viewer (`0.1.300`, SHA-256 `6df0a7aa38639073777f6ba1c50030d01398c7611e4bcabb7912ed933725250b`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-15adb482ead6332769ff/viewer.js`
+- Viewer bridge SHA-256: `f706ad689d2f93d0cdf340f23e32809c9390bcb97be03e5ad8f419cc01bb94ff`.
+
+The archive's declared files were compared to the fresh Node bridge and checked
+via dynamic import and the protocol inspector. Hosted engine, viewer, and bridge
+bytes match the approved local artifacts. Options, preferences, settings,
+tutorials, gallery, assets, achievement manifest, visibility, and status were
+verified unchanged. Matching source was pushed without force to `origin/main`
+and the `coyogit/main` mirror.
+
+Validation passed: pinned-toolchain full Rust workspace tests, formatting and
+Clippy (existing warnings); Svelte checks, Vitest, full `npm test`, both locale
+catalogs; release engine checks and packaged-engine achievement regressions;
+production builds; desktop/mobile combat-hit, Horse Master, and combat smoke
+tests. GitHub Actions for the source commit were still running at publication.
