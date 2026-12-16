@@ -2801,3 +2801,28 @@ behaviors and is published with this release.
 
 The version-only lockfile change refreshes the achievement input checksum; no
 artwork or achievement metadata publication is required.
+
+Published and byte-verified on BGS `clash/1` from runtime source
+`d62fb5feda3a8796e6493449775361ee52c6001f` (Rust 1.94.1, wasm-bindgen 0.2.105):
+- Engine (`0.4.217`, SHA-256 `ebded4cd8e7187134fbbc6e247b45af37403be8cffef32525bec55201217d47b`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/ebded4cd8e718713/boardgamers-clash-server-0.4.217.tgz`
+- Viewer (`0.1.301`, SHA-256 `1e5a58a67d98fa6e7ab693ac31ab95ed0b745f5f358e305a0f2c4a093f629d41`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-54bcf9571dcf795cf23e/viewer.js`
+- Viewer bridge SHA-256: `0ac46e188a19e1c4d37a31b1bc85c59ea37c63c933da26c99fef93b7d712e77d`.
+- Public [team-variant guide](https://boardgamers.space/page/clash/team-variant), verified against the source Markdown: SHA-256 `57fbc35ded41b12c2e694eb93f14c181bdc3b69c25d6bfb9d7168ba4bcdccac0`.
+
+The archive's declared files and LICENSE match the fresh bridge/source; dynamic
+import, protocol inspection, 17 packaged-engine team-trading tests and five
+packaged-engine achievement tests passed. Hosted engine, viewer and bridge bytes
+match the approved artifacts. Options, preferences, settings, tutorials, gallery,
+assets, achievement manifest, visibility and status were verified unchanged.
+Matching source and the test-only smoke selector correction
+`8a8300b2878467152fafaa1877a0544c0fa57983` were pushed without force and verified on
+both `origin/main` and `coyogit/main` before publication.
+
+Validation passed: 988 native server tests (two ignored), workspace check,
+formatting, Clippy (existing warnings), Svelte checks, eight Vitest tests, full
+`npm test` (including 1,388 primary viewer/WASM tests), localization checks,
+release engine checks, production builds and desktop/mobile team-trading smoke.
+The smoke's outdated ambiguous Objectives help-note selector was corrected; a
+subsequent run hit a seat-switch dialog timeout, then an unchanged rerun passed
+both viewports. GitHub Check and Web viewer workflows for `8a8300b2` were still
+running at publication.
