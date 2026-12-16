@@ -79,11 +79,15 @@ pub(crate) fn undo(mut game: Game) -> Result<Game, String> {
     patch(&mut v, &p).map_err(|e| format!("Failed to apply patch: {e}"))?;
 
     v["undo_limit"] = serde_json::json!(floor.max(v["undo_limit"].as_u64().unwrap_or(0) as usize));
-    Ok(Game::from_data(
+    let mut restored = Game::from_data(
         serde_json::from_value(v).map_err(|e| format!("Failed to deserialize game: {e}"))?,
         game.cache,
         game.context,
-    ))
+    );
+    // Live marks are intentionally outside the patch. Keep the latest choices,
+    // but do not retain permission to trade a card whose ownership was undone.
+    crate::team_trading::prune(&mut restored);
+    Ok(restored)
 }
 
 pub(crate) fn to_serde_value(game: &Game) -> Value {

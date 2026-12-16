@@ -632,7 +632,14 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
     // Every trade action uses the platform live-update save path so clocks
     // never pause, reset, or earn increments while Ask now keeps both seats active.
     game.early_choice_update = true;
-    game.lock_undo();
+    // A tradable mark is a live preference, not an exchange or negotiation.
+    // Keep earlier gameplay undoable even when a teammate toggles their marks.
+    // Its monotonic revision still protects platform rewinds, which reconstruct
+    // history rather than applying the native patches that retain live metadata.
+    let mark_only = matches!(action, TradeAction::Mark { .. });
+    if !mark_only {
+        game.lock_undo();
+    }
     match action {
         TradeAction::Post {
             to,
@@ -700,7 +707,9 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
     if transferred {
         crate::objective_card::present_current_condition_objectives(game);
     }
-    game.lock_undo();
+    if !mark_only {
+        game.lock_undo();
+    }
     Ok(())
 }
 

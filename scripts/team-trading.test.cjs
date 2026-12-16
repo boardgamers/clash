@@ -41,6 +41,58 @@ test('BGS lowercase select modes and legacy booleans survive the WASM boundary',
 });
 
 for (const mode of ['opposite', 'adjacent']) {
+  test(`${mode}: tradable mark edits preserve native Undo/Redo and the latest live permission`, async () => {
+    for (const ownCard of [true, false]) for (const unmark of [false, true]) {
+      const initial = await init(mode), actor = engine.currentPlayer(initial), owner = ownCard ? actor : actor ^ 1;
+      const card = { ActionCard: read(initial).players[owner].action_cards[0] };
+      let raw = move(initial, { Playing: { Advance: { advance: 'Storage', payment: { food: 2 } } } }, actor);
+      assert.equal(view(raw, actor).canUndo, true);
+      const beforeMark = raw;
+      raw = trade(raw, { Mark: { card, marked: true } }, owner);
+      if (unmark) raw = trade(raw, { Mark: { card, marked: false } }, owner);
+      unchangedTurn(beforeMark, raw);
+      assert.equal(view(raw, actor).canUndo, true, 'neither seat may lock gameplay Undo by toggling a mark');
+      const latestMarks = marks(raw), revision = read(raw).next_trade_id;
+      raw = move(raw, 'Undo', actor);
+      assert.deepEqual(marks(raw), latestMarks);
+      assert.equal(read(raw).next_trade_id, revision);
+      assert.deepEqual(read(raw).players[actor].resources, read(initial).players[actor].resources);
+      assert.equal(view(raw, actor).canRedo, true);
+      raw = move(raw, 'Redo', actor);
+      assert.deepEqual(marks(raw), latestMarks);
+      assert.equal(read(raw).next_trade_id, revision);
+      assert.equal(view(raw, actor).canUndo, true);
+      assert.deepEqual(engine.timeIncrements(raw), engine.timeIncrements(initial));
+    }
+  });
+
+  test(`${mode}: both Negotiations cards work immediately after either kind of teammate exchange`, async () => {
+    for (const id of [23, 24]) for (const markedSwap of [true, false]) {
+      const initial = await init(mode), actor = engine.currentPlayer(initial), ally = actor ^ 1;
+      const game = read(initial);
+      for (const p of game.players.slice(0, 4)) p.action_cards = [];
+      game.players[actor].action_cards = [1];
+      game.players[ally].action_cards = [id];
+      game.players[actor].resources.culture_tokens = 1;
+      let raw = JSON.stringify(game);
+      if (markedSwap) {
+        raw = trade(raw, { Mark: { card: { ActionCard: id }, marked: true } }, ally);
+        raw = trade(raw, { Swap: { with: ally, give: { ActionCard: 1 }, take: { ActionCard: id } } }, actor);
+      } else {
+        raw = trade(raw, { Post: { to: ally, mode: 'AskNow', give: { cards: [{ ActionCard: 1 }] }, take: { cards: [{ ActionCard: id }] } } }, actor);
+        raw = trade(raw, { Respond: { id: offers(raw)[0].id, accept: true } }, ally);
+      }
+      assert.equal(view(raw, actor).canUndo, false, 'the exchange remains an undo boundary');
+      assert.ok(view(raw, actor).actionCards.find(card => card.id === id)?.action);
+      raw = move(raw, { Playing: { ActionCard: id } }, actor);
+      raw = move(raw, { Response: { Payment: [{ culture_tokens: 1 }] } }, actor);
+      raw = move(raw, { Response: { SelectPlayer: actor ^ 2 } }, actor);
+      assert.equal(read(raw).players[actor].resources.culture_tokens ?? 0, 0);
+      assert.ok(read(raw).permanent_effects.some(effect => effect.Negotiations));
+      assert.equal(read(raw).actions_left, game.actions_left);
+    }
+  });
+
   test(`${mode}: off-turn offers and marks are narrow live updates, not turns or board frames`, async () => {
     const initial = await init(mode), actor = engine.currentPlayer(initial), ally = actor ^ 1;
     const action = terms(initial, ally, actor);

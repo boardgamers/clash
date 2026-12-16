@@ -198,6 +198,21 @@ export function predictUndo(previous: string, current: string): string | null {
   const before = JSON.parse(previous) as Json,
     after = JSON.parse(current) as Json;
   if (before.log_index !== after.log_index - 1) return null;
+  // Native Undo keeps live trade metadata rather than restoring it from the
+  // action's undo patch. Marks can change on either seat's turn without a log
+  // action, and even mark-then-unmark advances the monotonic trade revision.
+  // An older browser snapshot cannot safely reconstruct those edits (or the
+  // ownership-based mark pruning done by the engine), so wait for the host.
+  const tradeDefaults: Json = {
+    trade_marks: [], trade_offers: [], next_trade_id: 0, trade_asks_this_turn: 0,
+  };
+  for (const [field, empty] of Object.entries(tradeDefaults)) {
+    if (canonicalJson(before[field] ?? empty) !== canonicalJson(after[field] ?? empty)) return null;
+    // Missing legacy fields and explicit empty fields mean the same thing,
+    // but the native result retains the *current* serialization convention.
+    if (after[field] !== undefined) before[field] = after[field];
+    else delete before[field];
+  }
   if (after.calendar_knowledge?.incident == null && after.calendar_knowledge &&
       before.calendar_knowledge?.incident == null) return null;
   const log = structuredClone(after.log);

@@ -2782,3 +2782,22 @@ Clippy (existing warnings); Svelte checks, Vitest, full `npm test`, both locale
 catalogs; release engine checks and packaged-engine achievement regressions;
 production builds; desktop/mobile combat-hit, Horse Master, and combat smoke
 tests. GitHub Actions for the source commit were still running at publication.
+
+## Tradable marks and normal Undo — engine 0.4.217 / viewer 0.1.301
+
+Marking or unmarking a card Tradable, including off-turn teammate edits, no longer
+locks normal/native Undo. Undo preserves the latest live marks and monotonic
+trade revision, pruning marks whose ownership is no longer valid. Actual trades
+and offer/response decisions retain their undo boundaries, as do the platform's
+cross-seat rewind guards. No historical patches or live saves are repaired.
+
+The viewer declines optimistic Undo when live trade metadata differs from its
+snapshot and waits for the authoritative result instead. Regression coverage
+also confirms both Negotiations cards can be received through a marked swap or
+AskNow exchange and played before the first normal action or movement, with the
+normal culture payment and after any pending decision is completed. This card's
+rules implementation is unchanged. The public team-variant guide documents both
+behaviors and is published with this release.
+
+The version-only lockfile change refreshes the achievement input checksum; no
+artwork or achievement metadata publication is required.

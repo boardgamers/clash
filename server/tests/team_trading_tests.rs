@@ -806,6 +806,303 @@ fn public_log_slice_redacts_trade_payloads_even_on_authoritative_state() {
     }
 }
 
+// A normal, paid gameplay action with an undo patch, independent of any trade metadata.
+fn recruit_for_undo(g: Game) -> Game {
+    let city = g.players[0].cities[0].position;
+    try_execute_action(
+        g,
+        Action::Playing(PlayingAction::Recruit(server::recruit::Recruit::new(
+            &server::unit::Units::new(0, 1, 0, 0, 0, None),
+            city,
+            R::food(1) + R::ore(1),
+        ))),
+        0,
+    )
+    .expect("ordinary recruit is reversible")
+}
+
+#[test]
+fn mark_and_unmark_do_not_lock_native_undo_or_change_gameplay_history() {
+    for marker in [0, 1] {
+        let mut g = stocked();
+        let (own, teammate) = cards(&mut g);
+        let card = if marker == 0 {
+            own[0].clone()
+        } else {
+            teammate[0].clone()
+        };
+        let initial_units = g.players[0].units.len();
+        let acted = recruit_for_undo(g);
+        assert!(
+            acted.can_undo(),
+            "recruit must establish a reversible action"
+        );
+        let history = (
+            acted.log_index,
+            game_api::log_length(&acted),
+            acted.board_history.frames.len(),
+            server::timing::time_increments(&acted),
+            acted.actions_left,
+            acted.round,
+            acted.age,
+            acted.current_player_index,
+        );
+        let marked = play(
+            acted.clone(),
+            marker,
+            T::Mark {
+                card: card.clone(),
+                marked: true,
+            },
+        );
+        assert!(
+            marked.can_undo(),
+            "seat {marker} marking cannot seal recruit"
+        );
+        assert_eq!(web_view::view(&marked, Some(0))["canUndo"], true);
+        assert_eq!(marked.trade_marks.len(), 1);
+        assert_eq!(marked.trade_marks[0].player, marker);
+        let mark_id = marked.next_trade_id;
+        assert!(mark_id > acted.next_trade_id);
+        assert_eq!(
+            (
+                marked.log_index,
+                game_api::log_length(&marked),
+                marked.board_history.frames.len(),
+                server::timing::time_increments(&marked),
+                marked.actions_left,
+                marked.round,
+                marked.age,
+                marked.current_player_index
+            ),
+            history,
+            "mark must not consume clocks, actions, history or turn"
+        );
+        let undone = try_execute_action(marked.clone(), Action::Undo, 0).expect("undo after mark");
+        assert_eq!(undone.trade_marks, marked.trade_marks);
+        assert_eq!(undone.next_trade_id, mark_id);
+        assert_eq!(undone.players[0].units.len(), initial_units);
+        let redone = try_execute_action(undone, Action::Redo, 0).expect("redo after mark");
+        assert_eq!(redone.trade_marks, marked.trade_marks);
+        assert_eq!(redone.next_trade_id, mark_id);
+        assert_eq!(redone.players[0].units.len(), marked.players[0].units.len());
+
+        let cleared = play(
+            marked,
+            marker,
+            T::Mark {
+                card,
+                marked: false,
+            },
+        );
+        assert!(cleared.trade_marks.is_empty());
+        assert!(
+            cleared.can_undo(),
+            "seat {marker} unmarking cannot seal recruit"
+        );
+        assert_eq!(web_view::view(&cleared, Some(0))["canUndo"], true);
+        assert!(cleared.next_trade_id > mark_id);
+        assert_eq!(
+            (
+                cleared.log_index,
+                game_api::log_length(&cleared),
+                cleared.board_history.frames.len(),
+                server::timing::time_increments(&cleared),
+                cleared.actions_left,
+                cleared.round,
+                cleared.age,
+                cleared.current_player_index
+            ),
+            history
+        );
+        let undone =
+            try_execute_action(cleared.clone(), Action::Undo, 0).expect("undo after unmark");
+        assert!(
+            undone.trade_marks.is_empty(),
+            "undo cannot resurrect removed mark"
+        );
+        assert_eq!(undone.next_trade_id, cleared.next_trade_id);
+        let redone = try_execute_action(undone, Action::Redo, 0).expect("redo after unmark");
+        assert!(redone.trade_marks.is_empty());
+        assert_eq!(redone.next_trade_id, cleared.next_trade_id);
+        assert_eq!(
+            redone.players[0].units.len(),
+            cleared.players[0].units.len()
+        );
+    }
+}
+
+#[test]
+fn undo_prunes_marks_if_restored_ownership_no_longer_contains_card() {
+    let mut g = stocked();
+    let (own, _) = cards(&mut g);
+    let card = own[0].clone();
+    let mut acted = recruit_for_undo(g);
+    // Synthetic patch: the recruit's reverse patch also removes the card, simulating
+    // undo of a card-granting action without relying on a random deck/reveal.
+    let patch: json_patch::PatchOperation = serde_json::from_value(serde_json::json!({
+        "op": "remove", "path": "/players/0/action_cards/0"
+    }))
+    .unwrap();
+    server::log::current_turn_log_mut(&mut acted)
+        .actions
+        .iter_mut()
+        .rfind(|entry| !entry.undo.is_empty())
+        .expect("recruit undo patch")
+        .undo
+        .push(patch);
+    let marked = play(
+        acted,
+        0,
+        T::Mark {
+            card: card.clone(),
+            marked: true,
+        },
+    );
+    assert!(marked.can_undo());
+    let id = marked.next_trade_id;
+    let undone = try_execute_action(marked, Action::Undo, 0).expect("synthetic card removal undo");
+    assert!(!has_card(&undone, 0, &card));
+    assert!(
+        undone.trade_marks.is_empty(),
+        "no mark may outlive its owner's card"
+    );
+    assert_eq!(undone.next_trade_id, id, "undo never reuses trade ids");
+}
+
+#[test]
+fn traded_negotiations_are_playable_only_before_first_normal_action() {
+    use server::content::persistent_events::{EventResponse, PersistentEventRequest};
+
+    for id in [23, 24] {
+        for marked_swap in [true, false] {
+            let acquisition = if marked_swap {
+                "marked swap"
+            } else {
+                "AskNow exchange"
+            };
+            let mut g = stocked();
+            let own = g.players[0]
+                .action_cards
+                .iter()
+                .copied()
+                .find(|other| *other != id)
+                .unwrap_or(1);
+            let own = if own == id { 2 } else { own };
+            g.players[0].action_cards = vec![own];
+            g.players[1].action_cards = vec![id];
+            let give = HandCard::ActionCard(own);
+            let take = HandCard::ActionCard(id);
+            assert_eq!(g.cache.get_action_card(id).civil_card.name, "Negotiations");
+            let received = if marked_swap {
+                let marked = play(
+                    g,
+                    1,
+                    T::Mark {
+                        card: take.clone(),
+                        marked: true,
+                    },
+                );
+                play(
+                    marked,
+                    0,
+                    T::Swap {
+                        with: 1,
+                        give: give.clone(),
+                        take: take.clone(),
+                    },
+                )
+            } else {
+                let pending = play(
+                    g,
+                    0,
+                    T::Post {
+                        to: 1,
+                        give: side(R::empty(), vec![give.clone()]),
+                        take: side(R::empty(), vec![take.clone()]),
+                        mode: TradeMode::AskNow,
+                    },
+                );
+                assert_eq!(web_view::view(&pending, Some(0))["canPlay"], false);
+                assert!(
+                    try_execute_action(
+                        pending.clone(),
+                        Action::Playing(PlayingAction::ActionCard(id)),
+                        0
+                    )
+                    .is_err(),
+                    "pending AskNow blocks Negotiations before acceptance"
+                );
+                let offer = offer_id(&pending);
+                play(
+                    pending,
+                    1,
+                    T::Respond {
+                        id: offer,
+                        accept: true,
+                    },
+                )
+            };
+            assert!(has_card(&received, 0, &take));
+            assert_eq!(web_view::view(&received, Some(0))["canPlay"], true);
+            let card_view = |game: &Game| {
+                web_view::view(game, Some(0))["actionCards"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|card| card["id"] == id)
+                    .unwrap()
+                    .clone()
+            };
+            assert!(
+                !card_view(&received)["action"].is_null(),
+                "card {id} acquired by {acquisition} must have a playable viewer action"
+            );
+            let after_normal = recruit_for_undo(received.clone());
+            assert!(
+                card_view(&after_normal)["action"].is_null(),
+                "card {id} must not be playable after an ordinary action"
+            );
+            assert!(
+                try_execute_action(
+                    after_normal,
+                    Action::Playing(PlayingAction::ActionCard(id)),
+                    0
+                )
+                .is_err()
+            );
+
+            let culture_before = received.players[0].resources.culture_tokens;
+            let declared =
+                try_execute_action(received, Action::Playing(PlayingAction::ActionCard(id)), 0)
+                    .expect("new owner can declare Negotiations at turn start");
+            let paid = try_execute_action(
+                declared,
+                Action::Response(EventResponse::Payment(vec![R::culture_tokens(1)])),
+                0,
+            )
+            .expect("Negotiations culture token payment");
+            assert_eq!(paid.players[0].resources.culture_tokens, culture_before - 1);
+            assert!(matches!(
+                paid.current_event_handler().map(|h| &h.request),
+                Some(PersistentEventRequest::SelectPlayer(_))
+            ));
+            let resolved =
+                try_execute_action(paid, Action::Response(EventResponse::SelectPlayer(2)), 0)
+                    .expect("Negotiations selects an opposing player");
+            assert!(!has_card(&resolved, 0, &take));
+            assert!(
+                resolved.permanent_effects.iter().any(|effect| matches!(
+                    effect,
+                    server::content::effects::PermanentEffect::Negotiations(n)
+                        if n.relations.active_player == 0 && n.relations.passive_player == 2
+                )),
+                "card {id} acquired by {acquisition} must establish the selected Negotiations effect"
+            );
+        }
+    }
+}
+
 #[test]
 fn platform_undo_cannot_cross_net_zero_swaps_or_reverted_teammate_marks() {
     let mut before = stocked();
@@ -888,6 +1185,46 @@ fn trade_changes_lock_native_undo_and_cross_seat_undo_move() {
         !game_api::can_undo_move(&posted, &after, 0),
         "cross-seat commitment blocks handoff rewind"
     );
+
+    let mut swap_game = stocked();
+    let (own, teammate) = cards(&mut swap_game);
+    let acted = recruit_for_undo(swap_game);
+    let marked = play(
+        acted,
+        1,
+        T::Mark {
+            card: teammate[0].clone(),
+            marked: true,
+        },
+    );
+    assert!(marked.can_undo(), "mark alone must not lock prior action");
+    let swapped = play(
+        marked,
+        0,
+        T::Swap {
+            with: 1,
+            give: own[0].clone(),
+            take: teammate[0].clone(),
+        },
+    );
+    assert!(!swapped.can_undo(), "completed swap must lock native undo");
+    assert_eq!(web_view::view(&swapped, Some(0))["canUndo"], false);
+    assert!(try_execute_action(swapped, Action::Undo, 0).is_err());
+
+    let acted = recruit_for_undo(stocked());
+    let asked = play(
+        acted,
+        0,
+        resources(R::food(1), R::wood(1), TradeMode::AskNow),
+    );
+    let id = offer_id(&asked);
+    let accepted = play(asked, 1, T::Respond { id, accept: true });
+    assert!(
+        !accepted.can_undo(),
+        "accepted exchange must lock native undo"
+    );
+    assert_eq!(web_view::view(&accepted, Some(0))["canUndo"], false);
+    assert!(try_execute_action(accepted, Action::Undo, 0).is_err());
 }
 
 #[test]

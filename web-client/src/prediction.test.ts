@@ -656,6 +656,83 @@ test('Theaters opens its direction choice and completes locally before any serve
   }
 });
 
+// The received pre-action snapshot and the latest snapshot can differ through
+// unlogged trade edits, even though the recorded action is still undoable.
+function tradeUndoSnapshots(previousTrade: Record<string, unknown>, currentTrade: Record<string, unknown>) {
+  const previous = {
+    log_index: 0,
+    log: [{ rounds: [{ turns: [{ actions: [] }] }] }],
+    ...previousTrade,
+  };
+  const current = {
+    ...previous,
+    log_index: 1,
+    log: [{ rounds: [{ turns: [{ actions: [{ action: ore, items: ['result'] }] }] }] }],
+    ...currentTrade,
+  };
+  return [JSON.stringify(previous), JSON.stringify(current)] as const;
+}
+
+test('native Undo waits for on-turn and off-turn card marks instead of restoring an old mark snapshot', () => {
+  for (const player of [0, 1]) {
+    const mark = { player, card: { ActionCard: 7 } };
+    const [previous, current] = tradeUndoSnapshots(
+      { trade_marks: [], next_trade_id: 0 },
+      { trade_marks: [mark], next_trade_id: 1 },
+    );
+    assert.equal(predictUndo(previous, current), null, `player ${player} mark survives native Undo`);
+  }
+});
+
+test('native Undo waits for unmarks and ownership-pruned marks instead of reviving them', () => {
+  const mark = { player: 1, card: { ActionCard: 7 } };
+  const [previous, current] = tradeUndoSnapshots(
+    { trade_marks: [mark], next_trade_id: 1 },
+    { trade_marks: [], next_trade_id: 2 },
+  );
+  assert.equal(predictUndo(previous, current), null);
+});
+
+test('mark then unmark still invalidates predicted Undo through its trade revision', () => {
+  const [previous, current] = tradeUndoSnapshots(
+    { trade_marks: [], next_trade_id: 0 },
+    { trade_marks: [], next_trade_id: 2 },
+  );
+  assert.equal(predictUndo(previous, current), null, 'net-zero marks still change unlogged metadata');
+});
+
+test('offer and per-turn ask changes also prevent predicting native Undo', () => {
+  for (const change of [
+    { trade_offers: [{ id: 1, from: 0, to: 1 }] },
+    { trade_asks_this_turn: 1 },
+  ]) {
+    const [previous, current] = tradeUndoSnapshots({}, change);
+    assert.equal(predictUndo(previous, current), null);
+  }
+});
+
+test('unchanged trade metadata still permits Undo, retaining the current serialized fields', () => {
+  const mark = { player: 1, card: { ActionCard: 7 } };
+  const metadata = { trade_marks: [mark], trade_offers: [], next_trade_id: 3, trade_asks_this_turn: 1 };
+  const [previous, current] = tradeUndoSnapshots(metadata, metadata);
+  const predicted = JSON.parse(predictUndo(previous, current)!);
+  assert.deepEqual(Object.fromEntries(Object.keys(metadata).map(key => [key, predicted[key]])), metadata);
+  assert.equal(predicted.log_index, 0);
+  assert.deepEqual(predicted.log[0].rounds[0].turns[0].actions, [{ action: ore }]);
+
+  // Older saves omit default-valued fields; an equivalent new state should
+  // still predict, but must keep the *current* wire representation on Undo.
+  const [legacy, explicit] = tradeUndoSnapshots({}, {
+    trade_marks: [], trade_offers: [], next_trade_id: 0, trade_asks_this_turn: 0,
+  });
+  assert.deepEqual(JSON.parse(predictUndo(legacy, explicit)!).trade_marks, []);
+  assert.equal(JSON.parse(predictUndo(legacy, explicit)!).next_trade_id, 0);
+  const [older, omitted] = tradeUndoSnapshots(metadata, metadata);
+  const omittedCurrent = JSON.parse(omitted);
+  delete omittedCurrent.trade_offers;
+  assert.equal('trade_offers' in JSON.parse(predictUndo(older, JSON.stringify(omittedCurrent))!), false);
+});
+
 test('Undo counts empty historic turns as zero actions', () => {
   const previous = { log_index: 1, log: [{ rounds: [{ turns: [{}, { actions: [{ action: 'a' }] }] }] }] };
   const current = structuredClone(previous);
