@@ -1,5 +1,10 @@
 # Agent instructions
 
+## Remotes and CI
+
+- Canonical remote and CI: `origin` (`https://github.com/boardgamers/clash`) — GitHub Actions runs `.github/workflows/{check,web-viewer}.yml` on `ubuntu-latest`. Check CI runs on GitHub (`gh run list`), not Forgejo.
+- Mirror: `coyogit` (`https://git.coyo.dev/boardgamers/clash`) — mirror only (Forgejo Actions is disabled on this repo).
+
 ## BGS publication and Git delivery
 
 When the user asks to “push”, publish the changes to BGS as well as pushing the
