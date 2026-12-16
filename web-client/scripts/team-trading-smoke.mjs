@@ -171,7 +171,7 @@ try {
       panel = page.locator(selector);
       const shared = panel.locator('.teammate-cards');
       await shared.locator('.trade-pill').waitFor();
-      assert.match(await shared.locator('.teammate-note').innerText(), /Marked cards can be swapped on your turn/);
+      assert.equal(await shared.locator('.teammate-note').filter({ hasText: 'Marked cards can be swapped on your turn' }).count(), 1);
       const swapBtn = shared.getByRole('button', { name: 'Swap', exact: true });
       await swapBtn.scrollIntoViewIfNeeded();
       await swapBtn.click();
