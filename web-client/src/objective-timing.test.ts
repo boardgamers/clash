@@ -106,6 +106,50 @@ for (const component of ['hand', 'decision']) {
   }
 }
 
+test('shared objectives label each player’s counters and readiness independently', () => {
+  const objective: Objective = {
+    name: 'Optimized Storage',
+    description: 'You have at least 3 food, 3 ore, and 3 wood.',
+    timing: 'Status phase',
+    scoringAge: 2,
+    conditionMet: false,
+    progress: [{ label: 'Ore', current: 1, target: 3 }],
+    teammateProgress: { progress: [{ label: 'Ore', current: 3, target: 3 }], conditionMet: true },
+  };
+  const sections = (html: string) => [
+    ...html.matchAll(/<section aria-label="([^"]+)">([\s\S]*?)<\/section>/g),
+  ];
+  let rendered = sections(renderers.hand(objective));
+  assert.deepEqual(
+    rendered.map((m) => m[1]),
+    ['Your progress', "Teammate's progress"],
+  );
+  assert.match(text(rendered[0][2]), /1\/3/);
+  assert.doesNotMatch(text(rendered[0][2]), /Condition met/);
+  assert.match(text(rendered[1][2]), /3\/3/);
+  assert.match(text(rendered[1][2]), /Condition met · End of age 2/);
+  objective.conditionMet = true;
+  objective.teammateProgress!.conditionMet = false;
+  rendered = sections(renderers.hand(objective));
+  assert.match(text(rendered[0][2]), /Condition met/);
+  assert.doesNotMatch(text(rendered[1][2]), /Condition met/);
+  assert.doesNotMatch(renderers.hand(objective), /<button/);
+});
+
+test('shared instant objectives never imply retrospective completion', () => {
+  const html = renderers.hand({
+    name: 'Bold',
+    description: 'Win a battle.',
+    timing: 'Instant',
+    progress: [],
+    conditionMet: true,
+    teammateProgress: { progress: [], conditionMet: true },
+  });
+  assert.equal((text(html).match(/No current-state progress counter\./g) ?? []).length, 1);
+  assert.doesNotMatch(html, /objective-comparison/);
+  assert.doesNotMatch(html, /objective-ready/);
+});
+
 test('all viewer and native locales include Wonderful’s new rule and dual timing', () => {
   for (const directory of ['localization', '../../client/js/src/localization']) {
     const path = new URL(`${directory}/`, import.meta.url);

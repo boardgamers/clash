@@ -5542,5 +5542,9 @@
   "Ask now limit reached for this turn": "Ask now limit reached for this turn",
   "Keep captives": "Κράτησε αιχμαλώτους",
   "Take no captives": "Μην πάρεις αιχμαλώτους",
-  "{p0} → {p1}/4": "{p0} → {p1}/4"
+  "{p0} → {p1}/4": "{p0} → {p1}/4",
+  "Your progress": "Η πρόοδός σου",
+  "Teammate's progress": "Η πρόοδος του συμπαίκτη σου",
+  "No current-state progress counter.": "Δεν υπάρχει μετρητής προόδου για την τρέχουσα κατάσταση.",
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Σύγκρινε την τρέχουσα πρόοδο πριν από την ανταλλαγή. Μόνο ο κάτοχος μπορεί να διεκδικήσει μια κάρτα. Η ανταλλαγή δεν προσμετρά παλαιότερα γεγονότα στους άμεσους στόχους."
 }

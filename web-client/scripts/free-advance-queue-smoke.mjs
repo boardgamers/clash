@@ -42,6 +42,14 @@ try {
       }, { state: engine.stripSecret(raw, player), player });
       await page.getByRole('button', { name: 'Advances', exact: true }).click();
       const dialog = page.locator('.research-dialog');
+      const queuedSummary = dialog.getByRole('group', { name: 'Queued free advances' });
+      assert.equal(await queuedSummary.count(), 0, 'No empty queued-choice summary');
+      assert.equal(await dialog.locator('.early-advance-help').count(), 0, 'No empty queue explanation');
+      if (length === 'Shorter') {
+        await dialog.getByRole('button', { name: 'Second free advance' }).click();
+        assert.match(await dialog.locator('#research-title').innerText(), /Second free advance/i);
+        await dialog.getByRole('button', { name: 'First free advance' }).click();
+      }
       for (const advance of ['Math', 'Storage']) {
         await page.locator(`#research-${advance} .research-pick`).click();
         await dialog.getByRole('button', { name: /^Queue .*advance/ }).click();
@@ -53,9 +61,18 @@ try {
           await page.getByRole('button', { name: 'Advances', exact: true }).click();
         }
         await page.waitForFunction(() => !document.querySelector('.research-dialog .primary')?.disabled);
+        assert.equal(await queuedSummary.count(), 1, 'Saved choices remain visible and editable');
         assert.equal(sent.at(-1).QueueChoice.response.SelectAdvance, advance);
       }
       assert.equal(sent.length, 2);
+      if (length !== 'Shorter') {
+        await dialog.getByRole('button', { name: 'Clear free advance', exact: true }).click();
+        await queuedSummary.waitFor({ state: 'detached' });
+        if (!await dialog.count()) await page.getByRole('button', { name: 'Advances', exact: true }).click();
+        assert.equal(await queuedSummary.count(), 0);
+        assert.equal(await dialog.locator('.early-advance-help').count(), 0);
+        assert.equal(await dialog.locator('#research-Math .research-pick').count(), 1, 'Research remains selectable');
+      }
       assert.deepEqual(errors, []);
       await page.close();
       console.log(`${length}, ${width}px: queued advance saved, editable, and dialog ${length === 'Shorter' ? 'retained for second slot' : 'dismissed after save'}.`);

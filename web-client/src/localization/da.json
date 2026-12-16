@@ -5542,5 +5542,9 @@
   "Ask now limit reached for this turn": "Ask now limit reached for this turn",
   "Keep captives": "Behold fanger",
   "Take no captives": "Tag ingen fanger",
-  "{p0} → {p1}/4": "{p0} → {p1}/4"
+  "{p0} → {p1}/4": "{p0} → {p1}/4",
+  "Your progress": "Dine fremskridt",
+  "Teammate's progress": "Din holdkammerats fremskridt",
+  "No current-state progress counter.": "Ingen fremskridtstæller for den aktuelle tilstand.",
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Sammenlign de aktuelle fremskridt, før I bytter. Kun ejeren kan indløse et kort. Tidligere begivenheder tæller ikke med til øjeblikkelige mål efter et bytte."
 }

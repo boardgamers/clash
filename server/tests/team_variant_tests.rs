@@ -379,6 +379,61 @@ fn ally_card_gain_blocks_otherwise_safe_team_undo() {
 }
 
 #[test]
+fn shared_objectives_compare_viewer_and_owner_progress_without_changing_the_game() {
+    let mut game = new_team_game("shared-objective-progress");
+    seeded_hands(&mut game);
+    // Include a resource objective, a relative lead, and instant objectives.
+    game.players[1].objective_cards = vec![10, 11, 16];
+    game.players[0].resources = ResourcePile::new(3, 7, 1, 0, 0, 0, 0);
+    game.players[1].resources = ResourcePile::new(3, 3, 3, 0, 0, 0, 0);
+    let before = game.cloned_data();
+    let filtered = game_api::strip_secret(game.clone(), Some(0));
+    let view = web_view::view(&filtered, Some(0));
+    let shared = view["teammateCards"][0]["objectiveCards"]
+        .as_array()
+        .unwrap();
+    let owner = web_view::view(&game_api::strip_secret(game.clone(), Some(1)), Some(1));
+    let mut hypothetical = filtered.clone();
+    hypothetical.players[0].objective_cards = game.players[1].objective_cards.clone();
+    let own = web_view::view(&hypothetical, Some(0));
+    for (index, card) in shared.iter().enumerate() {
+        for (objective_index, objective) in
+            card["objectives"].as_array().unwrap().iter().enumerate()
+        {
+            let expected_viewer = &own["objectiveCards"][index]["objectives"][objective_index];
+            let expected_owner = &owner["objectiveCards"][index]["objectives"][objective_index];
+            for field in ["progress", "conditionMet"] {
+                assert_eq!(objective[field], expected_viewer[field]);
+                assert_eq!(objective["teammateProgress"][field], expected_owner[field]);
+            }
+            assert!(objective.get("action").is_none());
+            assert!(objective.get("response").is_none());
+            if objective["timing"] == "Instant" {
+                assert_eq!(objective["conditionMet"], false);
+                assert_eq!(objective["teammateProgress"]["conditionMet"], false);
+            }
+        }
+    }
+    let storage = &shared[0]["objectives"][0];
+    assert_eq!(storage["name"], "Optimized Storage");
+    assert_eq!(storage["progress"][1]["current"], 1);
+    assert_eq!(storage["conditionMet"], false);
+    assert_eq!(storage["teammateProgress"]["progress"][1]["current"], 3);
+    assert_eq!(storage["teammateProgress"]["conditionMet"], true);
+    assert!(
+        before == game.cloned_data(),
+        "Viewing must not mutate the game"
+    );
+
+    game.players[0].resources.ore = 3;
+    game.players[1].resources.food = 2;
+    let updated = web_view::view(&game_api::strip_secret(game, Some(0)), Some(0));
+    let storage = &updated["teammateCards"][0]["objectiveCards"][0]["objectives"][0];
+    assert_eq!(storage["conditionMet"], true);
+    assert_eq!(storage["teammateProgress"]["conditionMet"], false);
+}
+
+#[test]
 fn teammate_card_view_is_read_only_and_absent_for_opponents_and_spectators() {
     let mut game = new_team_game("shared-hands-view");
     seeded_hands(&mut game);

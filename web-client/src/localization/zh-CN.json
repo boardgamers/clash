@@ -5542,5 +5542,9 @@
   "Ask now limit reached for this turn": "Ask now limit reached for this turn",
   "Keep captives": "保留俘虏",
   "Take no captives": "不保留俘虏",
-  "{p0} → {p1}/4": "{p0} → {p1}/4"
+  "{p0} → {p1}/4": "{p0} → {p1}/4",
+  "Your progress": "你的进度",
+  "Teammate's progress": "队友的进度",
+  "No current-state progress counter.": "没有基于当前状态的进度计数器。",
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "交易前请比较当前进度。只有卡牌拥有者才能完成该卡牌。交易不会让过去的事件计入即时目标。"
 }

@@ -2694,3 +2694,30 @@ Published viewer (`0.1.297`, SHA-256 `b000957aeb7f6c7f79c2721666b94e9ebc51ef338f
 (retaining engine `0.4.215` and existing BGS metadata). The achievement
 manifest's lockfile checksum matches the viewer version bump; no artwork or
 achievement metadata publication was required.
+
+# Viewer 0.1.298 / engine unchanged (0.4.215) — teammate objective progress
+
+Shared Objective cards show **Your progress** and **Teammate's progress**
+separately, including end-of-age condition readiness, to help decide which cards
+to trade. Counters use each player's current state; instant objectives are not
+retroactively completed by trading. Cards remain owner-only for scoring and
+private to teammates. The Team Variant guide describes the comparison.
+
+Research hides the empty **Free Advance / Not queued** summary and its helper
+text when no choice is queued. Saved choices keep their edit/clear controls;
+two-slot games retain a compact first/second free-advance switch.
+
+The viewer's bundled WASM bridge supplies the new read-only progress data.
+Authoritative engine rules and saved games are unchanged; keep engine 0.4.215.
+All 17 viewer locales include the progress labels and explanation. The
+achievement manifest's lockfile checksum is refreshed for the version bump;
+no artwork or achievement metadata publication is required.
+
+Published and byte-verified on BGS `clash/1`:
+- Viewer (`0.1.298`, SHA-256 `d4d04eb5ae0b45fb5a0499cee3c3a8de909cf60e783613bc436d5c167c236efe`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-0ddb9f8f03ee237a7e8b/viewer.js`
+- Team Variant guide (SHA-256 `d9a764324cf7863b185b23bc1ff44de2326013ea00e1914d82f6f5d0d60acb87`): `https://boardgamers.space/page/clash/team-variant`
+- Engine remains `0.4.215`.
+
+Validation passed: 24 targeted Rust tests, Svelte checks, Vitest, the full
+frontend/WASM suite, all locale checks, production bridge/viewer builds, and
+desktop/mobile objective-comparison and free-advance queue smoke tests.

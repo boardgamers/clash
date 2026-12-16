@@ -5542,5 +5542,9 @@
   "Ask now limit reached for this turn": "Ask now limit reached for this turn",
   "Keep captives": "Tieni prigionieri",
   "Take no captives": "Non prendere prigionieri",
-  "{p0} → {p1}/4": "{p0} → {p1}/4"
+  "{p0} → {p1}/4": "{p0} → {p1}/4",
+  "Your progress": "I tuoi progressi",
+  "Teammate's progress": "Progressi del tuo compagno di squadra",
+  "No current-state progress counter.": "Nessun contatore dei progressi per lo stato attuale.",
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Confronta i progressi attuali prima dello scambio. Solo il proprietario può rivendicare una carta. Lo scambio non fa valere gli eventi passati per gli obiettivi immediati."
 }

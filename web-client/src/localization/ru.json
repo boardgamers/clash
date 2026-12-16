@@ -5542,5 +5542,9 @@
   "Ask now limit reached for this turn": "Ask now limit reached for this turn",
   "Keep captives": "Оставить пленных",
   "Take no captives": "Не брать пленных",
-  "{p0} → {p1}/4": "{p0} → {p1}/4"
+  "{p0} → {p1}/4": "{p0} → {p1}/4",
+  "Your progress": "Ваш прогресс",
+  "Teammate's progress": "Прогресс союзника",
+  "No current-state progress counter.": "Нет счётчика прогресса для текущего состояния.",
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Сравните текущий прогресс перед обменом. Только владелец может выполнить условие карты. Обмен не засчитывает прошлые события для мгновенных целей."
 }

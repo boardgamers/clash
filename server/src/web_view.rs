@@ -332,9 +332,17 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
             }).collect::<Vec<_>>();
             let objective_cards = p.objective_cards.iter().filter(|id| **id != 0).map(|id| {
                 let c = game.cache.get_objective_card(*id);
-                // No action/response or teammate-specific scoring calculation is exported.
-                json!({"id":c.id,"objectives":c.objectives.iter()
-                    .map(|o|objective_description(game,o,None)).collect::<Vec<_>>()})
+                // Compare current-state progress without granting scoring actions or
+                // retroactively satisfying instant objectives after a trade.
+                json!({"id":c.id,"objectives":c.objectives.iter().map(|o| {
+                    let mut description = objective_description(game, o, Some(game.player(viewer)));
+                    let owner = objective_description(game, o, Some(p));
+                    description["teammateProgress"] = json!({
+                        "progress": owner["progress"],
+                        "conditionMet": owner["conditionMet"],
+                    });
+                    description
+                }).collect::<Vec<_>>()})
             }).collect::<Vec<_>>();
             let wonder_cards = p.wonder_cards.iter().filter(|w| **w != Wonder::Hidden).map(|w| {
                 let info = w.info(game);
@@ -790,7 +798,7 @@ fn choice_decision(game: &Game, seat: usize) -> Option<Value> {
     }
 }
 
-// Shared by the private hand and authorized card choices. These are the rules'
+// Shared by private/team hands and authorized card choices. These are the rules'
 // current-state counters, not a reconstruction of past instant-objective events:
 // drawing a card does not retroactively activate its event listeners.
 fn objective_description(game: &Game, objective: &Objective, player: Option<&Player>) -> Value {

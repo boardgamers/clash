@@ -64,6 +64,7 @@
     ? (view?.earlyChoices ?? []).filter((o) => o.key.endsWith('/advance')) : []);
   let earlyKey = $state<string | null>(null);
   const early = $derived(earlyAdvances.find((o) => o.key === earlyKey) ?? earlyAdvances[0]);
+  const hasQueuedAdvance = $derived(earlyAdvances.some((o) => o.selected != null));
   const secondEarly = $derived(early?.key.endsWith('/second/advance') ?? false);
   function queuedAdvance(response: unknown): string | null {
     return (response as { SelectAdvance?: string } | null)?.SelectAdvance ?? null;
@@ -320,7 +321,7 @@
       /></label
     >
   </header>
-  {#if early}
+  {#if early && hasQueuedAdvance}
     <div class="early-advance-slots" role="group" aria-label="Queued free advances">
       {#each earlyAdvances as offer (offer.key)}
         <div>
@@ -337,6 +338,11 @@
     <p class="early-advance-help">{secondEarly
       ? 'Second pass · No event marker. Prerequisites may include your queued first advance.'
       : 'First pass · Uses an event marker.'} Choices resolve in turn order and are checked again when your turn arrives.</p>
+  {:else if early && earlyAdvances.length > 1}
+    <div class="early-advance-switch">
+      <button onclick={() => { earlyKey = earlyAdvances.find((offer) => offer.key !== early.key)?.key ?? null; }}
+        disabled={$session.pending}>{secondEarly ? 'First free advance' : 'Second free advance'}</button>
+    </div>
   {/if}
   {#if !choice && !reference && !$session.playback}<ContextualCards {controller} context="research" />{/if}
   <nav class="research-filters" aria-label="Research categories">
@@ -744,6 +750,8 @@
   .early-advance-slots button:not(.clear-choice) { display: grid; flex: 1; gap: .25rem; text-align: left; padding: .5rem; border: 1px solid currentColor; border-radius: .4rem; }
   .early-advance-slots button.active { background: #355948; color: #f7f3e8; }
   .early-advance-help { margin: 0; padding: .25rem 1rem .5rem; font-size: .85rem; }
+  .early-advance-switch { padding: .25rem 1rem .5rem; }
+  .early-advance-switch button { font-size: .85rem; text-decoration: underline; text-underline-offset: .15em; }
 
   .research-card-hint { display: flex; align-items: center; gap: .4rem; padding: .35rem .6rem; border-top: 1px solid var(--border); }
   .research-card-hint .research-advance-link { display: flex; align-items: center; gap: .35rem; text-align: left; font-size: .8rem; }

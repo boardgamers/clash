@@ -5542,5 +5542,9 @@
   "Ask now limit reached for this turn": "Ask now limit reached for this turn",
   "Keep captives": "포로 보관",
   "Take no captives": "포로 안 잡기",
-  "{p0} → {p1}/4": "{p0} → {p1}/4"
+  "{p0} → {p1}/4": "{p0} → {p1}/4",
+  "Your progress": "내 진행도",
+  "Teammate's progress": "팀원의 진행도",
+  "No current-state progress counter.": "현재 상태의 진행도 카운터가 없습니다.",
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "거래 전에 현재 진행도를 비교하세요. 카드 소유자만 해당 카드를 달성할 수 있습니다. 거래해도 과거 사건은 즉시 달성 목표에 반영되지 않습니다."
 }

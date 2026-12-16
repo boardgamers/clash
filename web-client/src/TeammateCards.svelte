@@ -49,6 +49,7 @@
         </article>
       {:else}<p>No action cards in hand.</p>{/each}
     {:else if kind === 'objective'}
+      <p class="teammate-note">Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.</p>
       {#each teammate.objectiveCards as card (card.id)}
         <article class="objective-card" aria-label={`Objective card: ${card.objectives.map(o => printedCardName(o.name, 'objective')).join(' / ')}`}>
           <CardTradeControls {controller} kind="objective" id={card.id} owner={teammate.playerIndex} />

@@ -488,6 +488,11 @@ export interface View {
       progress?: { label: string; current: number; target: number }[];
       conditionMet?: boolean;
       scoringAge?: number;
+      /** Shared objectives use the viewer's progress above and the owner's here. */
+      teammateProgress?: {
+        progress: { label: string; current: number; target: number }[];
+        conditionMet: boolean;
+      };
     }[];
   }[];
   wonderCards: WonderCard[];

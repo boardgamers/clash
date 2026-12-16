@@ -5542,5 +5542,9 @@
   "Ask now limit reached for this turn": "Ask now limit reached for this turn",
   "Keep captives": "نگه‌داشتن اسیران",
   "Take no captives": "بدون اسیر",
-  "{p0} → {p1}/4": "{p0} → {p1}/4"
+  "{p0} → {p1}/4": "{p0} → {p1}/4",
+  "Your progress": "پیشروی شما",
+  "Teammate's progress": "پیشروی هم‌تیمی‌تان",
+  "No current-state progress counter.": "شمارنده‌ای برای پیشروی در وضعیت فعلی وجود ندارد.",
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "پیش از مبادله، پیشروی فعلی را مقایسه کنید. فقط مالک می‌تواند کارت را دریافت کند. مبادله باعث نمی‌شود رویدادهای گذشته برای هدف‌های فوری حساب شوند."
 }

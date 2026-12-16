@@ -5542,5 +5542,9 @@
   "Ask now limit reached for this turn": "Ask now limit reached for this turn",
   "Keep captives": "Gevangenen houden",
   "Take no captives": "Geen gevangenen nemen",
-  "{p0} → {p1}/4": "{p0} → {p1}/4"
+  "{p0} → {p1}/4": "{p0} → {p1}/4",
+  "Your progress": "Jouw voortgang",
+  "Teammate's progress": "Voortgang van je teamgenoot",
+  "No current-state progress counter.": "Geen voortgangsteller voor de huidige situatie.",
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Vergelijk de huidige voortgang voordat je ruilt. Alleen de eigenaar kan een kaart claimen. Door te ruilen tellen eerdere gebeurtenissen niet mee voor directe doelen."
 }

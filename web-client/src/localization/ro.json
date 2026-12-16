@@ -5542,5 +5542,9 @@
   "Ask now limit reached for this turn": "Ask now limit reached for this turn",
   "Keep captives": "Păstrează captivii",
   "Take no captives": "Nu lua captivi",
-  "{p0} → {p1}/4": "{p0} → {p1}/4"
+  "{p0} → {p1}/4": "{p0} → {p1}/4",
+  "Your progress": "Progresul tău",
+  "Teammate's progress": "Progresul coechipierului tău",
+  "No current-state progress counter.": "Nu există un contor de progres pentru starea actuală.",
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Compară progresul actual înainte de schimb. Numai deținătorul poate revendica o carte. Schimbul nu face ca evenimentele trecute să conteze pentru obiectivele imediate."
 }

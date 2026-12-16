@@ -5542,5 +5542,9 @@
   "Ask now limit reached for this turn": "Ask now limit reached for this turn",
   "Keep captives": "Giữ tù binh",
   "Take no captives": "Không giữ tù binh",
-  "{p0} → {p1}/4": "{p0} → {p1}/4"
+  "{p0} → {p1}/4": "{p0} → {p1}/4",
+  "Your progress": "Tiến độ của bạn",
+  "Teammate's progress": "Tiến độ của đồng đội",
+  "No current-state progress counter.": "Không có bộ đếm tiến độ cho trạng thái hiện tại.",
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "So sánh tiến độ hiện tại trước khi trao đổi. Chỉ chủ sở hữu mới có thể hoàn thành lá bài. Việc trao đổi không tính các sự kiện đã qua cho mục tiêu tức thời."
 }

@@ -5542,5 +5542,9 @@
   "Ask now limit reached for this turn": "Ask now limit reached for this turn",
   "Keep captives": "Keep captives",
   "Take no captives": "Take no captives",
-  "{p0} → {p1}/4": "{p0} → {p1}/4"
+  "{p0} → {p1}/4": "{p0} → {p1}/4",
+  "Your progress": "Your progress",
+  "Teammate's progress": "Teammate's progress",
+  "No current-state progress counter.": "No current-state progress counter.",
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives."
 }

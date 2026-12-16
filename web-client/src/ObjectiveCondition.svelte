@@ -30,17 +30,40 @@
           </span>
         {/if}
       </div>
-      {#if objective.timing !== 'Instant' && objective.conditionMet}
-        <span class="objective-ready" title="Keep meeting this condition until the objective check.">
-          <CircleCheck size={14} />Condition met · End of age {objective.scoringAge ?? ''}
-        </span>
-      {/if}
+      {#if !objective.teammateProgress}{@render readiness(objective.conditionMet)}{/if}
     </div>
   </header>
   <p><ResourceText text={objective.description} /></p>
-  {#if objective.progress?.length}
+  {#if objective.teammateProgress && (objective.progress?.length || objective.teammateProgress.progress.length || (objective.timing !== 'Instant' && (objective.conditionMet || objective.teammateProgress.conditionMet)))}
+    <div class="objective-comparison">
+      <section aria-label="Your progress">
+        <h4>Your progress</h4>
+        {@render readiness(objective.conditionMet)}
+        {@render progressRows(objective.progress)}
+      </section>
+      <section aria-label="Teammate's progress">
+        <h4>Teammate's progress</h4>
+        {@render readiness(objective.teammateProgress.conditionMet)}
+        {@render progressRows(objective.teammateProgress.progress)}
+      </section>
+    </div>
+  {:else}
+    {@render progressRows(objective.progress)}
+  {/if}
+</section>
+
+{#snippet readiness(conditionMet: boolean | undefined)}
+  {#if objective.timing !== 'Instant' && conditionMet}
+    <span class="objective-ready" title="Keep meeting this condition until the objective check.">
+      <CircleCheck size={14} />Condition met · End of age {objective.scoringAge ?? ''}
+    </span>
+  {/if}
+{/snippet}
+
+{#snippet progressRows(rows: typeof objective.progress)}
+  {#if rows?.length}
     <div class="objective-progress" aria-label="Current progress">
-      {#each objective.progress as progress}
+      {#each rows as progress}
         <div class="objective-progress-row" class:met={progress.current >= progress.target}>
           <span>{progress.label}</span>
           <strong
@@ -58,10 +81,26 @@
         </div>
       {/each}
     </div>
+  {:else if objective.teammateProgress}
+    <p class="objective-progress-note">No current-state progress counter.</p>
   {/if}
-</section>
+{/snippet}
 
 <style>
+  .objective-comparison {
+    display: grid;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .objective-comparison h4 {
+    margin: 0 0 6px;
+    font-size: 13px;
+  }
+  .objective-progress-note {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
   .objective-timings {
     display: flex;
     align-items: center;
