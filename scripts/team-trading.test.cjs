@@ -69,26 +69,96 @@ for (const mode of ['opposite', 'adjacent']) {
     assert.equal(engine.currentPlayer(advanced), [0, 2, 1, 3][([0, 2, 1, 3].indexOf(actor) + 1) % 4]);
   });
 
-  test(`${mode}: Ask now accept/decline returns immediately to the same turn`, async () => {
-    for (const accept of [false, true]) {
+  test(`${mode}: Ask now keeps both seats active, uses live updates, never logs offers/declines/cancels, and logs only Commit`, async () => {
+    for (const outcome of ['decline', 'cancel', 'accept']) {
       const initial = await init(mode), actor = engine.currentPlayer(initial), ally = actor ^ 1;
+      const beforeLog = engine.logLength(initial), clocks = engine.timeIncrements(initial);
       const action = terms(initial, actor, ally, 'AskNow');
       const asked = trade(initial, action, actor);
-      assert.equal(engine.currentPlayer(asked), ally);
+      assert.deepEqual(engine.currentPlayer(asked), [actor, ally], 'proposer stays active alongside teammate so clock never pauses');
+      assert.equal(engine.isLiveUpdate(asked), true);
+      assert.equal(engine.logLength(asked), beforeLog, 'Ask now post adds 0 log entries');
+      assert.deepEqual(engine.timeIncrements(asked), clocks);
+      assert.deepEqual(read(asked).board_history, read(initial).board_history);
       assert.equal(engine.canLaunchAnalysisMode(asked), false, 'immediate response is a private pending choice');
       assert.equal(read(asked).current_player_index, actor);
       assert.throws(() => move(asked, { Playing: 'EndTurn' }, ally));
       assert.throws(() => move(asked, { Playing: 'EndTurn' }, actor));
-      const accepted = trade(asked, { Respond: { id: offers(asked)[0].id, accept } }, ally);
-      assert.equal(engine.currentPlayer(accepted), actor);
-      assert.equal(read(accepted).actions_left, read(initial).actions_left);
-      assert.equal(offers(accepted).length, 0);
-      assert.equal(view(accepted, actor).canUndo, false);
-      assert.equal(engine.canUndoMove(initial, accepted, actor), false);
-      if (!accept) sameHoldings(initial, accepted);
-      else assert.ok(read(accepted).players[actor].action_cards.includes(action.Post.take.cards[0].ActionCard));
-      sameHoldings(accepted, engine.replay(accepted, {}));
+      const id = offers(asked)[0].id;
+      const done = outcome === 'cancel'
+        ? trade(asked, { Cancel: { id } }, actor)
+        : trade(asked, { Respond: { id, accept: outcome === 'accept' } }, ally);
+      assert.equal(engine.currentPlayer(done), actor);
+      assert.equal(engine.isLiveUpdate(done), true);
+      assert.deepEqual(engine.timeIncrements(done), clocks);
+      assert.equal(read(done).actions_left, read(initial).actions_left);
+      assert.equal(offers(done).length, 0);
+      assert.equal(view(done, actor).canUndo, false);
+      assert.equal(engine.canUndoMove(initial, done, actor), false);
+      if (outcome === 'accept') {
+        assert.equal(engine.logLength(done), beforeLog + 1, 'accepted Ask now adds exactly 1 Commit entry');
+        assert.ok(read(done).players[actor].action_cards.includes(action.Post.take.cards[0].ActionCard));
+      } else {
+        assert.equal(engine.logLength(done), beforeLog, 'declined/cancelled Ask now adds 0 log entries');
+        assert.deepEqual(read(done).board_history, read(initial).board_history);
+        sameHoldings(initial, done);
+      }
+      sameHoldings(done, engine.replay(done, {}));
     }
+  });
+
+  test(`${mode}: per-turn Ask now (3), completed trade (5), and open offer (8) caps enforce and reset next turn`, async () => {
+    const initial = await init(mode), actor = engine.currentPlayer(initial), ally = actor ^ 1;
+    // Give both teammates enough resources for multiple distinct offers.
+    const stocked = read(initial);
+    for (const p of [actor, ally]) {
+      stocked.players[p].resources = { food: 6, wood: 6, ore: 6, ideas: 6, gold: 6, mood_tokens: 4, culture_tokens: 4 };
+      stocked.players[p].resource_limit = { food: 20, wood: 20, ore: 20, ideas: 20, gold: 20 };
+    }
+    let raw = JSON.stringify(stocked);
+    const resOffer = (from, to, g, t, m) => ({ Post: { to, mode: m, give: { resources: g, cards: [] }, take: { resources: t, cards: [] } } });
+    // 1) 3 Ask now requests allowed; 4th rejected; resets on next turn.
+    for (let i = 0; i < 3; i++) {
+      raw = trade(raw, resOffer(actor, ally, { food: 1 }, { wood: 1 }, 'AskNow'), actor);
+      raw = trade(raw, { Cancel: { id: offers(raw)[0].id } }, actor);
+    }
+    assert.throws(() => trade(raw, resOffer(actor, ally, { food: 1 }, { wood: 1 }, 'AskNow'), actor));
+    raw = end(raw);
+    while (engine.currentPlayer(raw) !== actor) raw = end(raw);
+    raw = trade(raw, resOffer(actor, ally, { food: 1 }, { wood: 1 }, 'AskNow'), actor);
+    raw = trade(raw, { Cancel: { id: offers(raw)[0].id } }, actor);
+
+    // 2) 5 completed trades per turn; 6th rejected; resets on next turn.
+    const pairs = [
+      [{ wood: 1 }, { food: 1 }],
+      [{ ore: 1 }, { food: 1 }],
+      [{ ideas: 1 }, { food: 1 }],
+      [{ gold: 1 }, { food: 1 }],
+      [{ mood_tokens: 1 }, { culture_tokens: 1 }],
+      [{ culture_tokens: 1 }, { mood_tokens: 1 }],
+    ];
+    const ids = [];
+    for (const [g, t] of pairs) {
+      raw = trade(raw, resOffer(ally, actor, g, t, 'LeaveOpen'), ally);
+      ids.push(offers(raw).at(-1).id);
+    }
+    for (let i = 0; i < 5; i++) {
+      raw = trade(raw, { Respond: { id: ids[i], accept: true } }, actor);
+      assert.equal(engine.isLiveUpdate(raw), true);
+    }
+    assert.throws(() => trade(raw, { Respond: { id: ids[5], accept: true } }, actor));
+    assert.throws(() => trade(raw, resOffer(actor, ally, { food: 1 }, { wood: 1 }, 'AskNow'), actor));
+    raw = end(raw);
+    while (engine.currentPlayer(raw) !== actor) raw = end(raw);
+    raw = trade(raw, { Respond: { id: ids[5], accept: true } }, actor);
+
+    // 3) 8 open LeaveOpen offers per player; 9th rejected.
+    const openPairs = [
+      [{ food: 1 }, { wood: 1 }], [{ food: 1 }, { ore: 1 }], [{ food: 1 }, { ideas: 1 }], [{ food: 1 }, { gold: 1 }],
+      [{ wood: 1 }, { ore: 1 }], [{ wood: 1 }, { ideas: 1 }], [{ wood: 1 }, { gold: 1 }], [{ ore: 1 }, { ideas: 1 }],
+    ];
+    for (const [g, t] of openPairs) raw = trade(raw, resOffer(actor, ally, g, t, 'LeaveOpen'), actor);
+    assert.throws(() => trade(raw, resOffer(actor, ally, { ore: 1 }, { gold: 1 }, 'LeaveOpen'), actor));
   });
 
   test(`${mode}: Leave open accepts across turns and fully replays without leaking final metadata into partial frames`, async () => {

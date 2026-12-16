@@ -364,6 +364,12 @@ export interface TeamTradeView {
   marks: { player: number; card: HandTradeCard }[];
   teammate: number | null;
   canPost: boolean;
+  canAskNow?: boolean;
+  canLeaveOpen?: boolean;
+  completedThisTurn?: number;
+  maxTradesPerTurn?: number;
+  asksThisTurn?: number;
+  maxAsksPerTurn?: number;
   blocking: boolean;
 }
 export interface View {

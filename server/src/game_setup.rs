@@ -200,6 +200,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         trade_offers: Vec::new(),
         trade_marks: Vec::new(),
         next_trade_id: 0,
+        trade_asks_this_turn: 0,
         home_layout: setup.home_layout,
         action_plan: None,
         early_choices: vec![],

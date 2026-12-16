@@ -121,6 +121,7 @@ pub fn create_analysis(data: String, options: JsValue) -> Result<String, JsValue
     game.trade_offers.clear();
     game.trade_marks.clear();
     game.next_trade_id = 0;
+    game.trade_asks_this_turn = 0;
     game.early_choice_update = false;
     for player in &mut game.players {
         player.settings = Default::default();
@@ -198,10 +199,7 @@ pub async fn drop_player(game: String, player_index: usize) -> String {
 #[wasm_bindgen(js_name = "currentPlayer")]
 pub fn current_player(game: String) -> JsValue {
     let game = get_game(game);
-    if let Some(prompt) = crate::team_trading::prompt(&game) {
-        return JsValue::from_f64(prompt.to as f64);
-    }
-    if game.civilization_draft.is_some() {
+    if game.civilization_draft.is_some() || crate::team_trading::prompt(&game).is_some() {
         serde_wasm_bindgen::to_value(&game.active_players()).expect("players should serialize")
     } else {
         JsValue::from_f64(game.active_player() as f64)

@@ -31,6 +31,9 @@
         ? ($session.view?.objectiveCards ?? []).map(c => ({ card: { ObjectiveCard: c.id } as HandTradeCard, label: c.objectives.map(o => printedCardName(o.name, 'objective')).join(' / ') }))
         : ($session.view?.wonderCards ?? []).map(c => ({ card: { Wonder: c.id } as HandTradeCard, label: printedCardName(c.name) })),
   );
+  const tradeLimitReached = $derived(
+    ($session.view?.teamTrading?.completedThisTurn ?? 0) >= ($session.view?.teamTrading?.maxTradesPerTurn ?? 5),
+  );
   const canSwap = $derived(
     !mine
       && marked
@@ -38,6 +41,7 @@
       && !$session.pending
       && !$session.playback
       && !$session.view?.teamTrading?.blocking
+      && !tradeLimitReached
       && ownMatching.length > 0,
   );
   let picking = $state(false);
@@ -63,7 +67,7 @@
       <span class="trade-pill"><ArrowRightLeft size={11} aria-hidden="true" />Tradable</span>
       {#if !picking}
         <button type="button" class="swap-button" disabled={!canSwap}
-          title={!$session.view?.canPlay ? 'Available on your turn' : !ownMatching.length ? 'Requires a card of the same kind in your hand' : 'Swap for one of your cards'}
+          title={!$session.view?.canPlay ? 'Available on your turn' : tradeLimitReached ? 'Trade limit reached for this turn' : !ownMatching.length ? 'Requires a card of the same kind in your hand' : 'Swap for one of your cards'}
           onclick={() => (picking = true)}>
           <ArrowRightLeft size={12} aria-hidden="true" />Swap
         </button>

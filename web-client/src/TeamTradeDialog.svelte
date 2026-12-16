@@ -54,11 +54,19 @@
   });
 
   const blockingIncoming = $derived(trade?.offers.find(o => o.to === $session.seat && o.mode === 'AskNow') ?? null);
-  const visibleOffers = $derived(blockingIncoming ? [blockingIncoming] : (trade?.offers ?? []));
+  const blockingOutgoing = $derived(trade?.offers.find(o => o.from === $session.seat && o.mode === 'AskNow') ?? null);
+  const blockingPrompt = $derived(blockingIncoming ?? blockingOutgoing);
+  const visibleOffers = $derived(blockingPrompt ? [blockingPrompt] : (trade?.offers ?? []));
   const activeKeys = $derived<readonly TradeKey[]>(tab === 'resources' ? materialKeys : tokenKeys);
   const hasSelection = $derived(hasTradeSelection(give, take));
   const error = $derived(validateTradeSides(give, take, own?.resources));
-  const askNow = $derived(!!$session.view?.canPlay && !$session.view?.decision && !$session.view?.teamTrading?.blocking && !$session.playback);
+  const tradeLimitReached = $derived((trade?.completedThisTurn ?? 0) >= (trade?.maxTradesPerTurn ?? 5));
+  const askLimitReached = $derived((trade?.asksThisTurn ?? 0) >= (trade?.maxAsksPerTurn ?? 3));
+  const askNow = $derived(
+    (trade?.canAskNow ?? (!!$session.view?.canPlay && !$session.view?.decision && !$session.view?.teamTrading?.blocking))
+      && !$session.playback,
+  );
+  const leaveOpenAllowed = $derived((trade?.canLeaveOpen ?? !!trade?.canPost) && !$session.playback);
   const canPost = $derived(!!trade?.canPost && !!teammate && !$session.pending && !$session.playback && !error);
 
   function switchTab(next: TradeTab) {
@@ -84,7 +92,7 @@
       ? side.cards.filter(c => JSON.stringify(c) !== serialized) : [...side.cards, card];
   }
   function post(mode: 'AskNow' | 'LeaveOpen') {
-    if (!canPost || (mode === 'AskNow' && !askNow) || trade?.teammate == null) return;
+    if (!canPost || (mode === 'AskNow' && !askNow) || (mode === 'LeaveOpen' && !leaveOpenAllowed) || trade?.teammate == null) return;
     controller.submit({ Trade: { Post: { to: trade.teammate,
       give: { resources: { ...give.resources }, cards: [...give.cards] },
       take: { resources: { ...take.resources }, cards: [...take.cards] }, mode } } });
@@ -114,7 +122,7 @@
 
   {#if visibleOffers.length}
     <section class="trade-offers" aria-label="Pending team trades">
-      {#if !blockingIncoming}<h3>Pending offers</h3>{/if}
+      {#if !blockingPrompt}<h3>Pending offers</h3>{/if}
       {#each visibleOffers as offer (offer.id)}
         {@const incoming = offer.to === $session.seat}
         {@const myGive = incoming ? offer.take : offer.give}
@@ -157,6 +165,9 @@
             {:else}
               <button class="secondary" disabled={!offer.cancelAction || $session.pending || !!$session.playback}
                 onclick={() => offer.cancelAction && controller.submit(offer.cancelAction)}>Cancel</button>
+              {#if offer.mode === 'AskNow'}
+                <span class="offer-waiting">Waiting for {teammate?.civilization ?? 'teammate'}…</span>
+              {/if}
             {/if}
           </div>
         </article>
@@ -164,7 +175,7 @@
     </section>
   {/if}
 
-  {#if trade?.canPost && teammate && !blockingIncoming}
+  {#if trade?.canPost && teammate && !blockingPrompt}
     <section class="trade-builder" class:after-offers={visibleOffers.length > 0} aria-label="Build a trade">
       {#if visibleOffers.length}<h3>New offer</h3>{/if}
       <nav class="trade-tabs" aria-label="Trade category">
@@ -249,10 +260,10 @@
       {#if hasSelection && error}<p class="trade-hint trade-error" role="status">{error}</p>{/if}
       <div class="trade-submit">
         <button class="primary" disabled={!canPost || !askNow}
-          title={askNow ? 'Ask your teammate for an immediate answer' : 'Available only on your active turn'}
+          title={askNow ? 'Ask your teammate for an immediate answer' : tradeLimitReached ? 'Trade limit reached for this turn' : askLimitReached ? 'Ask now limit reached for this turn' : 'Available only on your active turn'}
           onclick={() => post('AskNow')}><Check size={15} /> Ask now</button>
-        <button class="secondary" disabled={!canPost}
-          title="Let your teammate accept on their turn"
+        <button class="secondary" disabled={!canPost || !leaveOpenAllowed}
+          title={leaveOpenAllowed ? 'Let your teammate accept on their turn' : 'Too many open teammate offers'}
           onclick={() => post('LeaveOpen')}><Clock3 size={15} /> Leave open</button>
       </div>
     </section>
@@ -295,6 +306,7 @@
     background: var(--paper2); border: 1px solid var(--line); border-radius: 4px; padding: 2px 7px;
   }
   .offer-buttons, .trade-submit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .offer-waiting { font-size: 12px; color: var(--muted); }
   .offer-buttons button, .trade-submit button {
     display: inline-flex; gap: 6px; align-items: center; min-height: 36px; padding: 7px 13px; font-size: 12px;
   }

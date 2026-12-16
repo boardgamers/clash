@@ -5503,7 +5503,6 @@
   "You receive": "आप पाते हैं",
   "Invalid recorded marked swap": "Invalid recorded marked swap",
   "Invalid recorded trade acceptance": "Invalid recorded trade acceptance",
-  "Invalid recorded trade offer": "Invalid recorded trade offer",
   "Mark": "Mark",
   "Post": "Post",
   "Recorded trades are not player actions": "Recorded trades are not player actions",
@@ -5532,5 +5531,13 @@
   "Let your teammate accept on their turn": "Let your teammate accept on their turn",
   "Shared hand · Marked cards can be swapped on your turn": "Shared hand · Marked cards can be swapped on your turn",
   "Shared hand · Read-only": "साझा हाथ · केवल पढ़ने के लिए",
-  "Teammate trade": "Teammate trade"
+  "Teammate trade": "Teammate trade",
+  "Cancel trade": "व्यापार रद्द करें",
+  "View offer": "प्रस्ताव देखें",
+  "Trade offer": "व्यापार प्रस्ताव",
+  "Waiting for trade answer": "Waiting for trade answer",
+  "Trade limit reached for this turn": "Trade limit reached for this turn",
+  "Waiting for {p0}…": "Waiting for {p0}…",
+  "Waiting for": "Waiting for",
+  "Ask now limit reached for this turn": "Ask now limit reached for this turn"
 }

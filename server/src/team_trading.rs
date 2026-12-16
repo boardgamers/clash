@@ -4,8 +4,13 @@ use crate::card::{HandCard, HandCardLocation, log_card_transfer};
 use crate::events::EventOrigin;
 use crate::game::{Game, GameState};
 use crate::log::{
-    ActionLogBalance, ActionLogEntry, add_action_log_item, add_log_action, current_turn_log_mut,
+    ActionLogBalance, ActionLogEntry, add_action_log_item, add_log_action, current_turn_log,
+    current_turn_log_mut,
 };
+
+pub const MAX_COMPLETED_TRADES_PER_TURN: usize = 5;
+pub const MAX_ASK_NOW_PER_TURN: u8 = 3;
+pub const MAX_OPEN_OFFERS_PER_PLAYER: usize = 8;
 use crate::objective_card::{deinit_objective_card, init_objective_card};
 use crate::resource::{ResourceType, lose_resources};
 use crate::resource_pile::ResourcePile;
@@ -65,11 +70,8 @@ pub enum TradeAction {
         give: HandCard,
         take: HandCard,
     },
-    // Retained history only: unlogged LeaveOpen negotiations are embedded in
+    // Retained history only: unlogged negotiations and marks are embedded in
     // the accepted transaction, never trusted as externally submitted actions.
-    Begin {
-        offer: TradeOffer,
-    },
     Commit {
         offer: TradeOffer,
     },
@@ -87,6 +89,24 @@ pub fn prompt(game: &Game) -> Option<&TradeOffer> {
         .find(|o| o.mode == TradeMode::AskNow)
 }
 
+#[must_use]
+pub fn completed_trades_this_turn(game: &Game) -> usize {
+    if game.log.is_empty() {
+        return 0;
+    }
+    current_turn_log(game)
+        .actions
+        .iter()
+        .take(game.log_index)
+        .filter(|entry| {
+            matches!(
+                entry.action,
+                Action::Trade(TradeAction::Commit { .. } | TradeAction::SwapCommit { .. })
+            )
+        })
+        .count()
+}
+
 pub(crate) fn eligible(game: &Game, from: usize, to: usize) -> bool {
     from != to
         && game.are_teammates(from, to)
@@ -95,7 +115,7 @@ pub(crate) fn eligible(game: &Game, from: usize, to: usize) -> bool {
         && game.state != GameState::Finished
         && game.civilization_draft.is_none()
 }
-fn own_turn(game: &Game, player: usize) -> bool {
+pub(crate) fn own_turn(game: &Game, player: usize) -> bool {
     game.current_player_index == player
         && game.active_player() == player
         && game.events.is_empty()
@@ -371,10 +391,23 @@ pub fn validate(game: &Game, actor: usize, action: &TradeAction) -> Result<(), S
             {
                 return Err("Invalid teammate trade terms".into());
             }
-            if *mode == TradeMode::AskNow && !own_turn(game, actor) {
-                return Err("Ask now requires your playing turn".into());
-            }
-            if game.trade_offers.iter().filter(|o| o.from == actor).count() >= 16 {
+            if *mode == TradeMode::AskNow {
+                if !own_turn(game, actor) {
+                    return Err("Ask now requires your playing turn".into());
+                }
+                if completed_trades_this_turn(game) >= MAX_COMPLETED_TRADES_PER_TURN {
+                    return Err("Trade limit reached for this turn".into());
+                }
+                if game.trade_asks_this_turn >= MAX_ASK_NOW_PER_TURN {
+                    return Err("Ask now limit reached for this turn".into());
+                }
+            } else if game
+                .trade_offers
+                .iter()
+                .filter(|o| o.from == actor && o.mode == TradeMode::LeaveOpen)
+                .count()
+                >= MAX_OPEN_OFFERS_PER_PLAYER
+            {
                 return Err("Too many open teammate offers".into());
             }
             if game
@@ -391,11 +424,17 @@ pub fn validate(game: &Game, actor: usize, action: &TradeAction) -> Result<(), S
                 .iter()
                 .find(|o| o.id == *id && o.to == actor)
                 .ok_or("Trade offer not found")?;
-            if *accept
-                && ((o.mode == TradeMode::LeaveOpen && !own_turn(game, actor))
-                    || !executable(game, o))
-            {
-                return Err("Trade cannot be accepted on this turn or with these holdings".into());
+            if *accept {
+                if (o.mode == TradeMode::LeaveOpen && !own_turn(game, actor))
+                    || !executable(game, o)
+                {
+                    return Err(
+                        "Trade cannot be accepted on this turn or with these holdings".into(),
+                    );
+                }
+                if completed_trades_this_turn(game) >= MAX_COMPLETED_TRADES_PER_TURN {
+                    return Err("Trade limit reached for this turn".into());
+                }
             }
         }
         TradeAction::Cancel { id } => {
@@ -441,8 +480,11 @@ pub fn validate(game: &Game, actor: usize, action: &TradeAction) -> Result<(), S
             {
                 return Err("Invalid marked-card swap".into());
             }
+            if completed_trades_this_turn(game) >= MAX_COMPLETED_TRADES_PER_TURN {
+                return Err("Trade limit reached for this turn".into());
+            }
         }
-        TradeAction::Begin { .. } | TradeAction::Commit { .. } | TradeAction::SwapCommit { .. } => {
+        TradeAction::Commit { .. } | TradeAction::SwapCommit { .. } => {
             return Err("Recorded trades are not player actions".into());
         }
     }
@@ -458,58 +500,29 @@ fn record(game: &mut Game, actor: usize, action: TradeAction) {
         .player = actor;
 }
 
-/// Metadata updates do not advance the replay cursor, clocks, or board history.
+/// Unlogged trade actions (proposals, declines, cancellations, and marks) never
+/// consume the replay cursor, clocks, or board snapshots. Only executed
+/// exchanges (`Respond { accept: true }` and `Swap`) record a single history entry.
 #[must_use]
-pub fn is_metadata(game: &Game, action: &TradeAction) -> bool {
-    match action {
-        TradeAction::Mark { .. }
-        | TradeAction::Post {
-            mode: TradeMode::LeaveOpen,
-            ..
-        } => true,
-        TradeAction::Respond { id, accept: false } | TradeAction::Cancel { id } => game
-            .trade_offers
-            .iter()
-            .any(|o| o.id == *id && o.mode == TradeMode::LeaveOpen),
-        _ => false,
-    }
+pub fn is_metadata(_game: &Game, action: &TradeAction) -> bool {
+    !matches!(
+        action,
+        TradeAction::Respond { accept: true, .. } | TradeAction::Swap { .. }
+    )
 }
 
 fn execute_recorded(game: &mut Game, actor: usize, action: TradeAction) -> Result<(), String> {
-    let transferred = matches!(
-        action,
-        TradeAction::Commit { .. } | TradeAction::SwapCommit { .. }
-    );
     match action {
-        TradeAction::Begin { offer } => {
-            if offer.from != actor
-                || offer.mode != TradeMode::AskNow
-                || !own_turn(game, actor)
-                || !eligible(game, offer.from, offer.to)
-                || !terms(&offer.give, &offer.take)
-                || !can_pay(game, offer.from, &offer.give)
-                || !can_pay(game, offer.to, &offer.take)
-                || prompt(game).is_some()
-            {
-                return Err("Invalid recorded trade offer".into());
-            }
-            game.next_trade_id = game.next_trade_id.max(offer.id.saturating_add(1));
-            record(
-                game,
-                actor,
-                TradeAction::Begin {
-                    offer: offer.clone(),
-                },
-            );
-            game.trade_offers.push(offer);
-        }
         TradeAction::Commit { offer } => {
+            let valid_turn = match offer.mode {
+                TradeMode::AskNow => own_turn(game, offer.from),
+                TradeMode::LeaveOpen => own_turn(game, offer.to),
+            };
             if actor != offer.to
-                || (offer.mode == TradeMode::LeaveOpen
-                    && (!own_turn(game, actor) || prompt(game).is_some()))
+                || !valid_turn
+                || prompt(game).is_some()
                 || !executable(game, &offer)
-                || (offer.mode == TradeMode::AskNow
-                    && !game.trade_offers.iter().any(|o| o == &offer))
+                || completed_trades_this_turn(game) >= MAX_COMPLETED_TRADES_PER_TURN
             {
                 return Err("Invalid recorded trade acceptance".into());
             }
@@ -532,6 +545,7 @@ fn execute_recorded(game: &mut Game, actor: usize, action: TradeAction) -> Resul
                 || give.card_type() != take.card_type()
                 || !card_owned(game, actor, &give)
                 || !card_owned(game, with, &take)
+                || completed_trades_this_turn(game) >= MAX_COMPLETED_TRADES_PER_TURN
             {
                 return Err("Invalid recorded marked swap".into());
             }
@@ -551,15 +565,13 @@ fn execute_recorded(game: &mut Game, actor: usize, action: TradeAction) -> Resul
     }
     prune(game);
     crate::early_choices::prune_objectives(game);
-    if transferred {
-        crate::objective_card::present_current_condition_objectives(game);
-    }
+    crate::objective_card::present_current_condition_objectives(game);
     game.lock_undo();
     Ok(())
 }
 
-// Also reserve a revision for mark changes. A mark toggled on and back off
-// must still prevent platform undo from crossing that teammate decision.
+// Reserve a monotonic revision for every unlogged trade edit so reverting a
+// mark or cancelling/declining an offer still seals platform undo.
 fn reserve_trade_id(game: &mut Game) -> Result<u64, String> {
     let id = game.next_trade_id;
     game.next_trade_id = id
@@ -576,27 +588,19 @@ fn execute_post(
     give: TradeSide,
     take: TradeSide,
     mode: TradeMode,
-    metadata: bool,
 ) -> Result<(), String> {
     let id = reserve_trade_id(game)?;
-    let offer = TradeOffer {
+    if mode == TradeMode::AskNow {
+        game.trade_asks_this_turn = game.trade_asks_this_turn.saturating_add(1);
+    }
+    game.trade_offers.push(TradeOffer {
         id,
         from: actor,
         to,
         give,
         take,
         mode,
-    };
-    if !metadata {
-        record(
-            game,
-            actor,
-            TradeAction::Begin {
-                offer: offer.clone(),
-            },
-        );
-    }
-    game.trade_offers.push(offer);
+    });
     Ok(())
 }
 
@@ -615,18 +619,19 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
     if game.historical_actions
         && matches!(
             action,
-            TradeAction::Begin { .. } | TradeAction::Commit { .. } | TradeAction::SwapCommit { .. }
+            TradeAction::Commit { .. } | TradeAction::SwapCommit { .. }
         )
     {
         return execute_recorded(game, actor, action);
     }
     validate(game, actor, &action)?;
-    let metadata = is_metadata(game, &action);
     let transferred = matches!(
         action,
         TradeAction::Respond { accept: true, .. } | TradeAction::Swap { .. }
     );
-    game.early_choice_update = metadata;
+    // Every trade action uses the platform live-update save path so clocks
+    // never pause, reset, or earn increments while Ask now keeps both seats active.
+    game.early_choice_update = true;
     game.lock_undo();
     match action {
         TradeAction::Post {
@@ -635,7 +640,7 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
             take,
             mode,
         } => {
-            execute_post(game, actor, to, give, take, mode, metadata)?;
+            execute_post(game, actor, to, give, take, mode)?;
         }
         TradeAction::Respond { id, accept } => {
             let index = game
@@ -653,15 +658,13 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
                     },
                 );
                 exchange(game, &offer);
-            } else if !metadata {
-                record(game, actor, TradeAction::Respond { id, accept: false });
+            } else {
+                reserve_trade_id(game)?;
             }
         }
         TradeAction::Cancel { id } => {
             game.trade_offers.retain(|o| o.id != id);
-            if !metadata {
-                record(game, actor, TradeAction::Cancel { id });
-            }
+            reserve_trade_id(game)?;
         }
         TradeAction::Mark { card, marked } => {
             reserve_trade_id(game)?;
@@ -688,7 +691,7 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
             transfer_card(game, actor, with, &give);
             transfer_card(game, with, actor, &take);
         }
-        TradeAction::Begin { .. } | TradeAction::Commit { .. } | TradeAction::SwapCommit { .. } => {
+        TradeAction::Commit { .. } | TradeAction::SwapCommit { .. } => {
             unreachable!()
         }
     }

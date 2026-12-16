@@ -2301,7 +2301,7 @@ export class Controller {
       ? move.Trade as Record<string, unknown> : null;
     const trading = s.view?.teamTrading;
     const offturnTrade = !!trade && trading?.teammate != null && (
-      ('Post' in trade && (trade.Post as { mode?: string })?.mode === 'LeaveOpen' && trading.canPost) ||
+      ('Post' in trade && (trade.Post as { mode?: string })?.mode === 'LeaveOpen' && (trading.canLeaveOpen ?? trading.canPost)) ||
       ('Cancel' in trade && trading.offers.some(o => o.cancelAction && JSON.stringify(o.cancelAction) === JSON.stringify(move))) ||
       ('Respond' in trade && trading.offers.some(o => (o.acceptAction && JSON.stringify(o.acceptAction) === JSON.stringify(move)) ||
         (o.declineAction && JSON.stringify(o.declineAction) === JSON.stringify(move)))) ||

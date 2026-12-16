@@ -96,6 +96,7 @@ pub fn create(mut game: Game, seat: Option<usize>, seed: &str) -> Result<Game, S
     game.trade_offers.clear();
     game.trade_marks.clear();
     game.next_trade_id = 0;
+    game.trade_asks_this_turn = 0;
     game.early_choice_update = false;
     for player in &mut game.players {
         player.settings = Default::default();

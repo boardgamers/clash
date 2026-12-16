@@ -113,6 +113,7 @@ pub fn can_undo_move(before: &Game, after: &Game, player: usize) -> bool {
         || before.trade_offers != after.trade_offers
         || before.trade_marks != after.trade_marks
         || before.next_trade_id != after.next_trade_id
+        || before.trade_asks_this_turn != after.trade_asks_this_turn
         || before.active_player() != player
         || after.active_player() == player
     {
@@ -582,6 +583,11 @@ pub fn strip_secret(mut game: Game, player_index: Option<usize>) -> Game {
     game.trade_offers
         .retain(|o| player_index.is_some_and(|viewer| viewer == o.from || viewer == o.to));
     game.next_trade_id = 0;
+    if !player_index.is_some_and(|viewer| {
+        viewer == game.current_player_index || game.are_teammates(viewer, game.current_player_index)
+    }) {
+        game.trade_asks_this_turn = 0;
+    }
     let visible_marks: Vec<usize> = (0..game.players.len())
         .filter(|&i| {
             player_index.is_some_and(|viewer| viewer == i || game.are_teammates(viewer, i))

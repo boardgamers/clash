@@ -285,6 +285,7 @@
   const teams = $derived($session.view?.teams ?? null);
   const myTeam = $derived(identity?.team ?? null);
   const incomingTrades = $derived(incomingCount(view?.teamTrading?.offers, seat));
+  const pendingAskNow = $derived(view?.teamTrading?.offers.find(o => o.mode === 'AskNow') ?? null);
   const usesPlatformChat = $derived(Boolean($session.platformChat && teams?.length));
   const brandContext = $derived(
     [
@@ -451,11 +452,15 @@
                         ? activeMovementBonus
                           ? `${activeMovementBonus.source} moves`
                           : 'Moving units'
-                        : readyToEnd
-                          ? 'Ready to end turn'
-                          : $session.view?.canPlay
-                            ? 'Your turn'
-                            : `${$session.view?.players.find((p) => p.index === $session.view?.activePlayer)?.civilization ?? 'Opponent'}’s turn`,
+                        : pendingAskNow?.to === seat
+                          ? 'Trade offer'
+                          : pendingAskNow?.from === seat
+                            ? 'Waiting for trade answer'
+                            : readyToEnd
+                              ? 'Ready to end turn'
+                              : $session.view?.canPlay
+                                ? 'Your turn'
+                                : `${$session.view?.players.find((p) => p.index === $session.view?.activePlayer)?.civilization ?? 'Opponent'}’s turn`,
   );
   onMount(() => {
     fullscreenEnabled = document.fullscreenEnabled;
@@ -1434,6 +1439,22 @@
             onclick={() => controller.submit($session.view!.stopMovement!)}
             ><Check size={20} /><span>Finish Move</span></button
           >
+        {:else if pendingAskNow && !$session.playback}
+          {#if pendingAskNow.from === seat && pendingAskNow.cancelAction}
+            <button
+              class="finish-movement"
+              disabled={$session.pending}
+              onclick={() => pendingAskNow.cancelAction && controller.submit(pendingAskNow.cancelAction)}
+              ><X size={16} /><span>Cancel trade</span></button
+            >
+          {:else if pendingAskNow.to === seat}
+            <button
+              class="finish-movement"
+              disabled={$session.pending}
+              onclick={() => (tradeOpen = true)}
+              ><ArrowRightLeft size={16} /><span>View offer</span></button
+            >
+          {/if}
         {/if}
       </div>
       <!-- Public inspection opens the same panels without borrowing a player seat. -->

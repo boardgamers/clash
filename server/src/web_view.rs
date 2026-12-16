@@ -86,9 +86,8 @@ pub fn query(game: &Game, seat: usize, input: Value) -> Result<Value, String> {
 
 pub fn view(game: &Game, seat: Option<usize>) -> Value {
     let seat = seat.filter(|i| *i < game.players.len() && game.player(*i).is_human());
-    let active = crate::team_trading::prompt(game).map_or_else(|| game.active_player(), |o| o.to);
-    let active_players =
-        crate::team_trading::prompt(game).map_or_else(|| game.active_players(), |o| vec![o.to]);
+    let active = game.active_player();
+    let active_players = game.active_players();
     let waiting_for = waiting::describe(game);
     let civilization_draft = game.civilization_draft.as_ref().map(|draft| {
         json!({
@@ -350,7 +349,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
                 "objectiveCards":objective_cards,"wonderCards":wonder_cards})
         }).collect::<Vec<_>>()
     });
-    let team_trading = seat.map_or_else(|| json!({"offers":[],"marks":[],"teammate":null,"canPost":false,"blocking":false}), |viewer| {
+    let team_trading = seat.map_or_else(|| json!({"offers":[],"marks":[],"teammate":null,"canPost":false,"canAskNow":false,"canLeaveOpen":false,"blocking":false,"completedThisTurn":0,"maxTradesPerTurn":crate::team_trading::MAX_COMPLETED_TRADES_PER_TURN,"asksThisTurn":0,"maxAsksPerTurn":crate::team_trading::MAX_ASK_NOW_PER_TURN}), |viewer| {
         let teammate = game.players.iter().find(|p| game.are_teammates(viewer,p.index)).map(|p|p.index);
         let offers = game.trade_offers.iter().filter(|o| o.from==viewer || o.to==viewer).map(|o| {
             let accept = crate::team_trading::TradeAction::Respond{id:o.id,accept:true};
@@ -362,8 +361,23 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
                 "cancelAction":(o.from==viewer && crate::team_trading::validate(game,viewer,&cancel).is_ok()).then_some(Action::Trade(cancel))})
         }).collect::<Vec<_>>();
         let marks = game.trade_marks.iter().filter(|m| m.player == viewer || game.are_teammates(viewer,m.player)).collect::<Vec<_>>();
+        let is_eligible = teammate.is_some_and(|ally|crate::team_trading::eligible(game,viewer,ally));
+        let open_leave = game.trade_offers.iter().filter(|o|o.from==viewer && o.mode==crate::team_trading::TradeMode::LeaveOpen).count();
+        let completed = crate::team_trading::completed_trades_this_turn(game);
+        let can_leave_open = is_eligible && open_leave < crate::team_trading::MAX_OPEN_OFFERS_PER_PLAYER;
+        let can_ask_now = is_eligible
+            && crate::team_trading::own_turn(game,viewer)
+            && crate::team_trading::prompt(game).is_none()
+            && completed < crate::team_trading::MAX_COMPLETED_TRADES_PER_TURN
+            && game.trade_asks_this_turn < crate::team_trading::MAX_ASK_NOW_PER_TURN;
         json!({"offers":offers,"marks":marks,"teammate":teammate,
-            "canPost":teammate.is_some_and(|ally|crate::team_trading::eligible(game,viewer,ally)) && game.trade_offers.iter().filter(|o|o.from==viewer).count() < 16,
+            "canPost":can_leave_open || can_ask_now,
+            "canAskNow":can_ask_now,
+            "canLeaveOpen":can_leave_open,
+            "completedThisTurn":completed,
+            "maxTradesPerTurn":crate::team_trading::MAX_COMPLETED_TRADES_PER_TURN,
+            "asksThisTurn":game.trade_asks_this_turn,
+            "maxAsksPerTurn":crate::team_trading::MAX_ASK_NOW_PER_TURN,
             "blocking":crate::team_trading::prompt(game).is_some_and(|o|o.to==viewer || o.from==viewer)})
     });
     let Some(seat) = seat else {

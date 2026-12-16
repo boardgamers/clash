@@ -2657,9 +2657,11 @@ Legacy boolean saves remain compatible (`true` means Opposite; `false` or an
 omitted value means None). Both enabled modes retain lobby teams A/A/B/B and
 the alternating turn ring 0 → 2 → 1 → 3; only home placement differs.
 
-Both modes add unlimited free 1:1 teammate trades: Ask now for an immediate
-Accept/Decline response, Leave open for a persistent offer, and Tradable card
-marks for advance permission to swap same-category cards. Resources, tokens,
+Both modes add free 1:1 teammate trades (up to 5 completed trades and 3 Ask now
+requests per turn, and 8 open Leave open offers per player): Ask now invites an
+immediate Accept/Decline response while keeping the proposer's clock running,
+Leave open leaves a persistent offer, and Tradable card marks grant advance
+permission to swap same-category cards. Resources, tokens,
 Action cards (including Great People in hand), Objectives, and Wonders balance
 separately. Captives cannot be traded. Offers and marks are teammate-private;
 execution revalidates ownership, conserves cards and updates Objective listeners.

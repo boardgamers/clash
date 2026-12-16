@@ -37,6 +37,8 @@ pub struct GameData {
     pub trade_marks: Vec<crate::team_trading::TradeMark>,
     #[serde(default, skip_serializing_if = "u64::is_zero")]
     pub next_trade_id: u64,
+    #[serde(default, skip_serializing_if = "u8::is_zero")]
+    pub trade_asks_this_turn: u8,
     // Preserve execution mode through Game::clone, but never trust it from JSON.
     #[serde(skip)]
     historical_actions: bool,
@@ -202,6 +204,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         trade_offers: data.trade_offers,
         trade_marks: data.trade_marks,
         next_trade_id: data.next_trade_id,
+        trade_asks_this_turn: data.trade_asks_this_turn,
         action_plan: data.action_plan,
         early_choices: data
             .early_choices
@@ -308,6 +311,7 @@ pub fn data(game: Game) -> GameData {
         trade_offers: game.trade_offers,
         trade_marks: game.trade_marks,
         next_trade_id: game.next_trade_id,
+        trade_asks_this_turn: game.trade_asks_this_turn,
         historical_actions: game.historical_actions,
         options: game.options,
         version: game.version,
@@ -392,6 +396,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         trade_offers: game.trade_offers.clone(),
         trade_marks: game.trade_marks.clone(),
         next_trade_id: game.next_trade_id,
+        trade_asks_this_turn: game.trade_asks_this_turn,
         historical_actions: game.historical_actions,
         options: game.options.clone(),
         version: game.version,

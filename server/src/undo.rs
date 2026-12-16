@@ -5,11 +5,12 @@ use crate::movement::execute_movement_action;
 use json_patch::{PatchOperation, patch};
 use serde_json::Value;
 
-const IGNORE_PATHS: [&str; 31] = [
+const IGNORE_PATHS: [&str; 32] = [
     "/calendar_knowledge",
     "/trade_offers",
     "/trade_marks",
     "/next_trade_id",
+    "/trade_asks_this_turn",
     "/log/",
     "/log_index",
     "/early_choices",

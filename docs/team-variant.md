@@ -24,7 +24,7 @@ When creating a 4-player game, choose **Opposite** or **Side by side** in the **
 
 ## 1:1 Teammate Trading
 
-In either team mode, trading with your active teammate is a **free action**, with **no once-per-turn limit**. A trade must exchange at least one item, with equal totals **within each category**:
+In either team mode, trading with your active teammate is a **free action** (up to **5 completed trades per turn**). A trade must exchange at least one item, with equal totals **within each category**:
 
 - **Resources**: Food, Wood, Ore, Ideas, and Gold. For example, 2 Food for 1 Wood and 1 Gold. **Captives cannot be traded.**
 - **Tokens**: Mood and Culture tokens, separately from resources.
@@ -36,12 +36,13 @@ A single offer may combine categories, but cannot exchange a resource for a toke
 
 ### Ask now
 
-During your normal turn, with no pending decision, use **Trade → Ask now** to request an immediate answer. Your teammate sees the exact offer and chooses **Accept** or **Decline**. Control then returns immediately to you on the same turn; accepted resources and cards can be used right away.
+During your normal turn, with no pending decision, use **Trade → Ask now** (up to **3 requests per turn**) to request an immediate answer. **Ask now keeps your clock running** while inviting your teammate to respond (and you can **Cancel** at any time). Your teammate sees the exact offer and chooses **Accept** or **Decline**; accepted resources and cards can be used right away on the same turn.
 
 ### Leave open
 
 Use **Trade → Leave open** to leave a persistent offer without interrupting anyone's turn. You can post an offer on or off turn. An incoming-offer badge calls your teammate's attention to it.
 
+- Each player may keep up to **8 open offers** at a time.
 - The proposer can **Cancel** at any time.
 - The teammate can **Decline** at any time, or **Accept** during their own normal turn when no decision is pending.
 - Offers are automatically removed when a player can no longer supply their offered items, either player withdraws, or the game ends. Leaving an offer does not reserve those items.

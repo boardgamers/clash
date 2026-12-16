@@ -287,6 +287,7 @@ pub struct Game {
     pub trade_offers: Vec<crate::team_trading::TradeOffer>,
     pub trade_marks: Vec<crate::team_trading::TradeMark>,
     pub next_trade_id: u64,
+    pub trade_asks_this_turn: u8,
     pub cache: Cache,
     pub context: GameContext, // transient
     pub options: GameOptions,
@@ -722,6 +723,7 @@ impl Game {
     fn start_turn_after_log(&mut self) {
         let player = self.current_player_index;
         self.actions_left = ACTIONS;
+        self.trade_asks_this_turn = 0;
         let lost_action = self
             .permanent_effects
             .iter()
@@ -763,6 +765,7 @@ impl Game {
     pub fn increment_player_index(&mut self) {
         // Seat indices remain stable when a player drops; follow the clockwise turn ring.
         self.current_player_index = self.next_seat_in_ring(self.current_player_index);
+        self.trade_asks_this_turn = 0;
     }
 
     #[must_use]
@@ -773,9 +776,12 @@ impl Game {
         self.current_player_index
     }
 
-    /// All players who may submit now; setup choices are simultaneous.
+    /// All players who may submit now; setup choices and Ask now prompts are multi-seat.
     #[must_use]
     pub fn active_players(&self) -> Vec<usize> {
+        if let Some(prompt) = crate::team_trading::prompt(self) {
+            return vec![prompt.from, prompt.to];
+        }
         if let Some(draft) = &self.civilization_draft {
             return draft
                 .ready
@@ -925,6 +931,7 @@ impl Game {
     pub(crate) fn end_game(&mut self) {
         self.trade_offers.clear();
         self.trade_marks.clear();
+        self.trade_asks_this_turn = 0;
         add_start_turn_action_if_needed(self, 0);
         if self.is_team_game() {
             let teams = self.team_ids();
@@ -1039,6 +1046,7 @@ impl Game {
             self.state = GameState::Finished;
             self.trade_offers.clear();
             self.trade_marks.clear();
+            self.trade_asks_this_turn = 0;
             return true;
         }
         if self.human_players_count() > 1 {

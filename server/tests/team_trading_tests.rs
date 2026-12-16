@@ -137,10 +137,21 @@ fn ask_now_accepts_atomic_multicategory_exchange_and_restores_turn() {
         "turn owner stays put while the trade prompt waits"
     );
     assert_eq!(
-        web_view::view(&posted, Some(1))["activePlayer"],
-        1,
-        "ask-now view hands the response to recipient"
+        posted.active_players(),
+        vec![0, 1],
+        "ask-now keeps both proposer and recipient active so proposer's clock never pauses"
     );
+    assert!(
+        posted.early_choice_update,
+        "ask-now post uses the live-update path"
+    );
+    assert_eq!(
+        web_view::view(&posted, Some(1))["activePlayers"],
+        serde_json::json!([0, 1]),
+        "ask-now view keeps both proposer and recipient in activePlayers"
+    );
+    assert_eq!(web_view::view(&posted, Some(0))["canPlay"], false);
+    assert_eq!(web_view::view(&posted, Some(1))["canPlay"], false);
     reject(
         &posted,
         0,
@@ -1022,7 +1033,7 @@ fn full_and_partial_replay_use_seed_derived_initial_hands_not_synthetic_cards() 
 }
 
 #[test]
-fn replay_rejects_rewritten_trade_begin_mode_or_actor() {
+fn replay_rejects_rewritten_trade_commit_mode_or_actor() {
     let g = game(TeamMode::Opposite);
     let from = g.active_player();
     let to = if from % 2 == 0 { from + 1 } else { from - 1 };
@@ -1032,6 +1043,7 @@ fn replay_rejects_rewritten_trade_begin_mode_or_actor() {
         .iter()
         .find(|&&id| id != own)
         .expect("seed gives teammate a distinct objective");
+    let before_log = game_api::log_length(&g);
     let posted = play(
         g,
         from,
@@ -1042,31 +1054,267 @@ fn replay_rejects_rewritten_trade_begin_mode_or_actor() {
             mode: TradeMode::AskNow,
         },
     );
+    assert_eq!(
+        game_api::log_length(&posted),
+        before_log,
+        "AskNow post never adds a log entry"
+    );
     let id = offer_id(&posted);
     let accepted = play(posted, to, T::Respond { id, accept: true });
+    assert_eq!(
+        game_api::log_length(&accepted),
+        before_log + 1,
+        "AskNow acceptance records exactly one Commit entry"
+    );
     let saved = serde_json::to_value(accepted.cloned_data()).unwrap();
     assert!(replay(serde_json::from_value(saved.clone()).unwrap(), None).is_ok());
     for corrupt in ["mode", "actor"] {
         let mut history = saved.clone();
-        let begin = history["log"]
+        let commit = history["log"]
             .as_array_mut()
             .unwrap()
             .iter_mut()
             .flat_map(|age| age["rounds"].as_array_mut().unwrap())
             .flat_map(|round| round["turns"].as_array_mut().unwrap())
             .flat_map(|turn| turn["actions"].as_array_mut().into_iter().flatten())
-            .find(|entry| entry["action"]["Trade"].get("Begin").is_some())
-            .expect("posted AskNow records Begin");
+            .find(|entry| entry["action"]["Trade"].get("Commit").is_some())
+            .expect("accepted AskNow records Commit");
         if corrupt == "mode" {
-            begin["action"]["Trade"]["Begin"]["offer"]["mode"] = serde_json::json!("LeaveOpen");
+            commit["action"]["Trade"]["Commit"]["offer"]["mode"] = serde_json::json!("LeaveOpen");
         } else {
-            begin["player"] = serde_json::json!(to);
+            commit["player"] = serde_json::json!(from);
         }
         assert!(
             replay(serde_json::from_value(history).unwrap(), None).is_err(),
             "corrupted {corrupt} must not replay as a legal trade"
         );
     }
+}
+
+#[test]
+fn ask_now_lifecycle_uses_live_updates_keeps_both_seats_and_never_logs_unaccepted_offers() {
+    let mut g = stocked();
+    let clocks = server::timing::time_increments(&g);
+    let log_before = game_api::log_length(&g);
+    let frames_before = g.board_history.frames.len();
+    let offer = resources(R::food(1), R::wood(1), TradeMode::AskNow);
+
+    // Post -> Decline: 0 log entries, 0 board frames, 0 clock credits, live update.
+    let asked = server::board_history::execute(g.clone(), Action::Trade(offer.clone()), 0).unwrap();
+    assert_eq!(asked.active_players(), vec![0, 1]);
+    assert!(asked.early_choice_update);
+    assert_eq!(game_api::log_length(&asked), log_before);
+    assert_eq!(asked.board_history.frames.len(), frames_before);
+    assert_eq!(server::timing::time_increments(&asked), clocks);
+    let declined = server::board_history::execute(
+        asked.clone(),
+        Action::Trade(T::Respond {
+            id: offer_id(&asked),
+            accept: false,
+        }),
+        1,
+    )
+    .unwrap();
+    assert_eq!(declined.active_players(), vec![0]);
+    assert!(declined.early_choice_update);
+    assert_eq!(game_api::log_length(&declined), log_before);
+    assert_eq!(declined.board_history.frames.len(), frames_before);
+    assert_eq!(server::timing::time_increments(&declined), clocks);
+
+    // Post -> Cancel: 0 log entries, 0 board frames, 0 clock credits, live update.
+    let cancelled = server::board_history::execute(
+        asked.clone(),
+        Action::Trade(T::Cancel {
+            id: offer_id(&asked),
+        }),
+        0,
+    )
+    .unwrap();
+    assert_eq!(cancelled.active_players(), vec![0]);
+    assert!(cancelled.early_choice_update);
+    assert_eq!(game_api::log_length(&cancelled), log_before);
+    assert_eq!(cancelled.board_history.frames.len(), frames_before);
+    assert_eq!(server::timing::time_increments(&cancelled), clocks);
+
+    // Post -> Accept: +1 log entry, 0 clock credits, live update, single active seat restored.
+    let id = offer_id(&asked);
+    let accepted =
+        server::board_history::execute(asked, Action::Trade(T::Respond { id, accept: true }), 1)
+            .unwrap();
+    assert_eq!(accepted.active_players(), vec![0]);
+    assert!(accepted.early_choice_update);
+    assert_eq!(game_api::log_length(&accepted), log_before + 1);
+    assert_eq!(server::timing::time_increments(&accepted), clocks);
+    let _ = &mut g;
+}
+
+#[test]
+fn per_turn_trade_caps_and_open_offer_cap_enforce_and_reset_on_next_turn() {
+    // 1. Max 3 Ask now requests per turn; 4th rejected even when cancelled/declined; resets next turn.
+    let mut g = stocked();
+    for i in 0..3 {
+        let asked = play(g, 0, resources(R::food(1), R::wood(1), TradeMode::AskNow));
+        let id = offer_id(&asked);
+        g = if i % 2 == 0 {
+            play(asked, 0, T::Cancel { id })
+        } else {
+            play(asked, 1, T::Respond { id, accept: false })
+        };
+    }
+    assert_eq!(g.trade_asks_this_turn, 3);
+    assert_eq!(
+        web_view::view(&g, Some(0))["teamTrading"]["canAskNow"],
+        false
+    );
+    reject(&g, 0, resources(R::food(1), R::wood(1), TradeMode::AskNow));
+    // Advance full ring back to seat 0 -> Ask now counter resets.
+    let mut next_turn = end(g);
+    while next_turn.active_player() != 0 {
+        next_turn = end(next_turn);
+    }
+    assert_eq!(next_turn.trade_asks_this_turn, 0);
+    let asked_again = play(
+        next_turn,
+        0,
+        resources(R::food(1), R::wood(1), TradeMode::AskNow),
+    );
+    assert_eq!(asked_again.trade_asks_this_turn, 1);
+
+    // 2. Max 5 completed trades per turn (Commit + SwapCommit combined); 6th rejected; resets next turn.
+    let mut g = stocked();
+    let (a, b) = cards(&mut g);
+    // Prepare 6 open offers from ally (1) to active player (0), plus a marked card.
+    g = play(
+        g,
+        1,
+        T::Mark {
+            card: b[0].clone(),
+            marked: true,
+        },
+    );
+    let pairs = [
+        (R::wood(1), R::food(1)),
+        (R::ore(1), R::food(1)),
+        (R::ideas(1), R::food(1)),
+        (R::gold(1), R::food(1)),
+        (R::food(1), R::wood(1)),
+    ];
+    let mut ids = Vec::new();
+    for (give, take) in pairs {
+        g = play(
+            g,
+            1,
+            T::Post {
+                to: 0,
+                give: side(give, vec![]),
+                take: side(take, vec![]),
+                mode: TradeMode::LeaveOpen,
+            },
+        );
+        ids.push(offer_id(&g));
+    }
+    // Complete 1 marked swap + 4 LeaveOpen accepts = 5 completed trades this turn.
+    g = play(
+        g,
+        0,
+        T::Swap {
+            with: 1,
+            give: a[0].clone(),
+            take: b[0].clone(),
+        },
+    );
+    for &id in &ids[..4] {
+        g = play(g, 0, T::Respond { id, accept: true });
+    }
+    assert_eq!(server::team_trading::completed_trades_this_turn(&g), 5);
+    // 6th trade (LeaveOpen accept, AskNow, or Swap) is rejected on this turn.
+    reject(
+        &g,
+        0,
+        T::Respond {
+            id: ids[4],
+            accept: true,
+        },
+    );
+    reject(&g, 0, resources(R::wood(1), R::food(1), TradeMode::AskNow));
+    g = play(
+        g,
+        1,
+        T::Mark {
+            card: a[0].clone(),
+            marked: true,
+        },
+    );
+    reject(
+        &g,
+        0,
+        T::Swap {
+            with: 1,
+            give: b[0].clone(),
+            take: a[0].clone(),
+        },
+    );
+    // Still allowed to decline/cancel/leave open for a future turn.
+    g = play(
+        g,
+        0,
+        resources(R::wood(1), R::gold(1), TradeMode::LeaveOpen),
+    );
+    // Next turn resets completed trades count.
+    let mut rotated = end(g);
+    while rotated.active_player() != 0 {
+        rotated = end(rotated);
+    }
+    assert_eq!(
+        server::team_trading::completed_trades_this_turn(&rotated),
+        0
+    );
+    rotated = play(
+        rotated,
+        0,
+        T::Respond {
+            id: ids[4],
+            accept: true,
+        },
+    );
+    assert_eq!(
+        server::team_trading::completed_trades_this_turn(&rotated),
+        1
+    );
+
+    // 3. Max 8 open LeaveOpen offers per player; 9th rejected; cancelling frees a slot.
+    let mut g = stocked();
+    let combos = [
+        (R::food(1), R::wood(1)),
+        (R::food(1), R::ore(1)),
+        (R::food(1), R::ideas(1)),
+        (R::food(1), R::gold(1)),
+        (R::wood(1), R::ore(1)),
+        (R::wood(1), R::ideas(1)),
+        (R::wood(1), R::gold(1)),
+        (R::ore(1), R::ideas(1)),
+    ];
+    for (give, take) in combos {
+        g = play(g, 0, resources(give, take, TradeMode::LeaveOpen));
+    }
+    assert_eq!(g.trade_offers.len(), 8);
+    assert_eq!(
+        web_view::view(&g, Some(0))["teamTrading"]["canLeaveOpen"],
+        false
+    );
+    reject(
+        &g,
+        0,
+        resources(R::ore(1), R::gold(1), TradeMode::LeaveOpen),
+    );
+    let last_id = offer_id(&g);
+    let cancelled = play(g, 0, T::Cancel { id: last_id });
+    let posted = play(
+        cancelled,
+        0,
+        resources(R::ore(1), R::gold(1), TradeMode::LeaveOpen),
+    );
+    assert_eq!(posted.trade_offers.len(), 8);
 }
 
 #[test]

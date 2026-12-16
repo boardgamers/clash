@@ -50,7 +50,9 @@ try {
       if (await back.isVisible()) await back.click();
     };
     await page.exposeFunction('applyMove', async action => {
-      if (engine.currentPlayer(raw) !== seat)
+      const active = engine.currentPlayer(raw);
+      const isActive = Array.isArray(active) ? active.includes(seat) : active === seat;
+      if (!isActive)
         assert.equal(engine.canMoveOutOfTurn(raw, action, seat), true, 'host authorizes exactly this off-turn edit');
       raw = engine.tryMove(raw, action, seat);
       sent.push(JSON.parse(action));
@@ -109,9 +111,15 @@ try {
     assert.equal(dialogFit.overflowX, false, 'no horizontal dialog overflow');
     assert.equal(dialogFit.overflowY, false, 'Resources tab fits without vertical scroll');
     await snap('trade-builder', true);
+    const askLogBefore = engine.logLength(raw);
     await clickMove(dialog.getByRole('button', { name: 'Ask now', exact: true }));
-    assert.equal(engine.currentPlayer(raw), 1);
+    assert.deepEqual(engine.currentPlayer(raw), [0, 1], 'Ask now keeps both proposer and teammate active');
+    assert.equal(engine.isLiveUpdate(raw), true);
+    assert.equal(engine.logLength(raw), askLogBefore, 'Ask now post does not bloat log');
+    await dialog.getByText(/Waiting for Vikings/).waitFor();
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
     await closeTrade();
+    await page.getByRole('button', { name: 'Cancel trade', exact: true }).waitFor();
     await showSeat(1);
     await dialog.waitFor(); // Ask now opens its exact offer automatically for the responder.
     await dialog.getByRole('button', { name: 'Accept', exact: true }).waitFor();
@@ -119,6 +127,8 @@ try {
     await snap('ask-now', true);
     await clickMove(dialog.getByRole('button', { name: 'Accept', exact: true }));
     assert.equal(engine.currentPlayer(raw), 0);
+    assert.equal(engine.isLiveUpdate(raw), true);
+    assert.equal(engine.logLength(raw), askLogBefore + 1, 'Accepted Ask now records exactly one Commit');
     assert.equal(JSON.parse(raw).players[0].resources.wood, 4);
     await closeTrade();
 

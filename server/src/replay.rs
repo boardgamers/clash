@@ -72,6 +72,8 @@ pub struct ReplayGameData {
     trade_marks: Vec<crate::team_trading::TradeMark>,
     #[serde(default)]
     next_trade_id: u64,
+    #[serde(default)]
+    trade_asks_this_turn: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     action_plan: Option<crate::action_queue::Plan>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -507,6 +509,7 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         game.trade_offers = data.trade_offers;
         game.trade_marks = data.trade_marks;
         game.next_trade_id = game.next_trade_id.max(data.next_trade_id);
+        game.trade_asks_this_turn = data.trade_asks_this_turn;
         crate::team_trading::prune(&mut game);
     }
     let choices: Vec<_> = data
