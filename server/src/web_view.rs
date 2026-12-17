@@ -334,15 +334,9 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
                 let c = game.cache.get_objective_card(*id);
                 // Compare current-state progress without granting scoring actions or
                 // retroactively satisfying instant objectives after a trade.
-                json!({"id":c.id,"objectives":c.objectives.iter().map(|o| {
-                    let mut description = objective_description(game, o, Some(game.player(viewer)));
-                    let owner = objective_description(game, o, Some(p));
-                    description["teammateProgress"] = json!({
-                        "progress": owner["progress"],
-                        "conditionMet": owner["conditionMet"],
-                    });
-                    description
-                }).collect::<Vec<_>>()})
+                json!({"id":c.id,"objectives":c.objectives.iter()
+                    .map(|o| hand_objective_description(game, o, game.player(viewer), Some(p)))
+                    .collect::<Vec<_>>()})
             }).collect::<Vec<_>>();
             let wonder_cards = p.wonder_cards.iter().filter(|w| **w != Wonder::Hidden).map(|w| {
                 let info = w.info(game);
@@ -411,6 +405,11 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
             "requiredAdvanceOwned": p.has_advance(info.required_advance),
             "builtPoints": info.built_victory_points, "ownedPoints": info.owned_victory_points})
     }).collect::<Vec<_>>();
+    // Compare both players on cards in either hand, always from the viewer's perspective.
+    let teammate = game
+        .players
+        .iter()
+        .find(|other| game.are_teammates(seat, other.index));
     // Hidden cards use ID zero in the player-filtered state; never resolve them.
     let objective_cards = p
         .objective_cards
@@ -419,7 +418,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         .map(|id| {
             let card = game.cache.get_objective_card(*id);
             json!({"id": card.id, "objectives": card.objectives.iter()
-                .map(|objective| objective_description(game, objective, Some(p))).collect::<Vec<_>>()})
+                .map(|objective| hand_objective_description(game, objective, p, teammate)).collect::<Vec<_>>()})
         })
         .collect::<Vec<_>>();
     let collect_type = PlayingActionType::Collect;
@@ -814,6 +813,24 @@ fn objective_description(game: &Game, objective: &Objective, player: Option<&Pla
             ObjectiveType::InstantAndStatusPhase => "Instant or Status phase",
         }
     })
+}
+
+// Comparison is information only, regardless of which teammate owns the card.
+fn hand_objective_description(
+    game: &Game,
+    objective: &Objective,
+    viewer: &Player,
+    teammate: Option<&Player>,
+) -> Value {
+    let mut description = objective_description(game, objective, Some(viewer));
+    if let Some(teammate) = teammate {
+        let comparison = objective_description(game, objective, Some(teammate));
+        description["teammateProgress"] = json!({
+            "progress": comparison["progress"],
+            "conditionMet": comparison["conditionMet"],
+        });
+    }
+    description
 }
 
 fn objective_decision(game: &Game, seat: usize) -> Option<Value> {

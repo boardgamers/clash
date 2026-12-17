@@ -2858,3 +2858,18 @@ Validation passed: Svelte checks (zero warnings/errors), 11 Vitest tests, full
 achievement input/output verification, pinned Rust 1.94.1 bridge build,
 production viewer build, and desktop/mobile team-trading smoke tests. Source was
 pushed without force to `origin/main` and `coyogit/main` before publication.
+
+# Viewer 0.1.303 / engine unchanged (0.4.217) — own-hand objective comparison
+
+Objectives in your own hand now show **Your progress** and **Teammate's progress**,
+with independent counters and condition-met indicators, just like cards in your
+teammate's hand. Both hand sections always use the viewer's perspective. The
+comparison grants no scoring actions, does not retroactively complete instant
+objectives, and leaves non-team games unchanged. The public Team Variant guide
+now describes comparisons in both hands.
+
+The viewer's rebuilt WASM bridge supplies the read-only comparison. Keep the
+existing authoritative engine 0.4.217: rules, action formats and saved games are
+unchanged. Existing translations cover all labels. Refresh the achievement
+input checksum and generated receipt for the viewer version-only lockfile
+change; do not republish artwork or achievement metadata.

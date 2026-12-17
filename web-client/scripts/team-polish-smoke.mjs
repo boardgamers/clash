@@ -10,10 +10,10 @@ game.players[0].name = 'Aurelia';
 game.players[1].name = 'Geode';
 game.players[0].action_cards = [1];
 game.players[1].action_cards = [3];
-game.players[0].objective_cards = [1];
+game.players[0].objective_cards = [12];
 game.players[1].objective_cards = [10];
 game.players[0].resources = { food: 3, wood: 3, ore: 1 };
-game.players[1].resources = { food: 3, wood: 3, ore: 3 };
+game.players[1].resources = { food: 3, wood: 3, ore: 5 };
 game.players[0].wonder_cards = ['Pyramids'];
 game.players[1].wonder_cards = ['GreatLibrary'];
 const view = state => JSON.parse(engine.webView(JSON.stringify(state), 0));
@@ -109,17 +109,23 @@ try {
     assert.equal(await shared.locator(kind === 'action' ? '.play-card' : kind === 'objective' ? '.objective-card' : '.wonder-card').count(), 1);
     assert.equal(await page.evaluate(() => sent.length), 0);
     if (kind === 'objective') {
-      const storage = shared.locator('.objective-condition').filter({ has: page.getByRole('heading', { name: 'Well Stocked', exact: true }) });
-      const yours = storage.getByRole('region', { name: 'Your progress', exact: true });
-      const theirs = storage.getByRole('region', { name: "Teammate's progress", exact: true });
-      assert.equal(await yours.getByRole('meter', { name: 'Ore', exact: true }).getAttribute('value'), '1');
-      assert.equal(await theirs.getByRole('meter', { name: 'Ore', exact: true }).getAttribute('value'), '3');
-      assert.equal(await yours.locator('.objective-ready').count(), 0);
-      assert.equal(await theirs.locator('.objective-ready').count(), 1);
-      for (const width of [320, 1100]) {
-        await page.setViewportSize({ width, height: 1100 });
-        await storage.scrollIntoViewIfNeeded();
-        assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth), 'Objective comparison fits the dialog');
+      const own = panel.locator(':scope > .objective-card');
+      assert.equal(await own.getByRole('button', { name: 'Mark tradable', exact: true }).count(), 1);
+      assert.equal(await own.locator('.objective-queue-action').count(), 0, 'teammate readiness does not let the owner claim it');
+      for (const [hand, name, cappedOre] of [[shared, 'Well Stocked', '3'], [own, 'Ore!', '5']]) {
+        const objective = hand.locator('.objective-condition').filter({ has: page.getByRole('heading', { name, exact: true }) });
+        const yours = objective.getByRole('region', { name: 'Your progress', exact: true });
+        const theirs = objective.getByRole('region', { name: "Teammate's progress", exact: true });
+        assert.equal(await yours.getByRole('meter', { name: 'Ore', exact: true }).getAttribute('value'), '1');
+        assert.equal(await theirs.getByRole('meter', { name: 'Ore', exact: true }).getAttribute('value'), cappedOre);
+        assert.equal(await yours.locator('.objective-ready').count(), 0);
+        assert.equal(await theirs.locator('.objective-ready').count(), 1);
+        for (const width of [320, 1100]) {
+          await page.setViewportSize({ width, height: 1100 });
+          await objective.scrollIntoViewIfNeeded();
+          assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth), 'Objective comparison fits the dialog');
+          await page.screenshot({ path: `${screenshotPrefix}-objective-${name === 'Ore!' ? 'own' : 'shared'}-${width}.png` });
+        }
       }
     }
     await shared.scrollIntoViewIfNeeded();

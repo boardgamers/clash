@@ -405,6 +405,13 @@ fn shared_objectives_compare_viewer_and_owner_progress_without_changing_the_game
             for field in ["progress", "conditionMet"] {
                 assert_eq!(objective[field], expected_viewer[field]);
                 assert_eq!(objective["teammateProgress"][field], expected_owner[field]);
+                // The card owner's own-hand comparison must reverse the perspective,
+                // not repeat the owner's counters in both columns.
+                assert_eq!(expected_owner["teammateProgress"][field], objective[field]);
+                assert_eq!(
+                    expected_viewer["teammateProgress"][field],
+                    expected_owner[field]
+                );
             }
             assert!(objective.get("action").is_none());
             assert!(objective.get("response").is_none());
@@ -427,10 +434,22 @@ fn shared_objectives_compare_viewer_and_owner_progress_without_changing_the_game
 
     game.players[0].resources.ore = 3;
     game.players[1].resources.food = 2;
-    let updated = web_view::view(&game_api::strip_secret(game, Some(0)), Some(0));
+    let updated = web_view::view(&game_api::strip_secret(game.clone(), Some(0)), Some(0));
     let storage = &updated["teammateCards"][0]["objectiveCards"][0]["objectives"][0];
     assert_eq!(storage["conditionMet"], true);
     assert_eq!(storage["teammateProgress"]["conditionMet"], false);
+    let owner = web_view::view(&game_api::strip_secret(game, Some(1)), Some(1));
+    let owned_storage = &owner["objectiveCards"][0]["objectives"][0];
+    assert_eq!(owned_storage["conditionMet"], false);
+    assert_eq!(owned_storage["teammateProgress"]["conditionMet"], true);
+    assert_eq!(
+        owned_storage["progress"],
+        storage["teammateProgress"]["progress"]
+    );
+    assert_eq!(
+        owned_storage["teammateProgress"]["progress"],
+        storage["progress"]
+    );
 }
 
 #[test]
@@ -544,12 +563,13 @@ fn teammate_card_view_is_read_only_and_absent_for_opponents_and_spectators() {
     );
     game.options.teams = TeamMode::None;
     let ffa = game_api::strip_secret(game, Some(0));
-    assert!(
-        web_view::view(&ffa, Some(0))["teammateCards"]
-            .as_array()
-            .unwrap()
-            .is_empty()
-    );
+    let ffa_view = web_view::view(&ffa, Some(0));
+    for card in ffa_view["objectiveCards"].as_array().unwrap() {
+        for objective in card["objectives"].as_array().unwrap() {
+            assert!(objective.get("teammateProgress").is_none());
+        }
+    }
+    assert!(ffa_view["teammateCards"].as_array().unwrap().is_empty());
 }
 
 #[test]
