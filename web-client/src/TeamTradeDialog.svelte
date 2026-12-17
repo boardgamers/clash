@@ -2,13 +2,15 @@
   import {
     X, ArrowRightLeft, Check, Clock3, Minus, Plus,
     Wheat, Trees, Mountain, Lightbulb, Coins, Smile, Drama,
-    Layers, Target, Landmark,
+    Layers, Target, Landmark, TriangleAlert,
   } from 'lucide-svelte';
   import type { Controller } from './controller';
   import { resourceNames, type HandTradeCard, type Pile, type TeamTradeSide } from './types';
   import { printedCardName } from './card-names';
-  import { hasTradeSelection, validateTradeSides } from './team-trade';
+  import { hasTradeSelection, validateTradeSides, teamTradeStorageWaste } from './team-trade';
+  import { pileText } from './model';
   import ResourceAmount from './ResourceAmount.svelte';
+  import ResourceText from './ResourceText.svelte';
 
   let { controller, onClose }: { controller: Controller; onClose: () => void } = $props();
   const session = $derived(controller.session);
@@ -110,6 +112,25 @@
   }
 </script>
 
+{#snippet storageWarnings(outgoing: Pile, incoming: Pile)}
+  <div class="trade-storage-warnings" role="status" aria-atomic="true">
+    {#each [
+      { player: own, give: outgoing, receive: incoming },
+      { player: other, give: incoming, receive: outgoing },
+    ] as recipient}
+      {@const waste = teamTradeStorageWaste(recipient.player, recipient.give, recipient.receive)}
+      {#if hasResources(waste)}
+        <p class="trade-storage-warning" data-player={recipient.player?.id}>
+          <TriangleAlert size={15} aria-hidden="true" />
+          <strong><ResourceText text={recipient.player?.civilization ?? ''} /></strong>
+          <ResourceText text="Storage limit:" />
+          <ResourceText text={`${pileText(waste)} will be lost to the storage limit`} />
+        </p>
+      {/if}
+    {/each}
+  </div>
+{/snippet}
+
 <dialog class="field-guide team-trade-dialog" aria-labelledby="team-trade-title" use:show
   onclose={onClose} onclick={(e) => { if (e.target === e.currentTarget) onClose(); }}
   onkeydown={(e) => { if (e.key === 'Escape') onClose(); }}>
@@ -155,6 +176,7 @@
               </div>
             </div>
           </div>
+          {@render storageWarnings(myGive.resources, myReceive.resources)}
           <div class="offer-buttons">
             {#if incoming}
               <button class="primary" disabled={!offer.acceptAction || $session.pending || !!$session.playback}
@@ -257,6 +279,7 @@
         </div>
       {/if}
 
+      {@render storageWarnings(give.resources, take.resources)}
       {#if hasSelection && error}<p class="trade-hint trade-error" role="status">{error}</p>{/if}
       <div class="trade-submit">
         <button class="primary" disabled={!canPost || !askNow}
@@ -274,6 +297,11 @@
 </dialog>
 
 <style>
+  .trade-storage-warning {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+    margin: 5px 0; font-size: .8rem; color: var(--warning, var(--ink));
+  }
+  .trade-storage-warning :global(svg) { flex-shrink: 0; }
   .team-trade-dialog { width: min(94vw, 620px); max-height: 88dvh; padding: 24px 26px; overflow-y: auto; }
   .team-trade-dialog h2 {
     display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;

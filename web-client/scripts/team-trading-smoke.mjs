@@ -26,7 +26,8 @@ try {
       game.players[p].objective_cards = [p ? 2 : 1];
       game.players[p].wonder_cards = [p ? 'GreatLibrary' : 'Pyramids'];
     }
-    let raw = JSON.stringify(game), seat = 0;
+    const initial = JSON.stringify(game);
+    let raw = initial, seat = 0;
     const emit = () => page.evaluate(state => window.host.emit('state', state), engine.stripSecret(raw, seat));
     const setDark = dark => page.evaluate(value => window.host.emit('theme', { dark: value }), dark);
     const snap = async (name, withDark = false) => {
@@ -186,10 +187,80 @@ try {
       assert.equal(JSON.parse(raw).trade_marks?.some(mark => mark.player === 1 && mark.card[cardKey] === markedCard) ?? false, false);
       await panel.locator('[data-panel-close]').click();
     }
+    // Fresh fixture avoids the five-completed-trades limit from the flows above.
+    // Both recipients see the same storage forecast in drafts and pending offers.
+    game = JSON.parse(initial);
+    game.players[0].resources.food = 7;
+    game.players[0].resources.wood = 6;
+    game.players[1].resources.food = 5;
+    game.players[1].resource_limit.food = 5;
+    raw = JSON.stringify(game);
+    await emit();
+    await openTrade();
+    const warnings = dialog.locator('.trade-storage-warning');
+    assert.equal(await warnings.count(), 0, 'empty draft has no warning');
+    await pickResources();
+    await dialog.locator('.trade-builder .trade-storage-warning[data-player="1"]').waitFor();
+    assert.equal(await warnings.count(), 1, 'only teammate wastes when own gain fits exactly');
+    await pickResources();
+    const checkWaste = async (container, ownLoss, teammateLoss) => {
+      for (const [id, loss] of [[0, ownLoss], [1, teammateLoss]]) {
+        const warning = container.locator(`.trade-storage-warning[data-player="${id}"]`);
+        if (!loss) {
+          assert.equal(await warning.count(), 0);
+          continue;
+        }
+        await warning.waitFor();
+        const text = await warning.innerText();
+        assert.ok(text.includes(game.players[id].civilization), 'warning identifies its recipient');
+        assert.match(text, new RegExp(`${loss}.*will be lost to the storage limit`, 's'));
+        assert.equal(await warning.locator('..').getAttribute('role'), 'status', 'live accessible warning');
+      }
+    };
+    await checkWaste(dialog, 1, 2);
+    assert.equal(await dialog.getByRole('button', { name: 'Ask now', exact: true }).isEnabled(), true, 'waste does not block a legal offer');
+    await snap('storage-warnings', true);
+    assert.equal(await dialog.evaluate(el => el.scrollWidth > el.clientWidth), false, 'warnings wrap on mobile');
+    await dialog.getByRole('button', { name: 'Tokens', exact: true }).click();
+    assert.equal(await warnings.count(), 0, 'switching category clears resource warnings');
+    await dialog.getByRole('button', { name: 'Cards', exact: true }).click();
+    assert.equal(await warnings.count(), 0, 'card-only draft has no storage warning');
+    await dialog.getByRole('button', { name: 'Resources', exact: true }).click();
+    await pickResources();
+    await pickResources();
+    await clickMove(dialog.getByRole('button', { name: 'Ask now', exact: true }));
+    await checkWaste(dialog.locator('.trade-offer'), 1, 2);
+    await closeTrade();
+    await showSeat(1);
+    await dialog.waitFor();
+    await checkWaste(dialog.locator('.trade-offer'), 1, 2);
+    await clickMove(dialog.getByRole('button', { name: 'Accept', exact: true }));
+    assert.equal(JSON.parse(raw).players[0].resources.wood, 7);
+    assert.equal(JSON.parse(raw).players[1].resources.food, 5);
+    await closeTrade();
+
+    // Leave-open forecasts follow live stocks rather than the stocks at posting.
+    await showSeat(0);
+    await openTrade();
+    await pickResources();
+    await clickMove(dialog.getByRole('button', { name: 'Leave open', exact: true }));
+    await checkWaste(dialog.locator('.trade-offer'), 1, 1);
+    await closeTrade();
+    await showSeat(1);
+    await openTrade();
+    await checkWaste(dialog.locator('.trade-offer'), 1, 1);
+    game = JSON.parse(raw);
+    game.players[0].resources.wood = 6;
+    raw = JSON.stringify(game);
+    await emit();
+    await page.waitForFunction(() => !document.querySelector('.trade-offer .trade-storage-warning[data-player="0"]'));
+    await checkWaste(dialog.locator('.trade-offer'), 0, 1);
+    await clickMove(dialog.getByRole('button', { name: 'Decline', exact: true }));
+    await closeTrade();
     const bounds = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
     assert.ok(bounds.scroll <= bounds.width, `no horizontal page overflow: ${JSON.stringify(bounds)}`);
     assert.deepEqual(errors, []);
-    console.log(`${size}: adjacent seating, tabbed builder, Ask now, live Leave open, notification, and Action/Objective/Wonder marks + inline swaps passed (${sent.length} engine submissions)`);
+    console.log(`${size}: adjacent seating, tabbed builder, Ask now, live Leave open, notification, Action/Objective/Wonder marks + inline swaps, and live storage-waste warnings passed (${sent.length} engine submissions)`);
     await context.close();
   }
   console.log(`Screenshots: ${prefix}-*.png`);

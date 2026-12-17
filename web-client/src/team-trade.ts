@@ -1,4 +1,16 @@
-import type { Game, View, HandTradeCard, TeamTradeSide, Pile } from './types';
+import type { Game, View, HandTradeCard, TeamTradeSide, Pile, Player } from './types';
+import { rewardStorageWaste } from './reward-storage';
+
+/** Trades pay both outgoing piles before receiving gains; use each recipient's own caps. */
+export function teamTradeStorageWaste(player: Player | undefined, give: Pile, receive: Pile): Pile {
+  const stock = player?.resources;
+  if (!stock) return {};
+  const afterPayment = { ...stock };
+  for (const key of materialResources) {
+    if (stock[key] != null) afterPayment[key] = Math.max(0, stock[key]! - (give[key] ?? 0));
+  }
+  return rewardStorageWaste(receive, afterPayment, player?.resource_limit);
+}
 
 export function handTradeCard(kind: TradeCardKind, id: number | string): HandTradeCard {
   if (kind === 'action') return { ActionCard: Number(id) };

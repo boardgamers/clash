@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hasTeams, hasTradeSelection, incomingCount, sameCardKind, teammateIndex, validateTradeSides, handTradeCard } from './team-trade';
-import type { View, Game } from './types';
+import { hasTeams, hasTradeSelection, incomingCount, sameCardKind, teammateIndex, validateTradeSides, handTradeCard, teamTradeStorageWaste } from './team-trade';
+import type { View, Game, Player } from './types';
 import { CardDrawTracker } from './card-draws';
 import { predictMove } from './prediction';
 
@@ -28,6 +28,32 @@ describe('trade card reveals', () => {
     const hand = (id: number) => ({ actionCards: [{ id }], wonderCards: [], objectiveCards: [] }) as unknown as View;
     expect(tracker.update(0, before, hand(1))).toEqual([]);
     expect(tracker.update(0, after, hand(3))).toEqual([]);
+  });
+});
+
+describe('teammate trade storage warnings', () => {
+  const own = { id: 0, civilization: 'Rome', resources: { food: 7, wood: 6 }, resource_limit: { food: 7, wood: 7 } } satisfies Player;
+  const teammate = { id: 1, civilization: 'Vikings', resources: { food: 5, wood: 3 }, resource_limit: { food: 5, wood: 7 } } satisfies Player;
+
+  it('previews partial and full loss independently for both recipients without mutating stock', () => {
+    expect(teamTradeStorageWaste(own, { food: 2 }, { wood: 2 })).toEqual({ wood: 1 });
+    expect(teamTradeStorageWaste(teammate, { wood: 2 }, { food: 2 })).toEqual({ food: 2 });
+    expect(own.resources).toEqual({ food: 7, wood: 6 });
+    expect(teammate.resources).toEqual({ food: 5, wood: 3 });
+  });
+  it('recomputes from current stock and terms, and subtracts outgoing resources before gains', () => {
+    expect(teamTradeStorageWaste(own, { food: 1 }, { wood: 1 })).toEqual({});
+    expect(teamTradeStorageWaste({ ...own, resources: { wood: 7 } }, { food: 1 }, { wood: 1 })).toEqual({ wood: 1 });
+    expect(teamTradeStorageWaste(own, { wood: 2 }, { wood: 3 })).toEqual({});
+    expect(teamTradeStorageWaste(own, {}, {})).toEqual({});
+  });
+  it('does not warn for tokens, cards, missing stock or unknown caps; zero caps are real', () => {
+    expect(teamTradeStorageWaste(own, {}, { mood_tokens: 3, culture_tokens: 2, captives: 1 })).toEqual({});
+    expect(teamTradeStorageWaste(undefined, {}, { food: 2 })).toEqual({});
+    expect(teamTradeStorageWaste({ ...own, resources: undefined }, {}, { food: 2 })).toEqual({});
+    expect(teamTradeStorageWaste({ ...own, resource_limit: undefined }, {}, { food: 2 })).toEqual({});
+    expect(teamTradeStorageWaste(own, {}, { gold: 2 })).toEqual({});
+    expect(teamTradeStorageWaste({ ...own, resource_limit: { food: 0 } }, { food: 7 }, { food: 2 })).toEqual({ food: 2 });
   });
 });
 
