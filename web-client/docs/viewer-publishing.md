@@ -3009,3 +3009,20 @@ Publish the engine and matching viewer/bridge together, plus the updated Team
 Variant guide. The version-only lockfile change refreshes achievement input
 integrity without publishing artwork or achievement metadata. No live save repair
 or replay is required.
+
+Published and byte-verified on BGS `clash/1` from release source `eb84d998`:
+- Viewer (`0.1.307`, SHA-256 `e86d530e97ed62103a64a89ecab71f7ca63aca407f40e0993e27388245153af5`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-aee07b132e45a9bf0e39/viewer.js`
+- Viewer bridge SHA-256: `7b1baf2c2aa161765d3bf7fff79f38fd554ed3a861dc02e22c47e2b26d276c8c`.
+- Engine (`0.4.219`, SHA-256 `1902e24f2f41504380a5005e4b4a6a0a926626967edf293c8a465f5ca62fc57e`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/1902e24f2f415043/boardgamers-clash-server-0.4.219.tgz`
+- Public [Team Variant guide](https://boardgamers.space/page/clash/team-variant),
+  verified against source: SHA-256 `2c2494d176e4dd154f4dc5cf8526aa1a80eb055d834fcf4d5572ebf6847dec9e`.
+
+Validation passed: pinned Rust 1.94.1 full server suite (1,006 passed, 2 ignored),
+formatting, Svelte checks, 14 Vitest tests, full `npm test`, locale and achievement
+integrity checks, pinned bridge and production viewer builds, final-version
+map-guide close tests at 1400/390/320px, and desktop/mobile team-trading tests.
+The unpacked engine package matched the tested Node bridge byte for byte and
+passed all 31 trade/Barbarian protocol tests. Unrelated game metadata was compared
+against the pre-publication snapshot and verified unchanged. Matching source was
+pushed without force to `origin/main` and `coyogit/main` before publication. No
+live save was replayed or modified.
