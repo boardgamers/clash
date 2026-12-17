@@ -2900,3 +2900,15 @@ instead of displaying invented zeros or current live resources.
 This is a viewer-only display fix; authoritative engine 0.4.217, the viewer
 bridge, rules and saves are unchanged. The version-only lockfile change refreshes
 the achievement input checksum without publishing artwork or metadata.
+
+Published and byte-verified on BGS `clash/1` from release source `9d93285d`:
+- Viewer (`0.1.304`, SHA-256 `37d95dacf71730c284a95a7c7fd88bc6ba325e515f4167165f25326bf1d0dbaf`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-7298bdc548dadd36fcfd/viewer.js`
+- Unchanged viewer bridge SHA-256: `d5c11e5c7d595aac5d6d6c2ce4e6120bdcbdb6a173235d1db91e6ba468b49441`.
+- Engine remains `0.4.217`; all non-viewer game metadata was compared against
+  the pre-publication snapshot and verified unchanged.
+
+Validation passed: Svelte checks, 11 Vitest tests, full `npm test` (including 17
+header-resource tests, all locale checks and achievement verification), production
+build, and desktop/mobile pirate-queue and header-replay browser tests. Matching
+source was pushed without force to `origin/main` and `coyogit/main` before
+publication.
