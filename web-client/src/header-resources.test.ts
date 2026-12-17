@@ -71,6 +71,23 @@ test('live own, nonacting and public inspection resources use the displayed subj
   );
 });
 
+test('omitted empty live piles show zero for seated players, inspection and spectators', () => {
+  const { game, view } = fixture();
+  for (const player of game.players) delete player.resources;
+  const before = JSON.stringify(game);
+  for (const context of [
+    { seat: 0 },
+    { seat: 1 },
+    { seat: 0, inspection: { subject: 1, section: 'cities' as const } },
+    { seat: undefined },
+  ]) {
+    const shown = headerResources({ game, view, ...context })!;
+    assert.deepEqual(shown.resources, {});
+    assert.deepEqual(shown.resource_limit, game.players[shown.id].resource_limit);
+  }
+  assert.equal(JSON.stringify(game), before, 'display normalization does not mutate live state');
+});
+
 test('seated replay reads exact historical piles and caps, not live values or the acting opponent', () => {
   const { game, view, playback, frame } = fixture();
   frame.actor = 1;

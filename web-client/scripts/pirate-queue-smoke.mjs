@@ -15,6 +15,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     let state = structuredClone(fixture);
     state.events.shift(); // Normal round, not the fixture's nested status prompt.
+    state.players[0].resources = { food: 1 }; // Paying the last resource serializes as no resources field.
     state.players[1].resources = { food: 2 };
     // The incident fixture omits the other NPC; the full viewer queries both.
     state.players.push({ id: 3, civilization: 'Barbarians', next_unit_id: 0 });
@@ -22,8 +23,8 @@ try {
     const planning = JSON.parse(engine.webPlanning(engine.stripSecret(JSON.stringify(state), 0), 0));
     assert.equal(planning.label, 'Pirate raid');
     const collect = { Playing: { Collect: { city_position: 'A1', collections: [{ position: 'A1', pile: { food: 1 }, times: 1 }], action_type: 'Collect' } } };
-    state = move(state, { QueueMoves: { key: planning.key, actions: [collect], waiting: false } }, 0);
-    const initialFood = state.players[0].resources.food ?? 0;
+    assert.equal(state.players[0].resources, undefined, 'engine omits the empty live pile');
+    const initialFood = state.players[0].resources?.food ?? 0;
     const emit = () => page.evaluate(raw => host.emit('state', raw), engine.stripSecret(JSON.stringify(state), 0));
     await page.exposeFunction('applyMove', async action => {
       sent.push(JSON.parse(action));
@@ -48,10 +49,17 @@ try {
     });
     await emit();
     await page.getByText('Pirate raid', { exact: true }).waitFor();
+    const resourceBar = page.locator('.resource-bar');
+    assert.equal(await resourceBar.locator('[aria-label*="Unavailable"]').count(), 0);
+    assert.equal(await resourceBar.locator('.resource strong').count(), 7);
+    assert.deepEqual(await resourceBar.locator('.resource strong').evaluateAll(elements => elements.map(el => el.childNodes[0].textContent)), Array(7).fill('0'), 'empty live balances show zero during pirates');
+    state = move(state, { QueueMoves: { key: planning.key, actions: [collect], waiting: false } }, 0);
+    await emit();
+    await page.waitForFunction(() => document.querySelector('.concurrent-choice-row')?.textContent?.includes('1 queued'));
     assert.match(await page.locator('.concurrent-choice-row').innerText(), /1 queued/);
     await page.getByRole('button', { name: 'Wait for choice', exact: true }).click();
     assert.deepEqual(sent, [{ QueueMoves: { key: planning.key, actions: [collect], waiting: true } }]);
-    assert.equal(state.players[0].resources.food ?? 0, initialFood);
+    assert.equal(state.players[0].resources?.food ?? 0, initialFood);
     state = move(state, { Response: { Payment: [{ food: 1 }] } }, 1);
     await emit();
     assert.equal(state.action_plan, undefined);

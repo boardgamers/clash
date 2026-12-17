@@ -2888,3 +2888,15 @@ locale catalogs and achievement input/output verification), pinned Rust 1.94.1
 bridge build, production viewer build, and desktop/mobile team-polish and
 team-trading browser tests. Matching source was pushed without force to
 `origin/main` and `coyogit/main` before publication.
+
+# Viewer 0.1.304 / engine unchanged (0.4.217) — zero live resource balances
+
+Live resource headers now show zero when the engine omits an entirely empty
+resource pile, including after paying the last resource to pirates. The same
+normalization applies to nonacting players, public inspection and spectators.
+Legacy replay frames without recorded historical balances remain unavailable
+instead of displaying invented zeros or current live resources.
+
+This is a viewer-only display fix; authoritative engine 0.4.217, the viewer
+bridge, rules and saves are unchanged. The version-only lockfile change refreshes
+the achievement input checksum without publishing artwork or metadata.

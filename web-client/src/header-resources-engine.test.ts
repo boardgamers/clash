@@ -175,6 +175,16 @@ test('Writing overflow proves public gains cannot reconstruct historical balance
   verify(game, states);
 });
 
+test('live engine serialization omits empty piles but the header displays known zero balances', () => {
+  const game = load('incidents/pirates_spawn.outcome3');
+  game.players[0].resources = {};
+  const stripped: Game = JSON.parse(engine.stripSecret(JSON.stringify(game), 0));
+  assert.equal(stripped.players[0].resources, undefined, 'PlayerData omits empty resource piles');
+  const shown = headerResources({ game: stripped, view: null, seat: 0 })!;
+  assert.deepEqual(shown.resources, {});
+  assert.deepEqual(shown.resource_limit, stripped.players[0].resource_limit);
+});
+
 test('legacy resource-less frames round-trip without converting unavailable resources into zero', () => {
   let game = load('base/collect');
   const action = publicActions(load('base/collect.outcome'))[0];

@@ -26,7 +26,9 @@ export function headerResources({
     // public inspection and spectators follow the explicitly displayed subject.
     const subject = inspection?.subject ?? seat ?? (view?.civilizationDraft ? undefined : view?.activePlayer);
     const player = game.players.find((p) => p.id === subject);
-    return player && publicResources(player);
+    // Live PlayerData omits an entirely empty pile during serialization. That
+    // means zero, unlike missing resources in legacy historical snapshots.
+    return player && { ...publicResources(player), resources: player.resources ?? {} };
   }
   const frame = playback.frame;
   if (!frame) return;
