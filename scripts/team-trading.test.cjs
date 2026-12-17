@@ -119,6 +119,19 @@ for (const mode of ['opposite', 'adjacent']) {
     const advanced = end(marked);
     assert.equal(engine.isLiveUpdate(advanced), false, 'an existing offer/mark does not make normal moves live updates');
     assert.equal(engine.currentPlayer(advanced), [0, 2, 1, 3][([0, 2, 1, 3].indexOf(actor) + 1) % 4]);
+    // Neither the offer nor advance permission expires on another player's turn
+    // or when the round rotates back to its starting player.
+    let next = advanced;
+    for (let turns = 1; turns <= 4; turns++) {
+      assert.deepEqual(offers(next), offers(marked), `open offer survives ${turns} turn boundaries`);
+      assert.deepEqual(marks(next), marks(marked), `tradable mark survives ${turns} turn boundaries`);
+      for (const seat of [actor, ally]) {
+        assert.equal(view(next, seat).teamTrading.offers.length, 1);
+        assert.equal(view(next, seat).teamTrading.marks.length, 1);
+      }
+      if (turns < 4) next = end(next);
+    }
+    assert.equal(engine.currentPlayer(next), actor);
   });
 
   test(`${mode}: Ask now keeps both seats active, uses live updates, never logs offers/declines/cancels, and logs only Commit`, async () => {

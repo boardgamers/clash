@@ -2826,3 +2826,23 @@ The smoke's outdated ambiguous Objectives help-note selector was corrected; a
 subsequent run hit a seat-switch dialog timeout, then an unchanged rerun passed
 both viewports. GitHub Check and Web viewer workflows for `8a8300b2` were still
 running at publication.
+
+# Viewer 0.1.302 / engine unchanged (0.4.217) — teammate trade storage warnings
+
+Trade drafts and incoming/outgoing Ask now and Leave open offers show the exact
+storage loss for each recipient, labeled by civilization. Warnings use the
+existing localized storage-limit wording and resource icons, update from current
+holdings, and account for outgoing resources and each recipient's individual
+caps. They remain informational: legal trades can still be submitted/accepted.
+Tokens and card-only exchanges do not produce storage warnings.
+
+Tradable marks and Leave open offers already persist across turn, round, and age
+changes while their ownership and terms remain valid. A WASM regression now
+explicitly carries both through a full four-player turn cycle in each team mode
+and verifies both teammates can still see them. Ask now remains an immediate,
+blocking request rather than a persistent offer.
+
+This is a viewer-only release; retain authoritative engine 0.4.217 and rebuild
+the viewer bridge from the integrated release source. The version-only lockfile
+change refreshes the achievement input checksum without publishing artwork or
+achievement metadata.
