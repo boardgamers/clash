@@ -2938,3 +2938,18 @@ tests, full JavaScript/WASM tests, production build, desktop/mobile browser
 regressions for Undo/Redo after another team's offer and queued-advance edits
 while that team's Ask now is pending, and read-only offline reproduction against
 the reported save.
+
+Published and byte-verified on BGS `clash/1` from release source `2a4cc42f`:
+- Viewer (`0.1.305`, SHA-256 `fb667bd817d2ad0e568b74424917d02cb53a732c58a2d977f51d706bbefc1360`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-638186ccbd2de5146a79/viewer.js`
+- Viewer bridge SHA-256: `dbd97967b29fde2fe0799b3d073754b828ce49219229c2b7da69003a434e4fa8`.
+- Engine (`0.4.218`, SHA-256 `8cbd2a8526b52ec228cec2a698a704dd23659c2169d3c27376ccfee814547fc0`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/8cbd2a8526b52ec2/boardgamers-clash-server-0.4.218.tgz`
+- Public [Team Variant guide](https://boardgamers.space/page/clash/team-variant),
+  verified against source: SHA-256 `066bec81de80118658bde19de34995ed54e95c504632a4211e75036161094675`.
+
+The engine package was unpacked and byte-compared with the freshly built Node
+bridge; all 23 trade protocol tests and 17 protocol achievement-hook tests passed
+against that package. Final-version desktop/mobile browser regressions passed.
+Other game metadata was verified unchanged. Matching source was pushed without
+force and verified on `origin/main` and `coyogit/main` before publication. GitHub
+Check and Web viewer workflows for the source commit were still running at
+publication; no live game was replayed or modified.
