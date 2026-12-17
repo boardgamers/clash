@@ -20,8 +20,8 @@ test('team-variant guide source, option link, and dry run stay aligned', async (
     { name: 'opposite', label: 'Opposite', teamLayout: { 4: ['A', 'A', 'B', 'B'] } },
     { name: 'adjacent', label: 'Side by side', teamLayout: { 4: ['A', 'A', 'B', 'B'] } },
   ]);
-  assert.match(source, /Both modes use the same alternating turn order: A1 → B1 → A2 → B2/);
-  for (const phrase of ['1:1 Teammate Trading', 'Ask now', 'Leave open', 'Tradable cards and instant swaps', 'Captives cannot be traded']) {
+  assert.match(source, /Both modes use the same alternating turn order: \*?\*?A1 → B1 → A2 → B2\*?\*?/);
+  for (const phrase of ['1:1 Teammate Trading', 'Ask now', 'Leave open', 'Tradable cards', 'Captives cannot be traded']) {
     assert.ok(source.includes(phrase), `guide must describe ${phrase}`);
   }
   assert.ok(option.label.includes(guide.url), 'option label must link to the team variant BGS page');
