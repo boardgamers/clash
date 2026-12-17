@@ -365,6 +365,7 @@ export interface TeamTradeView {
   teammate: number | null;
   canPost: boolean;
   canAskNow?: boolean;
+  canSwap?: boolean;
   canLeaveOpen?: boolean;
   completedThisTurn?: number;
   maxTradesPerTurn?: number;

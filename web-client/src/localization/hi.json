@@ -5547,5 +5547,8 @@
   "Your progress": "आपकी प्रगति",
   "Teammate's progress": "आपके सहयोगी की प्रगति",
   "No current-state progress counter.": "वर्तमान स्थिति के लिए कोई प्रगति गणक नहीं है।",
-  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "व्यापार से पहले वर्तमान प्रगति की तुलना करें। केवल मालिक ही कार्ड का दावा कर सकता है। व्यापार करने से पिछली घटनाएँ तत्काल उद्देश्यों में नहीं गिनी जातीं।"
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "व्यापार से पहले वर्तमान प्रगति की तुलना करें। केवल मालिक ही कार्ड का दावा कर सकता है। व्यापार करने से पिछली घटनाएँ तत्काल उद्देश्यों में नहीं गिनी जातीं।",
+  "Invalid recorded automatic trade": "दर्ज किया गया स्वचालित व्यापार अमान्य है",
+  "Trade consent changed since Undo": "पूर्ववत करने के बाद से व्यापार की सहमति बदल गई है",
+  "Cannot redo teammate trade": "सहयोगी के साथ व्यापार फिर से नहीं किया जा सकता"
 }

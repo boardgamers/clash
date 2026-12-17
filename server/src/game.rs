@@ -299,6 +299,7 @@ pub struct Game {
     pub aggressor_eligibility_from: Option<usize>,
     pub provinces_from: Option<usize>,
     pub barbarian_movement_from: Option<usize>,
+    pub barbarian_reinforcement_from: Option<usize>,
     pub wonderful_eligibility_from: Option<usize>,
     pub wonderful_instant_from: Option<usize>,
     pub final_objectives_from: Option<usize>,
@@ -560,6 +561,12 @@ impl Game {
         self.context != GameContext::AI
             && !self.uncommitted_calendar
             && self.log_index < current_turn_log(self).actions.len()
+            && match &current_turn_log(self).actions[self.log_index].action {
+                crate::action::Action::Trade(trade) => {
+                    crate::team_trading::can_redo_recorded(self, trade)
+                }
+                _ => true,
+            }
     }
 
     pub(crate) fn is_pirate_zone(&self, position: Position) -> bool {

@@ -90,7 +90,28 @@ pub fn try_execute_action(
 ) -> Result<Game, String> {
     game.early_choice_update = false;
     if let Action::Trade(trade) = &action {
+        let reversible = (matches!(
+            trade,
+            crate::team_trading::TradeAction::Swap { .. }
+                | crate::team_trading::TradeAction::Post { .. }
+        ) && !crate::team_trading::is_metadata(&game, trade))
+            || (game.historical_actions
+                && matches!(
+                    trade,
+                    crate::team_trading::TradeAction::AutoCommit { .. }
+                        | crate::team_trading::TradeAction::SwapCommit { revision: 1.., .. }
+                ));
+        let before_index = game.log_index;
+        let old = reversible.then(|| diff_snapshot(&game));
         crate::team_trading::execute(&mut game, player_index, trade.clone())?;
+        if let Some(old) = old
+            && game.log_index == before_index + 1
+            && game.can_undo()
+        {
+            let new = diff_snapshot(&game);
+            let patch = json_patch::diff(&new, &old);
+            current_turn_log_mut(&mut game).actions[before_index].undo = clean_patch(patch.0);
+        }
         return Ok(game);
     }
     if let Action::QueueMoves {

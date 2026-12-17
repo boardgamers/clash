@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasTeams, hasTradeSelection, incomingCount, sameCardKind, teammateIndex, validateTradeSides, handTradeCard, teamTradeStorageWaste } from './team-trade';
+import { hasTeams, hasTradeSelection, incomingCount, sameCardKind, teammateIndex, validateTradeSides, handTradeCard, teamTradeStorageWaste, isMarkedCardTrade } from './team-trade';
 import type { View, Game, Player } from './types';
 import { CardDrawTracker } from './card-draws';
 import { predictMove } from './prediction';
@@ -54,6 +54,28 @@ describe('teammate trade storage warnings', () => {
     expect(teamTradeStorageWaste({ ...own, resource_limit: undefined }, {}, { food: 2 })).toEqual({});
     expect(teamTradeStorageWaste(own, {}, { gold: 2 })).toEqual({});
     expect(teamTradeStorageWaste({ ...own, resource_limit: { food: 0 } }, { food: 7 }, { food: 2 })).toEqual({ food: 2 });
+  });
+});
+
+describe('preapproved card trades', () => {
+  const give = { resources: {}, cards: [handTradeCard('action', 1), handTradeCard('objective', 3), handTradeCard('wonder', 'Pyramids')] };
+  const take = { resources: {}, cards: [handTradeCard('action', 2), handTradeCard('objective', 4), handTradeCard('wonder', 'GreatLibrary')] };
+  const view = { teamTrading: { teammate: 1, marks: take.cards.map(card => ({ player: 1, card })) } } as View;
+
+  it('recognizes all marked requested cards without requiring outgoing marks', () => {
+    expect(isMarkedCardTrade(view, give, take)).toBe(true);
+    expect(isMarkedCardTrade(view, { ...give, resources: { food: 0 } }, take)).toBe(true);
+  });
+  it('requires every requested card to be marked by the recipient', () => {
+    expect(isMarkedCardTrade({ teamTrading: { ...view.teamTrading!, marks: view.teamTrading!.marks.slice(1) } } as View, give, take)).toBe(false);
+    expect(isMarkedCardTrade({ teamTrading: { ...view.teamTrading!, marks: take.cards.map(card => ({ player: 0, card })) } } as View, give, take)).toBe(false);
+    expect(isMarkedCardTrade(null, give, take)).toBe(false);
+  });
+  it('excludes resources, tokens, empty or unbalanced card selections', () => {
+    expect(isMarkedCardTrade(view, { ...give, resources: { food: 1 } }, { ...take, resources: { wood: 1 } })).toBe(false);
+    expect(isMarkedCardTrade(view, { ...give, resources: { mood_tokens: 1 } }, { ...take, resources: { culture_tokens: 1 } })).toBe(false);
+    expect(isMarkedCardTrade(view, { resources: {}, cards: [] }, { resources: {}, cards: [] })).toBe(false);
+    expect(isMarkedCardTrade(view, { ...give, cards: give.cards.slice(1) }, take)).toBe(false);
   });
 });
 

@@ -27,6 +27,8 @@ pub struct ReplayGameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     barbarian_movement_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    barbarian_reinforcement_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     wonderful_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     wonderful_instant_from: Option<usize>,
@@ -214,6 +216,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     );
     game.barbarian_movement_from = Some(
         data.barbarian_movement_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
+    game.barbarian_reinforcement_from = Some(
+        data.barbarian_reinforcement_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
     game.wonderful_eligibility_from = Some(
@@ -413,6 +419,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .map(|from| from.min(to.saturating_add(1)));
     game.barbarian_movement_from = game
         .barbarian_movement_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.barbarian_reinforcement_from = game
+        .barbarian_reinforcement_from
         .map(|from| from.min(to.saturating_add(1)));
     game.wonderful_eligibility_from = game
         .wonderful_eligibility_from

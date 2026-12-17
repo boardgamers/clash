@@ -1467,7 +1467,7 @@ fn completed_trades_lock_native_undo_and_platform_rewinds_remain_guarded() {
     );
     assert!(marked.can_undo(), "mark alone must not lock prior action");
     let swapped = play(
-        marked,
+        marked.clone(),
         0,
         T::Swap {
             with: 1,
@@ -1475,9 +1475,34 @@ fn completed_trades_lock_native_undo_and_platform_rewinds_remain_guarded() {
             take: teammate[0].clone(),
         },
     );
-    assert!(!swapped.can_undo(), "completed swap must lock native undo");
-    assert_eq!(web_view::view(&swapped, Some(0))["canUndo"], false);
-    assert!(try_execute_action(swapped, Action::Undo, 0).is_err());
+    assert!(
+        swapped.can_undo(),
+        "automatic swap may be withdrawn on this turn"
+    );
+    assert_eq!(web_view::view(&swapped, Some(0))["canUndo"], true);
+    let undone = try_execute_action(swapped.clone(), Action::Undo, 0).unwrap();
+    assert_eq!(
+        undone.players[0].action_cards,
+        marked.players[0].action_cards
+    );
+    assert_eq!(
+        undone.players[1].action_cards,
+        marked.players[1].action_cards
+    );
+    assert!(
+        undone.trade_marks.is_empty(),
+        "Undo must not restore consumed consent"
+    );
+    let redone = try_execute_action(undone, Action::Redo, 0).unwrap();
+    assert_eq!(
+        redone.players[0].action_cards,
+        swapped.players[0].action_cards
+    );
+    assert_eq!(
+        redone.players[1].action_cards,
+        swapped.players[1].action_cards
+    );
+    assert!(redone.can_undo());
 
     for mode in [TradeMode::AskNow, TradeMode::LeaveOpen] {
         let acted = recruit_for_undo(stocked());
@@ -1840,6 +1865,7 @@ fn per_turn_trade_caps_and_open_offer_cap_enforce_and_reset_on_next_turn() {
         g = play(g, 0, T::Respond { id, accept: true });
     }
     assert_eq!(server::team_trading::completed_trades_this_turn(&g), 5);
+    assert_eq!(web_view::view(&g, Some(0))["teamTrading"]["canSwap"], false);
     // 6th trade (LeaveOpen accept, AskNow, or Swap) is rejected on this turn.
     reject(
         &g,
@@ -2336,5 +2362,447 @@ fn web_trade_can_post_reflects_draft_drop_and_prompt_metadata_permissions() {
     assert_eq!(
         web_view::view(&posted, Some(0))["teamTrading"]["canPost"],
         true
+    );
+}
+
+#[test]
+fn preapproved_card_post_is_one_atomic_commit_without_spending_an_ask() {
+    let mut g = stocked();
+    let (own, teammate) = cards(&mut g);
+    // Two of the same category, plus a different category: every requested
+    // exact card must be marked; a single settlement counts against trade cap.
+    let own_cards = vec![
+        own[0].clone(),
+        HandCard::ActionCard(g.players[0].action_cards[1]),
+        own[1].clone(),
+    ];
+    let requested = vec![
+        teammate[0].clone(),
+        HandCard::ActionCard(g.players[1].action_cards[1]),
+        teammate[1].clone(),
+    ];
+    g = Game::from_data(g.cloned_data(), Cache::new(&g.options), GameContext::Play);
+    for card in &requested {
+        g = play(
+            g,
+            1,
+            T::Mark {
+                card: card.clone(),
+                marked: true,
+            },
+        );
+    }
+    let post = |mode| T::Post {
+        to: 1,
+        give: side(R::empty(), own_cards.clone()),
+        take: side(R::empty(), requested.clone()),
+        mode,
+    };
+    assert!(!server::team_trading::is_metadata(
+        &g,
+        &post(TradeMode::AskNow)
+    ));
+    assert!(server::team_trading::is_metadata(
+        &g,
+        &post(TradeMode::LeaveOpen)
+    ));
+    let open = play(g.clone(), 0, post(TradeMode::LeaveOpen));
+    assert_eq!(open.trade_offers.len(), 1);
+    assert_eq!(game_api::log_length(&open), game_api::log_length(&g));
+    assert_eq!(open.trade_marks.len(), requested.len());
+
+    g.trade_asks_this_turn = server::team_trading::MAX_ASK_NOW_PER_TURN;
+    let before_log = game_api::log_length(&g);
+    let clocks = server::timing::time_increments(&g);
+    let settled =
+        server::board_history::execute(g.clone(), Action::Trade(post(TradeMode::AskNow)), 0)
+            .unwrap();
+    assert!(settled.trade_offers.is_empty());
+    assert!(settled.trade_marks.is_empty());
+    assert_eq!(settled.trade_asks_this_turn, g.trade_asks_this_turn);
+    assert_eq!(game_api::log_length(&settled), before_log + 1);
+    assert_eq!(
+        server::team_trading::completed_trades_this_turn(&settled),
+        1
+    );
+    assert_eq!(
+        settled.board_history.frames.last().unwrap().cursor,
+        game_api::log_length(&settled)
+    );
+    assert_eq!(server::timing::time_increments(&settled), clocks);
+    assert_eq!(settled.active_players(), vec![0]);
+    assert!(settled.can_undo());
+    let undone = try_execute_action(settled.clone(), Action::Undo, 0).unwrap();
+    assert!(
+        undone.trade_marks.is_empty(),
+        "consumed marks must not be regranted"
+    );
+    assert_eq!(undone.players[0].action_cards, g.players[0].action_cards);
+    assert_eq!(undone.players[1].action_cards, g.players[1].action_cards);
+    assert!(undone.can_redo());
+    let redone = try_execute_action(undone, Action::Redo, 0).unwrap();
+    assert_eq!(
+        redone.players[0].action_cards,
+        settled.players[0].action_cards
+    );
+    assert_eq!(
+        redone.players[1].action_cards,
+        settled.players[1].action_cards
+    );
+    assert!(own_cards.iter().all(|c| match c {
+        HandCard::ActionCard(id) => settled.players[1].action_cards.contains(id),
+        HandCard::ObjectiveCard(id) => settled.players[1].objective_cards.contains(id),
+        _ => false,
+    }));
+    assert!(requested.iter().all(|c| match c {
+        HandCard::ActionCard(id) => settled.players[0].action_cards.contains(id),
+        HandCard::ObjectiveCard(id) => settled.players[0].objective_cards.contains(id),
+        _ => false,
+    }));
+    for viewer in [None, Some(0), Some(1), Some(2)] {
+        let public = game_api::platform_log_slice(
+            &settled,
+            &server::log::LogSliceOptions {
+                player: viewer,
+                start: before_log,
+                end: None,
+            },
+        );
+        assert_eq!(public.len(), 1);
+        assert_eq!(public[0].action, &Action::Trade(T::Cancel { id: 0 }));
+    }
+}
+
+#[test]
+fn preapproved_post_requires_all_marks_and_pure_cards_even_at_ask_quota() {
+    let mut g = stocked();
+    let (own, teammate) = cards(&mut g);
+    let requested = vec![
+        teammate[0].clone(),
+        HandCard::ActionCard(g.players[1].action_cards[1]),
+    ];
+    let give = vec![
+        own[0].clone(),
+        HandCard::ActionCard(g.players[0].action_cards[1]),
+    ];
+    g = play(
+        g,
+        1,
+        T::Mark {
+            card: requested[0].clone(),
+            marked: true,
+        },
+    );
+    let post = |give_resources, take_resources, mode| T::Post {
+        to: 1,
+        give: side(give_resources, give.clone()),
+        take: side(take_resources, requested.clone()),
+        mode,
+    };
+    let partial = play(
+        g.clone(),
+        0,
+        post(R::empty(), R::empty(), TradeMode::AskNow),
+    );
+    assert_eq!(partial.trade_offers.len(), 1);
+    assert_eq!(partial.trade_asks_this_turn, 1);
+    let mixed = play(
+        g.clone(),
+        0,
+        post(R::food(1), R::wood(1), TradeMode::AskNow),
+    );
+    assert_eq!(mixed.trade_offers.len(), 1);
+    assert_eq!(mixed.trade_asks_this_turn, 1);
+    g = play(
+        g,
+        1,
+        T::Mark {
+            card: requested[1].clone(),
+            marked: true,
+        },
+    );
+    let mixed = play(
+        g.clone(),
+        0,
+        post(R::mood_tokens(1), R::culture_tokens(1), TradeMode::AskNow),
+    );
+    assert_eq!(mixed.trade_offers.len(), 1);
+    assert_eq!(mixed.trade_asks_this_turn, 1);
+    g.trade_asks_this_turn = server::team_trading::MAX_ASK_NOW_PER_TURN;
+    let capabilities = &web_view::view(&g, Some(0))["teamTrading"];
+    assert_eq!(capabilities["canAskNow"], false);
+    assert_eq!(capabilities["canSwap"], true);
+    assert_eq!(capabilities["canPost"], true);
+    reject(&g, 0, post(R::food(1), R::wood(1), TradeMode::AskNow));
+    let unmarked = play(
+        g.clone(),
+        1,
+        T::Mark {
+            card: requested[1].clone(),
+            marked: false,
+        },
+    );
+    reject(
+        &unmarked,
+        0,
+        post(R::empty(), R::empty(), TradeMode::AskNow),
+    );
+    reject(&g, 2, post(R::empty(), R::empty(), TradeMode::AskNow));
+    let settled = play(g, 0, post(R::empty(), R::empty(), TradeMode::AskNow));
+    assert_eq!(
+        settled.trade_asks_this_turn,
+        server::team_trading::MAX_ASK_NOW_PER_TURN
+    );
+    assert!(settled.trade_offers.is_empty());
+    reject(&settled, 0, post(R::empty(), R::empty(), TradeMode::AskNow));
+}
+
+#[test]
+fn preapproved_post_replays_from_seed_without_transient_marks() {
+    let g = game(TeamMode::Opposite);
+    let from = g.active_player();
+    let to = from ^ 1;
+    let give = HandCard::ObjectiveCard(g.players[from].objective_cards[0]);
+    let take = HandCard::ObjectiveCard(
+        *g.players[to]
+            .objective_cards
+            .iter()
+            .find(|id| **id != g.players[from].objective_cards[0])
+            .unwrap(),
+    );
+    let marked = play(
+        g.clone(),
+        to,
+        T::Mark {
+            card: take.clone(),
+            marked: true,
+        },
+    );
+    let settled = server::board_history::execute(
+        marked,
+        Action::Trade(T::Post {
+            to,
+            give: side(R::empty(), vec![give]),
+            take: side(R::empty(), vec![take]),
+            mode: TradeMode::AskNow,
+        }),
+        from,
+    )
+    .unwrap();
+    let history = serde_json::to_value(settled.cloned_data()).unwrap();
+    let replayed = replay(serde_json::from_value(history.clone()).unwrap(), None).unwrap();
+    assert_eq!(
+        settled.players[from].objective_cards,
+        replayed.players[from].objective_cards
+    );
+    assert_eq!(
+        settled.players[to].objective_cards,
+        replayed.players[to].objective_cards
+    );
+    assert!(replayed.trade_marks.is_empty());
+    assert!(replayed.can_undo());
+    let rewind = try_execute_action(replayed, Action::Undo, from).unwrap();
+    assert_eq!(
+        rewind.players[from].objective_cards,
+        g.players[from].objective_cards
+    );
+    assert_eq!(
+        rewind.players[to].objective_cards,
+        g.players[to].objective_cards
+    );
+    let earlier = replay(
+        serde_json::from_value(history).unwrap(),
+        Some(game_api::log_length(&g)),
+    )
+    .unwrap();
+    assert_eq!(
+        earlier.players[from].objective_cards,
+        g.players[from].objective_cards
+    );
+}
+
+#[test]
+fn automatic_trade_undo_keeps_newer_metadata_and_revoked_consent_blocks_redo() {
+    for swap in [false, true] {
+        let mut g = stocked();
+        let (own, teammate) = cards(&mut g);
+        let give = own[0].clone();
+        let take = teammate[0].clone();
+        let unrelated = teammate[1].clone();
+        g = play(
+            g,
+            1,
+            T::Mark {
+                card: take.clone(),
+                marked: true,
+            },
+        );
+        let settled = if swap {
+            play(
+                g.clone(),
+                0,
+                T::Swap {
+                    with: 1,
+                    give: give.clone(),
+                    take: take.clone(),
+                },
+            )
+        } else {
+            play(
+                g.clone(),
+                0,
+                T::Post {
+                    to: 1,
+                    give: side(R::empty(), vec![give.clone()]),
+                    take: side(R::empty(), vec![take.clone()]),
+                    mode: TradeMode::AskNow,
+                },
+            )
+        };
+        assert!(settled.can_undo());
+        // A subsequent teammate edit stays live, and the monotonic revision
+        // prevents a recorded exchange being replayed after permissions change.
+        let updated = play(
+            settled,
+            1,
+            T::Mark {
+                card: unrelated.clone(),
+                marked: true,
+            },
+        );
+        let undone = try_execute_action(updated, Action::Undo, 0).unwrap();
+        assert_eq!(undone.players[0].action_cards, g.players[0].action_cards);
+        assert_eq!(undone.players[1].action_cards, g.players[1].action_cards);
+        assert_eq!(undone.trade_marks.len(), 1);
+        assert_eq!(undone.trade_marks[0].card, unrelated);
+        assert!(!undone.trade_marks.iter().any(|m| m.card == take));
+        assert!(!undone.can_redo());
+        reject(
+            &undone,
+            0,
+            T::Swap {
+                with: 1,
+                give: give.clone(),
+                take: take.clone(),
+            },
+        );
+        assert!(try_execute_action(undone, Action::Redo, 0).is_err());
+    }
+}
+
+#[test]
+fn old_swap_commit_without_revision_keeps_historical_replay_compatibility() {
+    let mut g = game(TeamMode::Opposite);
+    let from = g.active_player();
+    let to = from ^ 1;
+    let give = HandCard::ObjectiveCard(g.players[from].objective_cards[0]);
+    let take = HandCard::ObjectiveCard(
+        *g.players[to]
+            .objective_cards
+            .iter()
+            .find(|id| **id != g.players[from].objective_cards[0])
+            .unwrap(),
+    );
+    g = play(
+        g,
+        to,
+        T::Mark {
+            card: take.clone(),
+            marked: true,
+        },
+    );
+    let swapped = play(
+        g,
+        from,
+        T::Swap {
+            with: to,
+            give,
+            take,
+        },
+    );
+    let mut saved = serde_json::to_value(swapped.cloned_data()).unwrap();
+    let recorded = saved["log"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .flat_map(|age| age["rounds"].as_array_mut().unwrap())
+        .flat_map(|round| round["turns"].as_array_mut().unwrap())
+        .flat_map(|turn| turn["actions"].as_array_mut().into_iter().flatten())
+        .find(|entry| entry["action"]["Trade"].get("SwapCommit").is_some())
+        .unwrap();
+    recorded["action"]["Trade"]["SwapCommit"]
+        .as_object_mut()
+        .unwrap()
+        .remove("revision");
+    let restored = replay(serde_json::from_value(saved).unwrap(), None).unwrap();
+    assert_eq!(
+        restored.players[from].objective_cards,
+        swapped.players[from].objective_cards
+    );
+    assert!(!restored.can_undo());
+}
+
+#[test]
+fn consecutive_automatic_trades_support_multi_undo_and_redo_without_new_metadata() {
+    let mut g = stocked();
+    let (own, teammate) = cards(&mut g);
+    let own_next = HandCard::ActionCard(g.players[0].action_cards[1]);
+    let teammate_next = HandCard::ActionCard(g.players[1].action_cards[1]);
+    for card in [&teammate[0], &teammate_next] {
+        g = play(
+            g,
+            1,
+            T::Mark {
+                card: card.clone(),
+                marked: true,
+            },
+        );
+    }
+    let original = g.clone();
+    let first = play(
+        g,
+        0,
+        T::Swap {
+            with: 1,
+            give: own[0].clone(),
+            take: teammate[0].clone(),
+        },
+    );
+    let second = play(
+        first,
+        0,
+        T::Post {
+            to: 1,
+            give: side(R::empty(), vec![own_next]),
+            take: side(R::empty(), vec![teammate_next]),
+            mode: TradeMode::AskNow,
+        },
+    );
+    let after_one = try_execute_action(second.clone(), Action::Undo, 0).unwrap();
+    let before_both = try_execute_action(after_one, Action::Undo, 0).unwrap();
+    assert_eq!(
+        before_both.players[0].action_cards,
+        original.players[0].action_cards
+    );
+    assert_eq!(
+        before_both.players[1].action_cards,
+        original.players[1].action_cards
+    );
+    assert!(before_both.trade_marks.is_empty());
+    assert!(before_both.can_redo());
+    let redone_once = try_execute_action(before_both, Action::Redo, 0).unwrap();
+    assert!(redone_once.can_redo());
+    let redone_twice = try_execute_action(redone_once, Action::Redo, 0).unwrap();
+    assert_eq!(
+        redone_twice.players[0].action_cards,
+        second.players[0].action_cards
+    );
+    assert_eq!(
+        redone_twice.players[1].action_cards,
+        second.players[1].action_cards
+    );
+    assert_eq!(
+        server::team_trading::completed_trades_this_turn(&redone_twice),
+        2
     );
 }

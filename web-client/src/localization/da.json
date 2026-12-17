@@ -5547,5 +5547,8 @@
   "Your progress": "Dine fremskridt",
   "Teammate's progress": "Din holdkammerats fremskridt",
   "No current-state progress counter.": "Ingen fremskridtstæller for den aktuelle tilstand.",
-  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Sammenlign de aktuelle fremskridt, før I bytter. Kun ejeren kan indløse et kort. Tidligere begivenheder tæller ikke med til øjeblikkelige mål efter et bytte."
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Sammenlign de aktuelle fremskridt, før I bytter. Kun ejeren kan indløse et kort. Tidligere begivenheder tæller ikke med til øjeblikkelige mål efter et bytte.",
+  "Invalid recorded automatic trade": "Ugyldig registreret automatisk bytte",
+  "Trade consent changed since Undo": "Samtykket til byttet er ændret siden fortrydelsen",
+  "Cannot redo teammate trade": "Kan ikke gentage bytte med holdkammerat"
 }

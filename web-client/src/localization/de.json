@@ -5547,5 +5547,8 @@
   "Your progress": "Dein Fortschritt",
   "Teammate's progress": "Fortschritt deines Teammitglieds",
   "No current-state progress counter.": "Kein Fortschrittszähler für den aktuellen Spielstand.",
-  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Vergleicht vor dem Tausch den aktuellen Fortschritt. Nur der Besitzer kann eine Karte beanspruchen. Durch den Tausch zählen vergangene Ereignisse nicht für Sofortziele."
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Vergleicht vor dem Tausch den aktuellen Fortschritt. Nur der Besitzer kann eine Karte beanspruchen. Durch den Tausch zählen vergangene Ereignisse nicht für Sofortziele.",
+  "Invalid recorded automatic trade": "Ungültiger aufgezeichneter automatischer Tausch",
+  "Trade consent changed since Undo": "Die Zustimmung zum Tausch hat sich seit dem Rückgängigmachen geändert",
+  "Cannot redo teammate trade": "Tausch mit Teammitglied kann nicht wiederholt werden"
 }

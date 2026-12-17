@@ -1151,6 +1151,7 @@ test('predicted undo preserves all independent persisted rule boundaries', () =>
     aggressor_eligibility_from: 1,
     provinces_from: 1,
     barbarian_movement_from: 2,
+    barbarian_reinforcement_from: 20,
     wonderful_eligibility_from: 6,
     wonderful_instant_from: 9,
     final_objectives_from: 15,

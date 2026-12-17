@@ -140,6 +140,9 @@ pub enum PersistentEventType {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct PersistentEventState {
     pub event_type: PersistentEventType,
+    /// Retain the city-choice rules for a reinforcement opened before the history boundary.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub barbarian_reinforcement_legacy: Option<bool>,
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin_override: Option<EventOrigin>,
@@ -159,6 +162,7 @@ impl PersistentEventState {
     ) -> Self {
         Self {
             event_type,
+            barbarian_reinforcement_legacy: None,
             players_used: vec![],
             player: PersistentEventPlayer::new(current_player),
             origin_override,

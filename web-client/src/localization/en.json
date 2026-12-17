@@ -1,4 +1,7 @@
 {
+  "Invalid recorded automatic trade": "Invalid recorded automatic trade",
+  "Trade consent changed since Undo": "Trade consent changed since Undo",
+  "Cannot redo teammate trade": "Cannot redo teammate trade",
   "Standard map": "Standard map",
   "Community map": "Community map",
   "Community map:": "Community map:",

@@ -1157,7 +1157,7 @@
             {@const regionCivilization = $session.view?.players.find(player => player.index === regionPlayer)?.civilization}
             {@const allOccupied = ($session.view?.regions ?? []).filter(r=>cities.some(c=>r.tiles.includes(c.position)))}
             {@const occupied = ($session.view?.regions ?? []).filter(r=>r.homePlayer !== regionPlayer && cities.some(c=>r.tiles.includes(c.position)))}
-            <MapGuide title="Regions">
+            <MapGuide title="Regions" onClose={() => controller.patch({ showRegions: false })}>
               <label>Civilization<select aria-label="Region player" value={regionPlayer} onchange={event=>controller.patch({regionPlayer:Number(event.currentTarget.value)})}>
                 {#each $session.view?.players ?? [] as player}<option value={player.index}>{player.civilization}</option>{/each}
               </select></label>
@@ -1216,7 +1216,7 @@
           ><Route size={18} /></button>
           {#if $session.tradeRoutes && $session.mode === 'overview' && !$session.playback && !$session.view?.decision && !choiceDecision && !objectiveDecision && !$session.view?.explorationDecision}
             {@const guide = $session.view?.tradeRoutes?.find(p => p.player === ($session.tradeRoutePlayer ?? $session.seat ?? $session.view?.activePlayer))}
-            <MapGuide title="Trade Routes">
+            <MapGuide title="Trade Routes" onClose={() => controller.showTradeRoutes(false)}>
               <label>Civilization
                 <select aria-label="Trade route player" value={$session.tradeRoutePlayer ?? $session.seat ?? $session.view?.activePlayer}
                   onchange={(event) => controller.patch({ tradeRoutePlayer: Number(event.currentTarget.value) })}>
@@ -1278,7 +1278,8 @@
               )}><BarbarianIcon /></button
           >
           {#if $session.pirateSpawns && $session.mode === 'overview' && !$session.view?.decision && !$session.view?.choiceDecision && !$session.view?.objectiveDecision && !$session.view?.explorationDecision && !$session.abilitiesOpen && !$session.playback}
-            <MapGuide title={$session.threatGuide === 'barbarians' ? 'Barbarians' : 'Pirate spawn positions'}>
+            <MapGuide title={$session.threatGuide === 'barbarians' ? 'Barbarians' : 'Pirate spawn positions'}
+              onClose={() => controller.showPirateSpawns(false, $session.threatGuide === 'barbarians' ? 'barbarians' : 'pirates')}>
               <label
                 >Incident player
                 <select

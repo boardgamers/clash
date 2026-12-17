@@ -5547,5 +5547,8 @@
   "Your progress": "내 진행도",
   "Teammate's progress": "팀원의 진행도",
   "No current-state progress counter.": "현재 상태의 진행도 카운터가 없습니다.",
-  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "거래 전에 현재 진행도를 비교하세요. 카드 소유자만 해당 카드를 달성할 수 있습니다. 거래해도 과거 사건은 즉시 달성 목표에 반영되지 않습니다."
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "거래 전에 현재 진행도를 비교하세요. 카드 소유자만 해당 카드를 달성할 수 있습니다. 거래해도 과거 사건은 즉시 달성 목표에 반영되지 않습니다.",
+  "Invalid recorded automatic trade": "기록된 자동 거래가 유효하지 않습니다",
+  "Trade consent changed since Undo": "되돌린 이후 거래 동의가 변경되었습니다",
+  "Cannot redo teammate trade": "팀원과의 거래를 다시 실행할 수 없습니다"
 }

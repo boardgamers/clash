@@ -2980,3 +2980,32 @@ Validation passed: Svelte checks (0 errors/warnings), 11 Vitest tests, full
 build, and Playwright verification of the post-research Free Education prompt.
 Matching source was pushed without force to `origin/main` and `coyogit/main`
 before publication.
+
+# Viewer 0.1.307 / engine 0.4.219 — automatic card trades and empty-city reinforcements
+
+The trade builder reuses the existing Tradable badge for teammate cards. Card-only
+Ask now offers complete immediately when every requested card is marked tradable,
+including multi-card exchanges; these count as one trade without consuming an
+Ask now request. Mixed or partially marked offers still require approval, and
+Leave open remains an offer.
+
+Automatic card exchanges and marked-card swaps support native Undo/Redo. Undo
+restores both hands without recreating consumed marks; later permission edits
+invalidate Redo. Consecutive automatic trades support multiple Undo/Redo steps.
+Explicit teammate acceptances remain final, and replay/privacy/clock safeguards
+are preserved.
+
+Empty Barbarian cities reinforce automatically before choices among occupied
+cities when Infantry supply can cover all empty cities. Scarce supply retains the
+city choice. An independent history boundary and per-event compatibility flag
+preserve old replays and in-flight reinforcement prompts. No reinforcement hint
+or extra explanatory UI text is added.
+
+The floating Regions, Trade Routes, Pirate and Barbarian guides now include a
+close X beside their existing collapse chevron. Closing also disables the
+associated overlay, including when the guide is collapsed.
+
+Publish the engine and matching viewer/bridge together, plus the updated Team
+Variant guide. The version-only lockfile change refreshes achievement input
+integrity without publishing artwork or achievement metadata. No live save repair
+or replay is required.

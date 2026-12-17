@@ -190,6 +190,23 @@ fn clean_json(expected: &str) -> String {
             .unwrap()
             .remove("barbarian_movement_from");
     }
+    if value["barbarian_reinforcement_from"] == serde_json::json!(usize::MAX) {
+        value
+            .as_object_mut()
+            .unwrap()
+            .remove("barbarian_reinforcement_from");
+    }
+    // The per-event flag is test plumbing for preserving historical request order.
+    if let Some(events) = value
+        .get_mut("events")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for event in events {
+            if let Some(state) = event.as_object_mut() {
+                state.remove("barbarian_reinforcement_legacy");
+            }
+        }
+    }
     if value["wonderful_eligibility_from"] == serde_json::json!(usize::MAX) {
         value
             .as_object_mut()
@@ -205,6 +222,7 @@ fn clean_json(expected: &str) -> String {
     // These golden fixtures execute new live actions under the corrected rules.
     // Their explicit current-format sentinel is test plumbing, not gameplay.
     for key in [
+        "barbarian_reinforcement_from",
         "warmonger_eligibility_from",
         "brutus_rules_from",
         "action_modifier_scope_from",
@@ -566,6 +584,9 @@ pub fn load_game(path: &GamePath) -> Game {
     }
     if game.barbarian_movement_from.is_none() {
         game.barbarian_movement_from = Some(usize::MAX);
+    }
+    if game.barbarian_reinforcement_from.is_none() {
+        game.barbarian_reinforcement_from = Some(usize::MAX);
     }
     if game.wonderful_eligibility_from.is_none() {
         game.wonderful_eligibility_from = Some(usize::MAX);

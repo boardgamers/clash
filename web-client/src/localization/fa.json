@@ -5547,5 +5547,8 @@
   "Your progress": "پیشروی شما",
   "Teammate's progress": "پیشروی هم‌تیمی‌تان",
   "No current-state progress counter.": "شمارنده‌ای برای پیشروی در وضعیت فعلی وجود ندارد.",
-  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "پیش از مبادله، پیشروی فعلی را مقایسه کنید. فقط مالک می‌تواند کارت را دریافت کند. مبادله باعث نمی‌شود رویدادهای گذشته برای هدف‌های فوری حساب شوند."
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "پیش از مبادله، پیشروی فعلی را مقایسه کنید. فقط مالک می‌تواند کارت را دریافت کند. مبادله باعث نمی‌شود رویدادهای گذشته برای هدف‌های فوری حساب شوند.",
+  "Invalid recorded automatic trade": "مبادلهٔ خودکار ثبت‌شده نامعتبر است",
+  "Trade consent changed since Undo": "رضایت برای مبادله از زمان واگرد تغییر کرده است",
+  "Cannot redo teammate trade": "مبادله با هم‌تیمی را نمی‌توان دوباره انجام داد"
 }

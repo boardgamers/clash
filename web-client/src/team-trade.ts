@@ -22,6 +22,16 @@ export function cardMarked(view: View | null, seat: number, card: HandTradeCard)
   return !!view?.teamTrading?.marks.some(mark => mark.player === seat && JSON.stringify(mark.card) === JSON.stringify(card));
 }
 
+/** Marks authorize only card-only trades, with every requested card preapproved. */
+export function isMarkedCardTrade(view: View | null, give: TeamTradeSide, take: TeamTradeSide): boolean {
+  const teammate = view?.teamTrading?.teammate;
+  return teammate != null
+    && validateTradeSides(give, take) === null
+    && [give, take].every(side => Object.values(side.resources).every(amount => !amount))
+    && take.cards.length > 0
+    && take.cards.every(card => cardMarked(view, teammate, card));
+}
+
 /** An explicit mode check is essential: the string "none" is truthy. */
 export function hasTeams(options: Game['options'] | undefined): boolean {
   return options?.teams === true || options?.teams === 'opposite' || options?.teams === 'adjacent';

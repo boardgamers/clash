@@ -491,6 +491,23 @@ pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     game.aggressor_eligibility_from.get_or_insert(next);
     game.provinces_from.get_or_insert(next);
     game.barbarian_movement_from.get_or_insert(next);
+    // A pre-boundary reinforcement already waiting for a response keeps its
+    // original city-choice flow until that event completes.
+    if game
+        .barbarian_reinforcement_from
+        .is_none_or(|from| crate::game_api::log_length(game) < from)
+    {
+        for state in &mut game.events {
+            if matches!(
+                state.event_type,
+                crate::content::persistent_events::PersistentEventType::ReinforceBarbarians(_)
+            ) && state.barbarian_reinforcement_legacy.is_none()
+            {
+                state.barbarian_reinforcement_legacy = Some(true);
+            }
+        }
+    }
+    game.barbarian_reinforcement_from.get_or_insert(next);
     game.wonderful_eligibility_from.get_or_insert(next);
     game.wonderful_instant_from.get_or_insert(next);
     game.final_objectives_from.get_or_insert(next);
@@ -541,6 +558,8 @@ fn clamp_format_boundaries(game: &mut Game, next: usize) {
     game.aggressor_eligibility_from = game.aggressor_eligibility_from.map(|from| from.min(next));
     game.provinces_from = game.provinces_from.map(|from| from.min(next));
     game.barbarian_movement_from = game.barbarian_movement_from.map(|from| from.min(next));
+    game.barbarian_reinforcement_from =
+        game.barbarian_reinforcement_from.map(|from| from.min(next));
     game.wonderful_eligibility_from = game.wonderful_eligibility_from.map(|from| from.min(next));
     game.wonderful_instant_from = game.wonderful_instant_from.map(|from| from.min(next));
     game.final_objectives_from = game.final_objectives_from.map(|from| from.min(next));

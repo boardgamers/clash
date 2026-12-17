@@ -351,7 +351,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
                 "objectiveCards":objective_cards,"wonderCards":wonder_cards})
         }).collect::<Vec<_>>()
     });
-    let team_trading = seat.map_or_else(|| json!({"offers":[],"marks":[],"teammate":null,"canPost":false,"canAskNow":false,"canLeaveOpen":false,"blocking":false,"completedThisTurn":0,"maxTradesPerTurn":crate::team_trading::MAX_COMPLETED_TRADES_PER_TURN,"asksThisTurn":0,"maxAsksPerTurn":crate::team_trading::MAX_ASK_NOW_PER_TURN}), |viewer| {
+    let team_trading = seat.map_or_else(|| json!({"offers":[],"marks":[],"teammate":null,"canPost":false,"canAskNow":false,"canSwap":false,"canLeaveOpen":false,"blocking":false,"completedThisTurn":0,"maxTradesPerTurn":crate::team_trading::MAX_COMPLETED_TRADES_PER_TURN,"asksThisTurn":0,"maxAsksPerTurn":crate::team_trading::MAX_ASK_NOW_PER_TURN}), |viewer| {
         let teammate = game.players.iter().find(|p| game.are_teammates(viewer,p.index)).map(|p|p.index);
         let offers = game.trade_offers.iter().filter(|o| o.from==viewer || o.to==viewer).map(|o| {
             let accept = crate::team_trading::TradeAction::Respond{id:o.id,accept:true};
@@ -367,14 +367,15 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         let open_leave = game.trade_offers.iter().filter(|o|o.from==viewer && o.mode==crate::team_trading::TradeMode::LeaveOpen).count();
         let completed = crate::team_trading::completed_trades_this_turn(game);
         let can_leave_open = is_eligible && open_leave < crate::team_trading::MAX_OPEN_OFFERS_PER_PLAYER;
-        let can_ask_now = is_eligible
+        let can_swap = is_eligible
             && crate::team_trading::own_turn(game,viewer)
             && crate::team_trading::prompt(game).is_none()
-            && completed < crate::team_trading::MAX_COMPLETED_TRADES_PER_TURN
-            && game.trade_asks_this_turn < crate::team_trading::MAX_ASK_NOW_PER_TURN;
+            && completed < crate::team_trading::MAX_COMPLETED_TRADES_PER_TURN;
+        let can_ask_now = can_swap && game.trade_asks_this_turn < crate::team_trading::MAX_ASK_NOW_PER_TURN;
         json!({"offers":offers,"marks":marks,"teammate":teammate,
-            "canPost":can_leave_open || can_ask_now,
+            "canPost":can_leave_open || can_swap,
             "canAskNow":can_ask_now,
+            "canSwap":can_swap,
             "canLeaveOpen":can_leave_open,
             "completedThisTurn":completed,
             "maxTradesPerTurn":crate::team_trading::MAX_COMPLETED_TRADES_PER_TURN,

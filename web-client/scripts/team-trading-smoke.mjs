@@ -187,6 +187,72 @@ try {
       assert.equal(JSON.parse(raw).trade_marks?.some(mark => mark.player === 1 && mark.card[cardKey] === markedCard) ?? false, false);
       await panel.locator('[data-panel-close]').click();
     }
+    // The existing trade builder shows live marks and settles preapproved cards
+    // as one exchange, even when the immediate-request quota is exhausted.
+    game = JSON.parse(initial);
+    game.trade_asks_this_turn = 3;
+    raw = JSON.stringify(game);
+    await emit();
+    await openTrade();
+    await dialog.getByRole('button', { name: 'Cards', exact: true }).click();
+    assert.equal(await dialog.locator('.trade-pill').count(), 0);
+    for (const chip of await dialog.locator('.trade-card-chip').all()) await chip.click();
+    assert.equal(await dialog.getByRole('button', { name: 'Ask now', exact: true }).isEnabled(), false);
+    for (const card of [{ ActionCard: 3 }, { ObjectiveCard: 2 }, { Wonder: 'GreatLibrary' }]) {
+      raw = engine.tryMove(raw, JSON.stringify({ Trade: { Mark: { card, marked: true } } }), 1);
+    }
+    await emit();
+    await page.waitForFunction(() => document.querySelectorAll('.team-trade-dialog .trade-pill').length === 3);
+    assert.equal(await dialog.locator('.trade-card-list:nth-child(1) .trade-pill').count(), 0, 'only recipient marks shown');
+    assert.equal(await dialog.getByRole('button', { name: 'Ask now', exact: true }).isEnabled(), true, 'preapproved trades do not need a request');
+    raw = engine.tryMove(raw, JSON.stringify({ Trade: { Mark: { card: { ActionCard: 3 }, marked: false } } }), 1);
+    await emit();
+    await page.waitForFunction(() => document.querySelectorAll('.team-trade-dialog .trade-pill').length === 2);
+    assert.equal(await dialog.getByRole('button', { name: 'Ask now', exact: true }).isEnabled(), false, 'revoked consent updates selected draft');
+    raw = engine.tryMove(raw, JSON.stringify({ Trade: { Mark: { card: { ActionCard: 3 }, marked: true } } }), 1);
+    await emit();
+    await page.waitForFunction(() => document.querySelectorAll('.team-trade-dialog .trade-pill').length === 3);
+    assert.equal(await dialog.evaluate(el => el.scrollWidth > el.clientWidth), false, 'marked card chips fit on mobile');
+    await snap('builder-tradable-cards', true);
+    const markedLog = engine.logLength(raw);
+    await clickMove(dialog.getByRole('button', { name: 'Ask now', exact: true }));
+    assert.equal(engine.logLength(raw), markedLog + 1, 'multiple card kinds record one exchange');
+    assert.equal(engine.currentPlayer(raw), 0, 'no teammate confirmation');
+    assert.equal(JSON.parse(raw).trade_offers?.length ?? 0, 0);
+    assert.equal(JSON.parse(raw).trade_asks_this_turn, 3, 'no request consumed');
+    assert.deepEqual(JSON.parse(raw).players[0].action_cards, [3]);
+    assert.deepEqual(JSON.parse(raw).players[0].objective_cards, [2]);
+    assert.deepEqual(JSON.parse(raw).players[0].wonder_cards, ['GreatLibrary']);
+    assert.equal(await dialog.locator('.trade-pill').count(), 0, 'transferred marks disappear');
+    await closeTrade();
+    await clickMove(page.getByRole('button', { name: 'Undo last action', exact: true }));
+    for (const hand of ['action_cards', 'objective_cards', 'wonder_cards']) {
+      for (const player of [0, 1]) assert.deepEqual(JSON.parse(raw).players[player][hand], game.players[player][hand], 'Undo restores both hands');
+    }
+    await page.getByRole('button', { name: 'Undo options', exact: true }).click();
+    await clickMove(page.getByRole('button', { name: 'Redo last undone action', exact: true }));
+    assert.deepEqual(JSON.parse(raw).players[0].action_cards, [3]);
+    assert.deepEqual(JSON.parse(raw).players[0].objective_cards, [2]);
+    assert.deepEqual(JSON.parse(raw).players[0].wonder_cards, ['GreatLibrary']);
+
+    // A partially marked selection still needs confirmation; Leave open stays open.
+    for (const mode of ['Ask now', 'Leave open']) {
+      raw = engine.tryMove(initial, JSON.stringify({ Trade: { Mark: { card: { ActionCard: 3 }, marked: true } } }), 1);
+      await emit();
+      await openTrade();
+      await dialog.getByRole('button', { name: 'Cards', exact: true }).click();
+      const groups = dialog.locator('.trade-card-group');
+      for (const chip of await groups.nth(0).locator('.trade-card-chip').all()) await chip.click();
+      if (mode === 'Ask now') {
+        for (const chip of await groups.nth(1).locator('.trade-card-chip').all()) await chip.click();
+      }
+      await clickMove(dialog.getByRole('button', { name: mode, exact: true }));
+      assert.equal(JSON.parse(raw).trade_offers.length, 1);
+      assert.deepEqual(JSON.parse(raw).players[0].action_cards, [1]);
+      await clickMove(dialog.getByRole('button', { name: 'Cancel', exact: true }));
+      await closeTrade();
+    }
+
     // Fresh fixture avoids the five-completed-trades limit from the flows above.
     // Both recipients see the same storage forecast in drafts and pending offers.
     game = JSON.parse(initial);

@@ -75,10 +75,19 @@ pub enum TradeAction {
     Commit {
         offer: TradeOffer,
     },
+    // Distinct recorded action: unlike a teammate's explicit acceptance, this
+    // was authorized by marks and may be withdrawn by the turn owner.
+    AutoCommit {
+        offer: TradeOffer,
+    },
     SwapCommit {
         with: usize,
         give: HandCard,
         take: HandCard,
+        // Missing in older saves: historical swaps stay sealed. New swaps
+        // reserve a revision to invalidate Redo after later metadata edits.
+        #[serde(default)]
+        revision: u64,
     },
 }
 
@@ -101,7 +110,11 @@ pub fn completed_trades_this_turn(game: &Game) -> usize {
         .filter(|entry| {
             matches!(
                 entry.action,
-                Action::Trade(TradeAction::Commit { .. } | TradeAction::SwapCommit { .. })
+                Action::Trade(
+                    TradeAction::Commit { .. }
+                        | TradeAction::AutoCommit { .. }
+                        | TradeAction::SwapCommit { .. }
+                )
             )
         })
         .count()
@@ -185,6 +198,27 @@ fn terms(give: &TradeSide, take: &TradeSide) -> bool {
         .iter()
         .all(|(g, t)| *g == 0 || *t == 0)
 }
+// A mark is consent to give this card in an immediate card-only offer,
+// never consent to a resource/token transfer or an open-ended proposal.
+fn preapproved_post(
+    game: &Game,
+    to: usize,
+    give: &TradeSide,
+    take: &TradeSide,
+    mode: TradeMode,
+) -> bool {
+    mode == TradeMode::AskNow
+        && !give.cards.is_empty()
+        && !take.cards.is_empty()
+        && give.resources == ResourcePile::empty()
+        && take.resources == ResourcePile::empty()
+        && take.cards.iter().all(|card| {
+            game.trade_marks
+                .iter()
+                .any(|mark| mark.player == to && mark.card == *card)
+        })
+}
+
 fn can_pay(game: &Game, player: usize, side: &TradeSide) -> bool {
     game.player(player).resources.has_at_least(&side.resources)
         && side.cards.iter().all(|c| card_owned(game, player, c))
@@ -398,7 +432,9 @@ pub fn validate(game: &Game, actor: usize, action: &TradeAction) -> Result<(), S
                 if completed_trades_this_turn(game) >= MAX_COMPLETED_TRADES_PER_TURN {
                     return Err("Trade limit reached for this turn".into());
                 }
-                if game.trade_asks_this_turn >= MAX_ASK_NOW_PER_TURN {
+                if !preapproved_post(game, *to, give, take, *mode)
+                    && game.trade_asks_this_turn >= MAX_ASK_NOW_PER_TURN
+                {
                     return Err("Ask now limit reached for this turn".into());
                 }
             } else if game
@@ -484,7 +520,9 @@ pub fn validate(game: &Game, actor: usize, action: &TradeAction) -> Result<(), S
                 return Err("Trade limit reached for this turn".into());
             }
         }
-        TradeAction::Commit { .. } | TradeAction::SwapCommit { .. } => {
+        TradeAction::Commit { .. }
+        | TradeAction::AutoCommit { .. }
+        | TradeAction::SwapCommit { .. } => {
             return Err("Recorded trades are not player actions".into());
         }
     }
@@ -502,18 +540,40 @@ fn record(game: &mut Game, actor: usize, action: TradeAction) {
 
 /// Unlogged trade actions (proposals, declines, cancellations, and marks) never
 /// consume the replay cursor, clocks, or board snapshots. Only executed
-/// exchanges (`Respond { accept: true }` and `Swap`) record a single history entry.
+/// exchanges (including preapproved `AskNow` posts) record a single history entry.
 #[must_use]
-pub fn is_metadata(_game: &Game, action: &TradeAction) -> bool {
-    !matches!(
-        action,
-        TradeAction::Respond { accept: true, .. } | TradeAction::Swap { .. }
-    )
+pub fn is_metadata(game: &Game, action: &TradeAction) -> bool {
+    match action {
+        TradeAction::Post {
+            to,
+            give,
+            take,
+            mode,
+        } => !preapproved_post(game, *to, give, take, *mode),
+        TradeAction::Respond { accept: true, .. } | TradeAction::Swap { .. } => false,
+        _ => true,
+    }
 }
 
 fn execute_recorded(game: &mut Game, actor: usize, action: TradeAction) -> Result<(), String> {
+    let reversible = matches!(
+        action,
+        TradeAction::AutoCommit { .. } | TradeAction::SwapCommit { revision: 1.., .. }
+    );
     match action {
-        TradeAction::Commit { offer } => {
+        action @ (TradeAction::Commit { .. } | TradeAction::AutoCommit { .. }) => {
+            let offer = match &action {
+                TradeAction::Commit { offer } | TradeAction::AutoCommit { offer } => offer.clone(),
+                _ => unreachable!(),
+            };
+            if matches!(action, TradeAction::AutoCommit { .. })
+                && (offer.mode != TradeMode::AskNow
+                    || !offer.give.resources.is_empty()
+                    || !offer.take.resources.is_empty()
+                    || offer.take.cards.is_empty())
+            {
+                return Err("Invalid recorded automatic trade".into());
+            }
             let valid_turn = match offer.mode {
                 TradeMode::AskNow => own_turn(game, offer.from),
                 TradeMode::LeaveOpen => own_turn(game, offer.to),
@@ -527,17 +587,16 @@ fn execute_recorded(game: &mut Game, actor: usize, action: TradeAction) -> Resul
                 return Err("Invalid recorded trade acceptance".into());
             }
             game.next_trade_id = game.next_trade_id.max(offer.id.saturating_add(1));
-            record(
-                game,
-                actor,
-                TradeAction::Commit {
-                    offer: offer.clone(),
-                },
-            );
+            record(game, actor, action);
             game.trade_offers.retain(|o| o.id != offer.id);
             exchange(game, &offer);
         }
-        TradeAction::SwapCommit { with, give, take } => {
+        TradeAction::SwapCommit {
+            with,
+            give,
+            take,
+            revision,
+        } => {
             if !own_turn(game, actor)
                 || prompt(game).is_some()
                 || !eligible(game, actor, with)
@@ -549,6 +608,7 @@ fn execute_recorded(game: &mut Game, actor: usize, action: TradeAction) -> Resul
             {
                 return Err("Invalid recorded marked swap".into());
             }
+            game.next_trade_id = game.next_trade_id.max(revision);
             record(
                 game,
                 actor,
@@ -556,6 +616,7 @@ fn execute_recorded(game: &mut Game, actor: usize, action: TradeAction) -> Resul
                     with,
                     give: give.clone(),
                     take: take.clone(),
+                    revision,
                 },
             );
             transfer_card(game, actor, with, &give);
@@ -566,7 +627,80 @@ fn execute_recorded(game: &mut Game, actor: usize, action: TradeAction) -> Resul
     prune(game);
     crate::early_choices::prune_objectives(game);
     crate::objective_card::present_current_condition_objectives(game);
-    game.lock_undo();
+    if !reversible {
+        game.lock_undo();
+    }
+    Ok(())
+}
+
+// Redo can reuse the original recorded consent only until any later live trade
+// edit. Undo deliberately does not recreate marks already consumed by exchange.
+#[must_use]
+pub(crate) fn can_redo_recorded(game: &Game, action: &TradeAction) -> bool {
+    let mut revision = match action {
+        TradeAction::AutoCommit { offer } => offer.id.saturating_add(1),
+        TradeAction::SwapCommit { revision, .. } if *revision != 0 => *revision,
+        TradeAction::SwapCommit { .. } => return false,
+        _ => return true,
+    };
+    // Several consecutive automatic trades may have been undone. Their IDs
+    // remain reserved even though the cursor moved back: accept only a gapless
+    // sequence of recorded auto-trade revisions in the Redo tail. Any unlogged
+    // mark/offer edit after the last trade (or between two trades) leaves a gap
+    // or advances next_trade_id and invalidates the remaining consent.
+    for entry in crate::log::current_turn_log(game)
+        .actions
+        .iter()
+        .skip(game.log_index + 1)
+    {
+        let next = match &entry.action {
+            Action::Trade(TradeAction::AutoCommit { offer }) => offer.id.saturating_add(1),
+            Action::Trade(TradeAction::SwapCommit { revision, .. }) if *revision > 0 => *revision,
+            Action::Trade(_) => return false,
+            _ => continue,
+        };
+        if next != revision.saturating_add(1) {
+            return false;
+        }
+        revision = next;
+    }
+    game.next_trade_id == revision
+}
+
+pub(crate) fn redo_recorded(game: &mut Game, action: &TradeAction) -> Result<(), String> {
+    // The Redo permission check runs before undo::redo advances the cursor.
+    if prompt(game).is_some() {
+        return Err("Cannot redo teammate trade".into());
+    }
+    match action {
+        TradeAction::AutoCommit { offer }
+            if offer.mode == TradeMode::AskNow
+                && own_turn(game, offer.from)
+                && executable(game, offer)
+                && completed_trades_this_turn(game) <= MAX_COMPLETED_TRADES_PER_TURN =>
+        {
+            exchange(game, offer);
+        }
+        TradeAction::SwapCommit {
+            with,
+            give,
+            take,
+            revision,
+        } if *revision != 0
+            && own_turn(game, game.current_player_index)
+            && eligible(game, game.current_player_index, *with)
+            && card_owned(game, game.current_player_index, give)
+            && card_owned(game, *with, take)
+            && completed_trades_this_turn(game) <= MAX_COMPLETED_TRADES_PER_TURN =>
+        {
+            transfer_card(game, game.current_player_index, *with, give);
+            transfer_card(game, *with, game.current_player_index, take);
+        }
+        _ => return Err("Cannot redo teammate trade".into()),
+    }
+    prune(game);
+    crate::early_choices::prune_objectives(game);
+    crate::objective_card::present_current_condition_objectives(game);
     Ok(())
 }
 
@@ -590,17 +724,32 @@ fn execute_post(
     mode: TradeMode,
 ) -> Result<(), String> {
     let id = reserve_trade_id(game)?;
-    if mode == TradeMode::AskNow {
-        game.trade_asks_this_turn = game.trade_asks_this_turn.saturating_add(1);
-    }
-    game.trade_offers.push(TradeOffer {
+    let instant = preapproved_post(game, to, &give, &take, mode);
+    let offer = TradeOffer {
         id,
         from: actor,
         to,
         give,
         take,
         mode,
-    });
+    };
+    if instant {
+        // Record as the accepting teammate: Commit replay already validates that
+        // actor against offer.to and reconstructs the exchange without transient marks.
+        record(
+            game,
+            to,
+            TradeAction::AutoCommit {
+                offer: offer.clone(),
+            },
+        );
+        exchange(game, &offer);
+    } else {
+        if mode == TradeMode::AskNow {
+            game.trade_asks_this_turn = game.trade_asks_this_turn.saturating_add(1);
+        }
+        game.trade_offers.push(offer);
+    }
     Ok(())
 }
 
@@ -619,25 +768,28 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
     if game.historical_actions
         && matches!(
             action,
-            TradeAction::Commit { .. } | TradeAction::SwapCommit { .. }
+            TradeAction::Commit { .. }
+                | TradeAction::AutoCommit { .. }
+                | TradeAction::SwapCommit { .. }
         )
     {
         return execute_recorded(game, actor, action);
     }
     validate(game, actor, &action)?;
-    let transferred = matches!(
-        action,
-        TradeAction::Respond { accept: true, .. } | TradeAction::Swap { .. }
-    );
+    let transferred = !is_metadata(game, &action);
+    let reversible = matches!(action, TradeAction::Swap { .. })
+        || matches!(&action, TradeAction::Post { to, give, take, mode }
+            if preapproved_post(game, *to, give, take, *mode));
     // Every trade action uses the platform live-update save path so clocks
     // never pause, reset, or earn increments while Ask now keeps both seats active.
     game.early_choice_update = true;
     // Unexecuted offers and marks are live metadata, not gameplay commitments.
     // They must not erase the active player's Undo, including when another
     // team edits its offers off-turn. Native patches retain the latest metadata
-    // and prune offers against restored holdings. Only actual transfers seal
-    // gameplay; platform history rewinds retain their separate safety checks.
-    if transferred {
+    // and prune offers against restored holdings. Explicit teammate acceptance
+    // seals Undo; mark-authorized transfers use patches and a revision-guarded
+    // Redo. Platform history rewinds retain their separate safety checks.
+    if transferred && !reversible {
         game.lock_undo();
     }
     match action {
@@ -686,6 +838,7 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
             }
         }
         TradeAction::Swap { with, give, take } => {
+            let revision = reserve_trade_id(game)? + 1;
             record(
                 game,
                 actor,
@@ -693,12 +846,15 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
                     with,
                     give: give.clone(),
                     take: take.clone(),
+                    revision,
                 },
             );
             transfer_card(game, actor, with, &give);
             transfer_card(game, with, actor, &take);
         }
-        TradeAction::Commit { .. } | TradeAction::SwapCommit { .. } => {
+        TradeAction::Commit { .. }
+        | TradeAction::AutoCommit { .. }
+        | TradeAction::SwapCommit { .. } => {
             unreachable!()
         }
     }
@@ -707,7 +863,7 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
     if transferred {
         crate::objective_card::present_current_condition_objectives(game);
     }
-    if transferred {
+    if transferred && !reversible {
         game.lock_undo();
     }
     Ok(())

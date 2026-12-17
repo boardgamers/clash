@@ -64,10 +64,20 @@ try {
       assert.equal(await button.getAttribute('aria-pressed'), 'true');
       await guide.locator('summary').press('Enter');
       assert.notEqual(await guide.getAttribute('open'), null);
+      const close = guide.getByRole('button', { name: 'Close field guide' });
+      await close.focus();
+      await close.press('Enter');
+      assert.equal(await guide.count(), 0, `${name}: keyboard close dismisses guide`);
+      assert.equal(await button.getAttribute('aria-pressed'), 'false', `${name}: close disables overlay`);
       await button.click();
+      await guide.locator('summary').click();
+      assert.equal(await guide.getAttribute('open'), null);
+      await close.click();
+      assert.equal(await guide.count(), 0, `${name}: collapsed guide can be closed`);
+      assert.equal(await button.getAttribute('aria-pressed'), 'false');
     }
     assert.deepEqual(errors, []);
-    console.log(`${width}px: all four guides collapse, retain overlays and expand by keyboard`);
+    console.log(`${width}px: all four guides collapse, expand and close by keyboard or pointer`);
     await page.close();
   }
 } finally { await browser.close(); }

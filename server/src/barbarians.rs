@@ -5,7 +5,8 @@ use crate::consts::STACK_LIMIT;
 use crate::content::ability::Ability;
 use crate::content::advances::theocracy::cities_that_can_add_units;
 use crate::content::persistent_events::{
-    PersistentEventType, PositionRequest, ResourceRewardRequest, UnitTypeRequest,
+    PersistentEventState, PersistentEventType, PositionRequest, ResourceRewardRequest,
+    UnitTypeRequest,
 };
 use crate::events::{EventOrigin, EventPlayer};
 use crate::game::Game;
@@ -434,9 +435,22 @@ fn reinforce_after_move(game: &mut Game, player: &EventPlayer) {
 }
 
 pub(crate) fn on_reinforce_barbarians(game: &mut Game, player: usize, mut cities: Vec<Position>) {
+    // A completed per-city event is popped before the next one starts. Keep the
+    // original request rules even if a live answer stamps the history boundary.
+    let legacy = !corrected_barbarian_reinforcement(game);
     // Each city is removed after placement. Persist the remainder while a player
     // chooses, and recheck the shared Barbarian supply before the next placement.
     while !cities.is_empty() {
+        let event_type = PersistentEventType::ReinforceBarbarians(cities.clone());
+        if game
+            .events
+            .last()
+            .is_none_or(|state| state.event_type != event_type)
+        {
+            let mut state = PersistentEventState::new(player, event_type, None);
+            state.barbarian_reinforcement_legacy = Some(legacy);
+            game.events.push(state);
+        }
         let Some(remaining) = game.trigger_persistent_event(
             &[player],
             |events| &mut events.reinforce_barbarians,
@@ -449,6 +463,25 @@ pub(crate) fn on_reinforce_barbarians(game: &mut Game, player: usize, mut cities
     }
 }
 
+/// New reinforcements can prioritize forced empty cities; an in-flight legacy
+/// event must keep its original request sequence even after a live action is stamped.
+pub(crate) fn corrected_barbarian_reinforcement(game: &Game) -> bool {
+    let boundary_reached = game
+        .barbarian_reinforcement_from
+        .is_some_and(|from| crate::game_api::log_length(game) >= from);
+    if let Some(state) = game.events.iter().rev().find(|state| {
+        matches!(
+            state.event_type,
+            PersistentEventType::ReinforceBarbarians(_)
+        )
+    }) {
+        return !state
+            .barbarian_reinforcement_legacy
+            .unwrap_or(!boundary_reached);
+    }
+    boundary_reached
+}
+
 pub(crate) fn reinforce_barbarians() -> Ability {
     Ability::builder("Barbarian reinforcements", "Reinforce each nearby Barbarian city once.")
         .add_position_request(
@@ -458,6 +491,22 @@ pub(crate) fn reinforce_barbarians() -> Ability {
                 cities.retain(|pos| !get_barbarian_reinforcement_choices(game, *pos).is_empty());
                 // Empty cities have a forced Infantry placement. If the shared
                 // supply can serve all of them, choosing their order changes nothing.
+                if corrected_barbarian_reinforcement(game) {
+                    let empty_count = cities.iter().filter(|pos| {
+                        get_barbarians_player(game).get_units(**pos).is_empty()
+                    }).count();
+                    if empty_count > 0
+                        && usize::from(get_barbarians_player(game).available_units().infantry) >= empty_count
+                    {
+                        let index = cities.iter().position(|pos| {
+                            get_barbarians_player(game).get_units(*pos).is_empty()
+                        }).expect("at least one empty city");
+                        // Stable removal preserves the remaining reinforcement order.
+                        let empty = cities.remove(index);
+                        cities.insert(0, empty);
+                        return None;
+                    }
+                }
                 if cities.iter().all(|pos| {
                     get_barbarian_reinforcement_choices(game, *pos) == vec![UnitType::Infantry]
                 }) && usize::from(get_barbarians_player(game).available_units().infantry)

@@ -198,7 +198,7 @@ for (const mode of ['opposite', 'adjacent']) {
         raw = trade(raw, { Post: { to: ally, mode: 'AskNow', give: { cards: [{ ActionCard: 1 }] }, take: { cards: [{ ActionCard: id }] } } }, actor);
         raw = trade(raw, { Respond: { id: offers(raw)[0].id, accept: true } }, ally);
       }
-      assert.equal(view(raw, actor).canUndo, false, 'the exchange remains an undo boundary');
+      assert.equal(view(raw, actor).canUndo, markedSwap, 'marked swaps are reversible; explicit acceptances stay sealed');
       assert.ok(view(raw, actor).actionCards.find(card => card.id === id)?.action);
       raw = move(raw, { Playing: { ActionCard: id } }, actor);
       raw = move(raw, { Response: { Payment: [{ culture_tokens: 1 }] } }, actor);
@@ -375,6 +375,13 @@ for (const mode of ['opposite', 'adjacent']) {
     assert.ok(read(swapped).players[actor].action_cards.includes(take.ActionCard));
     assert.ok(read(swapped).players[ally].action_cards.includes(give.ActionCard));
     sameHoldings(swapped, engine.replay(swapped, {}));
+    assert.equal(view(swapped, actor).canUndo, true);
+    const withdrawn = move(swapped, 'Undo', actor);
+    sameHoldings(initial, withdrawn);
+    assert.deepEqual(marks(withdrawn), [], 'Undo never recreates consumed marks');
+    assert.equal(view(withdrawn, actor).canRedo, true);
+    const repeated = move(withdrawn, 'Redo', actor);
+    sameHoldings(swapped, repeated);
     for (const player of [-1, undefined, actor, ally, actor < 2 ? 2 : 0]) {
       const publicLog = engine.logSlice(swapped, { player, start: engine.logLength(initial) });
       assert.equal(publicLog.length, 1);
@@ -392,6 +399,100 @@ for (const mode of ['opposite', 'adjacent']) {
       for (const entry of actions) if (entry.action?.Trade)
         assert.ok(!JSON.stringify(entry.action).includes(`\"ActionCard\":${give.ActionCard}`), 'action payload must not leak transferred card');
     }
+  });
+
+  test(`${mode}: preapproved multi-card Ask now settles once at exhausted ask quota without a prompt`, async () => {
+    const initial = await init(mode), actor = engine.currentPlayer(initial), ally = actor ^ 1;
+    const data = read(initial);
+    for (const p of data.players.slice(0, 4)) p.action_cards = [];
+    data.players[actor].action_cards = [1, 2];
+    data.players[ally].action_cards = [3, 4];
+    data.players[ally].resources.wood = 1;
+    let raw = JSON.stringify(data);
+    const own = [{ ActionCard: 1 }, { ActionCard: 2 }];
+    const requested = [{ ActionCard: 3 }, { ActionCard: 4 }];
+    const offer = (mode, give = { cards: own }, take = { cards: requested }) => ({ Post: { to: ally, mode, give, take } });
+    raw = trade(raw, { Mark: { card: requested[0], marked: true } }, ally);
+    const partial = trade(raw, offer('AskNow'), actor);
+    assert.equal(offers(partial).length, 1, 'one mark is not consent for two requested cards');
+    assert.equal(read(partial).trade_asks_this_turn, 1);
+    const mixed = trade(raw, offer('AskNow', { cards: own, resources: { food: 1 } }, { cards: requested, resources: { wood: 1 } }), actor);
+    assert.equal(offers(mixed).length, 1, 'mixed offers require confirmation');
+    raw = trade(raw, { Mark: { card: requested[1], marked: true } }, ally);
+    const open = trade(raw, offer('LeaveOpen'), actor);
+    assert.equal(offers(open).length, 1, 'LeaveOpen never auto-completes');
+    assert.equal(marks(open).length, 2);
+    const quota = read(raw);
+    quota.trade_asks_this_turn = 3;
+    raw = JSON.stringify(quota);
+    assert.equal(view(raw, actor).teamTrading.canAskNow, false);
+    assert.equal(view(raw, actor).teamTrading.canSwap, true);
+    assert.equal(view(raw, actor).teamTrading.canPost, true);
+    assert.throws(() => trade(raw, offer('AskNow', { cards: own, resources: { food: 1 } }, { cards: requested, resources: { wood: 1 } }), actor));
+    const start = engine.logLength(raw), prior = raw;
+    raw = trade(raw, offer('AskNow'), actor);
+    assert.deepEqual(offers(raw), []);
+    assert.deepEqual(marks(raw), []);
+    assert.equal(read(raw).trade_asks_this_turn, 3);
+    assert.equal(engine.logLength(raw), start + 1);
+    assert.equal(engine.isLiveUpdate(raw), true);
+    assert.equal(read(raw).log_index, read(prior).log_index + 1);
+    assert.deepEqual(engine.timeIncrements(raw), engine.timeIncrements(prior));
+    assert.equal(view(raw, actor).canUndo, true);
+    assert.equal(view(raw, actor).teamTrading.completedThisTurn, 1);
+    assert.deepEqual(read(raw).players[actor].action_cards, [3, 4]);
+    assert.deepEqual(read(raw).players[ally].action_cards, [1, 2]);
+    const withdrawn = move(raw, 'Undo', actor);
+    sameHoldings(prior, withdrawn);
+    assert.deepEqual(marks(withdrawn), [], 'Undo does not regrant consumed tradable marks');
+    assert.equal(view(withdrawn, actor).canRedo, true);
+    sameHoldings(raw, move(withdrawn, 'Redo', actor));
+    const edited = trade(withdrawn, { Mark: { card: own[0], marked: true } }, actor);
+    assert.equal(view(edited, actor).canRedo, false, 'newer permission edits invalidate Redo');
+    assert.throws(() => move(edited, 'Redo', actor));
+    for (const player of [-1, undefined, actor, ally, actor ^ 2]) {
+      const publicLog = engine.logSlice(raw, { player, start });
+      assert.deepEqual(publicLog[0].action, { Trade: { Cancel: { id: 0 } } });
+    }
+  });
+
+  test(`${mode}: preapproved post replays without marks; canPost survives combined ask and open quotas`, async () => {
+    const initial = await init(mode), actor = engine.currentPlayer(initial), ally = actor ^ 1;
+    const from = { ObjectiveCard: read(initial).players[actor].objective_cards[0] };
+    const to = { ObjectiveCard: read(initial).players[ally].objective_cards.find(id => id !== from.ObjectiveCard) };
+    assert.ok(to.ObjectiveCard, 'seed teammate has a distinct objective');
+    const mark = trade(initial, { Mark: { card: to, marked: true } }, ally);
+    const settled = trade(mark, { Post: { to: ally, mode: 'AskNow', give: { cards: [from] }, take: { cards: [to] } } }, actor);
+    assert.equal(offers(settled).length, 0);
+    const replayed = engine.replay(settled, {});
+    sameHoldings(settled, replayed);
+    assert.equal(marks(replayed).length, 0);
+    const partial = engine.replay(settled, { to: engine.logLength(initial) });
+    sameHoldings(initial, partial);
+
+    const data = read(initial);
+    for (const p of [data.players[actor], data.players[ally]]) {
+      p.resources = { food: 6, wood: 6, ore: 6, ideas: 6, gold: 6, mood_tokens: 4, culture_tokens: 4 };
+      p.resource_limit = { food: 20, wood: 20, ore: 20, ideas: 20, gold: 20 };
+    }
+    let raw = JSON.stringify(data);
+    const pairs = [
+      [{ food: 1 }, { wood: 1 }], [{ food: 1 }, { ore: 1 }], [{ food: 1 }, { ideas: 1 }], [{ food: 1 }, { gold: 1 }],
+      [{ wood: 1 }, { ore: 1 }], [{ wood: 1 }, { ideas: 1 }], [{ wood: 1 }, { gold: 1 }], [{ ore: 1 }, { ideas: 1 }],
+    ];
+    for (const [give, take] of pairs) raw = trade(raw, { Post: { to: ally, mode: 'LeaveOpen', give: { resources: give }, take: { resources: take } } }, actor);
+    const capped = read(raw);
+    capped.trade_asks_this_turn = 3;
+    raw = JSON.stringify(capped);
+    const capabilities = view(raw, actor).teamTrading;
+    assert.equal(capabilities.canLeaveOpen, false);
+    assert.equal(capabilities.canAskNow, false);
+    assert.equal(capabilities.canSwap, true);
+    assert.equal(capabilities.canPost, true);
+    const marked = trade(raw, { Mark: { card: to, marked: true } }, ally);
+    const completed = trade(marked, { Post: { to: ally, mode: 'AskNow', give: { cards: [from] }, take: { cards: [to] } } }, actor);
+    assert.equal(offers(completed).length, 8, 'existing open offers remain open');
+    assert.equal(read(completed).trade_asks_this_turn, 3);
   });
 
   test(`${mode}: off-turn cancel/decline and metadata save/full replay preserve state`, async () => {

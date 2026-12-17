@@ -6691,8 +6691,10 @@ small {
 }
 .collapsible-map-guide > summary::-webkit-details-marker { display: none; }
 .collapsible-map-guide > summary strong { margin: 0; }
+.collapsible-map-guide .map-guide-actions { display: inline-flex; align-items: center; gap: 4px; }
 .collapsible-map-guide > summary svg { flex-shrink: 0; }
-.collapsible-map-guide:not([open]) > summary svg { transform: rotate(180deg); }
+.collapsible-map-guide:not([open]) > summary .map-guide-actions > svg { transform: rotate(180deg); }
+.game-shell .map-controls button.map-guide-close { width: 26px; height: 26px; min-width: 26px; padding: 3px; }
 .collapsible-map-guide[open] > summary { margin-bottom: 8px; }
 .collapsible-map-guide > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 

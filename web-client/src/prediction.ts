@@ -234,6 +234,7 @@ export function predictUndo(previous: string, current: string): string | null {
     'aggressor_eligibility_from',
     'provinces_from',
     'barbarian_movement_from',
+    'barbarian_reinforcement_from',
     'wonderful_eligibility_from',
     'wonderful_instant_from',
     'final_objectives_from',

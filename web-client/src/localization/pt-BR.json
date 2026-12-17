@@ -5547,5 +5547,8 @@
   "Your progress": "Seu progresso",
   "Teammate's progress": "Progresso do seu aliado",
   "No current-state progress counter.": "Não há contador de progresso para o estado atual.",
-  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Compare o progresso atual antes de trocar. Só o proprietário pode cumprir uma carta. A troca não faz eventos passados contarem para objetivos imediatos."
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Compare o progresso atual antes de trocar. Só o proprietário pode cumprir uma carta. A troca não faz eventos passados contarem para objetivos imediatos.",
+  "Invalid recorded automatic trade": "Troca automática registrada inválida",
+  "Trade consent changed since Undo": "O consentimento para a troca mudou desde que ela foi desfeita",
+  "Cannot redo teammate trade": "Não é possível refazer a troca com o aliado"
 }

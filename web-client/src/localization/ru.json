@@ -5547,5 +5547,8 @@
   "Your progress": "Ваш прогресс",
   "Teammate's progress": "Прогресс союзника",
   "No current-state progress counter.": "Нет счётчика прогресса для текущего состояния.",
-  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Сравните текущий прогресс перед обменом. Только владелец может выполнить условие карты. Обмен не засчитывает прошлые события для мгновенных целей."
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Сравните текущий прогресс перед обменом. Только владелец может выполнить условие карты. Обмен не засчитывает прошлые события для мгновенных целей.",
+  "Invalid recorded automatic trade": "Недопустимый записанный автоматический обмен",
+  "Trade consent changed since Undo": "Согласие на обмен изменилось после отмены",
+  "Cannot redo teammate trade": "Нельзя повторить обмен с союзником"
 }

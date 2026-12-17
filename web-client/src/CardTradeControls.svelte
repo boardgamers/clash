@@ -3,6 +3,7 @@
   import type { Controller } from './controller';
   import type { HandTradeCard } from './types';
   import { printedCardName } from './card-names';
+  import TradableBadge from './TradableBadge.svelte';
   import { cardMarked, handTradeCard, type TradeCardKind } from './team-trade';
 
   let { controller, kind, id, owner }: {
@@ -37,7 +38,7 @@
   const canSwap = $derived(
     !mine
       && marked
-      && !!$session.view?.canPlay
+      && ($session.view?.teamTrading?.canSwap ?? (!!$session.view?.canPlay && !$session.view?.decision))
       && !$session.pending
       && !$session.playback
       && !$session.view?.teamTrading?.blocking
@@ -64,7 +65,7 @@
         {#if marked}<Check size={12} aria-hidden="true" />Tradable{:else}<ArrowRightLeft size={12} aria-hidden="true" />Mark tradable{/if}
       </button>
     {:else if marked}
-      <span class="trade-pill"><ArrowRightLeft size={11} aria-hidden="true" />Tradable</span>
+      <TradableBadge />
       {#if !picking}
         <button type="button" class="swap-button" disabled={!canSwap}
           title={!$session.view?.canPlay ? 'Available on your turn' : tradeLimitReached ? 'Trade limit reached for this turn' : !ownMatching.length ? 'Requires a card of the same kind in your hand' : 'Swap for one of your cards'}
@@ -88,14 +89,14 @@
 
 <style>
   .card-trade-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 4px; }
-  .trade-toggle, .trade-pill, .swap-button, .swap-choice, .swap-cancel {
+  .trade-toggle, .swap-button, .swap-choice, .swap-cancel {
     display: inline-flex; align-items: center; gap: 4px;
     font: inherit; font-size: 11px; line-height: 1.25;
     border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px;
     color: var(--muted); background: var(--paper);
   }
   .trade-toggle:hover:not(:disabled), .swap-cancel:hover:not(:disabled) { color: var(--ink); border-color: var(--gold, #b58a45); }
-  .trade-toggle.marked, .trade-pill {
+  .trade-toggle.marked {
     border-color: var(--gold, #b58a45); color: var(--ink);
     background: color-mix(in srgb, var(--gold, #b58a45) 14%, var(--paper));
   }

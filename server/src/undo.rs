@@ -12,7 +12,7 @@ const LIVE_TRADE_PATHS: [&str; 4] = [
     "/trade_asks_this_turn",
 ];
 
-const IGNORE_PATHS: [&str; 29] = [
+const IGNORE_PATHS: [&str; 30] = [
     "/calendar_knowledge",
     "/log/",
     "/log_index",
@@ -31,6 +31,7 @@ const IGNORE_PATHS: [&str; 29] = [
     "/aggressor_eligibility_from",
     "/provinces_from",
     "/barbarian_movement_from",
+    "/barbarian_reinforcement_from",
     "/wonderful_eligibility_from",
     "/wonderful_instant_from",
     "/final_objectives_from",
@@ -121,18 +122,25 @@ fn snapshot(data: &crate::game_data::GameData) -> Value {
 
 pub fn redo(game: &mut Game, player_index: usize) -> Result<(), String> {
     let copy = current_turn_log(game).last_action(game).clone();
+    if let Action::Trade(action) = &copy.action
+        && !crate::team_trading::can_redo_recorded(game, action)
+    {
+        return Err("Trade consent changed since Undo".into());
+    }
     game.log_index += 1;
 
     let historical = game.historical_actions;
     game.historical_actions = true;
     let a = copy.action;
+    let trade = matches!(a, Action::Trade(_));
     let result = match a {
         Action::Playing(action) => action.execute(game, player_index, true),
         Action::Movement(action) => execute_movement_action(game, action, player_index),
         Action::Response(action) => action.redo(game, player_index),
+        Action::Trade(action) => crate::team_trading::redo_recorded(game, &action),
         _ => Err(format!("{a:?} can't be redone")),
     };
-    if result.is_ok() {
+    if result.is_ok() && !trade {
         after_action(game, player_index);
     }
     game.historical_actions = historical;

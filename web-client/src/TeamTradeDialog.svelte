@@ -7,7 +7,8 @@
   import type { Controller } from './controller';
   import { resourceNames, type HandTradeCard, type Pile, type TeamTradeSide } from './types';
   import { printedCardName } from './card-names';
-  import { hasTradeSelection, validateTradeSides, teamTradeStorageWaste } from './team-trade';
+  import { cardMarked, hasTradeSelection, isMarkedCardTrade, validateTradeSides, teamTradeStorageWaste } from './team-trade';
+  import TradableBadge from './TradableBadge.svelte';
   import { pileText } from './model';
   import ResourceAmount from './ResourceAmount.svelte';
   import ResourceText from './ResourceText.svelte';
@@ -64,8 +65,10 @@
   const error = $derived(validateTradeSides(give, take, own?.resources));
   const tradeLimitReached = $derived((trade?.completedThisTurn ?? 0) >= (trade?.maxTradesPerTurn ?? 5));
   const askLimitReached = $derived((trade?.asksThisTurn ?? 0) >= (trade?.maxAsksPerTurn ?? 3));
+  const markedCardTrade = $derived(isMarkedCardTrade($session.view, give, take));
   const askNow = $derived(
-    (trade?.canAskNow ?? (!!$session.view?.canPlay && !$session.view?.decision && !$session.view?.teamTrading?.blocking))
+    (markedCardTrade && trade?.canSwap
+      || (trade?.canAskNow ?? (!!$session.view?.canPlay && !$session.view?.decision && !trade?.blocking)))
       && !$session.playback,
   );
   const leaveOpenAllowed = $derived((trade?.canLeaveOpen ?? !!trade?.canPost) && !$session.playback);
@@ -228,7 +231,8 @@
                       {@const picked = hasCard(column.side, entry.card)}
                       <button type="button" class="trade-card-chip" class:picked aria-pressed={picked}
                         onclick={() => toggleCard(idx === 0 ? give : take, entry.card)}>
-                        <span>{entry.label}</span>
+                        <span class="trade-card-name">{entry.label}</span>
+                        {#if idx === 1 && trade?.teammate != null && cardMarked($session.view, trade.teammate, entry.card)}<TradableBadge />{/if}
                         {#if picked}<Check size={13} aria-hidden="true" />{/if}
                       </button>
                     {/each}
@@ -405,11 +409,12 @@
   }
   .trade-card-list { display: grid; gap: 5px; align-content: start; }
   .trade-card-chip {
-    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
     text-align: left; font-size: 12px; padding: 6px 8px; border-radius: 5px;
     border: 1px solid var(--line); background: var(--paper); color: var(--ink);
     overflow-wrap: anywhere;
   }
+  .trade-card-name { flex: 1 1 80px; min-width: 0; }
   .trade-card-chip.picked {
     border-color: var(--gold, #b58a45); background: color-mix(in srgb, var(--gold, #b58a45) 14%, var(--paper));
     font-weight: 600;

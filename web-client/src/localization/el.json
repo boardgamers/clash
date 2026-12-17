@@ -5547,5 +5547,8 @@
   "Your progress": "Η πρόοδός σου",
   "Teammate's progress": "Η πρόοδος του συμπαίκτη σου",
   "No current-state progress counter.": "Δεν υπάρχει μετρητής προόδου για την τρέχουσα κατάσταση.",
-  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Σύγκρινε την τρέχουσα πρόοδο πριν από την ανταλλαγή. Μόνο ο κάτοχος μπορεί να διεκδικήσει μια κάρτα. Η ανταλλαγή δεν προσμετρά παλαιότερα γεγονότα στους άμεσους στόχους."
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Σύγκρινε την τρέχουσα πρόοδο πριν από την ανταλλαγή. Μόνο ο κάτοχος μπορεί να διεκδικήσει μια κάρτα. Η ανταλλαγή δεν προσμετρά παλαιότερα γεγονότα στους άμεσους στόχους.",
+  "Invalid recorded automatic trade": "Μη έγκυρη καταγεγραμμένη αυτόματη ανταλλαγή",
+  "Trade consent changed since Undo": "Η συναίνεση για την ανταλλαγή άλλαξε μετά την αναίρεση",
+  "Cannot redo teammate trade": "Δεν μπορεί να επαναληφθεί η ανταλλαγή με συμπαίκτη"
 }

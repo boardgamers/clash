@@ -63,6 +63,8 @@ pub struct GameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     barbarian_movement_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    barbarian_reinforcement_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     wonderful_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     wonderful_instant_from: Option<usize>,
@@ -229,6 +231,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         aggressor_eligibility_from: data.aggressor_eligibility_from,
         provinces_from: data.provinces_from,
         barbarian_movement_from: data.barbarian_movement_from,
+        barbarian_reinforcement_from: data.barbarian_reinforcement_from,
         wonderful_eligibility_from: data.wonderful_eligibility_from,
         wonderful_instant_from: data.wonderful_instant_from,
         final_objectives_from: data.final_objectives_from,
@@ -325,6 +328,7 @@ pub fn data(game: Game) -> GameData {
         aggressor_eligibility_from: game.aggressor_eligibility_from,
         provinces_from: game.provinces_from,
         barbarian_movement_from: game.barbarian_movement_from,
+        barbarian_reinforcement_from: game.barbarian_reinforcement_from,
         wonderful_eligibility_from: game.wonderful_eligibility_from,
         wonderful_instant_from: game.wonderful_instant_from,
         final_objectives_from: game.final_objectives_from,
@@ -411,6 +415,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         aggressor_eligibility_from: game.aggressor_eligibility_from,
         provinces_from: game.provinces_from,
         barbarian_movement_from: game.barbarian_movement_from,
+        barbarian_reinforcement_from: game.barbarian_reinforcement_from,
         wonderful_eligibility_from: game.wonderful_eligibility_from,
         wonderful_instant_from: game.wonderful_instant_from,
         final_objectives_from: game.final_objectives_from,
