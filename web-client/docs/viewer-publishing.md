@@ -3044,3 +3044,20 @@ Publish the engine and matching viewer/bridge together. The version-only lockfil
 change refreshes achievement input integrity without publishing artwork or
 achievement metadata. The finished reported game is not repaired or replayed on
 BGS; the corrected result was verified only in a local counterfactual copy.
+
+Published and byte-verified on BGS `clash/1` from release source `c070f6a5`:
+- Viewer (`0.1.308`, SHA-256 `0b0867819fe4ccd93227038d9b96d00c696777986fb7c186ffeeb3da3b593e87`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-1a139d48a2c45d2597fa/viewer.js`
+- Viewer bridge SHA-256: `001e92c06db9e97caa647f5f30447075394190b211156bda3460d90763ee7bec`.
+- Engine (`0.4.220`, SHA-256 `16ef706072726af3fd67266dc77895f02db174f6c61b2f43ab87797420165220`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/16ef706072726af3/boardgamers-clash-server-0.4.220.tgz`
+
+Validation passed: pinned Rust 1.94.1 full server suite (1,016 passed, 2 ignored),
+formatting, Svelte checks, Vitest, full `npm test`, locale and achievement integrity
+checks, pinned bridge and production viewer builds. Browser tests passed all four
+combat-reaction scenarios (including both overkill payments) at 390/1400px, plus
+desktop/mobile team-trading tests with 26 engine submissions each. The unpacked
+engine package matched the tested Node bridge byte for byte, replayed the complete
+reported game unchanged, and produced the expected defender win in an explicitly
+opted-in local counterfactual with the original 28-vs-22 rolls. Unrelated game
+metadata was compared with the pre-publication snapshot and verified unchanged.
+Matching source was pushed without force to `origin/main` and `coyogit/main`
+before publication. No live save or recorded game result was modified.
