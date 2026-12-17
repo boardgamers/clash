@@ -175,6 +175,15 @@ fn clean_json(expected: &str) -> String {
             .unwrap()
             .remove("routing_casualties_from");
     }
+    // Existing goldens predate this independent rule boundary.
+    if value["china_cancellation_from"] == serde_json::json!(usize::MAX)
+        || value["china_cancellation_from"] == serde_json::json!(0)
+    {
+        value
+            .as_object_mut()
+            .unwrap()
+            .remove("china_cancellation_from");
+    }
     if value["aggressor_eligibility_from"] == serde_json::json!(usize::MAX) {
         value
             .as_object_mut()
@@ -572,6 +581,9 @@ pub fn load_game(path: &GamePath) -> Game {
     }
     if game.routing_casualties_from.is_none() {
         game.routing_casualties_from = Some(usize::MAX);
+    }
+    if game.china_cancellation_from.is_none() {
+        game.china_cancellation_from = Some(usize::MAX);
     }
     if game.asynchronous_combat_from.is_none() {
         game.asynchronous_combat_from = Some(usize::MAX);

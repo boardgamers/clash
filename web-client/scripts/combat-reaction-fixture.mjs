@@ -5,7 +5,7 @@ export const engine = createRequire(import.meta.url)('../.engine/server.js');
 
 /** Real engine Fireworks fixture. The crowded defender variant matches the
  * reported mobile layout (four Infantry vs Qin and three Infantry). */
-export async function fireworksFixture({ crowdedDefender = false, tactician = 'declined' } = {}) {
+export async function fireworksFixture({ crowdedDefender = false, tactician = 'declined', overkill = false } = {}) {
   const game = JSON.parse(
     readFileSync(
       new URL('../../server/tests/test_games/civilizations/china/fireworks.json', import.meta.url),
@@ -29,6 +29,12 @@ export async function fireworksFixture({ crowdedDefender = false, tactician = 'd
       player.next_unit_id = 4;
     }
     game.dice_roll_outcomes = Array(8).fill(5); // four 3/Infantry faces per side
+    if (overkill) {
+      // Popped in reverse order: Rome rolls 28 (five raw hits), China 23
+      // (four hits). Both armies die unless China combines both cancellations.
+      game.dice_roll_outcomes = [...Array(4).fill(9), ...Array(4).fill(10)];
+      Object.assign(game.players[1].resources, { culture_tokens: 4, wood: 2, ore: 0, gold: 5 });
+    }
   }
   const units = crowdedDefender ? [0, 1, 2, 3] : [0];
   const raw = JSON.stringify(game);

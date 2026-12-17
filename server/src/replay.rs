@@ -19,6 +19,8 @@ pub struct ReplayGameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     routing_casualties_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    china_cancellation_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     great_architect_action_cost_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     aggressor_eligibility_from: Option<usize>,
@@ -200,6 +202,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     );
     game.routing_casualties_from = Some(
         data.routing_casualties_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
+    game.china_cancellation_from = Some(
+        data.china_cancellation_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
     game.great_architect_action_cost_from = Some(
@@ -407,6 +413,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .map(|from| from.min(to.saturating_add(1)));
     game.routing_casualties_from = game
         .routing_casualties_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.china_cancellation_from = game
+        .china_cancellation_from
         .map(|from| from.min(to.saturating_add(1)));
     game.great_architect_action_cost_from = game
         .great_architect_action_cost_from

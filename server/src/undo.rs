@@ -12,7 +12,7 @@ const LIVE_TRADE_PATHS: [&str; 4] = [
     "/trade_asks_this_turn",
 ];
 
-const IGNORE_PATHS: [&str; 30] = [
+const IGNORE_PATHS: [&str; 31] = [
     "/calendar_knowledge",
     "/log/",
     "/log_index",
@@ -27,6 +27,7 @@ const IGNORE_PATHS: [&str; 30] = [
     "/asynchronous_combat_from",
     "/finalized_combat_from",
     "/routing_casualties_from",
+    "/china_cancellation_from",
     "/great_architect_action_cost_from",
     "/aggressor_eligibility_from",
     "/provinces_from",

@@ -230,6 +230,7 @@ export function predictUndo(previous: string, current: string): string | null {
     'asynchronous_combat_from',
     'finalized_combat_from',
     'routing_casualties_from',
+    'china_cancellation_from',
     'great_architect_action_cost_from',
     'aggressor_eligibility_from',
     'provinces_from',

@@ -59,6 +59,9 @@ pub struct Combat {
     pub finalized_round_end: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub routing_after_casualties: bool,
+    /// China may cancel an ordinary hit even when casualties are capped by fighters.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub china_raw_hit_cancellation: bool,
     pub attackers: Vec<u32>,
     pub retreat: CombatRetreatState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -76,6 +79,7 @@ impl Combat {
             asynchronous_preparation: false,
             finalized_round_end: false,
             routing_after_casualties: false,
+            china_raw_hit_cancellation: false,
             attackers,
             modifiers: vec![],
             roads_retreat_position: None,
@@ -271,6 +275,8 @@ fn initiate_combat_on_route(
     let from = *game.routing_casualties_from.get_or_insert(index);
     // Corrected Routing requires both players' modifiers to finish first.
     combat.routing_after_casualties = combat.finalized_round_end && index >= from;
+    let from = *game.china_cancellation_from.get_or_insert(index);
+    combat.china_raw_hit_cancellation = index >= from;
     log_round(game, &combat);
     start_combat(game, combat);
 }

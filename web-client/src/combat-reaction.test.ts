@@ -72,6 +72,40 @@ test('the next reaction uses already-paid Tactician cancellation, never initial 
   assert.deepEqual(rolls(declined), rolls(initial));
 });
 
+test('overkill still offers both Chinese cancellations and saves one defender through serialized decisions', async () => {
+  const initial = await fireworksFixture({ crowdedDefender: true, tactician: 'pending', overkill: true });
+  assert.deepEqual(JSON.parse(initial).events?.at(-1)?.handler?.origin, { LeaderAbility: 'Tactician' },
+    'five raw hits against four fighters must not skip the first cancellation');
+  const paid = engine.tryMove(initial, JSON.stringify({ Response: { Payment: [{ culture_tokens: 2 }] } }), 1);
+  assert.deepEqual(JSON.parse(paid).events.at(-1).handler.origin, { SpecialAdvance: 'Fireworks' });
+  // The first payment reduces raw hits from five to four, not casualties yet.
+  for (const seat of [undefined, 0, 1]) {
+    assert.deepEqual(view(initial, seat).combatRoundStatus, {
+      round: 1, attacker: { value: 28, hits: 4 }, defender: { value: 23, hits: 4 },
+    });
+    assert.deepEqual(view(paid, seat).combatRoundStatus, view(initial, seat).combatRoundStatus);
+  }
+  // Gold substitutes for the missing ore, as in Nocturnal-flamingo-2943.
+  const both = engine.tryMove(paid, JSON.stringify({ Response: { Payment: [{ wood: 1, gold: 1 }] } }), 1);
+  assert.deepEqual(rolls(both), rolls(initial), 'cancellations do not reroll or rewrite the dice');
+  for (const seat of [undefined, 0, 1]) {
+    assert.equal(view(both, seat).combatRoundStatus.attacker.hits, 3);
+    const reports = items(engine.stripSecret(both, seat))
+      .filter((i: any) => i.player === 0 && i.CombatHitReport);
+    assert.deepEqual(reports.at(-1).CombatHitReport, {
+      combat_value: 28, hit_cancels: 2, extra_hits: 0, casualties: 3,
+    });
+  }
+  const won = engine.tryMove(both, JSON.stringify({ Response: { SelectUnits: [1, 2, 3] } }), 1);
+  const after = JSON.parse(won);
+  assert.equal((after.players[0].units ?? []).length, 0);
+  assert.deepEqual(after.players[1].units.map((u: any) => u.unit_type), [{ Leader: 'Qin' }]);
+  assert.equal(after.players[1].resources.culture_tokens, 2);
+  assert.equal(after.players[1].resources.wood, 1);
+  assert.equal(after.players[1].resources.gold, 4);
+  assert.ok(items(won).some((i: any) => i.player === 1 && i.Text === 'wins the battle'));
+});
+
 test('reaction totals follow CombatHits cancellation, uncancellable extras, unit caps and explicit zeroes', async () => {
   const pending = JSON.parse(await fireworksFixture());
   const round = pending.events[0].event_type.CombatRoundEnd;

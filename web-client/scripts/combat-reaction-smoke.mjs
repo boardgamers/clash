@@ -11,11 +11,13 @@ const browser = await chromium.launch({
 });
 try {
   for (const width of [390, 1400]) {
-    for (const scenario of ['attacker', 'defender', 'paid-tactician']) {
+    for (const scenario of ['attacker', 'defender', 'paid-tactician', 'overkill']) {
       const crowdedDefender = scenario !== 'attacker';
+      const paidTactician = scenario === 'paid-tactician' || scenario === 'overkill';
       let raw = await fireworksFixture({
         crowdedDefender,
-        tactician: scenario === 'paid-tactician' ? 'pending' : 'declined',
+        tactician: paidTactician ? 'pending' : 'declined',
+        overkill: scenario === 'overkill',
       });
       const seat = crowdedDefender ? 1 : 0;
       const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -65,9 +67,10 @@ try {
       await page.waitForTimeout(300);
       const row = (label) =>
         forces.getByRole('row').filter({ has: page.getByRole('rowheader', { name: label, exact: true }) });
-      if (scenario === 'paid-tactician') {
+      if (paidTactician) {
         assert.match(await page.locator('.decision-panel').innerText(), /Tactician/);
-        assert.deepEqual(await row('Hits dealt').locator('td').allTextContents(), ['3', '3']);
+        assert.deepEqual(await row('Hits dealt').locator('td').allTextContents(),
+          scenario === 'overkill' ? ['4', '4'] : ['3', '3']);
         await page.getByRole('button', { name: 'Pay 2 culture', exact: true }).click();
         await page.waitForTimeout(100);
         assert.deepEqual(sent, [{ Response: { Payment: [{ culture_tokens: 2 }] } }]);
@@ -90,7 +93,7 @@ try {
       assert.match(await page.locator('.decision-panel').innerText(), /Fireworks/);
       assert.equal(
         sent.length,
-        scenario === 'paid-tactician' ? 1 : 0,
+        paidTactician ? 1 : 0,
         'seeing the roll must not make or preview a choice',
       );
       assert.deepEqual(errors, []);
@@ -117,14 +120,25 @@ try {
       assert(await row('Hits dealt').isVisible(), 'hits stay visible in the dark theme');
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({ path: `${output}/${width}-${scenario}-dark.png` });
-      // Selecting the resource allocation is not paying. It must not subtract a
-      // hit or replace the live numbers with a speculative final outcome.
-      await page.getByRole('combobox', { name: /Gold amount/ }).selectOption('2');
-      assert.deepEqual(await row('Hits dealt').locator('td').allTextContents(), [
-        String(expected.attacker.hits),
-        String(expected.defender.hits),
-      ]);
-      assert.equal(sent.length, scenario === 'paid-tactician' ? 1 : 0);
+      if (scenario === 'overkill') {
+        // With no ore, the two affordable allocations use direct payment buttons.
+        await page.getByRole('button', { name: /^Pay 2 gold$/i }).click();
+        await page.waitForTimeout(100);
+        assert.deepEqual(sent[1], { Response: { Payment: [{ gold: 2 }] } });
+        raw = engine.tryMove(raw, JSON.stringify(sent[1]), seat);
+        await page.evaluate((visible) => host.emit('state', visible), engine.stripSecret(raw, seat));
+        await page.waitForTimeout(100);
+        assert.deepEqual(await row('Hits dealt').locator('td').allTextContents(), ['3', '4']);
+        assert.deepEqual(errors, []);
+      } else {
+        // Selecting an allocation is not paying and must not preview fewer hits.
+        await page.getByRole('combobox', { name: /Gold amount/ }).selectOption('2');
+        assert.deepEqual(await row('Hits dealt').locator('td').allTextContents(), [
+          String(expected.attacker.hits),
+          String(expected.defender.hits),
+        ]);
+        assert.equal(sent.length, paidTactician ? 1 : 0);
+      }
       console.log('Pending Fireworks browser/WASM passed', { width, seat, scenario, expected, geometry });
       await page.close();
     }

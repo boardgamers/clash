@@ -3026,3 +3026,21 @@ passed all 31 trade/Barbarian protocol tests. Unrelated game metadata was compar
 against the pre-publication snapshot and verified unchanged. Matching source was
 pushed without force to `origin/main` and `coyogit/main` before publication. No
 live save was replayed or modified.
+
+# Viewer 0.1.308 / engine 0.4.220 — stacked Chinese hit cancellation
+
+Qin Shi Huang's Tactician and Fireworks now offer their existing payment decisions
+when an ordinary cancellable hit remains, even if one cancellation alone does not
+reduce the fighter-capped casualties. This allows five hits against four fighters
+to become three casualties after both payments. Uncancellable extra hits, costs,
+leader presence, first-round and once-per-battle restrictions remain unchanged.
+No new UI text or controls are added.
+
+The independent `china_cancellation_from` history boundary and serialized
+`Combat.china_raw_hit_cancellation` flag preserve historical response sequences
+and already-started battles, including replay branches, Undo/Redo, and viewer
+prediction. See [China hit cancellation](../../docs/china-hit-cancellation.md).
+Publish the engine and matching viewer/bridge together. The version-only lockfile
+change refreshes achievement input integrity without publishing artwork or
+achievement metadata. The finished reported game is not repaired or replayed on
+BGS; the corrected result was verified only in a local counterfactual copy.

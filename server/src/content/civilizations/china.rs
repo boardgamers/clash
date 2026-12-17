@@ -175,7 +175,20 @@ fn ignore_hit_ability<B: AbilityInitializerSetup>(
 
             let cost = p.payment_options().resources(player, pile.clone());
 
-            if !apply_ignore_hit(e, player_index, false) {
+            // Only ordinary combat-value hits can be canceled. For new battles,
+            // test the raw hit before the fighter cap: a 5th hit against four
+            // fighters still matters if it is the first of two cancellations.
+            let can_cancel = if combat.china_raw_hit_cancellation {
+                let hits = if combat.role(player_index).is_attacker() {
+                    &e.defender
+                } else {
+                    &e.attacker
+                };
+                cancellable_ordinary_hit(hits)
+            } else {
+                apply_ignore_hit(e, player_index, false)
+            };
+            if !can_cancel {
                 p.log(game, "Won't reduce the hits, no payment made.");
                 return None;
             }
@@ -199,6 +212,10 @@ fn ignore_hit_ability<B: AbilityInitializerSetup>(
             }
         },
     )
+}
+
+fn cancellable_ordinary_hit(hits: &crate::combat_roll::CombatHits) -> bool {
+    hits.opponent_fighters > 0 && hits.combat_value / 5 > hits.opponent_hit_cancels
 }
 
 fn apply_ignore_hit(e: &mut CombatRoundEnd, p: usize, do_update: bool) -> bool {
@@ -408,4 +425,30 @@ fn wu() -> LeaderInfo {
         })
         .build(),
     )
+}
+
+#[cfg(test)]
+mod cancellation_eligibility_tests {
+    use super::*;
+    use crate::combat_roll::CombatHits;
+
+    #[test]
+    fn ignores_fighter_cap_but_not_existing_cancels_or_uncancellable_extra_hits() {
+        let mut h = CombatHits::new(None, 0, 4, 28);
+        assert_eq!(h.hits(), 4);
+        assert!(cancellable_ordinary_hit(&h));
+        h.opponent_hit_cancels = 1;
+        assert_eq!(h.hits(), 4);
+        assert!(cancellable_ordinary_hit(&h));
+        h.opponent_hit_cancels = 2;
+        assert_eq!(h.hits(), 3);
+        assert!(cancellable_ordinary_hit(&h));
+        h.opponent_hit_cancels = 5;
+        h.extra_hits = 1;
+        assert_eq!(h.hits(), 1);
+        assert!(!cancellable_ordinary_hit(&h));
+        h.opponent_fighters = 0;
+        h.opponent_hit_cancels = 0;
+        assert!(!cancellable_ordinary_hit(&h));
+    }
 }
