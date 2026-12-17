@@ -2873,3 +2873,18 @@ existing authoritative engine 0.4.217: rules, action formats and saved games are
 unchanged. Existing translations cover all labels. Refresh the achievement
 input checksum and generated receipt for the viewer version-only lockfile
 change; do not republish artwork or achievement metadata.
+
+Published and byte-verified on BGS `clash/1` from release source `9eb439bd`:
+- Viewer (`0.1.303`, SHA-256 `2656e53818fa58185c8f2c06b8be97e38c4fde6cc51db28533efb4977d86cf6a`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-ab9d1472380ef0b842a2/viewer.js`
+- Viewer bridge SHA-256: `d5c11e5c7d595aac5d6d6c2ce4e6120bdcbdb6a173235d1db91e6ba468b49441`.
+- Public [Team Variant guide](https://boardgamers.space/page/clash/team-variant),
+  verified against source: SHA-256 `be7c1220475aad21d585f1104421bff268dfa2006536036ee1bc2dbcb1a4b6cd`.
+- Authoritative engine remains `0.4.217`; all non-viewer game metadata was
+  compared against the pre-publication snapshot and verified unchanged.
+
+Validation passed: 22 Rust team-variant tests, formatting, Svelte checks, 11
+Vitest tests, full `npm test` (including objective presentation tests, all 17
+locale catalogs and achievement input/output verification), pinned Rust 1.94.1
+bridge build, production viewer build, and desktop/mobile team-polish and
+team-trading browser tests. Matching source was pushed without force to
+`origin/main` and `coyogit/main` before publication.
