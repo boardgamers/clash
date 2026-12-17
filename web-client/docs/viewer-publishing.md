@@ -2846,3 +2846,15 @@ This is a viewer-only release; retain authoritative engine 0.4.217 and rebuild
 the viewer bridge from the integrated release source. The version-only lockfile
 change refreshes the achievement input checksum without publishing artwork or
 achievement metadata.
+
+Published and byte-verified on BGS `clash/1` from release source `f517e668`:
+- Viewer (`0.1.302`, SHA-256 `812c6a7346f19deb78bd89d8b4bed92c9033f84b4b355e3bb8be272817a6e113`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-ffd0ca251a66e1acd8d7/viewer.js`
+- Viewer bridge SHA-256: `1376450da2d690abbd100d0049f54823fa212a66af4edc52a93afdd69ab6c120`.
+- Authoritative engine remains `0.4.217`; all non-viewer game metadata was
+  compared against the pre-publication snapshot and verified unchanged.
+
+Validation passed: Svelte checks (zero warnings/errors), 11 Vitest tests, full
+`npm test` including the cross-turn WASM regressions and all 17 locale catalogs,
+achievement input/output verification, pinned Rust 1.94.1 bridge build,
+production viewer build, and desktop/mobile team-trading smoke tests. Source was
+pushed without force to `origin/main` and `coyogit/main` before publication.
