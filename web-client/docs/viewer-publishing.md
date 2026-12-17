@@ -2965,3 +2965,18 @@ selected research payment would leave no idea for Free Education.
 This is a viewer-only change; authoritative engine 0.4.218, the viewer bridge,
 rules, and saves are unchanged. The version-only lockfile update refreshes the
 achievement input checksum without publishing artwork or achievement metadata.
+
+Published and byte-verified on BGS `clash/1` from release source `b176071a`:
+- Viewer (`0.1.306`, SHA-256 `f6fe50bf53a43e7cc46f6599520c75ac2217e519b5e73c927ad77d69b4feab66`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-2c3fd39b18b66ac8a224/viewer.js`
+- Unchanged viewer bridge SHA-256: `dbd97967b29fde2fe0799b3d073754b828ce49219229c2b7da69003a434e4fa8`.
+- Engine remains `0.4.218`; all non-viewer game metadata was compared against
+  the pre-publication snapshot and verified unchanged.
+- Active game `Carmine-lance-1881` (`6b13edff13e60886696c799a`) was replayed on
+  BGS with Free Education paid (`1 idea` → `1 mood token`) after researching
+  Medicine in Age 4 Round 1.
+
+Validation passed: Svelte checks (0 errors/warnings), 11 Vitest tests, full
+`npm test` (including locale checks and achievement verification), production
+build, and Playwright verification of the post-research Free Education prompt.
+Matching source was pushed without force to `origin/main` and `coyogit/main`
+before publication.
