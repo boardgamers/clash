@@ -2562,7 +2562,7 @@ test('pirate map guide switches incident players without moves and clears when c
   }
 });
 
-test('research confirmation pays Free Education once, or skips it, using the quoted choice', async () => {
+test('research confirmation always prompts Free Education afterwards instead of auto-submitting', async () => {
   for (const buy of [true, false]) {
     const app = paymentController(),
       c = app.controller;
@@ -2577,13 +2577,22 @@ test('research confirmation pays Free Education once, or skips it, using the quo
       const before = raw;
       assert.deepEqual(c.researchPlan(advance.action!), { eligible: true, affordable: true, combined: true });
       assert.equal(raw, before, 'quoting never changes the save');
-      c.submitResearch(advance.action!, buy);
-      for (let i = 0; i < app.sent.length; i++) {
-        assert.ok(i < 2, 'only the research and its Free Education choice are submitted');
-        raw = engine.tryMove(raw, app.sent[i], 0);
-        await c.load(engine.stripSecret(raw, 0));
-      }
+      c.submit(advance.action!, advance.actionPayment);
+      assert.equal(app.sent.length, 1, 'only the research action is submitted upfront');
+      raw = engine.tryMove(raw, app.sent[0], 0);
+      await c.load(engine.stripSecret(raw, 0));
+      assert.equal(app.sent.length, 1, 'Free Education must prompt after research rather than auto-submitting');
+      assert.equal(app.session().view!.decision!.origin!.Advance, 'FreeEducation');
+      assert.equal(app.session().mode, 'overview');
+      const response = c.query<{ action: any }>({
+        kind: 'decision',
+        values: [],
+        payments: [buy ? { ideas: 1 } : {}],
+      }).action;
+      c.submit(response);
       assert.equal(app.sent.length, 2);
+      raw = engine.tryMove(raw, app.sent[1], 0);
+      await c.load(engine.stripSecret(raw, 0));
       const p = JSON.parse(raw).players[0];
       assert.equal(
         p.resources.ideas,
@@ -2594,27 +2603,6 @@ test('research confirmation pays Free Education once, or skips it, using the quo
     } finally {
       app.close();
     }
-  }
-});
-
-test('failed research confirmation cannot carry a Free Education payment into another move', async () => {
-  const app = paymentController(),
-    c = app.controller;
-  try {
-    const g = JSON.parse(fixture('advances/free_education'));
-    g.players[0].resources.ideas = 6;
-    const raw = JSON.stringify(g);
-    c.setPlayer(0);
-    await c.load(engine.stripSecret(raw, 0));
-    const action = app.session().view!.advances.find((a) => a.id === 'Irrigation')!.action!;
-    c.submitResearch(action, true);
-    c.handleError('Research rejected');
-    const after = engine.tryMove(raw, JSON.stringify(action), 0);
-    await c.load(engine.stripSecret(after, 0));
-    assert.equal(app.sent.length, 1);
-    assert.equal(app.session().view!.decision!.origin!.Advance, 'FreeEducation');
-  } finally {
-    app.close();
   }
 });
 
@@ -3368,34 +3356,27 @@ function mismatchState(raw: string, opponent: number) {
   return JSON.stringify(game);
 }
 
-test('prediction mismatch preserves Free Education auto-continuation for both opt-in and skip', async () => {
-  for (const buy of [true, false]) {
-    const app = paymentController(),
-      c = app.controller;
-    try {
-      const g = JSON.parse(fixture('advances/free_education'));
-      g.players[0].resources.ideas = 6;
-      let raw = JSON.stringify(g);
-      c.setPlayer(0);
-      await c.load(engine.stripSecret(raw, 0));
-      const advance = app.session().view!.advances.find((a) => a.id === 'Irrigation')!;
-      c.submitResearch(advance.action!, buy);
-      assert.equal(app.sent.length, 1);
-      // Authoritative state differs from local prediction (forces head.print !== print).
-      raw = mismatchState(engine.tryMove(raw, app.sent[0], 0), 1);
-      await c.load(engine.stripSecret(raw, 0));
-      assert.equal(app.sent.length, 2, 'Free Education continuation must auto-submit after mismatch');
-      assert.deepEqual(JSON.parse(app.sent[1]), { Response: { Payment: [buy ? { ideas: 1 } : {}] } });
-      raw = engine.tryMove(raw, app.sent[1], 0);
-      await c.load(engine.stripSecret(raw, 0));
-      assert.equal(app.session().view!.decision, null);
-      assert.equal(app.session().pending, false);
-      assert.equal(app.session().automaticPayment, false);
-      const p = JSON.parse(raw).players[0];
-      assert.equal(p.resources.mood_tokens, 12 + Number(buy));
-    } finally {
-      app.close();
-    }
+test('prediction mismatch on research still presents the Free Education prompt afterwards', async () => {
+  const app = paymentController(),
+    c = app.controller;
+  try {
+    const g = JSON.parse(fixture('advances/free_education'));
+    g.players[0].resources.ideas = 6;
+    let raw = JSON.stringify(g);
+    c.setPlayer(0);
+    await c.load(engine.stripSecret(raw, 0));
+    const advance = app.session().view!.advances.find((a) => a.id === 'Irrigation')!;
+    c.submit(advance.action!, advance.actionPayment);
+    assert.equal(app.sent.length, 1);
+    // Authoritative state differs from local prediction (forces head.print !== print).
+    raw = mismatchState(engine.tryMove(raw, app.sent[0], 0), 1);
+    await c.load(engine.stripSecret(raw, 0));
+    assert.equal(app.sent.length, 1, 'Free Education must stay visible after mismatch');
+    assert.equal(app.session().view!.decision!.origin!.Advance, 'FreeEducation');
+    assert.equal(app.session().pending, false);
+    assert.equal(app.session().automaticPayment, false);
+  } finally {
+    app.close();
   }
 });
 
@@ -3473,22 +3454,28 @@ test('settleToConfirmed while outbox[0] is in flight still fires continuation on
   const app = paymentController(),
     c = app.controller;
   try {
-    const g = JSON.parse(fixture('advances/free_education'));
-    g.players[0].resources.ideas = 6;
-    let raw = JSON.stringify(g);
-    c.setPlayer(0);
-    await c.load(engine.stripSecret(raw, 0));
-    const advance = app.session().view!.advances.find((a) => a.id === 'Irrigation')!;
-    c.submitResearch(advance.action!, true);
+    let raw = await engine.init(2, [], {}, 'settle-continuation', {});
+    const game = JSON.parse(raw),
+      seat = engine.currentPlayer(raw);
+    game.players[seat].advances.push('FreeEconomy');
+    game.players[seat].resources.mood_tokens = 2;
+    raw = JSON.stringify(game);
+    c.setPlayer(seat);
+    await c.load(engine.stripSecret(raw, seat));
+    const freeEconomy = app.session().view!.collectActions!.find((a) => a.free)!;
+    c.beginCollect(game.players[seat].cities[0].position);
+    c.switchCollectVariant(freeEconomy.value);
+    c.toggleChoice(app.session().view!.cities[0].choices[0]);
+    c.collect();
     assert.equal(app.sent.length, 1);
     (c as unknown as { settleToConfirmed(): void }).settleToConfirmed();
     assert.equal(app.session().pending, true);
-    raw = engine.tryMove(raw, app.sent[0], 0);
-    await c.load(engine.stripSecret(raw, 0));
+    raw = engine.tryMove(raw, app.sent[0], seat);
+    await c.load(engine.stripSecret(raw, seat));
     assert.equal(app.sent.length, 2, 'continuation must still auto-submit after settleToConfirmed');
-    assert.deepEqual(JSON.parse(app.sent[1]), { Response: { Payment: [{ ideas: 1 }] } });
-    raw = engine.tryMove(raw, app.sent[1], 0);
-    await c.load(engine.stripSecret(raw, 0));
+    assert.deepEqual(JSON.parse(app.sent[1]), { Response: { Payment: [{ mood_tokens: 1 }] } });
+    raw = engine.tryMove(raw, app.sent[1], seat);
+    await c.load(engine.stripSecret(raw, seat));
     assert.equal(app.session().view!.decision, null);
     assert.equal(app.session().pending, false);
   } finally {
@@ -3501,29 +3488,35 @@ test('continuation is discarded cleanly on rejection, unexpected state, or oppon
     const app = paymentController(),
       c = app.controller;
     try {
-      const g = JSON.parse(fixture('advances/free_education'));
-      g.players[0].resources.ideas = 6;
-      const raw = JSON.stringify(g);
-      c.setPlayer(0);
-      await c.load(engine.stripSecret(raw, 0));
-      const advance = app.session().view!.advances.find((a) => a.id === 'Irrigation')!;
-      c.submitResearch(advance.action!, true);
+      let raw = await engine.init(2, [], {}, `discard-continuation-${mode}`, {});
+      const game = JSON.parse(raw),
+        seat = engine.currentPlayer(raw);
+      game.players[seat].advances.push('FreeEconomy');
+      game.players[seat].resources.mood_tokens = 2;
+      raw = JSON.stringify(game);
+      c.setPlayer(seat);
+      await c.load(engine.stripSecret(raw, seat));
+      const freeEconomy = app.session().view!.collectActions!.find((a) => a.free)!;
+      c.beginCollect(game.players[seat].cities[0].position);
+      c.switchCollectVariant(freeEconomy.value);
+      c.toggleChoice(app.session().view!.cities[0].choices[0]);
+      c.collect();
       assert.equal(app.sent.length, 1);
       if (mode === 'rejected') {
         c.moveResult({ move: app.sent[0], ok: false, error: 'Rejected by server' });
-        const after = engine.tryMove(raw, app.sent[0], 0);
-        await c.load(engine.stripSecret(after, 0));
+        const after = engine.tryMove(raw, app.sent[0], seat);
+        await c.load(engine.stripSecret(after, seat));
         assert.equal(app.sent.length, 1);
-        assert.equal(app.session().view!.decision!.origin!.Advance, 'FreeEducation');
+        assert.equal(app.session().view!.decision!.name, 'Pay for action');
       } else if (mode === 'opponent-turn') {
         const otherTurn = JSON.parse(raw);
-        otherTurn.current_player_index = 1;
-        await c.load(engine.stripSecret(JSON.stringify(otherTurn), 0));
+        otherTurn.current_player_index = 1 - seat;
+        await c.load(engine.stripSecret(JSON.stringify(otherTurn), seat));
         assert.equal(app.sent.length, 1);
         assert.equal(app.session().automaticPayment, false);
       } else {
-        const endTurn = engine.tryMove(raw, JSON.stringify({ Playing: 'EndTurn' }), 0);
-        await c.load(engine.stripSecret(endTurn, 0));
+        const endTurn = engine.tryMove(raw, JSON.stringify({ Playing: 'EndTurn' }), seat);
+        await c.load(engine.stripSecret(endTurn, seat));
         assert.equal(app.sent.length, 1);
         assert.equal(app.session().automaticPayment, false);
       }

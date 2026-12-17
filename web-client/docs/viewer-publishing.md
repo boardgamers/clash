@@ -2953,3 +2953,15 @@ Other game metadata was verified unchanged. Matching source was pushed without
 force and verified on `origin/main` and `coyogit/main` before publication. GitHub
 Check and Web viewer workflows for the source commit were still running at
 publication; no live game was replayed or modified.
+
+# Viewer 0.1.306 / engine unchanged (0.4.218) — always prompt Free Education after research
+
+Removed the upfront Free Education checkbox and automatic Free Education
+continuation from the research dialog so Free Education always opens its normal
+post-research decision prompt, matching Synergies, Aqueduct, leader abilities,
+and action-fee research flows. The unaffordable payment hint remains when the
+selected research payment would leave no idea for Free Education.
+
+This is a viewer-only change; authoritative engine 0.4.218, the viewer bridge,
+rules, and saves are unchanged. The version-only lockfile update refreshes the
+achievement input checksum without publishing artwork or achievement metadata.

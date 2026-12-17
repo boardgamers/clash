@@ -6494,29 +6494,8 @@ small {
 .collection-bonus-hint.ready {
   border-color: #839d6b;
 }
-.research-extra-payment {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  font-size: 12px;
-}
-.research-extra-payment span span {
-  display: block;
-  margin-top: 3px;
-}
 .research-payment-hint {
   max-width: 230px;
-}
-
-.research-detail:has(.research-extra-payment) {
-  max-height: 52%;
-  align-items: flex-start;
-}
-.research-extra-payment {
-  margin-bottom: 8px;
 }
 
 .tile-coordinate {

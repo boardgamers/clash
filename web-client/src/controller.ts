@@ -107,7 +107,6 @@ export class Controller {
   readonly panelSession = derived(this.session, inspectionSession);
   private cardDraws = new CardDrawTracker();
   private submittedMove: Move | null = null;
-  private quotedFreeEducation: Pile | null = null;
   private quotedActionPayment: Pile | null = null;
   private quotedInfluenceRangePayment: Pile | null = null;
   private influenceAttemptPending = false;
@@ -148,7 +147,7 @@ export class Controller {
     move: Move;
     print: string | null;
     announced: boolean;
-    continuation?: { actionPayment?: Pile; influenceRangePayment?: Pile; freeEducation?: Pile };
+    continuation?: { actionPayment?: Pile; influenceRangePayment?: Pile };
     responseDecision?: string;
   }[] = [];
   // Confirmed continuations only; closing the selector or receiving another
@@ -366,7 +365,6 @@ export class Controller {
     this.submittedMove = null;
     this.quotedActionPayment = null;
     this.quotedInfluenceRangePayment = null;
-    this.quotedFreeEducation = null;
     this.influenceAttemptPending = false;
     this.audio.play('error');
     this.patch({ error: String(error), pending: false, automaticPayment: false });
@@ -547,14 +545,12 @@ export class Controller {
   private restoreContinuation(continuation?: {
     actionPayment?: Pile;
     influenceRangePayment?: Pile;
-    freeEducation?: Pile;
   }) {
     if (!continuation) return;
     this.quotedActionPayment = continuation.actionPayment ? { ...continuation.actionPayment } : null;
     this.quotedInfluenceRangePayment = continuation.influenceRangePayment
       ? { ...continuation.influenceRangePayment }
       : null;
-    this.quotedFreeEducation = continuation.freeEducation ? { ...continuation.freeEducation } : null;
   }
   private apply(
     raw: string,
@@ -566,7 +562,6 @@ export class Controller {
       // Withdrawn moves must not continue with their quoted payments or card flows.
       this.quotedActionPayment = null;
       this.quotedInfluenceRangePayment = null;
-      this.quotedFreeEducation = null;
       this.cardContinuation = null;
     }
     const old = get(this.session);
@@ -647,28 +642,7 @@ export class Controller {
     } else if (old.seat !== view.activePlayer || view.influenceContext?.stage !== 'payment') {
       this.quotedInfluenceRangePayment = null;
     }
-    if (
-      awaitContinuation &&
-      changed &&
-      this.quotedFreeEducation &&
-      old.seat === view.activePlayer &&
-      decision?.origin?.Advance === 'FreeEducation' &&
-      !decision.reward &&
-      !decision.options.length &&
-      decision.fields.length === 1 &&
-      decision.fields[0].optional
-    ) {
-      try {
-        automaticPayment = this.query<{ action: Move }>({
-          kind: 'decision',
-          values: [],
-          payments: [this.quotedFreeEducation],
-        }).action;
-      } catch {
-        /* Show the regular dialog if the agreed purchase is no longer legal. */
-      }
-      this.quotedFreeEducation = null;
-    } else if (changed && !automaticPayment) this.quotedFreeEducation = null;
+
     const researchChoice = researchDecision(view);
     const newDecision = changed || JSON.stringify(view.decision) !== JSON.stringify(old.view?.decision);
     // Marking/swapping cards is a server-acknowledged trade, not playing a card.
@@ -1267,7 +1241,6 @@ export class Controller {
     this.dismissEffects(true);
     this.quotedActionPayment = null;
     this.quotedInfluenceRangePayment = null;
-    this.quotedFreeEducation = null;
     this.influenceAttemptPending = false;
     this.moveCache.clear();
     this.cardDraws.reset();
@@ -2276,17 +2249,7 @@ export class Controller {
       return { eligible: false, affordable: false };
     }
   }
-  submitResearch(action: Move, buyFreeEducation: boolean, quotedPayment?: Pile) {
-    const s = get(this.session);
-    if (s.pending || s.playback) return;
-    const plan = this.researchPlan(action);
-    this.quotedFreeEducation = plan.combined
-      ? buyFreeEducation && plan.affordable
-        ? { ideas: 1 }
-        : {}
-      : null;
-    this.submit(action, quotedPayment);
-  }
+
   submit(move: Move | null, quotedPayment?: Pile) {
     // Spectators remain read-only, including local undo and queued-plan paths.
     if (!move || get(this.session).seat === undefined || get(this.session).inspection) return;
@@ -2368,13 +2331,12 @@ export class Controller {
     this.quotedActionPayment =
       quotedPayment && Object.values(quotedPayment).some(Boolean) ? { ...quotedPayment } : null;
     const continuation =
-      this.quotedActionPayment || this.quotedInfluenceRangePayment || this.quotedFreeEducation
+      this.quotedActionPayment || this.quotedInfluenceRangePayment
         ? {
             ...(this.quotedActionPayment ? { actionPayment: { ...this.quotedActionPayment } } : {}),
             ...(this.quotedInfluenceRangePayment
               ? { influenceRangePayment: { ...this.quotedInfluenceRangePayment } }
               : {}),
-            ...(this.quotedFreeEducation ? { freeEducation: { ...this.quotedFreeEducation } } : {}),
           }
         : undefined;
     const responseDecision =

@@ -88,7 +88,6 @@
   const availableOnly = $derived(reference ? inspectAvailableOnly : $session.availableOnly);
   const selectedId = $derived(reference ? inspectedAdvance : $session.selectedAdvance);
   function selectAdvance(id: string | null) {
-    buyFreeEducation = false;
     selectedCivilization = null;
     if (reference) inspectedAdvance = id;
     else controller.patch({ selectedAdvance: id });
@@ -212,7 +211,6 @@
           (category === group && governmentLocked(group) && !researchedOnly)),
     ),
   );
-  let buyFreeEducation = $state(false);
   const selectedAqueduct = $derived(aqueduct(selected));
   const selectedAction = $derived(choice ? selected?.action : selectedPayment?.action);
   const researchPlan = $derived(
@@ -699,20 +697,10 @@
             </button>
             <small>Aqueduct: pay the normal research cost, or spend 1 action with no resources.</small>
           {/if}
-          {#if researchPlan.eligible}
-            {#if researchPlan.combined}
-              <label class="research-extra-payment"
-                ><input
-                  type="checkbox"
-                  checked={buyFreeEducation && researchPlan.affordable}
-                  disabled={!researchPlan.affordable || $session.pending}
-                  onchange={(e) => (buyFreeEducation = e.currentTarget.checked)}
-                />
-                <span><strong>Free Education</strong><span>Pay 1 extra idea → gain 1 mood token</span></span>
-              </label>
-            {:else}<small class="research-payment-hint"
-                >Free Education: keep 1 idea after research to gain 1 mood token.</small
-              >{/if}
+          {#if researchPlan.eligible && !researchPlan.affordable}
+            <small class="research-payment-hint"
+              >Free Education: keep 1 idea after research to gain 1 mood token.</small
+            >
           {/if}
           {#if selectedIsQueued && early}
             <span class="early-queued-status"><Check size={15} aria-hidden="true" />Queued</span>
@@ -729,9 +717,7 @@
               disabled={!selectedAction || $session.pending}
               onclick={() =>
                 selectedAction &&
-                (!choice
-                  ? controller.submitResearch(selectedAction, buyFreeEducation, selected?.actionPayment)
-                  : controller.submit(selectedAction))}
+                controller.submit(selectedAction, !choice ? selected?.actionPayment : undefined)}
             >
               {$session.pending
                 ? 'Confirming…'
@@ -743,12 +729,7 @@
                     of turn{:else if freeResearch}Free{:else if choice}{selected.costAmount === 0
                       ? 'Free'
                       : 'Pay research cost next'}{:else}{#if selectedPayment}Pay
-                      <ResourceAmount
-                        pile={buyFreeEducation && researchPlan.affordable
-                          ? { ...selectedPayment.payment, ideas: (selectedPayment.payment.ideas ?? 0) + 1 }
-                          : selectedPayment.payment}
-                        compact
-                      /> ·
+                      <ResourceAmount pile={selectedPayment.payment} compact /> ·
                     {/if}<span class="research-action-cost" title="Costs 1 action" aria-label="Costs 1 action">1<Zap size={13} aria-hidden="true" /></span>{/if}</span
                 >{/if}
             </button>
