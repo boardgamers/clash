@@ -568,7 +568,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         "endTurnTradeWarning":if can_play { turn::trade_warning(game, seat) } else { None },
         "cityActions":actions::cities(game, seat, can_play), "settlers":actions::settlers(game, seat, (can_play && PlayingActionType::MoveUnits.is_available(game,seat).is_ok()) || (moving && seat == active)),
         "stopMovement":if moving && seat == active {Some(Action::Movement(crate::movement::MovementAction::Stop))} else {None},
-        "canUndo":seat == active && game.can_undo(),"canRedo":seat == active && game.can_redo(),"canEndTurn":can_play && PlayingActionType::EndTurn.is_available(game, seat).is_ok()});
+        "canUndo":seat == active && crate::team_trading::prompt(game).is_none() && game.can_undo(),"canRedo":seat == active && crate::team_trading::prompt(game).is_none() && game.can_redo(),"canEndTurn":can_play && PlayingActionType::EndTurn.is_available(game, seat).is_ok()});
     result["teammateCards"] = json!(teammate_cards);
     result["teamTrading"] = team_trading;
     result["objectiveCatalog"] = json!(objective_catalog);

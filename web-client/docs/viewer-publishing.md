@@ -2912,3 +2912,29 @@ header-resource tests, all locale checks and achievement verification), producti
 build, and desktop/mobile pirate-queue and header-replay browser tests. Matching
 source was pushed without force to `origin/main` and `coyogit/main` before
 publication.
+
+# Viewer 0.1.305 / engine 0.4.218 — trade-safe Undo and queued choices
+
+Posting, canceling, and declining unexecuted teammate trades no longer erase the
+active player's native Undo/Redo, including off-turn updates from the other team.
+Only completed exchanges establish that boundary. Undo retains current valid
+offers and marks, prunes those no longer backed by restored holdings, and filters
+stale trade-field operations from persisted patches. Revoked offers never return.
+Existing cleared undo history is not reconstructed or reopened.
+
+An Ask now request still blocks normal gameplay until answered or canceled, and
+the viewer hides Undo/Redo while it waits. Independent private queue edits remain
+available: queuing, changing, or canceling a free advance now follows the same
+validation used by platform off-turn authorization instead of panicking in the
+production WASM move entrypoint. Platform turn-handoff rewind safeguards remain
+unchanged. No live game replay or repair is required by this release.
+
+Publish the authoritative engine and matching viewer/bridge together, plus the
+updated Team Variant guide. The version-only lockfile update refreshes achievement
+input integrity without publishing artwork or achievement metadata.
+
+Validation: full server suite (992 passed, 2 ignored), Svelte checks, 11 Vitest
+tests, full JavaScript/WASM tests, production build, desktop/mobile browser
+regressions for Undo/Redo after another team's offer and queued-advance edits
+while that team's Ask now is pending, and read-only offline reproduction against
+the reported save.

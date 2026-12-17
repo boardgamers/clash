@@ -1,6 +1,6 @@
 {
   "name": "@boardgamers/clash-web-client",
-  "version": "0.1.304",
+  "version": "0.1.305",
   "private": true,
   "type": "module",
   "scripts": {

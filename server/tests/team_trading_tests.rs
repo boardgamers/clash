@@ -933,6 +933,274 @@ fn mark_and_unmark_do_not_lock_native_undo_or_change_gameplay_history() {
 }
 
 #[test]
+fn unexecuted_offers_preserve_native_undo_for_every_team_and_response() {
+    for proposer in 0..4 {
+        for mode in [TradeMode::LeaveOpen, TradeMode::AskNow] {
+            if mode == TradeMode::AskNow && proposer != 0 {
+                continue;
+            }
+            for outcome in ["open", "cancel", "decline"] {
+                if mode == TradeMode::AskNow && outcome == "open" {
+                    continue;
+                }
+                let mut initial = stocked();
+                for p in &mut initial.players[..4] {
+                    p.resources = R::new(4, 4, 4, 4, 4, 4, 4);
+                }
+                let acted = recruit_for_undo(initial.clone());
+                let posted = play(
+                    acted.clone(),
+                    proposer,
+                    T::Post {
+                        to: proposer ^ 1,
+                        give: side(R::food(1), vec![]),
+                        take: side(R::wood(1), vec![]),
+                        mode,
+                    },
+                );
+                assert!(
+                    posted.can_undo(),
+                    "unexecuted post must preserve the undo floor"
+                );
+                if mode == TradeMode::AskNow {
+                    let view = web_view::view(&posted, Some(0));
+                    assert_eq!(view["canUndo"], false, "resolve the prompt first");
+                    assert_eq!(view["canRedo"], false);
+                    assert!(try_execute_action(posted.clone(), Action::Undo, 0).is_err());
+                }
+                let id = offer_id(&posted);
+                let edited = match outcome {
+                    "cancel" => play(posted, proposer, T::Cancel { id }),
+                    "decline" => play(posted, proposer ^ 1, T::Respond { id, accept: false }),
+                    _ => posted,
+                };
+                assert!(edited.can_undo(), "{proposer} {mode:?} {outcome}");
+                assert_eq!(web_view::view(&edited, Some(0))["canUndo"], true);
+                assert_eq!(edited.undo_limit, acted.undo_limit);
+                assert_eq!(edited.log_index, acted.log_index);
+                assert_eq!(game_api::log_length(&edited), game_api::log_length(&acted));
+                assert_eq!(
+                    edited.board_history.frames.len(),
+                    acted.board_history.frames.len()
+                );
+                assert_eq!(
+                    server::timing::time_increments(&edited),
+                    server::timing::time_increments(&acted)
+                );
+                assert_eq!(edited.current_player_index, acted.current_player_index);
+                assert_eq!(edited.actions_left, acted.actions_left);
+                assert_eq!(edited.players[0].resources, acted.players[0].resources);
+                let loaded = Game::from_data(
+                    edited.cloned_data(),
+                    Cache::new(&edited.options),
+                    GameContext::Play,
+                );
+                let undone = try_execute_action(loaded, Action::Undo, 0)
+                    .expect("undo after live offer edits");
+                assert_eq!(undone.players[0].resources, initial.players[0].resources);
+                assert_eq!(
+                    undone.players[0].units.len(),
+                    initial.players[0].units.len()
+                );
+                assert_eq!(undone.trade_offers, edited.trade_offers);
+                assert_eq!(undone.trade_marks, edited.trade_marks);
+                assert_eq!(undone.next_trade_id, edited.next_trade_id);
+                assert_eq!(undone.trade_asks_this_turn, edited.trade_asks_this_turn);
+                let redone = try_execute_action(undone, Action::Redo, 0)
+                    .expect("redo after live offer edits");
+                assert_eq!(redone.players[0].resources, acted.players[0].resources);
+                assert_eq!(redone.trade_offers, edited.trade_offers);
+                assert_eq!(redone.next_trade_id, edited.next_trade_id);
+                assert_eq!(redone.trade_asks_this_turn, edited.trade_asks_this_turn);
+            }
+        }
+    }
+}
+
+#[test]
+fn pending_ask_now_allows_independent_free_advance_queue_edits() {
+    let mut g = stocked();
+    g.starting_player_index = 0;
+    g.current_player_index = 3;
+    g.round = 3;
+    for p in &mut g.players[..4] {
+        p.resources = R::new(4, 4, 4, 4, 4, 4, 4);
+    }
+    let asked = play(
+        g,
+        3,
+        T::Post {
+            to: 2,
+            give: side(R::food(1), vec![]),
+            take: side(R::wood(1), vec![]),
+            mode: TradeMode::AskNow,
+        },
+    );
+    // Includes both unrelated players and the immediate trade's recipient.
+    for player in 0..3 {
+        let offer = server::early_choices::offers(&asked, player)
+            .into_iter()
+            .find(|o| o.key.ends_with("status/advance"))
+            .expect("next free advance");
+        let mut edited = asked.clone();
+        for response in [
+            Some(offer.options[0].response.clone()),
+            Some(offer.options[1].response.clone()),
+            None,
+        ] {
+            assert!(server::early_choices::can_save(
+                &edited,
+                player,
+                &offer.key,
+                response.as_ref()
+            ));
+            edited = server::board_history::execute(
+                edited,
+                Action::QueueChoice {
+                    key: offer.key.clone(),
+                    response: response.clone(),
+                },
+                player,
+            )
+            .expect("queue edits must agree with off-turn authorization during AskNow");
+            assert_eq!(
+                edited
+                    .early_choices
+                    .iter()
+                    .find(|c| c.player == player && c.key == offer.key)
+                    .map(|c| c.response.clone()),
+                response
+            );
+            assert!(edited.early_choice_update);
+            assert_eq!(edited.trade_offers, asked.trade_offers);
+            assert_eq!(edited.next_trade_id, asked.next_trade_id);
+            assert_eq!(edited.trade_asks_this_turn, asked.trade_asks_this_turn);
+            assert_eq!(edited.active_players(), asked.active_players());
+            assert_eq!(edited.log_index, asked.log_index);
+            assert_eq!(edited.undo_limit, asked.undo_limit);
+            assert_eq!(edited.actions_left, asked.actions_left);
+            assert_eq!(game_api::log_length(&edited), game_api::log_length(&asked));
+            assert_eq!(
+                server::timing::time_increments(&edited),
+                server::timing::time_increments(&asked)
+            );
+            for seat in 0..4 {
+                assert_eq!(edited.players[seat].advances, asked.players[seat].advances);
+                assert_eq!(
+                    edited.players[seat].resources,
+                    asked.players[seat].resources
+                );
+            }
+        }
+        let invalid = Action::QueueChoice {
+            key: "stale/advance".into(),
+            response: None,
+        };
+        assert!(server::board_history::execute(edited.clone(), invalid, player).is_err());
+        assert!(
+            try_execute_action(edited.clone(), Action::Playing(PlayingAction::EndTurn), 3).is_err()
+        );
+    }
+}
+
+#[test]
+fn undo_prunes_offers_when_the_promised_resource_gain_is_undone() {
+    let mut g = stocked();
+    g.players[0].resources.food = 0;
+    let city = g.players[0].cities[0].position;
+    let collected = try_execute_action(
+        g,
+        Action::Playing(PlayingAction::Collect(server::collect::Collect::new(
+            city,
+            vec![server::collect::PositionCollection::new(city, R::food(1))],
+            server::playing_actions::PlayingActionType::Collect,
+        ))),
+        0,
+    )
+    .expect("collect a resource to offer");
+    let posted = play(
+        collected,
+        0,
+        resources(R::food(1), R::wood(1), TradeMode::LeaveOpen),
+    );
+    let revision = posted.next_trade_id;
+    let undone = try_execute_action(posted, Action::Undo, 0).expect("undo offered resource gain");
+    assert_eq!(undone.players[0].resources.food, 0);
+    assert!(
+        undone.trade_offers.is_empty(),
+        "cannot keep offering resources no longer held"
+    );
+    assert_eq!(undone.next_trade_id, revision);
+    let redone = try_execute_action(undone, Action::Redo, 0).expect("redo resource gain");
+    assert_eq!(redone.players[0].resources.food, 1);
+    assert!(
+        redone.trade_offers.is_empty(),
+        "redo cannot resurrect a pruned offer"
+    );
+    assert_eq!(redone.next_trade_id, revision);
+}
+
+#[test]
+fn persisted_undo_patches_cannot_restore_revoked_offers_or_reset_live_metadata() {
+    let mut g = stocked();
+    let (_, ally) = cards(&mut g);
+    // The pending offer predates gameplay, then is revoked after that action.
+    let posted = play(
+        g,
+        0,
+        resources(R::food(1), R::wood(1), TradeMode::LeaveOpen),
+    );
+    let id = offer_id(&posted);
+    let acted = recruit_for_undo(posted);
+    let cancelled = play(acted, 0, T::Cancel { id });
+    let asked = play(
+        cancelled,
+        0,
+        resources(R::food(1), R::wood(1), TradeMode::AskNow),
+    );
+    let id = offer_id(&asked);
+    let declined = play(asked, 1, T::Respond { id, accept: false });
+    let mut edited = play(
+        declined,
+        1,
+        T::Mark {
+            card: ally[0].clone(),
+            marked: true,
+        },
+    );
+    let stale: Vec<json_patch::PatchOperation> = serde_json::from_value(serde_json::json!([
+        {"op":"remove", "path":"/trade_offers/99/id"},
+        {"op":"remove", "path":"/trade_marks/0"},
+        {"op":"replace", "path":"/next_trade_id", "value":0},
+        {"op":"replace", "path":"/trade_asks_this_turn", "value":0}
+    ]))
+    .unwrap();
+    server::log::current_turn_log_mut(&mut edited)
+        .actions
+        .iter_mut()
+        .rfind(|entry| !entry.undo.is_empty())
+        .unwrap()
+        .undo
+        .extend(stale);
+    let loaded = Game::from_data(
+        edited.cloned_data(),
+        Cache::new(&edited.options),
+        GameContext::Play,
+    );
+    let undone =
+        try_execute_action(loaded, Action::Undo, 0).expect("ignore stale live-metadata patches");
+    assert!(undone.trade_offers.is_empty());
+    assert_eq!(undone.trade_marks, edited.trade_marks);
+    assert_eq!(undone.next_trade_id, edited.next_trade_id);
+    assert_eq!(undone.trade_asks_this_turn, 1);
+    let redone = try_execute_action(undone, Action::Redo, 0).expect("redo after revoked offer");
+    assert!(redone.trade_offers.is_empty());
+    assert_eq!(redone.trade_marks, edited.trade_marks);
+    assert_eq!(redone.next_trade_id, edited.next_trade_id);
+    assert_eq!(redone.trade_asks_this_turn, 1);
+}
+
+#[test]
 fn undo_prunes_marks_if_restored_ownership_no_longer_contains_card() {
     let mut g = stocked();
     let (own, _) = cards(&mut g);
@@ -1170,15 +1438,15 @@ fn platform_undo_cannot_cross_net_zero_swaps_or_reverted_teammate_marks() {
 }
 
 #[test]
-fn trade_changes_lock_native_undo_and_cross_seat_undo_move() {
-    let g = stocked();
+fn completed_trades_lock_native_undo_and_platform_rewinds_remain_guarded() {
+    let g = recruit_for_undo(stocked());
     let posted = play(
         g.clone(),
         0,
         resources(R::food(1), R::wood(1), TradeMode::LeaveOpen),
     );
-    assert!(!posted.can_undo());
-    assert!(try_execute_action(posted.clone(), Action::Undo, 0).is_err());
+    assert!(posted.can_undo());
+    assert!(try_execute_action(posted.clone(), Action::Undo, 0).is_ok());
     let after = end(posted.clone());
     assert!(!game_api::can_undo_move(&g, &after, 0));
     assert!(
@@ -1211,20 +1479,28 @@ fn trade_changes_lock_native_undo_and_cross_seat_undo_move() {
     assert_eq!(web_view::view(&swapped, Some(0))["canUndo"], false);
     assert!(try_execute_action(swapped, Action::Undo, 0).is_err());
 
-    let acted = recruit_for_undo(stocked());
-    let asked = play(
-        acted,
-        0,
-        resources(R::food(1), R::wood(1), TradeMode::AskNow),
-    );
-    let id = offer_id(&asked);
-    let accepted = play(asked, 1, T::Respond { id, accept: true });
-    assert!(
-        !accepted.can_undo(),
-        "accepted exchange must lock native undo"
-    );
-    assert_eq!(web_view::view(&accepted, Some(0))["canUndo"], false);
-    assert!(try_execute_action(accepted, Action::Undo, 0).is_err());
+    for mode in [TradeMode::AskNow, TradeMode::LeaveOpen] {
+        let acted = recruit_for_undo(stocked());
+        let proposer = usize::from(mode == TradeMode::LeaveOpen);
+        let posted = play(
+            acted,
+            proposer,
+            T::Post {
+                to: proposer ^ 1,
+                give: side(R::food(1), vec![]),
+                take: side(R::wood(1), vec![]),
+                mode,
+            },
+        );
+        let id = offer_id(&posted);
+        let accepted = play(posted, proposer ^ 1, T::Respond { id, accept: true });
+        assert!(
+            !accepted.can_undo(),
+            "accepted exchange must lock native undo"
+        );
+        assert_eq!(web_view::view(&accepted, Some(0))["canUndo"], false);
+        assert!(try_execute_action(accepted, Action::Undo, 0).is_err());
+    }
 }
 
 #[test]

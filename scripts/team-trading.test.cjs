@@ -18,7 +18,7 @@ function terms(raw, from, to, mode = 'LeaveOpen') {
   } };
 }
 function unchangedTurn(before, after) {
-  assert.equal(engine.currentPlayer(after), engine.currentPlayer(before));
+  assert.deepEqual(engine.currentPlayer(after), engine.currentPlayer(before));
   assert.equal(read(after).current_player_index, read(before).current_player_index);
   assert.equal(read(after).log_index, read(before).log_index);
   assert.equal(engine.logLength(after), engine.logLength(before));
@@ -28,6 +28,25 @@ function unchangedTurn(before, after) {
 function sameHoldings(a, b) {
   for (let p = 0; p < 4; p++) for (const key of ['resources', 'action_cards', 'objective_cards', 'wonder_cards'])
     assert.deepEqual(read(a).players[p][key], read(b).players[p][key], `seat ${p} ${key}`);
+}
+function tradeMetadata(raw) {
+  return { offers: offers(raw), marks: marks(raw), revision: read(raw).next_trade_id,
+    asks: read(raw).trade_asks_this_turn };
+}
+function assertNativeHistory(initial, acted, raw, actor, first = 'Undo') {
+  const latest = tradeMetadata(raw);
+  const firstResult = move(raw, first, actor);
+  assert.deepEqual(tradeMetadata(firstResult), latest, `${first} must keep live trade metadata`);
+  const expected = first === 'Undo' ? initial : acted;
+  assert.deepEqual(read(firstResult).players[actor].resources, read(expected).players[actor].resources);
+  assert.equal(read(firstResult).actions_left, read(expected).actions_left);
+  const reverse = first === 'Undo' ? 'Redo' : 'Undo';
+  assert.equal(view(firstResult, actor)[reverse === 'Redo' ? 'canRedo' : 'canUndo'], true);
+  const secondResult = move(firstResult, reverse, actor);
+  assert.deepEqual(tradeMetadata(secondResult), latest, `${reverse} must keep live trade metadata`);
+  const other = first === 'Undo' ? acted : initial;
+  assert.deepEqual(read(secondResult).players[actor].resources, read(other).players[actor].resources);
+  assert.equal(read(secondResult).actions_left, read(other).actions_left);
 }
 
 test('BGS lowercase select modes and legacy booleans survive the WASM boundary', async () => {
@@ -63,6 +82,103 @@ for (const mode of ['opposite', 'adjacent']) {
       assert.equal(read(raw).next_trade_id, revision);
       assert.equal(view(raw, actor).canUndo, true);
       assert.deepEqual(engine.timeIncrements(raw), engine.timeIncrements(initial));
+    }
+  });
+
+  test(`${mode}: open posts, cancels and declines by either team keep native Undo/Redo`, async () => {
+    const initial = await init(mode), actor = engine.currentPlayer(initial), ally = actor ^ 1;
+    const outsider = actor ^ 2;
+    const acted = move(initial, { Playing: { Advance: { advance: 'Storage', payment: { food: 2 } } } }, actor);
+    assert.equal(view(acted, actor).canUndo, true);
+    for (const history of ['Undo', 'Redo']) {
+      const beforeMark = history === 'Undo' ? acted : move(acted, 'Undo', actor);
+      const card = { ActionCard: read(beforeMark).players[outsider].action_cards[0] };
+      const beforeTrade = trade(beforeMark, { Mark: { card, marked: true } }, outsider);
+      unchangedTurn(beforeMark, beforeTrade);
+      assert.equal(marks(beforeTrade).length, 1);
+      for (const from of [actor, ally, outsider]) for (const outcome of ['cancel', 'decline']) {
+        const to = from ^ 1;
+        const posted = trade(beforeTrade, terms(beforeTrade, from, to), from);
+        unchangedTurn(beforeTrade, posted);
+        sameHoldings(beforeTrade, posted);
+        assert.equal(engine.isLiveUpdate(posted), true);
+        assert.equal(offers(posted).length, 1);
+        assert.equal(view(posted, actor)[history === 'Undo' ? 'canUndo' : 'canRedo'], true,
+          `${history} survives seat ${from}'s LeaveOpen post`);
+        assertNativeHistory(initial, acted, posted, actor, history);
+
+        const id = offers(posted)[0].id;
+        const cleared = outcome === 'cancel'
+          ? trade(posted, { Cancel: { id } }, from)
+          : trade(posted, { Respond: { id, accept: false } }, to);
+        unchangedTurn(posted, cleared);
+        sameHoldings(posted, cleared);
+        assert.equal(engine.isLiveUpdate(cleared), true);
+        assert.deepEqual(offers(cleared), []);
+        assert.equal(marks(cleared).length, 1);
+        assert.ok(read(cleared).next_trade_id >= read(posted).next_trade_id);
+        assert.equal(view(cleared, actor)[history === 'Undo' ? 'canUndo' : 'canRedo'], true,
+          `${history} survives seat ${from}'s ${outcome}`);
+        assertNativeHistory(initial, acted, cleared, actor, history);
+      }
+    }
+  });
+
+  test(`${mode}: pending Ask now hides native history until declined or cancelled`, async () => {
+    const initial = await init(mode), actor = engine.currentPlayer(initial), ally = actor ^ 1;
+    const acted = move(initial, { Playing: { Advance: { advance: 'Storage', payment: { food: 2 } } } }, actor);
+    for (const history of ['Undo', 'Redo']) for (const outcome of ['decline', 'cancel']) {
+      const beforeTrade = history === 'Undo' ? acted : move(acted, 'Undo', actor);
+      assert.equal(view(beforeTrade, actor)[history === 'Undo' ? 'canUndo' : 'canRedo'], true);
+      const asked = trade(beforeTrade, terms(beforeTrade, actor, ally, 'AskNow'), actor);
+      assert.equal(read(asked).trade_asks_this_turn, (read(beforeTrade).trade_asks_this_turn ?? 0) + 1);
+      assert.deepEqual(engine.timeIncrements(asked), engine.timeIncrements(beforeTrade));
+      assert.deepEqual(read(asked).board_history, read(beforeTrade).board_history);
+      sameHoldings(beforeTrade, asked);
+      assert.equal(engine.logLength(asked), engine.logLength(beforeTrade));
+      assert.equal(read(asked).log_index, read(beforeTrade).log_index);
+      assert.equal(view(asked, actor).canUndo, false);
+      assert.equal(view(asked, actor).canRedo, false);
+      assert.throws(() => move(asked, history, actor), 'pending prompt blocks native history actions');
+      const id = offers(asked)[0].id;
+      const resolved = outcome === 'cancel'
+        ? trade(asked, { Cancel: { id } }, actor)
+        : trade(asked, { Respond: { id, accept: false } }, ally);
+      unchangedTurn(beforeTrade, resolved);
+      sameHoldings(beforeTrade, resolved);
+      assert.deepEqual(offers(resolved), []);
+      assert.equal(read(resolved).trade_asks_this_turn, read(asked).trade_asks_this_turn);
+      assert.equal(view(resolved, actor)[history === 'Undo' ? 'canUndo' : 'canRedo'], true);
+      assertNativeHistory(initial, acted, resolved, actor, history);
+    }
+  });
+
+  test(`${mode}: production move can edit and cancel queued advances during another team's AskNow`, async () => {
+    const game = read(await init(mode));
+    game.starting_player_index = 0;
+    game.current_player_index = 3;
+    game.round = 3;
+    const asked = trade(JSON.stringify(game), terms(JSON.stringify(game), 3, 2, 'AskNow'), 3);
+    for (const player of [0, 1, 2]) {
+      let raw = asked;
+      const offer = view(raw, player).earlyChoices.find(o => o.key.endsWith('status/advance'));
+      assert.ok(offer);
+      for (const response of [offer.options[0].response, offer.options[1].response, null]) {
+        const action = JSON.stringify({ QueueChoice: { key: offer.key, response } });
+        assert.equal(engine.canMoveOutOfTurn(raw, action, player), true);
+        // Use the production entrypoint: this used to panic as WASM 'unreachable'
+        // despite canMoveOutOfTurn authorizing exactly the same queue edit.
+        const next = engine.move(raw, action, player);
+        unchangedTurn(raw, next);
+        sameHoldings(raw, next);
+        assert.deepEqual(tradeMetadata(next), tradeMetadata(raw));
+        assert.equal(engine.isLiveUpdate(next), true);
+        assert.deepEqual(read(next).early_choices?.find(c => c.player === player && c.key === offer.key)?.response ?? null, response);
+        assert.deepEqual(view(next, player).earlyChoices.find(o => o.key === offer.key).selected, response);
+        raw = next;
+      }
+      assert.equal(engine.canMoveOutOfTurn(raw, JSON.stringify({ QueueChoice: { key: 'stale/advance', response: null } }), player), false);
+      assert.throws(() => move(raw, { Playing: 'EndTurn' }, 3), 'AskNow still waits for an answer');
     }
   });
 

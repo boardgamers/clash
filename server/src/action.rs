@@ -93,9 +93,6 @@ pub fn try_execute_action(
         crate::team_trading::execute(&mut game, player_index, trade.clone())?;
         return Ok(game);
     }
-    if crate::team_trading::prompt(&game).is_some() {
-        return Err("Answer the pending trade first".into());
-    }
     if let Action::QueueMoves {
         key,
         actions,
@@ -108,6 +105,11 @@ pub fn try_execute_action(
     if let Action::QueueChoice { key, response } = &action {
         crate::early_choices::save(&mut game, player_index, key, response.clone())?;
         return Ok(game);
+    }
+    // AskNow blocks gameplay, not independent private queue edits. Keep this
+    // after their own validators, matching canMoveOutOfTurn authorization.
+    if crate::team_trading::prompt(&game).is_some() {
+        return Err("Answer the pending trade first".into());
     }
     // A persisted transient prompt has no action/cursor to undo or deck to
     // mutate yet. Even lower-level callers must resolve it at the live boundary.

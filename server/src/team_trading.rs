@@ -632,12 +632,12 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
     // Every trade action uses the platform live-update save path so clocks
     // never pause, reset, or earn increments while Ask now keeps both seats active.
     game.early_choice_update = true;
-    // A tradable mark is a live preference, not an exchange or negotiation.
-    // Keep earlier gameplay undoable even when a teammate toggles their marks.
-    // Its monotonic revision still protects platform rewinds, which reconstruct
-    // history rather than applying the native patches that retain live metadata.
-    let mark_only = matches!(action, TradeAction::Mark { .. });
-    if !mark_only {
+    // Unexecuted offers and marks are live metadata, not gameplay commitments.
+    // They must not erase the active player's Undo, including when another
+    // team edits its offers off-turn. Native patches retain the latest metadata
+    // and prune offers against restored holdings. Only actual transfers seal
+    // gameplay; platform history rewinds retain their separate safety checks.
+    if transferred {
         game.lock_undo();
     }
     match action {
@@ -707,7 +707,7 @@ pub fn execute(game: &mut Game, actor: usize, action: TradeAction) -> Result<(),
     if transferred {
         crate::objective_card::present_current_condition_objectives(game);
     }
-    if !mark_only {
+    if transferred {
         game.lock_undo();
     }
     Ok(())

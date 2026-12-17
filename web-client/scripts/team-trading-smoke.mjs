@@ -232,7 +232,7 @@ try {
     await checkWaste(dialog.locator('.trade-offer'), 1, 2);
     await closeTrade();
     await showSeat(1);
-    await dialog.waitFor();
+    await openTrade();
     await checkWaste(dialog.locator('.trade-offer'), 1, 2);
     await clickMove(dialog.getByRole('button', { name: 'Accept', exact: true }));
     assert.equal(JSON.parse(raw).players[0].resources.wood, 7);
@@ -257,6 +257,59 @@ try {
     await checkWaste(dialog.locator('.trade-offer'), 0, 1);
     await clickMove(dialog.getByRole('button', { name: 'Decline', exact: true }));
     await closeTrade();
+    // An unrelated team's off-turn offer must not disable or erase our Undo.
+    raw = initial;
+    await showSeat(0);
+    raw = engine.tryMove(raw, JSON.stringify({ Playing: { Advance: { advance: 'Storage', payment: { food: 2 } } } }), 0);
+    await emit();
+    const undo = page.getByRole('button', { name: 'Undo last action', exact: true });
+    await page.waitForFunction(() => !document.querySelector('[aria-label="Undo last action"]')?.disabled);
+    const beforeOffer = JSON.parse(raw);
+    const opponentOffer = { Trade: { Post: { to: 3, mode: 'LeaveOpen',
+      give: { resources: {}, cards: [{ ActionCard: beforeOffer.players[2].action_cards[0] }] },
+      take: { resources: {}, cards: [{ ActionCard: beforeOffer.players[3].action_cards[0] }] },
+    } } };
+    assert.equal(engine.canMoveOutOfTurn(raw, JSON.stringify(opponentOffer), 2), true);
+    raw = engine.tryMove(raw, JSON.stringify(opponentOffer), 2);
+    const liveOffers = JSON.parse(raw).trade_offers;
+    await emit();
+    assert.equal(await undo.isEnabled(), true, 'unexecuted off-turn offer leaves Undo enabled');
+    await clickMove(undo);
+    assert.equal(JSON.parse(raw).players[0].advances.includes('Storage'), false);
+    assert.deepEqual(JSON.parse(raw).trade_offers, liveOffers, 'Undo retains the other team’s live offer');
+    await page.getByRole('button', { name: 'Undo options', exact: true }).click();
+    await clickMove(page.getByRole('button', { name: 'Redo last undone action', exact: true }));
+    assert.equal(JSON.parse(raw).players[0].advances.includes('Storage'), true);
+    assert.deepEqual(JSON.parse(raw).trade_offers, liveOffers);
+
+    // Private next-age plans stay editable during the other team's Ask now.
+    game = JSON.parse(initial);
+    game.starting_player_index = 0;
+    game.current_player_index = 3;
+    game.round = 3;
+    raw = engine.move(JSON.stringify(game), JSON.stringify({ Trade: { Post: {
+      to: 2, mode: 'AskNow',
+      give: { resources: {}, cards: [{ ActionCard: game.players[3].action_cards[0] }] },
+      take: { resources: {}, cards: [{ ActionCard: game.players[2].action_cards[0] }] },
+    } } }), 3);
+    const pendingOffers = JSON.parse(raw).trade_offers;
+    await showSeat(1);
+    const advanceOffer = JSON.parse(engine.webView(engine.stripSecret(raw, 1), 1)).earlyChoices
+      .find(offer => offer.key.endsWith('status/advance'));
+    const research = page.locator('.research-dialog');
+    await page.getByRole('button', { name: 'Advances', exact: true }).click();
+    for (const option of advanceOffer.options.slice(0, 2)) {
+      const advance = option.response.SelectAdvance;
+      await research.locator(`#research-${advance} .research-pick`).click();
+      await clickMove(research.getByRole('button', { name: /^Queue .*advance/ }));
+      await research.waitFor({ state: 'detached' });
+      assert.deepEqual(JSON.parse(raw).early_choices.find(choice => choice.player === 1).response, option.response);
+      assert.deepEqual(JSON.parse(raw).trade_offers, pendingOffers);
+      await page.getByRole('button', { name: 'Advances', exact: true }).click();
+    }
+    await clickMove(research.getByRole('button', { name: 'Cancel queued choice', exact: true }));
+    assert.equal((JSON.parse(raw).early_choices ?? []).some(choice => choice.player === 1), false);
+    assert.deepEqual(JSON.parse(raw).trade_offers, pendingOffers);
     const bounds = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
     assert.ok(bounds.scroll <= bounds.width, `no horizontal page overflow: ${JSON.stringify(bounds)}`);
     assert.deepEqual(errors, []);

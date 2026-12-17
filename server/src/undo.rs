@@ -5,12 +5,15 @@ use crate::movement::execute_movement_action;
 use json_patch::{PatchOperation, patch};
 use serde_json::Value;
 
-const IGNORE_PATHS: [&str; 33] = [
-    "/calendar_knowledge",
+const LIVE_TRADE_PATHS: [&str; 4] = [
     "/trade_offers",
     "/trade_marks",
     "/next_trade_id",
     "/trade_asks_this_turn",
+];
+
+const IGNORE_PATHS: [&str; 29] = [
+    "/calendar_knowledge",
     "/log/",
     "/log_index",
     "/early_choices",
@@ -48,6 +51,7 @@ pub(crate) fn clean_patch(mut patch: Vec<PatchOperation>) -> Vec<PatchOperation>
     patch.retain(|op| {
         IGNORE_PATHS
             .iter()
+            .chain(&LIVE_TRADE_PATHS)
             .all(|ignore| !op.path().as_str().starts_with(ignore))
     });
     patch
@@ -64,7 +68,15 @@ pub(crate) fn undo(mut game: Game) -> Result<Game, String> {
     item.items.clear();
     item.log.clear();
     item.combat_stats = None;
-    let p = std::mem::take(&mut item.undo);
+    let mut p = std::mem::take(&mut item.undo);
+    // Older persisted patches may predate the metadata exclusions. Filter them
+    // before applying: an obsolete nested offer path can fail even if we were
+    // to restore the current metadata afterwards.
+    p.retain(|op| {
+        LIVE_TRADE_PATHS
+            .iter()
+            .all(|path| !op.path().as_str().starts_with(path))
+    });
 
     match &item.action {
         Action::Undo => return Err("undo action can't be undone".to_string()),
@@ -84,8 +96,8 @@ pub(crate) fn undo(mut game: Game) -> Result<Game, String> {
         game.cache,
         game.context,
     );
-    // Live marks are intentionally outside the patch. Keep the latest choices,
-    // but do not retain permission to trade a card whose ownership was undone.
+    // Live offers and marks stay outside the patch. Keep the latest choices,
+    // but prune trades that restored resources or card ownership cannot supply.
     crate::team_trading::prune(&mut restored);
     Ok(restored)
 }
