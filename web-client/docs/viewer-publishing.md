@@ -3241,3 +3241,16 @@ guide (`docs/team-variant.md` / `clash:team-variant`) is updated to match.
 Publish the engine with its matching viewer/bridge. The version-only lockfile
 change refreshes achievement input integrity without publishing artwork or
 achievement metadata. No live save, result, or discussion post is modified.
+
+Published and byte-verified on BGS `clash/1` from release source `a49b2b4d`:
+- Viewer (`0.1.314`, SHA-256 `1e748f15b23cd79d953db0ceaf4a5edd920c3d84631ccacd0cc2daf5573d35f2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-6bb4e26b8be875ad1115/viewer.js`
+- Viewer bridge SHA-256: `ac2cbfdf6f92ab345ac74abdb05090d8278c4697df2d90837891762b3d6cfdb3`.
+- Engine (`0.4.225`, SHA-256 `8878abf811a697b8577c2f3d359bbf0807fba2e55f74ad656c843ef808d7525f`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/8878abf811a697b8/boardgamers-clash-server-0.4.225.tgz`
+- Team Variant guide (`clash:team-variant`, SHA-256 `bfbbbe1f57b5ce382faf6fb1d44be82bff2d919fcbab987bdbdbe59b00de37b3`): `https://boardgamers.space/page/clash/team-variant`
+
+Validation passed: pinned Rust 1.94.1 formatting, `team_variant_tests`,
+`cultural_takeover_tests`, `game_api_tests`, Svelte checks, Vitest, full
+`npm test`, locale (17 × 5,560) and achievement integrity checks, and pinned
+bridge and production viewer builds. Matching source was pushed without force to
+`origin/main` and `coyogit/main` before publication. No live save, result, or
+discussion post was modified.
