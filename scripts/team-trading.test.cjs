@@ -347,6 +347,14 @@ for (const mode of ['opposite', 'adjacent']) {
     const action = terms(initial, actor, ally);
     let raw = trade(initial, action, actor);
     const id = offers(raw)[0].id;
+    // Recipient can accept LeaveOpen during their teammate's turn too, and it replays cleanly.
+    const acceptedOnAllyTurn = trade(raw, { Respond: { id, accept: true } }, ally);
+    assert.equal(engine.currentPlayer(acceptedOnAllyTurn), actor);
+    sameHoldings(acceptedOnAllyTurn, engine.replay(acceptedOnAllyTurn, {}));
+    // Opponent's turn still rejects accepting LeaveOpen.
+    raw = end(raw);
+    assert.notEqual(engine.currentPlayer(raw), actor);
+    assert.notEqual(engine.currentPlayer(raw), ally);
     assert.throws(() => trade(raw, { Respond: { id, accept: true } }, ally));
     while (engine.currentPlayer(raw) !== ally) raw = end(raw);
     const before = raw, beforeLength = engine.logLength(before);

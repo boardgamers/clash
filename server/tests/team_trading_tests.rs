@@ -258,12 +258,21 @@ fn leave_open_offturn_post_decline_cancel_and_cross_turn_accept_preserve_clock()
         "off-turn metadata must not change replay cursor"
     );
     assert_eq!(posted.active_player(), 2);
-    reject(&posted, 1, T::Respond { id, accept: true }); // open trades accept on recipient's own turn only
+    reject(&posted, 1, T::Respond { id, accept: true }); // open trades cannot accept on opponent's turn
     let declined = play(posted.clone(), 1, T::Respond { id, accept: false });
     assert_eq!(declined.current_player_index, 2);
     assert!(declined.trade_offers.is_empty());
     let cancelled = play(posted.clone(), 0, T::Cancel { id });
     assert!(cancelled.trade_offers.is_empty());
+    // Open trades can be accepted during the proposer teammate's turn too.
+    let mut on_teammate_turn = posted.clone();
+    on_teammate_turn.current_player_index = 0;
+    let accepted_on_ally_turn = play(on_teammate_turn, 1, T::Respond { id, accept: true });
+    assert_eq!(accepted_on_ally_turn.current_player_index, 0);
+    assert_eq!(accepted_on_ally_turn.players[0].resources.food, 3);
+    assert_eq!(accepted_on_ally_turn.players[1].resources.food, 5);
+    assert!(accepted_on_ally_turn.trade_offers.is_empty());
+    // And on the recipient's own turn as before.
     let mut on_turn = posted;
     on_turn.current_player_index = 1;
     let accepted = play(on_turn, 1, T::Respond { id, accept: true });
@@ -703,8 +712,8 @@ fn private_offers_marks_and_history_do_not_leak_through_filtered_games_or_views(
                 "filtered recipient must be able to decline"
             );
             assert!(
-                offer["acceptAction"].is_null(),
-                "leave-open accept waits for own turn"
+                !offer["acceptAction"].is_null(),
+                "filtered recipient can accept leave-open during teammate's turn"
             );
             assert!(offer["cancelAction"].is_null());
         }
@@ -1718,7 +1727,10 @@ fn replay_rejects_rewritten_trade_commit_mode_or_actor() {
             .find(|entry| entry["action"]["Trade"].get("Commit").is_some())
             .expect("accepted AskNow records Commit");
         if corrupt == "mode" {
-            commit["action"]["Trade"]["Commit"]["offer"]["mode"] = serde_json::json!("LeaveOpen");
+            // Rewriting AskNow on from's turn to LeaveOpen is now also valid;
+            // instead test rewriting to AskNow on to's turn by swapping from/to.
+            commit["action"]["Trade"]["Commit"]["offer"]["from"] = serde_json::json!(to);
+            commit["action"]["Trade"]["Commit"]["offer"]["to"] = serde_json::json!(from);
         } else {
             commit["player"] = serde_json::json!(from);
         }

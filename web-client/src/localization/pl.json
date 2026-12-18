@@ -5558,5 +5558,17 @@
   "{p0}/3 group moves left": "Pozostało ruchów grup: {p0}/3",
   "{p0} progress": "Postęp: {p0}",
   "Use cards or resources instead": "Użyj zamiast tego kart lub surowców",
-  "Pay resources or tokens instead": "Zapłać zamiast tego surowcami lub żetonami"
+  "Pay resources or tokens instead": "Zapłać zamiast tego surowcami lub żetonami",
+  "Trades completed this turn": "Wymiany ukończone w tej turze",
+  "{p0}/{p1} trades": "{p0}/{p1} wymian",
+  "Available on your or your teammate’s turn": "Dostępne w twojej turze lub turze sojusznika",
+  "Swap immediately using your teammate’s tradable cards": "Wymień od razu, używając kart sojusznika oznaczonych do wymiany",
+  "Swap now": "Wymień teraz",
+  "Let your teammate accept on either of your turns": "Pozwól sojusznikowi zaakceptować w turze któregokolwiek z was",
+  "Resources: receive {p0} more": "Surowce: odbierz jeszcze {p0}",
+  "Resources: give {p0} more": "Surowce: oddaj jeszcze {p0}",
+  "Tokens: receive {p0} more": "Żetony: odbierz jeszcze {p0}",
+  "Tokens: give {p0} more": "Żetony: oddaj jeszcze {p0}",
+  "{p0}: receive {p1} more": "{p0}: odbierz jeszcze {p1}",
+  "{p0}: give {p1} more": "{p0}: oddaj jeszcze {p1}"
 }

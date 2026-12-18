@@ -204,7 +204,7 @@ try {
     await emit();
     await page.waitForFunction(() => document.querySelectorAll('.team-trade-dialog .trade-pill').length === 3);
     assert.equal(await dialog.locator('.trade-card-list:nth-child(1) .trade-pill').count(), 0, 'only recipient marks shown');
-    assert.equal(await dialog.getByRole('button', { name: 'Ask now', exact: true }).isEnabled(), true, 'preapproved trades do not need a request');
+    assert.equal(await dialog.getByRole('button', { name: 'Swap now', exact: true }).isEnabled(), true, 'preapproved trades do not need a request');
     raw = engine.tryMove(raw, JSON.stringify({ Trade: { Mark: { card: { ActionCard: 3 }, marked: false } } }), 1);
     await emit();
     await page.waitForFunction(() => document.querySelectorAll('.team-trade-dialog .trade-pill').length === 2);
@@ -215,7 +215,7 @@ try {
     assert.equal(await dialog.evaluate(el => el.scrollWidth > el.clientWidth), false, 'marked card chips fit on mobile');
     await snap('builder-tradable-cards', true);
     const markedLog = engine.logLength(raw);
-    await clickMove(dialog.getByRole('button', { name: 'Ask now', exact: true }));
+    await clickMove(dialog.getByRole('button', { name: 'Swap now', exact: true }));
     assert.equal(engine.logLength(raw), markedLog + 1, 'multiple card kinds record one exchange');
     assert.equal(engine.currentPlayer(raw), 0, 'no teammate confirmation');
     assert.equal(JSON.parse(raw).trade_offers?.length ?? 0, 0);
@@ -253,6 +253,20 @@ try {
       await closeTrade();
     }
 
+    // Verify recipient can accept a Leave open offer during their teammate's turn.
+    raw = initial;
+    await showSeat(0);
+    await openTrade();
+    await pickResources();
+    await clickMove(dialog.getByRole('button', { name: 'Leave open', exact: true }));
+    await closeTrade();
+    await showSeat(1);
+    await openTrade();
+    await clickMove(dialog.getByRole('button', { name: 'Accept', exact: true }));
+    assert.equal(engine.currentPlayer(raw), 0, 'accepting teammate LeaveOpen keeps teammate turn');
+    await closeTrade();
+    await showSeat(0);
+
     // Fresh fixture avoids the five-completed-trades limit from the flows above.
     // Both recipients see the same storage forecast in drafts and pending offers.
     game = JSON.parse(initial);
@@ -287,8 +301,11 @@ try {
     assert.equal(await dialog.getByRole('button', { name: 'Ask now', exact: true }).isEnabled(), true, 'waste does not block a legal offer');
     await snap('storage-warnings', true);
     assert.equal(await dialog.evaluate(el => el.scrollWidth > el.clientWidth), false, 'warnings wrap on mobile');
+    // Draft persists across tabs so categories can be combined; Clear resets it.
     await dialog.getByRole('button', { name: 'Tokens', exact: true }).click();
-    assert.equal(await warnings.count(), 0, 'switching category clears resource warnings');
+    assert.equal(await warnings.count(), 2, 'switching category preserves combined draft and storage warnings');
+    await dialog.getByRole('button', { name: 'Clear', exact: true }).click();
+    assert.equal(await warnings.count(), 0, 'Clear resets draft and storage warnings');
     await dialog.getByRole('button', { name: 'Cards', exact: true }).click();
     assert.equal(await warnings.count(), 0, 'card-only draft has no storage warning');
     await dialog.getByRole('button', { name: 'Resources', exact: true }).click();

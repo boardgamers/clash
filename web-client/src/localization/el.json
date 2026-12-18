@@ -5558,5 +5558,17 @@
   "{p0}/3 group moves left": "{p0}/3 κινήσεις ομάδας απομένουν",
   "{p0} progress": "Πρόοδος {p0}",
   "Use cards or resources instead": "Χρήση καρτών ή πόρων αντ’ αυτού",
-  "Pay resources or tokens instead": "Πληρωμή πόρων ή μαρκών αντ’ αυτού"
+  "Pay resources or tokens instead": "Πληρωμή πόρων ή μαρκών αντ’ αυτού",
+  "Trades completed this turn": "Ανταλλαγές που ολοκληρώθηκαν αυτόν τον γύρο",
+  "{p0}/{p1} trades": "{p0}/{p1} ανταλλαγές",
+  "Available on your or your teammate’s turn": "Διαθέσιμο στον δικό σου γύρο ή στον γύρο του συμπαίκτη σου",
+  "Swap immediately using your teammate’s tradable cards": "Άμεση ανταλλαγή με τις ανταλλάξιμες κάρτες του συμπαίκτη σου",
+  "Swap now": "Ανταλλαγή τώρα",
+  "Let your teammate accept on either of your turns": "Επίτρεψε στον συμπαίκτη σου να αποδεχτεί σε έναν από τους γύρους σας",
+  "Resources: receive {p0} more": "Πόροι: λάβε {p0} ακόμη",
+  "Resources: give {p0} more": "Πόροι: δώσε {p0} ακόμη",
+  "Tokens: receive {p0} more": "Μάρκες: λάβε {p0} ακόμη",
+  "Tokens: give {p0} more": "Μάρκες: δώσε {p0} ακόμη",
+  "{p0}: receive {p1} more": "{p0}: λάβε {p1} ακόμη",
+  "{p0}: give {p1} more": "{p0}: δώσε {p1} ακόμη"
 }

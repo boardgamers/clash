@@ -5558,5 +5558,17 @@
   "{p0}/3 group moves left": "{p0}/3 mutări de grup rămase",
   "{p0} progress": "Progresul {p0}",
   "Use cards or resources instead": "Folosește în schimb cărți sau resurse",
-  "Pay resources or tokens instead": "Plătește în schimb resurse sau jetoane"
+  "Pay resources or tokens instead": "Plătește în schimb resurse sau jetoane",
+  "Trades completed this turn": "Schimburi finalizate în această tură",
+  "{p0}/{p1} trades": "{p0}/{p1} schimburi",
+  "Available on your or your teammate’s turn": "Disponibil în tura ta sau a coechipierului tău",
+  "Swap immediately using your teammate’s tradable cards": "Schimbă imediat folosind cărțile de schimb ale coechipierului",
+  "Swap now": "Schimbă acum",
+  "Let your teammate accept on either of your turns": "Permite coechipierului să accepte în oricare dintre turele voastre",
+  "Resources: receive {p0} more": "Resurse: primește încă {p0}",
+  "Resources: give {p0} more": "Resurse: oferă încă {p0}",
+  "Tokens: receive {p0} more": "Jetoane: primește încă {p0}",
+  "Tokens: give {p0} more": "Jetoane: oferă încă {p0}",
+  "{p0}: receive {p1} more": "{p0}: primește încă {p1}",
+  "{p0}: give {p1} more": "{p0}: oferă încă {p1}"
 }

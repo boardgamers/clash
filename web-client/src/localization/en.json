@@ -5558,5 +5558,17 @@
   "{p0}/3 group moves left": "{p0}/3 group moves left",
   "{p0} progress": "{p0} progress",
   "Use cards or resources instead": "Use cards or resources instead",
-  "Pay resources or tokens instead": "Pay resources or tokens instead"
+  "Pay resources or tokens instead": "Pay resources or tokens instead",
+  "Trades completed this turn": "Trades completed this turn",
+  "{p0}/{p1} trades": "{p0}/{p1} trades",
+  "Available on your or your teammate’s turn": "Available on your or your teammate’s turn",
+  "Swap immediately using your teammate’s tradable cards": "Swap immediately using your teammate’s tradable cards",
+  "Swap now": "Swap now",
+  "Let your teammate accept on either of your turns": "Let your teammate accept on either of your turns",
+  "Resources: receive {p0} more": "Resources: receive {p0} more",
+  "Resources: give {p0} more": "Resources: give {p0} more",
+  "Tokens: receive {p0} more": "Tokens: receive {p0} more",
+  "Tokens: give {p0} more": "Tokens: give {p0} more",
+  "{p0}: receive {p1} more": "{p0}: receive {p1} more",
+  "{p0}: give {p1} more": "{p0}: give {p1} more"
 }

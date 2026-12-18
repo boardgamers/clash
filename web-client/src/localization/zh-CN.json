@@ -5558,5 +5558,17 @@
   "{p0}/3 group moves left": "剩余 {p0}/3 次组移动",
   "{p0} progress": "{p0} 进度",
   "Use cards or resources instead": "改用卡牌或资源",
-  "Pay resources or tokens instead": "改付资源或标记"
+  "Pay resources or tokens instead": "改付资源或标记",
+  "Trades completed this turn": "本回合已完成交易",
+  "{p0}/{p1} trades": "{p0}/{p1} 次交易",
+  "Available on your or your teammate’s turn": "在你或队友的回合可用",
+  "Swap immediately using your teammate’s tradable cards": "使用队友的可交易卡牌立即交换",
+  "Swap now": "立即交换",
+  "Let your teammate accept on either of your turns": "允许队友在你或他的回合接受",
+  "Resources: receive {p0} more": "资源：还需接收 {p0} 个",
+  "Resources: give {p0} more": "资源：还需给出 {p0} 个",
+  "Tokens: receive {p0} more": "标记：还需接收 {p0} 个",
+  "Tokens: give {p0} more": "标记：还需给出 {p0} 个",
+  "{p0}: receive {p1} more": "{p0}：还需接收 {p1} 张",
+  "{p0}: give {p1} more": "{p0}：还需给出 {p1} 张"
 }

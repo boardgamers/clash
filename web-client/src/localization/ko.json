@@ -5558,5 +5558,17 @@
   "{p0}/3 group moves left": "그룹 이동 {p0}/3 남음",
   "{p0} progress": "{p0} 진행 상황",
   "Use cards or resources instead": "대신 카드 또는 자원 사용",
-  "Pay resources or tokens instead": "대신 자원 또는 토큰 지불"
+  "Pay resources or tokens instead": "대신 자원 또는 토큰 지불",
+  "Trades completed this turn": "이번 차례에 완료된 거래",
+  "{p0}/{p1} trades": "거래 {p0}/{p1}",
+  "Available on your or your teammate’s turn": "본인 또는 팀원 차례에 사용 가능",
+  "Swap immediately using your teammate’s tradable cards": "팀원의 교환 가능 카드로 즉시 교환",
+  "Swap now": "즉시 교환",
+  "Let your teammate accept on either of your turns": "팀원이 본인 또는 팀원 차례에 수락할 수 있게 함",
+  "Resources: receive {p0} more": "자원: {p0}개 더 받기",
+  "Resources: give {p0} more": "자원: {p0}개 더 주기",
+  "Tokens: receive {p0} more": "토큰: {p0}개 더 받기",
+  "Tokens: give {p0} more": "토큰: {p0}개 더 주기",
+  "{p0}: receive {p1} more": "{p0}: {p1}개 더 받기",
+  "{p0}: give {p1} more": "{p0}: {p1}개 더 주기"
 }

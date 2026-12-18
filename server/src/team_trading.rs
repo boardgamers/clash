@@ -461,7 +461,9 @@ pub fn validate(game: &Game, actor: usize, action: &TradeAction) -> Result<(), S
                 .find(|o| o.id == *id && o.to == actor)
                 .ok_or("Trade offer not found")?;
             if *accept {
-                if (o.mode == TradeMode::LeaveOpen && !own_turn(game, actor))
+                if (o.mode == TradeMode::LeaveOpen
+                    && !own_turn(game, actor)
+                    && !own_turn(game, o.from))
                     || !executable(game, o)
                 {
                     return Err(
@@ -576,7 +578,7 @@ fn execute_recorded(game: &mut Game, actor: usize, action: TradeAction) -> Resul
             }
             let valid_turn = match offer.mode {
                 TradeMode::AskNow => own_turn(game, offer.from),
-                TradeMode::LeaveOpen => own_turn(game, offer.to),
+                TradeMode::LeaveOpen => own_turn(game, offer.to) || own_turn(game, offer.from),
             };
             if actor != offer.to
                 || !valid_turn

@@ -5558,5 +5558,17 @@
   "{p0}/3 group moves left": "Còn {p0}/3 lượt di chuyển nhóm",
   "{p0} progress": "Tiến trình của {p0}",
   "Use cards or resources instead": "Dùng thẻ hoặc tài nguyên thay thế",
-  "Pay resources or tokens instead": "Trả tài nguyên hoặc token thay thế"
+  "Pay resources or tokens instead": "Trả tài nguyên hoặc token thay thế",
+  "Trades completed this turn": "Giao dịch đã hoàn thành lượt này",
+  "{p0}/{p1} trades": "{p0}/{p1} giao dịch",
+  "Available on your or your teammate’s turn": "Khả dụng trong lượt của bạn hoặc đồng đội",
+  "Swap immediately using your teammate’s tradable cards": "Đổi ngay bằng các thẻ có thể đổi của đồng đội",
+  "Swap now": "Đổi ngay",
+  "Let your teammate accept on either of your turns": "Để đồng đội chấp nhận trong lượt của một trong hai người",
+  "Resources: receive {p0} more": "Tài nguyên: nhận thêm {p0}",
+  "Resources: give {p0} more": "Tài nguyên: đưa thêm {p0}",
+  "Tokens: receive {p0} more": "Token: nhận thêm {p0}",
+  "Tokens: give {p0} more": "Token: đưa thêm {p0}",
+  "{p0}: receive {p1} more": "{p0}: nhận thêm {p1}",
+  "{p0}: give {p1} more": "{p0}: đưa thêm {p1}"
 }

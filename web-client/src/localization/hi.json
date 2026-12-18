@@ -5558,5 +5558,17 @@
   "{p0}/3 group moves left": "{p0}/3 समूह चालें शेष",
   "{p0} progress": "{p0} प्रगति",
   "Use cards or resources instead": "इसके बजाय कार्ड या संसाधन उपयोग करें",
-  "Pay resources or tokens instead": "इसके बजाय संसाधन या टोकन चुकाएँ"
+  "Pay resources or tokens instead": "इसके बजाय संसाधन या टोकन चुकाएँ",
+  "Trades completed this turn": "इस बारी में पूरे हुए व्यापार",
+  "{p0}/{p1} trades": "{p0}/{p1} व्यापार",
+  "Available on your or your teammate’s turn": "आपकी या आपके साथी की बारी में उपलब्ध",
+  "Swap immediately using your teammate’s tradable cards": "अपने साथी के व्यापार योग्य कार्ड से तुरंत बदलें",
+  "Swap now": "अभी बदलें",
+  "Let your teammate accept on either of your turns": "अपने साथी को आप दोनों में से किसी की बारी में स्वीकार करने दें",
+  "Resources: receive {p0} more": "संसाधन: {p0} और प्राप्त करें",
+  "Resources: give {p0} more": "संसाधन: {p0} और दें",
+  "Tokens: receive {p0} more": "टोकन: {p0} और प्राप्त करें",
+  "Tokens: give {p0} more": "टोकन: {p0} और दें",
+  "{p0}: receive {p1} more": "{p0}: {p1} और प्राप्त करें",
+  "{p0}: give {p1} more": "{p0}: {p1} और दें"
 }

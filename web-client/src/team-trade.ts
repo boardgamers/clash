@@ -95,6 +95,31 @@ export function hasTradeSelection(give: TeamTradeSide, take: TeamTradeSide): boo
   );
 }
 
+/** Actionable imbalance hint for the trade builder (falls back to validateTradeSides). */
+export function tradeBalanceHint(give: TeamTradeSide, take: TeamTradeSide, available?: Pile): string | null {
+  const error = validateTradeSides(give, take, available);
+  if (!error) return null;
+  const sum = (side: TeamTradeSide, keys: readonly (keyof Pile)[]) =>
+    keys.reduce((total, key) => total + (side.resources[key] ?? 0), 0);
+  const resDiff = sum(give, materialResources) - sum(take, materialResources);
+  if (resDiff > 0) return `Resources: receive ${resDiff} more`;
+  if (resDiff < 0) return `Resources: give ${-resDiff} more`;
+  const tokDiff = sum(give, tokens) - sum(take, tokens);
+  if (tokDiff > 0) return `Tokens: receive ${tokDiff} more`;
+  if (tokDiff < 0) return `Tokens: give ${-tokDiff} more`;
+  for (const [key, label] of [
+    ['ActionCard', 'Action cards'],
+    ['ObjectiveCard', 'Objectives'],
+    ['Wonder', 'Wonders'],
+  ] as const) {
+    const diff =
+      give.cards.filter(c => key in c).length - take.cards.filter(c => key in c).length;
+    if (diff > 0) return `${label}: receive ${diff} more`;
+    if (diff < 0) return `${label}: give ${-diff} more`;
+  }
+  return error;
+}
+
 /** A pending offer is incoming only if the other teammate sent it to this seat. */
 export function incomingCount<T extends { to: number }>(offers: T[] | undefined, seat: number | undefined): number {
   return seat === undefined ? 0 : (offers ?? []).filter(offer => offer.to === seat).length;

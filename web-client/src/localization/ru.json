@@ -5558,5 +5558,17 @@
   "{p0}/3 group moves left": "Осталось групповых перемещений: {p0}/3",
   "{p0} progress": "Прогресс: {p0}",
   "Use cards or resources instead": "Использовать вместо этого карты или ресурсы",
-  "Pay resources or tokens instead": "Заплатить вместо этого ресурсами или жетонами"
+  "Pay resources or tokens instead": "Заплатить вместо этого ресурсами или жетонами",
+  "Trades completed this turn": "Обмены, выполненные в этот ход",
+  "{p0}/{p1} trades": "{p0}/{p1} обменов",
+  "Available on your or your teammate’s turn": "Доступно в ваш ход или в ход союзника",
+  "Swap immediately using your teammate’s tradable cards": "Мгновенный обмен на отмеченные карты союзника",
+  "Swap now": "Обменять сейчас",
+  "Let your teammate accept on either of your turns": "Позволить союзнику принять в ход любого из вас",
+  "Resources: receive {p0} more": "Ресурсы: получите ещё {p0}",
+  "Resources: give {p0} more": "Ресурсы: отдайте ещё {p0}",
+  "Tokens: receive {p0} more": "Жетоны: получите ещё {p0}",
+  "Tokens: give {p0} more": "Жетоны: отдайте ещё {p0}",
+  "{p0}: receive {p1} more": "{p0}: получите ещё {p1}",
+  "{p0}: give {p1} more": "{p0}: отдайте ещё {p1}"
 }

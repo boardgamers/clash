@@ -7,7 +7,7 @@
   import type { Controller } from './controller';
   import { resourceNames, type HandTradeCard, type Pile, type TeamTradeSide } from './types';
   import { printedCardName } from './card-names';
-  import { cardMarked, hasTradeSelection, isMarkedCardTrade, validateTradeSides, teamTradeStorageWaste } from './team-trade';
+  import { cardMarked, hasTradeSelection, isMarkedCardTrade, validateTradeSides, tradeBalanceHint, teamTradeStorageWaste } from './team-trade';
   import TradableBadge from './TradableBadge.svelte';
   import { pileText } from './model';
   import ResourceAmount from './ResourceAmount.svelte';
@@ -63,11 +63,24 @@
   const activeKeys = $derived<readonly TradeKey[]>(tab === 'resources' ? materialKeys : tokenKeys);
   const hasSelection = $derived(hasTradeSelection(give, take));
   const error = $derived(validateTradeSides(give, take, own?.resources));
+  const balanceHint = $derived(tradeBalanceHint(give, take, own?.resources));
   const tradeLimitReached = $derived((trade?.completedThisTurn ?? 0) >= (trade?.maxTradesPerTurn ?? 5));
   const askLimitReached = $derived((trade?.asksThisTurn ?? 0) >= (trade?.maxAsksPerTurn ?? 3));
   const markedCardTrade = $derived(isMarkedCardTrade($session.view, give, take));
+  const instantSwap = $derived(markedCardTrade && !!trade?.canSwap);
+  const isTeamTurn = $derived(
+    $session.game?.current_player_index === $session.seat ||
+      (trade?.teammate != null && $session.game?.current_player_index === trade.teammate),
+  );
+  const resourceSelectionCount = $derived(
+    Math.max(sideTotal(give, materialKeys), sideTotal(take, materialKeys)),
+  );
+  const tokenSelectionCount = $derived(
+    Math.max(sideTotal(give, tokenKeys), sideTotal(take, tokenKeys)),
+  );
+  const cardSelectionCount = $derived(Math.max(give.cards.length, take.cards.length));
   const askNow = $derived(
-    (markedCardTrade && trade?.canSwap
+    (instantSwap
       || (trade?.canAskNow ?? (!!$session.view?.canPlay && !$session.view?.decision && !trade?.blocking)))
       && !$session.playback,
   );
@@ -77,6 +90,8 @@
   function switchTab(next: TradeTab) {
     if (tab === next) return;
     tab = next;
+  }
+  function clearDraft() {
     give = { resources: {}, cards: [] };
     take = { resources: {}, cards: [] };
   }
@@ -182,11 +197,19 @@
           {@render storageWarnings(myGive.resources, myReceive.resources)}
           <div class="offer-buttons">
             {#if incoming}
+              {@const acceptBlockedReason = offer.acceptAction
+                ? null
+                : tradeLimitReached
+                  ? 'Trade limit reached for this turn'
+                  : offer.mode === 'LeaveOpen' && !isTeamTurn
+                    ? 'Available on your or your teammate’s turn'
+                    : 'Both players must still have the offered items'}
               <button class="primary" disabled={!offer.acceptAction || $session.pending || !!$session.playback}
-                title={!offer.acceptAction ? offer.mode === 'AskNow' ? 'Both players must still have the offered items' : 'Accept on your turn, when both players still have the offered items' : undefined}
+                title={acceptBlockedReason ?? undefined}
                 onclick={() => offer.acceptAction && controller.submit(offer.acceptAction)}><Check size={15} /> Accept</button>
               <button class="secondary" disabled={!offer.declineAction || $session.pending || !!$session.playback}
                 onclick={() => offer.declineAction && controller.submit(offer.declineAction)}>Decline</button>
+              {#if acceptBlockedReason}<span class="offer-waiting">{acceptBlockedReason}</span>{/if}
             {:else}
               <button class="secondary" disabled={!offer.cancelAction || $session.pending || !!$session.playback}
                 onclick={() => offer.cancelAction && controller.submit(offer.cancelAction)}>Cancel</button>
@@ -205,12 +228,17 @@
       {#if visibleOffers.length}<h3>New offer</h3>{/if}
       <nav class="trade-tabs" aria-label="Trade category">
         <button type="button" class:chosen={tab === 'resources'} aria-pressed={tab === 'resources'}
-          onclick={() => switchTab('resources')}><Wheat size={15} />Resources</button>
+          onclick={() => switchTab('resources')}><Wheat size={15} />Resources{#if resourceSelectionCount > 0}<span class="tab-count" aria-hidden="true">{resourceSelectionCount}</span>{/if}</button>
         <button type="button" class:chosen={tab === 'tokens'} aria-pressed={tab === 'tokens'}
-          onclick={() => switchTab('tokens')}><Drama size={15} />Tokens</button>
+          onclick={() => switchTab('tokens')}><Drama size={15} />Tokens{#if tokenSelectionCount > 0}<span class="tab-count" aria-hidden="true">{tokenSelectionCount}</span>{/if}</button>
         {#if hasSwappableCards}
           <button type="button" class:chosen={tab === 'cards'} aria-pressed={tab === 'cards'}
-            onclick={() => switchTab('cards')}><Layers size={15} />Cards</button>
+            onclick={() => switchTab('cards')}><Layers size={15} />Cards{#if cardSelectionCount > 0}<span class="tab-count" aria-hidden="true">{cardSelectionCount}</span>{/if}</button>
+        {/if}
+        {#if trade}
+          <span class="trade-quota" title="Trades completed this turn">
+            {trade.completedThisTurn}/{trade.maxTradesPerTurn} trades
+          </span>
         {/if}
       </nav>
 
@@ -284,14 +312,17 @@
       {/if}
 
       {@render storageWarnings(give.resources, take.resources)}
-      {#if hasSelection && error}<p class="trade-hint trade-error" role="status">{error}</p>{/if}
+      {#if hasSelection && balanceHint}<p class="trade-hint trade-error" role="status">{balanceHint}</p>{/if}
       <div class="trade-submit">
         <button class="primary" disabled={!canPost || !askNow}
-          title={askNow ? 'Ask your teammate for an immediate answer' : tradeLimitReached ? 'Trade limit reached for this turn' : askLimitReached ? 'Ask now limit reached for this turn' : 'Available only on your active turn'}
-          onclick={() => post('AskNow')}><Check size={15} /> Ask now</button>
+          title={instantSwap ? 'Swap immediately using your teammate’s tradable cards' : askNow ? 'Ask your teammate for an immediate answer' : tradeLimitReached ? 'Trade limit reached for this turn' : askLimitReached ? 'Ask now limit reached for this turn' : 'Available only on your active turn'}
+          onclick={() => post('AskNow')}><Check size={15} /> {instantSwap ? 'Swap now' : 'Ask now'}</button>
         <button class="secondary" disabled={!canPost || !leaveOpenAllowed}
-          title={leaveOpenAllowed ? 'Let your teammate accept on their turn' : 'Too many open teammate offers'}
+          title={leaveOpenAllowed ? 'Let your teammate accept on either of your turns' : 'Too many open teammate offers'}
           onclick={() => post('LeaveOpen')}><Clock3 size={15} /> Leave open</button>
+        {#if hasSelection}
+          <button type="button" class="secondary trade-clear" onclick={clearDraft}>Clear</button>
+        {/if}
       </div>
     </section>
   {:else if !visibleOffers.length}
@@ -313,6 +344,17 @@
   }
   .team-trade-dialog h2 :global(svg) { align-self: center; color: var(--green); }
   .trade-partner { font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--muted); font-weight: 500; }
+  .trade-quota {
+    margin-left: auto; font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 600;
+    color: var(--muted); background: var(--paper2); border: 1px solid var(--line);
+    border-radius: 999px; padding: 2px 8px; font-variant-numeric: tabular-nums;
+  }
+  .tab-count {
+    font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums;
+    background: var(--gold, #b58a45); color: var(--paper);
+    border-radius: 999px; min-width: 16px; padding: 0 5px; line-height: 16px; text-align: center;
+  }
+  .trade-clear { margin-left: auto; }
 
   .trade-offers { display: grid; gap: 10px; }
   .trade-offers h3, .trade-builder h3 { font-size: 16px; margin: 0 0 4px; color: var(--ink); }
@@ -345,7 +387,7 @@
 
   .trade-builder.after-offers { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
   .trade-tabs {
-    display: flex; gap: 6px; flex-wrap: wrap;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
     border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 12px;
   }
   .trade-tabs button {

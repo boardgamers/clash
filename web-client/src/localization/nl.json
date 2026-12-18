@@ -5558,5 +5558,17 @@
   "{p0}/3 group moves left": "{p0}/3 groepszetten over",
   "{p0} progress": "Voortgang van {p0}",
   "Use cards or resources instead": "Gebruik in plaats daarvan kaarten of grondstoffen",
-  "Pay resources or tokens instead": "Betaal in plaats daarvan grondstoffen of fiches"
+  "Pay resources or tokens instead": "Betaal in plaats daarvan grondstoffen of fiches",
+  "Trades completed this turn": "Voltooide ruilen deze beurt",
+  "{p0}/{p1} trades": "{p0}/{p1} ruilen",
+  "Available on your or your teammate’s turn": "Beschikbaar tijdens jouw beurt of die van je teamgenoot",
+  "Swap immediately using your teammate’s tradable cards": "Direct ruilen met de ruilbare kaarten van je teamgenoot",
+  "Swap now": "Direct ruilen",
+  "Let your teammate accept on either of your turns": "Laat je teamgenoot accepteren tijdens een van jullie beurten",
+  "Resources: receive {p0} more": "Grondstoffen: ontvang er {p0} meer",
+  "Resources: give {p0} more": "Grondstoffen: geef er {p0} meer",
+  "Tokens: receive {p0} more": "Fiches: ontvang er {p0} meer",
+  "Tokens: give {p0} more": "Fiches: geef er {p0} meer",
+  "{p0}: receive {p1} more": "{p0}: ontvang er {p1} meer",
+  "{p0}: give {p1} more": "{p0}: geef er {p1} meer"
 }

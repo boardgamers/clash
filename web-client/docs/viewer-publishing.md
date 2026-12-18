@@ -3254,3 +3254,22 @@ Validation passed: pinned Rust 1.94.1 formatting, `team_variant_tests`,
 bridge and production viewer builds. Matching source was pushed without force to
 `origin/main` and `coyogit/main` before publication. No live save, result, or
 discussion post was modified.
+
+# Viewer 0.1.315 / engine 0.4.226 — team trading Leave open on teammate turns and UI polish
+
+`Leave open` teammate offers can now be accepted during either the recipient's
+or the proposer teammate's active turn (`own_turn(game, offer.to) ||
+own_turn(game, offer.from)`), while opponent turns remain blocked. Existing
+historical replays stay compatible without a history boundary.
+
+`TeamTradeDialog` now preserves draft selections when switching between
+Resources, Tokens, and Cards tabs so players can combine categories in a single
+offer, displays per-tab count pills and a `Clear` button, shows the turn trade
+quota (`{completed}/{max} trades`), switches the primary button label to
+`Swap now` when all requested cards are marked tradable, displays actionable
+imbalance hints, and explains inline when an incoming `Accept` button is
+disabled. The Team Variant guide (`docs/team-variant.md` / `clash:team-variant`)
+is updated to match. Publish the engine with its matching viewer/bridge. The
+version-only lockfile change refreshes achievement input integrity without
+publishing artwork or achievement metadata. No live save, result, or discussion
+post is modified.

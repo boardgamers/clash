@@ -34,7 +34,7 @@ Standard resource storage limits and waste rules apply. Trading before your firs
 You can trade with your teammate in three ways (all offers are private to your team):
 
 - **Ask now**: Request an immediate trade on your turn (up to 3 requests per turn; your clock keeps running while waiting). Card-only trades complete without confirmation if every card you receive is marked tradable; these do not use a request.
-- **Leave open**: Post an offer at any time for your teammate to accept on their turn.
+- **Leave open**: Post an offer at any time for your teammate to accept on either of your turns.
 - **Tradable cards**: Mark cards in your hand as tradable so your teammate can swap them 1:1 on their turn without waiting for confirmation. Automatic card trades support normal Undo; trades explicitly accepted by your teammate do not.
 
 ## Scoring and Winning

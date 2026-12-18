@@ -5558,5 +5558,17 @@
   "{p0}/3 group moves left": "{p0}/3 gruppebevægelser tilbage",
   "{p0} progress": "Fremskridt for {p0}",
   "Use cards or resources instead": "Brug kort eller ressourcer i stedet",
-  "Pay resources or tokens instead": "Betal ressourcer eller brikker i stedet"
+  "Pay resources or tokens instead": "Betal ressourcer eller brikker i stedet",
+  "Trades completed this turn": "Gennemførte byttehandler denne tur",
+  "{p0}/{p1} trades": "{p0}/{p1} bytter",
+  "Available on your or your teammate’s turn": "Tilgængelig i din eller din holdkammerats tur",
+  "Swap immediately using your teammate’s tradable cards": "Byt straks med din holdkammerats byttebare kort",
+  "Swap now": "Byt nu",
+  "Let your teammate accept on either of your turns": "Lad din holdkammerat acceptere i en af jeres ture",
+  "Resources: receive {p0} more": "Ressourcer: modtag {p0} mere",
+  "Resources: give {p0} more": "Ressourcer: giv {p0} mere",
+  "Tokens: receive {p0} more": "Brikker: modtag {p0} mere",
+  "Tokens: give {p0} more": "Brikker: giv {p0} mere",
+  "{p0}: receive {p1} more": "{p0}: modtag {p1} mere",
+  "{p0}: give {p1} more": "{p0}: giv {p1} mere"
 }

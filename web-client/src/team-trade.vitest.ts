@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasTeams, hasTradeSelection, incomingCount, sameCardKind, teammateIndex, validateTradeSides, handTradeCard, teamTradeStorageWaste, isMarkedCardTrade } from './team-trade';
+import { hasTeams, hasTradeSelection, incomingCount, sameCardKind, teammateIndex, validateTradeSides, tradeBalanceHint, handTradeCard, teamTradeStorageWaste, isMarkedCardTrade } from './team-trade';
 import type { View, Game, Player } from './types';
 import { CardDrawTracker } from './card-draws';
 import { predictMove } from './prediction';
@@ -98,6 +98,11 @@ describe('trade builder validation', () => {
     expect(validateTradeSides({ ...give, cards: [handTradeCard('action', 155), handTradeCard('action', 155)] }, take)).toMatch(/only once/);
     expect(validateTradeSides({ resources: {}, cards: [] }, { resources: {}, cards: [] })).toMatch(/something/);
     expect(validateTradeSides({ resources: { food: 1 }, cards: [] }, { resources: { food: 1 }, cards: [] })).toMatch(/both sides/);
+    expect(tradeBalanceHint({ resources: { food: 2 }, cards: [] }, { resources: { wood: 1 }, cards: [] })).toBe('Resources: receive 1 more');
+    expect(tradeBalanceHint({ resources: { food: 1 }, cards: [] }, { resources: { wood: 3 }, cards: [] })).toBe('Resources: give 2 more');
+    expect(tradeBalanceHint({ resources: { mood_tokens: 1 }, cards: [] }, { resources: {}, cards: [] })).toBe('Tokens: receive 1 more');
+    expect(tradeBalanceHint({ resources: {}, cards: [handTradeCard('action', 1)] }, { resources: {}, cards: [] })).toBe('Action cards: receive 1 more');
+    expect(tradeBalanceHint({ resources: {}, cards: [] }, { resources: {}, cards: [handTradeCard('objective', 2)] })).toBe('Objectives: give 1 more');
     expect(validateTradeSides({ resources: {}, cards: [handTradeCard('action', 155)] }, { resources: {}, cards: [handTradeCard('action', 155)] })).toMatch(/different cards/);
   });
   it('never predicts off-seat trade mutations locally', () => {
