@@ -1046,6 +1046,47 @@ fn pirate_raid_gate_excludes_other_prompts_and_owner_mood() {
     assert!(action_queue::offer(&mood_prompt, 0).is_none());
 }
 
+#[test]
+fn great_person_pirate_raid_allows_queue_after_card_is_claimed() {
+    // Reproduces claiming a PiratesSpawnAndRaid Great Person (e.g. Great Seer)
+    // which sets consumed=true and selected_player=Some(0), while later players
+    // still resolve the pirate raid bribe at priority 102.
+    let mut game = pirate_bribe(pirate_raid_game(false), 0);
+    let gp_incident = game
+        .cache
+        .get_incidents()
+        .iter()
+        .find(|inc| {
+            inc.name == "Great Seer"
+                && matches!(
+                    inc.base_effect,
+                    server::incident::IncidentBaseEffect::PiratesSpawnAndRaid
+                )
+        })
+        .expect("Great Seer incident with PiratesSpawnAndRaid")
+        .id;
+    let mut value = serde_json::to_value(game.cloned_data()).unwrap();
+    value["events"][0]["event_type"]["Incident"]["incident_id"] = serde_json::json!(gp_incident);
+    value["events"][0]["event_type"]["Incident"]["consumed"] = serde_json::json!(true);
+    value["events"][0]["event_type"]["Incident"]["selected_player"] = serde_json::json!(0);
+    value["events"][0]["handler"]["origin"] = serde_json::json!({"Incident": gp_incident});
+    value["events"][0]["handler"]["request"]["Payment"][0]["cost"]["origin"] =
+        serde_json::json!({"Incident": gp_incident});
+    game = Game::from_data(
+        serde_json::from_value(value).unwrap(),
+        game.cache.clone(),
+        GameContext::Play,
+    );
+    let (key, label) = action_queue::offer(&game, 0)
+        .expect("turn owner can queue while opponent pays pirate bribe after Great Person claim");
+    assert_eq!(label, "Pirate raid");
+    action_queue::save(&mut game, 0, &key, vec![end_turn()], true).unwrap();
+    game = pirate_bribe(game, 1);
+    assert!(game.events.is_empty());
+    assert!(game.action_plan.is_none());
+    assert_eq!(game.current_player_index, 1);
+}
+
 fn postcombat_objective_battle(
     attacker: usize,
     attacker_cards: &[u8],

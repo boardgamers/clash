@@ -3286,3 +3286,18 @@ Validation passed: pinned Rust 1.94.1 formatting, `team_trading_tests`,
 viewer builds, and desktop/mobile Playwright `team-trading-smoke.mjs`. Matching
 source was pushed without force to `origin/main` and `coyogit/main` before
 publication. No live save, result, or discussion post was modified.
+
+# Viewer 0.1.316 / engine 0.4.227 — allow async queue during Great Person pirate raids
+
+Claiming a Great Person whose incident has the `PiratesSpawnAndRaid` icon
+(`Great Architect`, `Great Athlete`, `Great Seer`) sets `consumed = true` and
+`selected_player = Some(owner)` for the card offer while `incident.rs` still
+runs the pirate raid base effect (`priority >= 100`) for later players.
+`action_queue::offer` now recognizes that active base-effect state via
+`pirate_raid_base_active` on both the pirate bribe (priority `102`) and pirate
+mood-loss (priority `101`) arms, so the turn owner can queue remaining actions
+or choose **Wait for choice** while later players resolve their pirate raid.
+Private live planning does not affect rules or historical replay. Publish the
+engine with its matching viewer/bridge. The version-only lockfile change
+refreshes achievement input integrity without publishing artwork or achievement
+metadata. No live save, result, or discussion post is modified.

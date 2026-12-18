@@ -104,10 +104,7 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
                 game.cache.get_incident(*id).base_effect,
                 IncidentBaseEffect::PiratesSpawnAndRaid
             )
-            && !i.consumed
-            && !i.replaced_by_sacrifice
-            && i.passed.is_none()
-            && i.selected_player.is_none()
+            && pirate_raid_base_active(i, game)
             && i.barbarians
                 .as_ref()
                 .is_some_and(|state| !state.must_reduce_mood.contains(&player))
@@ -133,10 +130,7 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
                 game.cache.get_incident(*id).base_effect,
                 IncidentBaseEffect::PiratesSpawnAndRaid
             )
-            && !i.consumed
-            && !i.replaced_by_sacrifice
-            && i.passed.is_none()
-            && i.selected_player.is_none()
+            && pirate_raid_base_active(i, game)
             && i.barbarians.as_ref().is_some_and(|state| {
                 !state.must_reduce_mood.contains(&player)
                     && state.must_reduce_mood.contains(&game.active_player())
@@ -243,6 +237,17 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
         )
     );
     Some((key, label.into()))
+}
+
+/// Claiming a Great Person sets `consumed` and `selected_player` for the card
+/// offer, while the base effect (`priority >= 100`) still runs for later players.
+fn pirate_raid_base_active(i: &crate::player_events::IncidentInfo, game: &Game) -> bool {
+    !i.replaced_by_sacrifice
+        && i.passed.is_none()
+        && ((!i.consumed && i.selected_player.is_none())
+            || (i.consumed
+                && i.selected_player.is_some()
+                && game.cache.get_incident(i.incident_id).action_card.is_some()))
 }
 
 /// Only the defender's checkpoint after the attacker has finished all rewards
