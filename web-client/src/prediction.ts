@@ -231,6 +231,7 @@ export function predictUndo(previous: string, current: string): string | null {
     'finalized_combat_from',
     'routing_casualties_from',
     'china_cancellation_from',
+    'immortals_payment_from',
     'great_architect_action_cost_from',
     'aggressor_eligibility_from',
     'provinces_from',

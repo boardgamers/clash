@@ -22,7 +22,10 @@ pub(crate) fn persia() -> Civilization {
             "You may recruit Elephants without a Market in your cities adjacent to Barren land. In the first combat round, an Elephant in your army limits the opponent’s combat bonus to +2.").build(),
         SpecialAdvanceInfo::builder(SpecialAdvance::Immortals, SpecialAdvanceRequirement::Advance(Advance::Draft), "Immortals",
             "Before each combat roll, pay up to 4 culture tokens for that much extra combat value.")
-            .add_payment_request_listener(|e| &mut e.combat_round_start, 40, |game, p, _| {
+            .add_payment_request_listener(|e| &mut e.combat_round_start, 40, |game, p, r| {
+                if r.combat.skip_empty_immortals && p.get(game).resources.culture_tokens == 0 {
+                    return None;
+                }
                 Some(vec![PaymentRequest::optional(p.payment_options().single_type(p.get(game), ResourceType::CultureTokens, 0..=4), "Immortals · Pay up to 4 culture for combat value")])
             }, |game, s, r| {
                 let amount = s.choice[0].amount();

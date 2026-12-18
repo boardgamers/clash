@@ -62,6 +62,9 @@ pub struct Combat {
     /// China may cancel an ordinary hit even when casualties are capped by fighters.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub china_raw_hit_cancellation: bool,
+    /// Whether Immortals suppresses the payment request at zero culture.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skip_empty_immortals: bool,
     pub attackers: Vec<u32>,
     pub retreat: CombatRetreatState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -80,6 +83,7 @@ impl Combat {
             finalized_round_end: false,
             routing_after_casualties: false,
             china_raw_hit_cancellation: false,
+            skip_empty_immortals: false,
             attackers,
             modifiers: vec![],
             roads_retreat_position: None,
@@ -277,6 +281,8 @@ fn initiate_combat_on_route(
     combat.routing_after_casualties = combat.finalized_round_end && index >= from;
     let from = *game.china_cancellation_from.get_or_insert(index);
     combat.china_raw_hit_cancellation = index >= from;
+    let from = *game.immortals_payment_from.get_or_insert(index);
+    combat.skip_empty_immortals = index >= from;
     log_round(game, &combat);
     start_combat(game, combat);
 }

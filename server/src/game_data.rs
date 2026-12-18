@@ -57,6 +57,8 @@ pub struct GameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     china_cancellation_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    immortals_payment_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     great_architect_action_cost_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     aggressor_eligibility_from: Option<usize>,
@@ -230,6 +232,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         finalized_combat_from: data.finalized_combat_from,
         routing_casualties_from: data.routing_casualties_from,
         china_cancellation_from: data.china_cancellation_from,
+        immortals_payment_from: data.immortals_payment_from,
         great_architect_action_cost_from: data.great_architect_action_cost_from,
         aggressor_eligibility_from: data.aggressor_eligibility_from,
         provinces_from: data.provinces_from,
@@ -328,6 +331,7 @@ pub fn data(game: Game) -> GameData {
         finalized_combat_from: game.finalized_combat_from,
         routing_casualties_from: game.routing_casualties_from,
         china_cancellation_from: game.china_cancellation_from,
+        immortals_payment_from: game.immortals_payment_from,
         great_architect_action_cost_from: game.great_architect_action_cost_from,
         aggressor_eligibility_from: game.aggressor_eligibility_from,
         provinces_from: game.provinces_from,
@@ -416,6 +420,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         finalized_combat_from: game.finalized_combat_from,
         routing_casualties_from: game.routing_casualties_from,
         china_cancellation_from: game.china_cancellation_from,
+        immortals_payment_from: game.immortals_payment_from,
         great_architect_action_cost_from: game.great_architect_action_cost_from,
         aggressor_eligibility_from: game.aggressor_eligibility_from,
         provinces_from: game.provinces_from,

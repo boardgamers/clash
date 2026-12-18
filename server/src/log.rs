@@ -553,6 +553,7 @@ fn clamp_format_boundaries(game: &mut Game, next: usize) {
     game.finalized_combat_from = game.finalized_combat_from.map(|from| from.min(next));
     game.routing_casualties_from = game.routing_casualties_from.map(|from| from.min(next));
     game.china_cancellation_from = game.china_cancellation_from.map(|from| from.min(next));
+    game.immortals_payment_from = game.immortals_payment_from.map(|from| from.min(next));
     game.great_architect_action_cost_from = game
         .great_architect_action_cost_from
         .map(|from| from.min(next));

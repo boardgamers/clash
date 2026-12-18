@@ -3061,3 +3061,17 @@ opted-in local counterfactual with the original 28-vs-22 rolls. Unrelated game
 metadata was compared with the pre-publication snapshot and verified unchanged.
 Matching source was pushed without force to `origin/main` and `coyogit/main`
 before publication. No live save or recorded game result was modified.
+
+# Viewer 0.1.309 / engine 0.4.221 — skip empty Immortals payments
+
+Persia's Immortals skips its payment prompt when the player has zero culture,
+including when gold is available. Positive-culture choices retain the existing
+optional culture-only payment, capped at four. No UI text or controls change.
+
+The independent `immortals_payment_from` boundary and serialized per-battle
+`Combat.skip_empty_immortals` flag preserve historical responses and already-started
+battles, including pending payments, later combat rounds, replay branches,
+Undo/Redo, and viewer prediction. See [Immortals payments](../../docs/immortals-payment.md).
+Publish the engine with its matching viewer/bridge. The version-only lockfile
+change refreshes achievement input integrity; no artwork, achievement metadata,
+or live game repair is published.

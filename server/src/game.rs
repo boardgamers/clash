@@ -296,6 +296,7 @@ pub struct Game {
     /// First action whose battles resolve Routing after casualties (including Protector).
     pub routing_casualties_from: Option<usize>,
     pub china_cancellation_from: Option<usize>,
+    pub immortals_payment_from: Option<usize>,
     pub great_architect_action_cost_from: Option<usize>,
     pub aggressor_eligibility_from: Option<usize>,
     pub provinces_from: Option<usize>,

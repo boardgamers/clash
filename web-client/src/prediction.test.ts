@@ -1148,6 +1148,7 @@ test('predicted undo preserves all independent persisted rule boundaries', () =>
     finalized_combat_from: 4,
     routing_casualties_from: 19,
     china_cancellation_from: 19,
+    immortals_payment_from: 19,
     great_architect_action_cost_from: 5,
     aggressor_eligibility_from: 1,
     provinces_from: 1,
