@@ -3147,3 +3147,19 @@ controls no longer overlap, and the existing last-turn shortcut label stays visi
 This is a viewer-only release; engine 0.4.222 and its rules/history remain unchanged.
 The version-only lockfile change refreshes achievement input integrity, without
 publishing artwork or achievement metadata. No live game or discussion is modified.
+
+Published and byte-verified on BGS `clash/1` from release source `6d3c571b`:
+- Viewer (`0.1.311`, SHA-256 `25dd88f6d9d0c0388a534925894ae71b91964f0a000ee550e3b5de76b625d205`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-a9cbe56f212e38b7f4f8/viewer.js`
+- Viewer bridge SHA-256: `c49ff2e588b657d66e08763563e44ee33516f0ad3822449b0faf8fa63518a115`.
+- Engine package and metadata remain unchanged at `0.4.222`; no engine was uploaded.
+
+Final validation passed using Node 24.22.1 and the pinned Rust 1.94.1 bridge build:
+Svelte checks (zero errors/warnings), Vitest, full `npm test`, locale and achievement
+integrity checks, and production viewer build. Playback browser regressions passed
+at 1400×850, 390×850, 320×640, and 844×390, including keyboard journal selection,
+selected-action inclusion, local stepping/playback, unchanged preferences, mobile
+close controls, native host replay, and analysis isolation. Hosted viewer and bridge
+bytes matched the tested final artifacts. Engine and unrelated game metadata were
+compared with the fresh pre-publication snapshot and verified unchanged. Matching
+source was pushed without force to `origin/main` and `coyogit/main` before publication.
+No live save, result, or discussion post was modified.
