@@ -3186,3 +3186,16 @@ locked at the earlier hand-reveal step. Publish the engine with its matching
 viewer/bridge. The version-only lockfile change refreshes achievement input
 integrity without publishing artwork or achievement metadata. No live save, result,
 or discussion post is modified.
+
+Published and byte-verified on BGS `clash/1` from release source `8a2ac653`:
+- Viewer (`0.1.312`, SHA-256 `a3723ecf50e492ae45d932ab7d6648784fecd457ac275d6f1ab0a3f8038a0914`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-1c5ed99e62ad548e61af/viewer.js`
+- Viewer bridge SHA-256: `51c1dd36fa2f9489339d047f2e910e01bea687b7cc6877069396250f014ef805`.
+- Engine (`0.4.223`, SHA-256 `058ffef02d8d08bf024339937823385b9722aaf966551cf155369e27276a20f0`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/058ffef02d8d08bf/boardgamers-clash-server-0.4.223.tgz`
+
+Validation passed: pinned Rust 1.94.1 formatting, full server test suite, Svelte
+checks, Vitest, full `npm test`, locale (17 × 5,558) and achievement integrity
+checks, pinned bridge and production viewer builds, and Playwright browser smokes
+(`playback`, `action-markers`, `mobile-turn-actions`, `card-choices`,
+`spy-target-counts`, `trade-routes`, `map-guide`, `raiders`, `header-replay`).
+Matching source was pushed without force to `origin/main` and `coyogit/main`
+before publication. No live save, result, or discussion post was modified.
