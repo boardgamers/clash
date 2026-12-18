@@ -3109,3 +3109,21 @@ See [Viking Tech Synergy](../../docs/synergy-ship-construction.md).
 Publish the engine with its matching viewer/bridge. The version-only lockfile
 change refreshes achievement input integrity without publishing artwork or
 achievement metadata. The linked game and discussion post are not modified.
+
+Published and byte-verified on BGS `clash/1` from release source `40ec00b3`:
+- Viewer (`0.1.310`, SHA-256 `53ec6e2d55f5cff9e40b46b398ec9fe4d97db13eb81925a251d7d36fa9036e1d`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-503e3c352feb6c37b207/viewer.js`
+- Viewer bridge SHA-256: `a11dcb115055d234d8dccf1bfb70de21fdcfdbfc9cd3bb6816b452d622be6298`.
+- Engine (`0.4.222`, SHA-256 `72bf4f776424818e2a9b57f3597314fac53439d64994d0d0ee56951c22e9fb55`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/72bf4f776424818e/boardgamers-clash-server-0.4.222.tgz`
+
+Validation passed: pinned Rust 1.94.1 full server suite (1,029 passed, 2 ignored),
+formatting, Svelte checks, Vitest, full `npm test`, locale and achievement integrity
+checks, pinned bridge and production viewer builds. Research-card browser tests
+passed at desktop/mobile sizes, including the two-food Viking shortcut and both
+engine submissions. The unpacked engine matched the tested Node bridge byte for
+byte and passed all three Synergy WASM regressions. The complete reported game's
+historical replay remained unchanged; a local playable branch completed Fishing
+and Navigation for two food, one action, and no Game Event counter change.
+Unrelated game metadata was compared with the pre-publication snapshot and
+verified unchanged. Matching source was pushed without force to `origin/main`
+and `coyogit/main` before publication. No live save, result, or discussion post
+was modified.
