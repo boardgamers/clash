@@ -3216,3 +3216,15 @@ after a unit or card is selected. Publish the engine with its matching
 viewer/bridge. The version-only lockfile change refreshes achievement input
 integrity without publishing artwork or achievement metadata. No live save, result,
 or discussion post is modified.
+
+Published and byte-verified on BGS `clash/1` from release source `554eebc0`:
+- Viewer (`0.1.313`, SHA-256 `3b54f400ec1a3789530972bcde2086dd3e8f9bcb230025778ef78b74c12bb193`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-13749572163b0d019577/viewer.js`
+- Viewer bridge SHA-256: `15122e9c8eec98e92be98b5d10db9b6ec4c8f6ef62c0e1d2eb5495907442112f`.
+- Engine (`0.4.224`, SHA-256 `cbf9fd5770a2bddd9f21ab0b7e39955ac1b8f176d584fd46f5d66a8ca2f4bd36`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/cbf9fd5770a2bddd/boardgamers-clash-server-0.4.224.tgz`
+
+Validation passed: pinned Rust 1.94.1 formatting, full server test suite, Svelte
+checks, Vitest, full `npm test`, locale (17 × 5,560) and achievement integrity
+checks, pinned bridge and production viewer builds, `city-mood-smoke.mjs`, and
+end-to-end Chromium verification of the 3-step Pandemics flow. Matching source
+was pushed without force to `origin/main` and `coyogit/main` before publication.
+No live save, result, or discussion post was modified.
