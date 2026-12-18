@@ -41,7 +41,7 @@
       <div class="playback-content">
         <div class="playback-description" aria-live="polite">
           <strong
-            ><History size={16} />Since your last turn
+            ><History size={16} />{playback.range === 'journal' ? 'Replay' : 'Since your last turn'}
             {#if playback.end > playback.start}<span class="playback-progress"
                 >{atStart ? 'Start' : `Action ${progress} of ${count}`}</span
               >{/if}
@@ -82,13 +82,13 @@
             >
           {/if}
         </div>{/if}
-      <label class="playback-preference" title="Remember this preference for future opponent recaps">
+      {#if playback.range !== 'journal'}<label class="playback-preference" title="Remember this preference for future opponent recaps">
         <input
           type="checkbox"
           checked={$session.replayAutoplay}
           onchange={(event) => controller.setReplayAutoplay(event.currentTarget.checked)}
         />Autoplay on return
-      </label>
+      </label>{/if}
       <button class="playback-exit" onclick={() => controller.endPlayback()}>
         {atEnd ? 'Back to game' : 'Skip'}<X size={15} />
       </button>

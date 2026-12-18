@@ -79,6 +79,7 @@
     TriangleAlert,
     Hexagon,
     History,
+    Play,
     Info,
   } from 'lucide-svelte';
   import { mountChat } from '@boardgamers/protocol/chat/dom';
@@ -131,7 +132,7 @@
   } from './collection-yield';
   import CollectionIndicators from './CollectionIndicators.svelte';
   import { movementBonus } from './movement-bonus';
-  import { sinceLastTurn } from './playback';
+  import { sinceLastTurn, journalReplayStarts } from './playback';
   import { headerResources } from './header-resources';
   import AgeTrack from './AgeTrack.svelte';
   import { roundProgress, personalRoundLabel } from './round-progress';
@@ -349,6 +350,7 @@
   let log = $derived(
     journalOpen && game ? combatJournal(journal(game, view ?? undefined)).reverse() : [],
   );
+  const journalStarts = $derived(journalOpen && game ? journalReplayStarts(game) : new Map<string, number>());
   const researchCatalog = $derived(
     view && (view.advances.length ? view : controller.researchReferenceView()),
   );
@@ -657,6 +659,8 @@
 </script>
 
 {#snippet journalRow(entry: JournalEntry, outcome = false)}
+  {@const replayable = !outcome && !$session.analysis && !$session.pending && $session.playback?.range !== 'all' && journalStarts.has(entry.id.split('-').slice(0, 4).join('-'))}
+  {@const selected = $session.playback?.journalEntryId === entry.id}
   {@const EntryIcon = journalIcons[entry.kind]}
   {@const research = researchReferences(researchCatalog, entry.player)}
   {@const objectives =
@@ -667,7 +671,16 @@
     class:journal-event={!!entry.event}
     class:journal-outcome={outcome}
     class:journal-combat={!!entry.combat}
+    class:journal-replayable={replayable}
+    class:journal-selected={selected}
   >
+    {#if replayable}<button
+        class="journal-replay"
+        title="Replay from here"
+        aria-label="Replay from here"
+        aria-pressed={selected}
+        onclick={() => controller.startJournalPlayback(entry.id)}
+      ><Play size={14} /></button>{/if}
     <span
       class="journal-symbol"
       aria-hidden="true"

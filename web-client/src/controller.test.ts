@@ -58,6 +58,7 @@ function paymentController() {
       replaceLog: () => {},
       fetchState: () => {},
       setReplayInfo: () => {},
+      clearReplayInfo: () => {},
       updateSetting: (name: string, value: unknown) => {
         settings.push({ name, value });
         return accept;
@@ -1592,6 +1593,74 @@ test('opponent recap steps animate and pause, replay stays within its turn, and 
   } finally {
     app.close();
   }
+});
+
+test('journal replay starts before the selected action, keeps activity open, and never reports full replay', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const app = paymentController(), c = app.controller;
+  const report = t.mock.method(c.commands, 'setReplayInfo');
+  const cleared = t.mock.method(c.commands as { clearReplayInfo: () => void }, 'clearReplayInfo');
+  const seen = t.mock.method(c as unknown as { markSeen: () => void }, 'markSeen', () => {});
+  try {
+    const frames = [0, 2, 4, 6].map((cursor) => ({
+      cursor, actor: 0, title: 'Collect', ended_turn: false, age: 1, round: 1,
+      players: [], tiles: [],
+    }));
+    const actions = Array.from({ length: 6 }, () => ({ action: { Playing: 'Collect' } }));
+    c.patch({
+      game: {
+        state: 'Finished', players: [], map: { tiles: [] }, current_player_index: 0,
+        actions_left: 0, age: 1, round: 1, log_index: 4,
+        log: [{ age: 1, rounds: [{ round: 1, turns: [
+          { turn_type: { Player: 0 }, actions: actions.slice(0, 2) },
+          { turn_type: { Player: 1 }, actions: actions.slice(2) },
+        ] }] }],
+        board_history: { id: 'journal-controller', frames },
+      },
+      seat: 0, activityOpen: true, tab: 'journal', replayAutoplay: true,
+    });
+    c.startJournalPlayback('0-0-1-1-0-battle'); // Global action 3, not row ordinal 1.
+    assert.equal(app.session().playback!.range, 'journal');
+    assert.equal(app.session().playback!.journalEntryId, '0-0-1-1-0-battle');
+    assert.equal(app.session().playback!.start, 1);
+    assert.equal(app.session().playback!.frame!.cursor, 2);
+    assert.equal(app.session().activityOpen, true);
+    assert.deepEqual(app.session().playback!.steps, [1, 2, 3]);
+    c.togglePlayback();
+    assert.equal(app.session().playback!.playing, true);
+    c.togglePlayback();
+    c.stepPlayback(1);
+    assert.equal(app.session().playback!.frame!.cursor, 4, 'first Next contains chosen global action 3');
+    c.stepPlayback(1);
+    assert.equal(app.session().playback!.frame!.cursor, 6);
+    c.stepPlayback(1);
+    assert.equal(app.session().playback!.frame!.cursor, 6, 'replay ends at current position');
+    c.restartPlayback();
+    assert.equal(app.session().playback!.frame!.cursor, 2, 'restart returns to selected row');
+    assert.equal(app.session().playback!.playing, false, 'journal restart stays paused');
+    assert.equal(app.session().replayAutoplay, true, 'manual journal controls preserve opponent recap preference');
+    assert.deepEqual(app.preferences, []);
+    c.endPlayback();
+    assert.equal(seen.mock.calls.length, 0, 'journal replay does not acknowledge unseen opponent actions');
+    assert.equal(app.session().playback, null);
+    assert.equal(cleared.mock.calls.length, 0);
+    assert.equal(report.mock.calls.length, 0);
+    assert.deepEqual(app.sent, [], 'journal replay never submits moves');
+
+    c.startPlayback();
+    const full = app.session().playback;
+    c.startJournalPlayback('0-0-1-1-0-battle');
+    assert.equal(app.session().playback, full, 'journal cannot take over a host full replay');
+    c.endPlayback();
+    c.startJournalPlayback('0-0-1-3-0'); // Last active action, previous frame is 4.
+    assert.equal(app.session().playback!.start, 2);
+    c.endPlayback();
+    c.startJournalPlayback('0-0-1-4-0'); // Undo tail is excluded.
+    assert.equal(app.session().playback, null);
+    c.patch({ game: { ...app.session().game!, board_history: { id: 'short', frames: frames.slice(-1) } } });
+    c.startJournalPlayback('0-0-1-0-0');
+    assert.equal(app.session().playback, null, 'no playable range leaves the board untouched');
+  } finally { app.close(); }
 });
 
 test('BGS full-game replay clears recap notifications and stays silent while seeking', (t) => {

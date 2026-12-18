@@ -23,6 +23,39 @@ export function recapStart(game: Game, seat: number | undefined, seen = 0): numb
     ? start
     : null;
 }
+/** Available action-coordinate prefixes, mapped to preceding retained frame indices.
+ * Frame cursors count all active actions across ages, while journal IDs restart
+ * at each age/round/turn. Walk once so large activity panels can look up rows.
+ */
+export function journalReplayStarts(game: Game): Map<string, number> {
+  const result = new Map<string, number>();
+  const frames = game.board_history?.frames ?? [];
+  if (frames.length < 2) return result;
+  let cursor = 0;
+  let start = -1;
+  const playable = new Map<number, boolean>();
+  for (const [a, age] of activeHistory(game).entries())
+    for (const [r, round] of age.rounds.entries())
+      for (const [t, turn] of round.turns.entries())
+        for (const [c] of (turn.actions ?? []).entries()) {
+          // Cursor N is after action N-1. Never start on the chosen action's result.
+          while (frames[start + 1]?.cursor <= cursor) start++;
+          if (start >= 0 && start + 1 < frames.length && frames[start + 1].cursor > cursor) {
+            if (!playable.has(start))
+              playable.set(start, frameHasContent(game, frames[start], frames[start + 1]));
+            if (playable.get(start)) result.set(`${a}-${r}-${t}-${c}`, start);
+          }
+          cursor++;
+        }
+  return result;
+}
+
+/** An ID may have a row suffix (including composite `-battle` rows). */
+export function journalReplayStart(game: Game, entryId: string): number | null {
+  const match = /^(\d+-\d+-\d+-\d+)(?:-.*)?$/.exec(entryId);
+  return match ? journalReplayStarts(game).get(match[1]) ?? null : null;
+}
+
 export function frameAt(frames: BoardFrame[], cursor: number): number {
   return Math.max(
     0,

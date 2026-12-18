@@ -3415,6 +3415,7 @@
   "replay": "回放",
   "Replay": "回放",
   "Replay all actions since your last turn": "回放自你上次回合以来的全部行动",
+  "Replay from here": "从这里开始回放",
   "Replay history is missing a draft civilization": "回放历史缺少文明选取记录",
   "Replay history is missing a setup civilization": "回放历史缺少初始设置的文明",
   "replay is used to store the game data for replay": "replay is used to store the game data for replay",

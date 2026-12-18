@@ -1,7 +1,7 @@
 import { frameHasContent } from './replay-actions.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recapStart, sinceLastTurn, frameAt, seekFrame, frameEffects, frameDetails } from './playback.ts';
+import { recapStart, sinceLastTurn, journalReplayStart, journalReplayStarts, frameAt, seekFrame, frameEffects, frameDetails } from './playback.ts';
 import type { BoardFrame, Game, LoggedAction } from './types.ts';
 const frames = [
   { cursor: 10, actor: 0, ended_turn: true },
@@ -10,6 +10,57 @@ const frames = [
   { cursor: 13, actor: 1, ended_turn: true },
 ] as BoardFrame[];
 const game = { board_history: { id: 'public-key', frames } } as Game;
+test('journal IDs resolve action coordinates to the preceding global board frame', () => {
+  const actions = (length: number) => Array.from({ length }, () => ({ action: { Playing: 'Collect' } }));
+  const history = {
+    log: [
+      { age: 1, rounds: [{ round: 1, turns: [{ actions: actions(2) }, { actions: actions(3) }] }] },
+      { age: 2, rounds: [{ round: 1, turns: [{ actions: actions(3) }] }] },
+    ],
+    log_index: 2, // The third action in the current turn is undone.
+    board_history: {
+      id: 'journal-sparse',
+      frames: [0, 2, 5, 7].map((cursor) => ({
+        cursor, title: 'Collect', actor: 0, players: [], tiles: [], ended_turn: false, age: 1, round: 1,
+      })) as BoardFrame[],
+    },
+  } as unknown as Game;
+  assert.equal(journalReplayStart(history, '0-0-1-0-0'), 1);
+  assert.equal(journalReplayStart(history, '1-0-0-0-0-battle'), 2,
+    'composite battle begins at its contributing action, not at a row ordinal');
+  assert.equal(journalReplayStart(history, '1-0-0-1-2'), 2);
+  assert.equal(journalReplayStart(history, '1-0-0-2-0'), null, 'undone action is not active');
+  assert.equal(journalReplayStart(history, '0-0-9-0-0'), null);
+  assert.equal(journalReplayStart(history, '1-0-0-1-0-malformed'), 2);
+  assert.equal(journalReplayStart(history, 'unrelated'), null);
+  assert.deepEqual([...journalReplayStarts(history).entries()], [
+    ['0-0-0-0', 0], ['0-0-0-1', 0], ['0-0-1-0', 1], ['0-0-1-1', 1],
+    ['0-0-1-2', 1], ['1-0-0-0', 2], ['1-0-0-1', 2],
+  ]);
+  const retained = { ...history, board_history: { id: 'journal-sparse', frames: history.board_history!.frames.slice(2) } };
+  assert.equal(journalReplayStart(retained, '0-0-1-2-0'), null,
+    'a missing predecessor must not clamp to the first retained position');
+  assert.equal(journalReplayStart(retained, '1-0-0-0-0-battle'), 0);
+  const long = { ...history,
+    log: [{ age: 1, rounds: [{ round: 1, turns: [{ actions: actions(300) }] }] }],
+    log_index: 300,
+    board_history: { id: 'bounded', frames: Array.from({ length: 192 }, (_, i) => ({
+      ...history.board_history!.frames[1], cursor: 109 + i,
+    })) },
+  } as unknown as Game;
+  assert.equal(journalReplayStart(long, '0-0-0-108-0'), null);
+  assert.equal(journalReplayStart(long, '0-0-0-109-0'), 0);
+  assert.equal(journalReplayStart(long, '0-0-0-299-0'), 190);
+  assert.equal(journalReplayStart({ ...history, board_history: { id: 'empty', frames: [] } }, '0-0-0-0'), null);
+  assert.equal(journalReplayStart({ ...history, board_history: { id: 'single', frames: history.board_history!.frames.slice(0, 1) } }, '0-0-0-0'), null);
+  const quiet = { ...history,
+    log: history.log!.map(age => ({ ...age, rounds: age.rounds.map(round => ({ ...round,
+      turns: round.turns.map(turn => ({ ...turn,
+        actions: turn.actions?.map(() => ({ action: { Playing: 'EndTurn' } })) })) })) })),
+    board_history: { id: 'quiet', frames: history.board_history!.frames.map((frame, i) => ({ ...frame, title: 'End turn', ended_turn: i > 0 })) } };
+  assert.equal(journalReplayStart(quiet, '1-0-0-0-0'), null, 'quiet transitions are not playable');
+});
+
 test('catch-up resumes only unseen opponent actions after the viewer ended their turn', () => {
   assert.equal(recapStart(game, 0), 0);
   assert.equal(recapStart(game, 0, 11), 1);
@@ -108,6 +159,21 @@ test('since last turn includes all intervening players, even after starting your
     'bounded history uses its earliest available position',
   );
   assert.equal(sinceLastTurn({ ...game, board_history: { id: 'key', frames: frames.slice(0, 1) } }, 0), null);
+});
+
+test('team status frames never use a teammate as the last-turn anchor', () => {
+  const teamFrames = [
+    { cursor: 120, actor: 0, ended_turn: true, title: 'End turn' },
+    { cursor: 121, actor: 1, title: 'Collect' },
+    { cursor: 122, actor: 1, ended_turn: true, title: 'End turn' },
+    { cursor: 123, actor: 2, ended_turn: true, title: 'Status phase' }, // Same team as seat 0.
+    { cursor: 124, actor: 3, ended_turn: true, title: 'End turn' },
+    { cursor: 125, actor: 0, title: 'Collect' },
+  ] as BoardFrame[];
+  const teamGame = { board_history: { id: 'team-status', frames: teamFrames },
+    options: { teams: 'opposite' } } as Game;
+  assert.deepEqual(sinceLastTurn(teamGame, 0), { start: 0, end: 4 });
+  assert.deepEqual(sinceLastTurn(teamGame, 2), { start: 3, end: 5 });
 });
 
 test('player 2 round 3 replay includes player 3 round 2 and player 1 round 3', () => {

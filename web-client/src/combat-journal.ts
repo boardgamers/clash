@@ -142,7 +142,9 @@ export function combatJournal(entries: JournalEntry[]): JournalEntry[] {
   const output: JournalEntry[] = [];
   let current: JournalEntry | undefined;
   let turn = '';
+  let resolvingCasualties = false;
   const start = (entry: JournalEntry, round?: number) => {
+    resolvingCasualties = false;
     current = {
       ...entry,
       id: entry.id + '-battle',
@@ -157,6 +159,9 @@ export function combatJournal(entries: JournalEntry[]): JournalEntry[] {
     output.push(current);
   };
   const latest = () => {
+    // Tactics and payments may precede the roll, but once losses begin the
+    // dice chart must stay above the casualty choices and later log entries.
+    if (resolvingCasualties) return;
     const index = output.indexOf(current!);
     if (index >= 0) output.splice(index, 1);
     output.push(current!);
@@ -168,6 +173,7 @@ export function combatJournal(entries: JournalEntry[]): JournalEntry[] {
     const key = entry.id.split('-').slice(0, 3).join('-');
     if (key !== turn) {
       current = undefined;
+      resolvingCasualties = false;
       turn = key;
     }
     const marker = entry.notes.length === 1 && entry.notes[0].match(/^Combat round (\d+)$/);
@@ -175,6 +181,17 @@ export function combatJournal(entries: JournalEntry[]): JournalEntry[] {
       start(entry, Number(marker[1]));
       continue;
     }
+    // Some losses resolve without a Choose Casualties prompt. Lock on the
+    // first actual unit loss too, while continuing to aggregate later outcomes.
+    if (
+      current?.combat &&
+      (current.combat.attacker.dice || current.combat.defender.dice) &&
+      (entry.title === 'Choose Casualties' ||
+        (entry.title === 'Combat' &&
+          (entry.tokens.some((token) => token.icon === 'unit' && token.tone === 'loss') ||
+            entry.notes.some((note) => /^Lose .+ at [A-Z]\d+\b/.test(note)))))
+    )
+      resolvingCasualties = true;
     const result =
       entry.notes.length === 1 &&
       entry.notes[0].match(/^(Attacker wins|Defender wins|Battle ends in a draw)$/);

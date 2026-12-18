@@ -140,6 +140,76 @@ test('each round and each separate battle retains its own casualties and result'
   );
 });
 
+test('actual casualty prompts stay below their round dice charts while results and losses aggregate', () => {
+  for (const [name, expectedLosses, expectedResult] of [
+    ['retreat_no.outcome1', 2, 'Greece wins'],
+    ['combat_all_modifiers.outcome5', 1, 'Rome wins'],
+  ] as const) {
+    const source = journal(fixture(name));
+    const output = combatJournal(source);
+    const choice = output.findIndex((entry) => entry.title === 'Choose Casualties');
+    const battle = output.findIndex((entry) => entry.combat?.result === expectedResult);
+    assert.ok(choice >= 0 && battle >= 0 && battle < choice, `${name}: dice chart precedes casualty choice`);
+    const combat = output[battle].combat!;
+    assert.equal(
+      combat.outcomes
+        .flatMap((entry) => entry.tokens)
+        .filter((token) => token.icon === 'unit' && token.tone === 'loss').length,
+      expectedLosses,
+    );
+    assert.equal(combat.result, expectedResult);
+  }
+  const output = combatJournal(journal(fixture('combat_all_modifiers.outcome5')));
+  const battle = output.findIndex((entry) => entry.combat?.result === 'Rome wins');
+  assert.ok(battle > output.findIndex((entry) => entry.title === 'Steel Weapons'));
+  assert.ok(battle > output.findIndex((entry) => entry.title === 'Tactics'));
+  assert.ok(output[battle].combat!.outcomes.some((entry) => entry.notes.includes('Gain Fortress at C1')));
+});
+
+test('automatic unit losses lock the chart without a casualty prompt, including later results', () => {
+  const source = journal(fixture('retreat_no.outcome1')).filter((entry) => entry.title !== 'Choose Casualties');
+  const firstLoss = source.findIndex((entry) => entry.tokens.some((token) => token.icon === 'unit' && token.tone === 'loss'));
+  assert.ok(firstLoss >= 0);
+  const separator = { ...source[firstLoss], id: '0-0-0-1-between-losses', title: 'After losses', tokens: [], notes: ['Resolution continues'] };
+  source.splice(firstLoss + 1, 0, separator);
+  const output = combatJournal(source);
+  const battle = output.findIndex((entry) => entry.combat?.result === 'Greece wins');
+  assert.ok(battle < output.indexOf(separator));
+  assert.equal(output[battle].combat!.outcomes.flatMap((entry) => entry.tokens).filter((token) => token.icon === 'unit').length, 2);
+
+  const leaderLoss = journal(fixture('direct_capture_city_metallurgy.outcome')).filter((entry) => entry.title !== 'Choose Casualties');
+  const leader = leaderLoss.findIndex((entry) => entry.notes.includes('Lose Caesar at C1'));
+  const afterLeader = { ...leaderLoss[leader], id: '0-0-0-0-after-loss', title: 'After losses', notes: ['Resolution continues'] };
+  leaderLoss.splice(leader + 1, 0, afterLeader);
+  const leaderOutput = combatJournal(leaderLoss);
+  const leaderBattle = leaderOutput.findIndex((entry) => entry.combat?.result === 'Rome wins');
+  assert.ok(leaderBattle < leaderOutput.indexOf(afterLeader));
+  assert.ok(leaderOutput[leaderBattle].combat!.outcomes.some((entry) => entry.notes.includes('Lose Caesar at C1')));
+});
+
+test('a pre-roll casualty entry does not pin the later dice chart before intervening prompts', () => {
+  const source = journal(fixture('retreat_no.outcome1'));
+  const firstRound = source.findIndex((entry) => entry.notes.includes('Combat round 1'));
+  assert.ok(firstRound >= 0);
+  const preRoll = { ...source[firstRound], id: '0-0-0-0-pre-roll', title: 'Choose Casualties', notes: [] };
+  source.splice(firstRound + 1, 0, preRoll);
+  const output = combatJournal(source);
+  assert.ok(output.findIndex((entry) => entry.combat?.round === 1) > output.indexOf(preRoll));
+});
+
+test('a later round can reposition before its own casualties after an earlier round locked', () => {
+  const source = journal(fixture('retreat_no.outcome1'));
+  const nextRound = source.findIndex((entry) => entry.notes.includes('Combat round 2'));
+  source.splice(nextRound, 0, { ...source[nextRound], id: '0-0-0-0-choice', title: 'Choose Casualties', notes: ['Remove all attacking units'] });
+  const secondRoll = source.findIndex((entry) => entry.notes.some((note) => note.includes('combat value 7')));
+  const payment = { ...source[secondRoll], id: '0-0-0-1-payment', title: 'Steel Weapons', notes: ['Paid for steel weapons'] };
+  source.splice(secondRoll, 0, payment);
+  const output = combatJournal(source);
+  const secondBattle = output.findIndex((entry) => entry.combat?.round === 2);
+  assert.ok(secondBattle > output.indexOf(payment));
+  assert.ok(secondBattle < output.findIndex((entry) => entry.title === 'Choose Casualties' && entry.id.includes('-1-6')));
+});
+
 test('naval rolls retain inactive die faces and fortress-only defense can roll without units', () => {
   const [naval] = rounds(journal(fixture('ship_combat.outcome')));
   assert.deepEqual(naval.attacker.dice, [

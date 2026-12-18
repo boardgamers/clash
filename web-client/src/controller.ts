@@ -24,7 +24,7 @@ import { CardDrawTracker } from './card-draws';
 import { canMoveOnMap, moveOrigins, passengerLandings } from './map-actions';
 import { movementBonus } from './movement-bonus';
 import { activeCityAbility, groupAbilities } from './abilities';
-import { recapStart, sinceLastTurn, frameAt, seekFrame, frameEffects } from './playback';
+import { recapStart, sinceLastTurn, journalReplayStart, frameAt, seekFrame, frameEffects } from './playback';
 import { groupPlaybackFrames, playbackSteps } from './replay-actions';
 import { battleCues, battleCursor, BATTLE_DURATION, type BattleCue } from './battle-playback';
 import { contextualCards, type CardContext } from './contextual-cards';
@@ -944,11 +944,11 @@ export class Controller {
         const previous = old.game?.board_history?.frames ?? [];
         const start = frameAt(frames, previous[s.playback.start]?.cursor ?? frames[0].cursor);
         const end =
-          s.playback.range === 'all'
+          s.playback.range === 'all' || s.playback.range === 'journal'
             ? frames.length - 1
             : frameAt(frames, previous[s.playback.end]?.cursor ?? frames.at(-1)!.cursor);
         const steps =
-          s.playback.range === 'all'
+          s.playback.range === 'all' || s.playback.range === 'journal'
             ? Array.from({ length: end - start + 1 }, (_, i) => start + i)
             : playbackSteps(game, start, end);
         const visibleIndex = steps.filter((step) => step <= index).at(-1) ?? start;
@@ -1011,11 +1011,19 @@ export class Controller {
     const turn = sinceLastTurn(s.game, s.seat);
     if (turn) this.startPlayback(false, turn.start, turn.end, 'last-turn');
   }
+  startJournalPlayback(entryId: string) {
+    const s = get(this.session);
+    if (s.analysis || s.pending || !s.game || s.playback?.range === 'all') return;
+    const start = journalReplayStart(s.game, entryId);
+    if (start === null) return;
+    this.startPlayback(false, start, undefined, 'journal', entryId);
+  }
   startPlayback(
     automatic = false,
     index = 0,
     end?: number,
-    range: 'all' | 'last-turn' | 'catch-up' = automatic ? 'catch-up' : 'all',
+    range: 'all' | 'last-turn' | 'catch-up' | 'journal' = automatic ? 'catch-up' : 'all',
+    journalEntryId?: string,
   ) {
     const s = get(this.session);
     if (s.analysis || !s.game) return;
@@ -1027,9 +1035,9 @@ export class Controller {
     clearTimeout(this.playbackTimer);
     const frames = s.game.board_history?.frames ?? [];
     const last = end ?? Math.max(0, frames.length - 1);
-    // Recaps skip quiet frames, but BGS must be able to seek every recorded cursor.
+    // Turn recaps skip quiet frames; journal and BGS replay keep every recorded step.
     const steps =
-      range === 'all'
+      range === 'all' || range === 'journal'
         ? Array.from({ length: last - index + 1 }, (_, i) => index + i)
         : playbackSteps(s.game, index, last);
     this.dismissEffects(true);
@@ -1037,6 +1045,7 @@ export class Controller {
     this.patch({
       playback: {
         steps,
+        ...(range === 'journal' ? { journalEntryId } : {}),
         frame: frames[index] ?? null,
         index,
         total: frames.length,
@@ -1048,7 +1057,7 @@ export class Controller {
         animate: false,
       },
       tilePanel: false,
-      activityOpen: false,
+      activityOpen: range === 'journal' ? s.activityOpen : false,
       mode: 'overview',
       cardsOpen: false,
       objectivesOpen: false,
@@ -1086,7 +1095,7 @@ export class Controller {
   stepPlayback(direction: number) {
     const p = get(this.session).playback;
     if (p) {
-      if (p.range !== 'all') this.setReplayAutoplay(false);
+      if (p.range !== 'all' && p.range !== 'journal') this.setReplayAutoplay(false);
       const steps = p.steps ?? Array.from({ length: p.end - p.start + 1 }, (_, i) => p.start + i);
       this.showPlaybackFrame(
         steps[Math.max(0, Math.min(steps.length - 1, steps.indexOf(p.index) + direction))],
@@ -1096,7 +1105,7 @@ export class Controller {
   }
   restartPlayback() {
     const p = get(this.session).playback;
-    if (p) this.showPlaybackFrame(p.start, get(this.session).replayAutoplay);
+    if (p) this.showPlaybackFrame(p.start, p.range !== 'journal' && get(this.session).replayAutoplay);
   }
   private showPlaybackFrame(index: number, playing: boolean) {
     clearTimeout(this.playbackTimer);
@@ -1139,7 +1148,7 @@ export class Controller {
     const s = get(this.session),
       p = s.playback;
     if (!p) return;
-    if (p.range !== 'all') this.setReplayAutoplay(!p.playing);
+    if (p.range !== 'all' && p.range !== 'journal') this.setReplayAutoplay(!p.playing);
     if (p.playing) {
       clearTimeout(this.playbackTimer);
       this.patch({ playback: { ...p, playing: false } });
@@ -1173,8 +1182,8 @@ export class Controller {
       this.dismissEffects(true);
       this.showBattles([]);
       this.patch({ playback: null });
-      this.commands.clearReplayInfo?.();
-      if (mark) this.markSeen(s.game?.board_history?.frames[p.end]?.cursor);
+      if (p.range === 'all') this.commands.clearReplayInfo?.();
+      if (mark && p.range !== 'journal') this.markSeen(s.game?.board_history?.frames[p.end]?.cursor);
     }
   }
   private scheduleEffect() {

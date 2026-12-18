@@ -3127,3 +3127,23 @@ Unrelated game metadata was compared with the pre-publication snapshot and
 verified unchanged. Matching source was pushed without force to `origin/main`
 and `coyogit/main` before publication. No live save, result, or discussion post
 was modified.
+
+# Viewer 0.1.311 — journal chronology and replay from an entry
+
+Battle dice tables retain their chronological journal position once post-roll
+casualty resolution begins, while later losses and results still aggregate into
+the table's outcomes. Pre-roll prompts and subsequent rounds retain their ordering.
+
+A small “Replay from here” icon on eligible journal entries selects a starting
+point and reuses the existing playback controls. The selected row stays highlighted;
+there is no new panel or explanatory copy. Selection maps active action coordinates
+to the preceding retained board frame, including sparse history and Undo tails.
+Entries without a playable recorded transition do not offer replay. Journal replay
+does not change saved opponent-autoplay preferences, acknowledge unseen opponent
+actions, submit moves, or take over the platform's full-replay controls. The existing
+“Since my turn” seat-based anchor is unchanged. Mobile journal close/minimize
+controls no longer overlap, and the existing last-turn shortcut label stays visible.
+
+This is a viewer-only release; engine 0.4.222 and its rules/history remain unchanged.
+The version-only lockfile change refreshes achievement input integrity, without
+publishing artwork or achievement metadata. No live game or discussion is modified.

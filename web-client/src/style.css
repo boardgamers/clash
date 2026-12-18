@@ -1386,6 +1386,33 @@ small {
 .journal article:last-child {
   padding-bottom: 2px;
 }
+.journal-replayable > .journal-heading {
+  padding-right: 34px;
+}
+.journal article.journal-selected {
+  background: color-mix(in srgb, var(--gold) 8%, transparent);
+  border-radius: 4px;
+}
+.journal-replay {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+}
+.journal-replay:hover,
+.journal-replay:focus-visible,
+.journal-replay[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--paper2);
+}
 .journal-symbol {
   position: absolute;
   left: 0;
@@ -5925,7 +5952,7 @@ small {
     width: auto;
     gap: 5px;
   }
-  .game-shell .table-tools .last-turn-button > span {
+  .game-shell .table-tools button.last-turn-button > span {
     display: inline;
   }
 }

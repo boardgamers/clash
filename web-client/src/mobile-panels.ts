@@ -109,7 +109,7 @@ export function mobilePanels(
         panel.classList.add('mobile-minimize-positioned');
         panel.classList.toggle(
           'mobile-minimize-has-close',
-          !!panel.querySelector(':scope > button[data-panel-close]'),
+          !!panel.querySelector(':scope > button[data-panel-close], :scope > .activity-tabs > button[data-panel-close]'),
         );
       }
       panel.classList.add('mobile-minimizable');

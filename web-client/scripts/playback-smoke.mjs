@@ -131,7 +131,7 @@ try {
       assert(box.y >= bounds.y && box.y + box.height <= bounds.y + bounds.height + 1);
     }
     assert.equal(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
-    await page.screenshot({ path: `/tmp/clash-replay-${width}.png` });
+    await page.screenshot({ path: `${process.env.PLAYBACK_SCREENSHOTS ?? '/tmp/clash-replay'}-${width}.png` });
     await next.click();
     await bar.getByRole('button', { name: 'Back to game', exact: true }).waitFor();
     assert(await next.isDisabled());
@@ -139,6 +139,35 @@ try {
     assert(await back.isDisabled());
     assert.match(await bar.innerText(), /Start/);
     await bar.getByRole('button', { name: 'Skip', exact: true }).click();
+    // A compact journal-row control reuses this transport from the chosen action.
+    await page.getByRole('button', { name: 'Open journal', exact: true }).click();
+    const journal = page.getByRole('tabpanel', { name: 'Journal', exact: true });
+    const writing = journal.locator(':scope > article').filter({ hasText: /Writing/ }).first();
+    const fromHere = writing.getByRole('button', { name: 'Replay from here', exact: true });
+    const replayInfoBefore = await page.evaluate(() => replayInfo);
+    const preferencesBefore = await page.evaluate(() => localStorage.getItem('test-preferences'));
+    await fromHere.focus();
+    await page.keyboard.press('Enter');
+    await bar.getByRole('button', { name: 'Play replay', exact: true }).waitFor();
+    assert(await journal.isVisible(), 'journal selection remains available');
+    assert.equal(await fromHere.getAttribute('aria-pressed'), 'true');
+    assert.match(await writing.getAttribute('class'), /journal-selected/);
+    assert.doesNotMatch(await bar.innerText(), /Since your last turn/);
+    assert(await back.isDisabled());
+    await fromHere.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.PLAYBACK_SCREENSHOTS ?? '/tmp/clash-replay'}-journal-${width}.png` });
+    await next.click();
+    assert.match(await bar.locator('.playback-description').innerText(), /Writing/, 'chosen action is included');
+    await back.click();
+    assert(await back.isDisabled());
+    await bar.getByRole('button', { name: 'Play replay', exact: true }).click();
+    await bar.getByRole('button', { name: 'Pause replay', exact: true }).click();
+    assert.deepEqual(await page.evaluate(() => replayInfo), replayInfoBefore, 'journal replay stays local');
+    assert.equal(await bar.getByRole('checkbox', { name: 'Autoplay on return' }).count(), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem('test-preferences')), preferencesBefore);
+    await bar.getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.equal(await fromHere.getAttribute('aria-pressed'), 'false');
+    await page.getByRole('button', { name: 'Close table activity', exact: true }).click();
     const shortcut = page.getByRole('button', { name: 'Replay since your last turn', exact: true });
     await shortcut.waitFor();
     if (width <= 760) assert(await shortcut.getByText('Since my turn', { exact: true }).isVisible());

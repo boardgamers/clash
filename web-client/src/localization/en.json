@@ -3418,6 +3418,7 @@
   "replay": "replay",
   "Replay": "Replay",
   "Replay all actions since your last turn": "Replay all actions since your last turn",
+  "Replay from here": "Replay from here",
   "Replay history is missing a draft civilization": "Replay history is missing a draft civilization",
   "Replay history is missing a setup civilization": "Replay history is missing a setup civilization",
   "replay is used to store the game data for replay": "replay is used to store the game data for replay",

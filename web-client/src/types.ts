@@ -69,7 +69,8 @@ export interface Playback {
   total: number;
   start: number;
   end: number;
-  range: 'all' | 'last-turn' | 'catch-up';
+  range: 'all' | 'last-turn' | 'catch-up' | 'journal';
+  journalEntryId?: string;
   automatic: boolean;
   playing: boolean;
   animate: boolean;
