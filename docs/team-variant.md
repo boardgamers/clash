@@ -15,7 +15,7 @@ When creating a 4-player game, the **Teams** option (**Opposite** or **Side by s
 ## Rules
 
 - **No attacking teammates**: Players cannot attack allied units or cities, capture undefended allied settlers or cities, or recruit ships into a sea space occupied by a teammate's fleet.
-- **No Cultural Influence against teammates**: Players cannot exert Cultural Influence against a teammate's city, buildings (including enemy-influenced buildings in an allied city), or units (Zoroastrianism).
+- **No Cultural Influence against teammates**: Players cannot exert Cultural Influence against a teammate's city, teammate-owned buildings, or teammate units (Zoroastrianism). Opponent-owned buildings inside a teammate's city may still be targeted with Cultural Influence.
 - **Spaces and resources**: Standard space rules remain in effect — allied units cannot share a space, join each other's battles, or collect from spaces occupied by another player (including a teammate).
 - **Trade Routes**: Trade Routes may be established with any player's cities, including teammates, subject to all standard Trade Route requirements. Standard Trade Route abilities such as Viking Raiding apply normally, including to allied cities.
 - **Shared hands**: Teammates can see each other's Action, Objective, and Wonder cards (hidden from opponents and spectators). Only the owner can play, discard, score, or build their cards.

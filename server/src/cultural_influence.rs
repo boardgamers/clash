@@ -454,9 +454,7 @@ fn influence_cost_from(
         return Err("Target is already owned".to_string());
     }
 
-    if game.are_teammates(player_index, target_city_owner)
-        || target_owner.is_some_and(|owner| game.are_teammates(player_index, owner))
-    {
+    if target_owner.is_some_and(|owner| game.are_teammates(player_index, owner)) {
         return Err("Teams: you cannot exert Cultural Influence against a teammate".into());
     }
 

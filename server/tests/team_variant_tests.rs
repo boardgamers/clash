@@ -934,7 +934,7 @@ fn teams_cannot_recruit_ships_into_teammate_fleet_but_can_into_enemy_fleet() {
 }
 
 #[test]
-fn teams_block_cultural_influence_against_teammates_including_enemy_buildings_in_allied_cities() {
+fn teams_block_cultural_influence_against_teammates_but_allow_enemy_buildings_in_allied_cities() {
     let mut game = new_team_game("team-influence");
     game.current_player_index = 0;
 
@@ -982,11 +982,10 @@ fn teams_block_cultural_influence_against_teammates_including_enemy_buildings_in
         .filter_map(|(target, res)| res.ok().map(|_| target))
         .collect();
 
-    // Teammate city center, teammate building, and enemy-influenced building in teammate city are ALL blocked.
+    // Teammate city center, teammate building in allied city, and teammate building in enemy city are blocked.
     for blocked in [
         SelectedStructure::new(ally_size1_pos, Structure::CityCenter),
         SelectedStructure::new(ally_city_pos, Structure::Building(Building::Temple)),
-        SelectedStructure::new(ally_city_pos, Structure::Building(Building::Market)),
         // Teammate-owned building in enemy city is also blocked.
         SelectedStructure::new(enemy_city_pos, Structure::Building(Building::Market)),
     ] {
@@ -1009,8 +1008,9 @@ fn teams_block_cultural_influence_against_teammates_including_enemy_buildings_in
         );
     }
 
-    // Enemy-owned building in enemy city and reclaiming enemy building in own city ARE allowed.
+    // Enemy-owned building in allied city, enemy-owned building in enemy city, and reclaiming enemy building in own city ARE allowed.
     for allowed in [
+        SelectedStructure::new(ally_city_pos, Structure::Building(Building::Market)),
         SelectedStructure::new(enemy_city_pos, Structure::Building(Building::Temple)),
         SelectedStructure::new(reclaim_city_pos, Structure::Building(Building::Temple)),
     ] {
@@ -1024,6 +1024,45 @@ fn teams_block_cultural_influence_against_teammates_including_enemy_buildings_in
             "should allow {allowed:?}, got {res:?}"
         );
     }
+
+    // Executing Cultural Influence on the opponent-owned Market in the teammate's city
+    // succeeds and transfers the Market from opponent (2) to seat 0 without affecting
+    // the teammate's city ownership or Temple.
+    let target = SelectedStructure::new(ally_city_pos, Structure::Building(Building::Market));
+    let mut after = try_execute_action(
+        game.clone(),
+        Action::Playing(PlayingAction::InfluenceCultureAttempt(
+            InfluenceCultureAttempt::new(target, PlayingActionType::InfluenceCultureAttempt),
+        )),
+        0,
+    )
+    .expect("must allow influencing enemy-owned building in teammate city");
+    if let Some(event) = after.events.last()
+        && let server::content::persistent_events::PersistentEventType::InfluenceCultureBoost(boost) =
+            &event.event_type
+    {
+        let needed = boost.roll_boost_cost.default.clone();
+        after = try_execute_action(
+            after,
+            Action::Response(server::content::persistent_events::EventResponse::Payment(
+                vec![needed],
+            )),
+            0,
+        )
+        .expect("boost payment should resolve influence on enemy building in allied city");
+    }
+    let ally_after = after.get_any_city(ally_city_pos);
+    assert_eq!(ally_after.player_index, 1, "teammate keeps city ownership");
+    assert_eq!(
+        ally_after.pieces.temple,
+        Some(1),
+        "teammate keeps own temple"
+    );
+    assert_eq!(
+        ally_after.pieces.market,
+        Some(0),
+        "opponent's market transfers to seat 0"
+    );
 }
 
 #[test]

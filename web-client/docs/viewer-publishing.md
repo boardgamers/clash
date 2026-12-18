@@ -3228,3 +3228,16 @@ checks, pinned bridge and production viewer builds, `city-mood-smoke.mjs`, and
 end-to-end Chromium verification of the 3-step Pandemics flow. Matching source
 was pushed without force to `origin/main` and `coyogit/main` before publication.
 No live save, result, or discussion post was modified.
+
+# Viewer 0.1.314 / engine 0.4.225 — allow influencing opponent buildings in teammate cities
+
+Team Cultural Influence now checks the targeted building or structure's actual
+owner (`target_owner`) rather than the host city's owner. Players may now exert
+Cultural Influence against an opponent-owned building inside a teammate's city,
+while teammate cities (`CityCenter`), teammate-owned buildings, and teammate
+units (Zoroastrianism) remain blocked. Because this only allows a previously
+rejected action, existing historical replays are unaffected. The Team Variant
+guide (`docs/team-variant.md` / `clash:team-variant`) is updated to match.
+Publish the engine with its matching viewer/bridge. The version-only lockfile
+change refreshes achievement input integrity without publishing artwork or
+achievement metadata. No live save, result, or discussion post is modified.
