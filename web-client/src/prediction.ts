@@ -244,6 +244,7 @@ export function predictUndo(previous: string, current: string): string | null {
     'roads_retreat_from',
     'ship_conversion_movement_from',
     'synergy_ship_construction_from',
+    'pandemics_contributions_from',
     'warmonger_eligibility_from',
     'brutus_rules_from',
     'action_modifier_scope_from',

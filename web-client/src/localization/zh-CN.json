@@ -5556,5 +5556,7 @@
   "1 move left": "剩余 1 次移动",
   "{p0} moves left": "剩余 {p0} 次移动",
   "{p0}/3 group moves left": "剩余 {p0}/3 次组移动",
-  "{p0} progress": "{p0} 进度"
+  "{p0} progress": "{p0} 进度",
+  "Use cards or resources instead": "改用卡牌或资源",
+  "Pay resources or tokens instead": "改付资源或标记"
 }

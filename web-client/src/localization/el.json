@@ -5556,5 +5556,7 @@
   "1 move left": "1 κίνηση απομένει",
   "{p0} moves left": "{p0} κινήσεις απομένουν",
   "{p0}/3 group moves left": "{p0}/3 κινήσεις ομάδας απομένουν",
-  "{p0} progress": "Πρόοδος {p0}"
+  "{p0} progress": "Πρόοδος {p0}",
+  "Use cards or resources instead": "Χρήση καρτών ή πόρων αντ’ αυτού",
+  "Pay resources or tokens instead": "Πληρωμή πόρων ή μαρκών αντ’ αυτού"
 }

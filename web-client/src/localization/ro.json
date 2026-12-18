@@ -5556,5 +5556,7 @@
   "1 move left": "1 mutare rămasă",
   "{p0} moves left": "{p0} mutări rămase",
   "{p0}/3 group moves left": "{p0}/3 mutări de grup rămase",
-  "{p0} progress": "Progresul {p0}"
+  "{p0} progress": "Progresul {p0}",
+  "Use cards or resources instead": "Folosește în schimb cărți sau resurse",
+  "Pay resources or tokens instead": "Plătește în schimb resurse sau jetoane"
 }

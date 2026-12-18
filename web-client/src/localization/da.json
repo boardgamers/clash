@@ -5556,5 +5556,7 @@
   "1 move left": "1 bevægelse tilbage",
   "{p0} moves left": "{p0} bevægelser tilbage",
   "{p0}/3 group moves left": "{p0}/3 gruppebevægelser tilbage",
-  "{p0} progress": "Fremskridt for {p0}"
+  "{p0} progress": "Fremskridt for {p0}",
+  "Use cards or resources instead": "Brug kort eller ressourcer i stedet",
+  "Pay resources or tokens instead": "Betal ressourcer eller brikker i stedet"
 }

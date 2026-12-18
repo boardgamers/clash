@@ -5556,5 +5556,7 @@
   "1 move left": "1 zet over",
   "{p0} moves left": "{p0} zetten over",
   "{p0}/3 group moves left": "{p0}/3 groepszetten over",
-  "{p0} progress": "Voortgang van {p0}"
+  "{p0} progress": "Voortgang van {p0}",
+  "Use cards or resources instead": "Gebruik in plaats daarvan kaarten of grondstoffen",
+  "Pay resources or tokens instead": "Betaal in plaats daarvan grondstoffen of fiches"
 }

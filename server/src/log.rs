@@ -480,6 +480,13 @@ pub(crate) fn uses_draft_objective_rules(game: &Game) -> bool {
             .is_some_and(|from| crate::game_api::log_length(game) >= from)
 }
 
+pub(crate) fn uses_pandemics_contributions(game: &Game) -> bool {
+    !game.historical_actions
+        || game
+            .pandemics_contributions_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+}
+
 pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     let next = crate::game_api::log_length(game).saturating_add(1);
     if matches!(
@@ -515,6 +522,7 @@ pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     game.roads_retreat_from.get_or_insert(next);
     game.ship_conversion_movement_from.get_or_insert(next);
     game.synergy_ship_construction_from.get_or_insert(next);
+    game.pandemics_contributions_from.get_or_insert(next);
     game.warmonger_eligibility_from.get_or_insert(next);
     game.brutus_rules_from.get_or_insert(next);
     game.action_modifier_scope_from.get_or_insert(next);
@@ -574,6 +582,8 @@ fn clamp_format_boundaries(game: &mut Game, next: usize) {
     game.synergy_ship_construction_from = game
         .synergy_ship_construction_from
         .map(|from| from.min(next));
+    game.pandemics_contributions_from =
+        game.pandemics_contributions_from.map(|from| from.min(next));
     game.warmonger_eligibility_from = game.warmonger_eligibility_from.map(|from| from.min(next));
     game.brutus_rules_from = game.brutus_rules_from.map(|from| from.min(next));
     game.action_modifier_scope_from = game.action_modifier_scope_from.map(|from| from.min(next));

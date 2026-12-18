@@ -5556,5 +5556,7 @@
   "1 move left": "이동 1 남음",
   "{p0} moves left": "이동 {p0} 남음",
   "{p0}/3 group moves left": "그룹 이동 {p0}/3 남음",
-  "{p0} progress": "{p0} 진행 상황"
+  "{p0} progress": "{p0} 진행 상황",
+  "Use cards or resources instead": "대신 카드 또는 자원 사용",
+  "Pay resources or tokens instead": "대신 자원 또는 토큰 지불"
 }

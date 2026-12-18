@@ -3199,3 +3199,20 @@ checks, pinned bridge and production viewer builds, and Playwright browser smoke
 `spy-target-counts`, `trade-routes`, `map-guide`, `raiders`, `header-replay`).
 Matching source was pushed without force to `origin/main` and `coyogit/main`
 before publication. No live save, result, or discussion post was modified.
+
+# Viewer 0.1.313 / engine 0.4.224 — Pandemics contribution counting and skip UI
+
+Pandemics now counts all eligible discardable cards (both non-public Action cards
+and Objective cards) and excludes Captives (which `ResourceType::all()` cannot
+spend) when computing unit/card/resource contribution ranges. An independent
+`pandemics_contributions_from` history boundary preserves pre-fix replay behavior
+on historical saves while applying the fix to all new games and live/playable
+branches.
+
+In the Pandemics decision panel, optional skip actions now clearly explain the
+next contribution type (`Use cards or resources instead` on Step 1 and `Pay
+resources or tokens instead` on Step 2), and remain visible beside `Confirm` even
+after a unit or card is selected. Publish the engine with its matching
+viewer/bridge. The version-only lockfile change refreshes achievement input
+integrity without publishing artwork or achievement metadata. No live save, result,
+or discussion post is modified.

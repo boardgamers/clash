@@ -84,6 +84,8 @@ pub struct GameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     synergy_ship_construction_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pandemics_contributions_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brutus_rules_from: Option<usize>,
@@ -247,6 +249,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         roads_retreat_from: data.roads_retreat_from,
         ship_conversion_movement_from: data.ship_conversion_movement_from,
         synergy_ship_construction_from: data.synergy_ship_construction_from,
+        pandemics_contributions_from: data.pandemics_contributions_from,
         warmonger_eligibility_from: data.warmonger_eligibility_from,
         brutus_rules_from: data.brutus_rules_from,
         action_modifier_scope_from: data.action_modifier_scope_from,
@@ -347,6 +350,7 @@ pub fn data(game: Game) -> GameData {
         roads_retreat_from: game.roads_retreat_from,
         ship_conversion_movement_from: game.ship_conversion_movement_from,
         synergy_ship_construction_from: game.synergy_ship_construction_from,
+        pandemics_contributions_from: game.pandemics_contributions_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         brutus_rules_from: game.brutus_rules_from,
         action_modifier_scope_from: game.action_modifier_scope_from,
@@ -437,6 +441,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         roads_retreat_from: game.roads_retreat_from,
         ship_conversion_movement_from: game.ship_conversion_movement_from,
         synergy_ship_construction_from: game.synergy_ship_construction_from,
+        pandemics_contributions_from: game.pandemics_contributions_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         brutus_rules_from: game.brutus_rules_from,
         action_modifier_scope_from: game.action_modifier_scope_from,

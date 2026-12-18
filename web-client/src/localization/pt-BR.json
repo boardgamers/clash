@@ -5556,5 +5556,7 @@
   "1 move left": "1 movimento restante",
   "{p0} moves left": "{p0} movimentos restantes",
   "{p0}/3 group moves left": "{p0}/3 movimentos de grupo restantes",
-  "{p0} progress": "Progresso de {p0}"
+  "{p0} progress": "Progresso de {p0}",
+  "Use cards or resources instead": "Usar cartas ou recursos em vez disso",
+  "Pay resources or tokens instead": "Pagar recursos ou fichas em vez disso"
 }

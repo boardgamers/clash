@@ -50,7 +50,7 @@ fn pandemics() -> Incident {
             Some(UnitsRequest::new(
                 p.index,
                 player.units.iter().map(|u| u.id).collect_vec(),
-                PandemicsContributions::range(player, i, 0),
+                PandemicsContributions::range(game, player, i, 0),
                 "Select units to lose (or select a card or resources instead later)",
             ))
         },
@@ -70,7 +70,7 @@ fn pandemics() -> Incident {
                     &[HandCardType::Action, HandCardType::Objective],
                     game,
                 ),
-                PandemicsContributions::range(player, i, 1),
+                PandemicsContributions::range(game, player, i, 1),
                 "Select cards to lose (or select resources instead later)",
             ))
         },
@@ -106,7 +106,7 @@ fn pandemics() -> Incident {
         0,
         |game, p, i| {
             let player = p.get(game);
-            let needed = PandemicsContributions::range(player, i, 2)
+            let needed = PandemicsContributions::range(game, player, i, 2)
                 .min()
                 .expect("min not found");
 
@@ -132,24 +132,46 @@ struct PandemicsContributions {
 }
 
 impl PandemicsContributions {
-    pub fn new(player: &Player) -> Self {
+    pub fn new(game: &Game, player: &Player) -> Self {
+        let (cards, resources) = if crate::log::uses_pandemics_contributions(game) {
+            (
+                hand_cards(
+                    player,
+                    &[HandCardType::Action, HandCardType::Objective],
+                    game,
+                )
+                .len() as u8,
+                player
+                    .resources
+                    .amount()
+                    .saturating_sub(player.resources.captives),
+            )
+        } else {
+            (player.action_cards.len() as u8, player.resources.amount())
+        };
         Self {
-            max: vec![
-                player.units.len() as u8,
-                player.action_cards.len() as u8,
-                player.resources.amount(),
-            ],
+            max: vec![player.units.len() as u8, cards, resources],
         }
     }
 
-    pub fn range(player: &Player, i: &IncidentInfo, level: usize) -> RangeInclusive<u8> {
-        PandemicsContributions::new(player)
+    pub fn range(
+        game: &Game,
+        player: &Player,
+        i: &IncidentInfo,
+        level: usize,
+    ) -> RangeInclusive<u8> {
+        PandemicsContributions::new(game, player)
             .range_impl(level, pandemics_cost(player) - i.player.sacrifice)
     }
 
     fn range_impl(&self, level: usize, needed: u8) -> RangeInclusive<u8> {
         let current_max = self.max[level];
-        let remaining: u8 = self.max.iter().skip(level + 1).sum();
+        let remaining: u8 = self
+            .max
+            .iter()
+            .skip(level + 1)
+            .copied()
+            .fold(0_u8, u8::saturating_add);
 
         let i = needed.saturating_sub(remaining);
         let min = i.min(current_max);
@@ -326,6 +348,9 @@ fn spread_fire(p: Position, map: &Map, fire: &mut Vec<Position>) {
 #[cfg(test)]
 pub mod tests {
     use crate::content::incidents::pandemics;
+    use crate::game_api;
+    use crate::player_events::IncidentInfo;
+    use crate::resource_pile::ResourcePile;
 
     #[test]
     pub fn get_test_range_impl() {
@@ -336,5 +361,51 @@ pub mod tests {
 
         assert_eq!(c.range_impl(2, 3), 3..=3);
         assert_eq!(c.range_impl(2, 2), 2..=2);
+    }
+
+    #[test]
+    fn contributions_count_objectives_and_exclude_public_cards_and_captives() {
+        let mut game = game_api::init(2, "pandemics-contributions".into(), Default::default());
+        let p = &mut game.players[0];
+        let pos = p.cities[0].position;
+        p.cities.push(crate::city::City::new(0, pos));
+        p.action_cards = vec![155]; // Public Great Architect: not discardable via hand_cards.
+        p.objective_cards = vec![1, 2];
+        p.resources = ResourcePile::captives(3); // Captives are not accepted by ResourceType::all().
+        let info = IncidentInfo::new(49, 0, crate::events::EventOrigin::Incident(49));
+
+        // 2 cities -> cost 1; 2 objective cards cover the cost, so units can be skipped
+        // and the card prompt offers 1..=1 (no resources/tokens available, captives excluded).
+        assert_eq!(
+            pandemics::PandemicsContributions::range(&game, &game.players[0], &info, 0),
+            0..=1
+        );
+        assert_eq!(
+            pandemics::PandemicsContributions::range(&game, &game.players[0], &info, 1),
+            1..=1
+        );
+
+        // With 0 objectives, only public Great Architect + captives -> units are mandatory.
+        game.players[0].objective_cards.clear();
+        assert_eq!(
+            pandemics::PandemicsContributions::range(&game, &game.players[0], &info, 0),
+            1..=1
+        );
+        assert_eq!(
+            pandemics::PandemicsContributions::range(&game, &game.players[0], &info, 1),
+            0..=0
+        );
+
+        // Legacy historical replay without boundary preserves pre-fix counts.
+        game.historical_actions = true;
+        game.pandemics_contributions_from = None;
+        assert_eq!(
+            pandemics::PandemicsContributions::range(&game, &game.players[0], &info, 0),
+            0..=1
+        );
+        assert_eq!(
+            pandemics::PandemicsContributions::range(&game, &game.players[0], &info, 1),
+            0..=1
+        );
     }
 }

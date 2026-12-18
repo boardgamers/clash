@@ -96,6 +96,13 @@
   );
   const pieceChoice = $derived(mapChoice && decision.options.some((option) => option.mapTarget));
   const unitChoice = $derived(pieceChoice && decision.options.every((o) => o.mapTarget?.kind === 'unit'));
+  const pandemicsSkipLabel = $derived(
+    decision.origin?.Incident === 49 && decision.min === 0 && !decision.fields.length
+      ? unitChoice
+        ? 'Use cards or resources instead'
+        : 'Pay resources or tokens instead'
+      : null,
+  );
   const structureChoices: StructureChoice[] = $derived(
     pieceChoice
       ? decision.options.flatMap((option, id) =>
@@ -744,9 +751,23 @@
             onclick={() => controller.deferExplorer(decision.options[selected[0]].position!, decision.origin!.CivilCard as number)}>Explore after choice</button>
           <button class="secondary" disabled={$session.pending} onclick={() => controller.waitForChoice()}>Wait for choice</button>
         {/if}
+        {#if pandemicsSkipLabel && selected.length > 0}
+          <button
+            class="secondary"
+            disabled={$session.pending}
+            onclick={() => {
+              const response = controller.query<{ action: Move }>({
+                kind: 'decision',
+                values: [],
+                payments: [],
+              });
+              controller.submit(response.action);
+            }}
+          >{pandemicsSkipLabel}</button>
+        {/if}
         <button
           class="primary"
-          class:wide={!mapChoice}
+          class:wide={!mapChoice && !(pandemicsSkipLabel && selected.length > 0)}
           aria-label={!shipConversion && mapChoice && decision.max > 1 && selected.length
             ? `Confirm · ${selected.length}/${decision.max}`
             : undefined}
@@ -754,7 +775,7 @@
           title={queuedExplorer && selected.length ? 'Wait for choice' : preview.error || 'Confirm selection'}
           onclick={() => { if (!(queuedExplorer && selected.length) && preview.action) controller.submit(preview.action); }}
         >
-          {shipConversion ? 'Convert' : selected.length === 0 && !decision.fields.length && decision.min === 0 ? queuedExplorer ? 'Skip exploration' : 'Skip' : tribalStopChoice ? 'Continue' : 'Confirm'}{#if tribalStopChoice && selected.length}<ResourceAmount pile={{ food: 1 }} compact />{/if}<Check
+          {shipConversion ? 'Convert' : selected.length === 0 && !decision.fields.length && decision.min === 0 ? pandemicsSkipLabel ?? (queuedExplorer ? 'Skip exploration' : 'Skip') : tribalStopChoice ? 'Continue' : 'Confirm'}{#if tribalStopChoice && selected.length}<ResourceAmount pile={{ food: 1 }} compact />{/if}<Check
             size={16}
           />
         </button>

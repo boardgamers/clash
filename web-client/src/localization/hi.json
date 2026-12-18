@@ -5556,5 +5556,7 @@
   "1 move left": "1 चाल शेष",
   "{p0} moves left": "{p0} चालें शेष",
   "{p0}/3 group moves left": "{p0}/3 समूह चालें शेष",
-  "{p0} progress": "{p0} प्रगति"
+  "{p0} progress": "{p0} प्रगति",
+  "Use cards or resources instead": "इसके बजाय कार्ड या संसाधन उपयोग करें",
+  "Pay resources or tokens instead": "इसके बजाय संसाधन या टोकन चुकाएँ"
 }
