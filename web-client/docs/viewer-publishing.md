@@ -3090,3 +3090,22 @@ payments and declines, and resuming legacy zero-culture decisions. Unrelated gam
 metadata was compared with the pre-publication snapshot and verified unchanged.
 Matching source was pushed without force to `origin/main` and `coyogit/main`
 before publication. No live save or recorded game result was modified.
+
+# Viewer 0.1.310 / engine 0.4.222 — Viking Tech Synergy eligibility
+
+Tech Synergy now permits Vikings to research Fishing followed by Navigation with
+only the first advance's resource cost. Fishing immediately unlocks Ship
+Construction, making Navigation free. The availability check recognizes that
+ordered pair instead of requiring both pre-Fishing prices upfront. Other pairs,
+actual sequential payments, the one-action cost, and the unchanged Game Event
+counter retain their existing behavior. Research shortcuts use the same check;
+no new UI text or controls are added.
+
+The independent `synergy_ship_construction_from` boundary and per-card
+`ActionCardInfo.synergy_ship_construction` flag preserve historical choices and
+already-started cards. New live plays and playable replay branches use the fix;
+old recorded actions and in-flight cards retain their original response sequence.
+See [Viking Tech Synergy](../../docs/synergy-ship-construction.md).
+Publish the engine with its matching viewer/bridge. The version-only lockfile
+change refreshes achievement input integrity without publishing artwork or
+achievement metadata. The linked game and discussion post are not modified.

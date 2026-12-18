@@ -1,6 +1,6 @@
 use crate::ability_initializer::{AbilityInitializerSetup, SelectedMultiChoice};
 use crate::action_card::{ActionCard, ActionCardBuilder, CivilCardTarget, discard_action_card};
-use crate::advance::{Advance, gain_advance_without_payment};
+use crate::advance::{Advance, find_non_government_special_advance, gain_advance_without_payment};
 use crate::card::{HandCard, HandCardLocation, log_card_transfer};
 use crate::content::ability::Ability;
 use crate::content::action_cards::inspiration;
@@ -18,6 +18,7 @@ use crate::objective_card::{
 };
 use crate::player::{Player, gain_unit};
 use crate::resource_pile::ResourcePile;
+use crate::special_advance::SpecialAdvance;
 use crate::unit::UnitType;
 use crate::utils::Shuffle;
 use inspiration::possible_inspiration_advances;
@@ -188,10 +189,11 @@ fn synergies(id: u8, tactics_card: TacticsCardFactory) -> ActionCard {
     .add_advance_request(
         |e| &mut e.play_action_card,
         3,
-        |game, p, _| {
-            Some(AdvanceRequest::new(categories_with_2_affordable_advances(
+        |game, p, i| {
+            Some(AdvanceRequest::new(affordable_first_advances(
                 p.get(game),
                 game,
+                i.synergy_ship_construction == Some(true),
             )))
         },
         |game, s, i| {
@@ -262,7 +264,20 @@ fn pay_for_advance(b: ActionCardBuilder, priority: i32) -> ActionCardBuilder {
     )
 }
 
+pub(crate) fn uses_ship_construction_eligibility(game: &Game) -> bool {
+    // Live queries include a newly branched replay's next action, even when
+    // its boundary is cursor + 1. Only recorded actions honor the old gate.
+    !game.historical_actions
+        || game
+            .synergy_ship_construction_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+}
+
 pub(super) fn categories_with_2_affordable_advances(p: &Player, game: &Game) -> Vec<Advance> {
+    affordable_first_advances(p, game, uses_ship_construction_eligibility(game))
+}
+
+fn affordable_first_advances(p: &Player, game: &Game, ship_construction: bool) -> Vec<Advance> {
     game.cache
         .get_advance_groups()
         .iter()
@@ -283,10 +298,16 @@ pub(super) fn categories_with_2_affordable_advances(p: &Player, game: &Game) -> 
                     let mut cost = p
                         .advance_cost(a.advance, game, game.execute_cost_trigger())
                         .cost;
-                    cost.default += p
-                        .advance_cost(b.advance, game, game.execute_cost_trigger())
-                        .cost
-                        .default;
+                    if !(ship_construction
+                        && b.advance == Advance::Navigation
+                        && find_non_government_special_advance(a.advance, p)
+                            == Some(SpecialAdvance::ShipConstruction))
+                    {
+                        cost.default += p
+                            .advance_cost(b.advance, game, game.execute_cost_trigger())
+                            .cost
+                            .default;
+                    }
                     p.can_afford(&cost)
                         && p.can_advance_free(a.advance, game)
                         // don't check requirements for second advance,
@@ -530,4 +551,273 @@ pub(super) fn advances_that_can_be_gained(player: &Player, game: &Game) -> Vec<A
         .filter(|a| player.can_advance(a.advance, game))
         .map(|a| a.advance)
         .collect()
+}
+
+#[cfg(test)]
+mod ship_construction_tests {
+    use super::*;
+    use crate::{
+        action::{Action, try_execute_action},
+        cache::Cache,
+        content::persistent_events::{EventResponse, PersistentEventType},
+        game::GameContext,
+        game_data::GameData,
+        game_setup::{GameSetupBuilder, setup_game},
+        playing_actions::PlayingAction,
+        replay::replay,
+    };
+
+    fn load(value: serde_json::Value) -> Game {
+        let data: GameData = serde_json::from_value(value).unwrap();
+        let cache = Cache::new(&data.options);
+        Game::from_data(data, cache, GameContext::Play)
+    }
+
+    fn save(game: &Game) -> serde_json::Value {
+        serde_json::to_value(game.cloned_data()).unwrap()
+    }
+
+    fn fixture(civilization: &str, resources: u8, advances: &[&str]) -> Game {
+        let mut data: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/test_games/action_cards/synergies.json"
+        ))
+        .unwrap();
+        data["players"][0]["civilization"] = civilization.into();
+        data["players"][0]["resources"] = serde_json::json!({"food": resources});
+        data["players"][0]["advances"] = serde_json::json!(advances);
+        data["players"][0]["action_cards"] = serde_json::json!([33]);
+        data["synergy_ship_construction_from"] = serde_json::json!(0);
+        load(data)
+    }
+
+    fn play_card(game: Game) -> Result<Game, String> {
+        try_execute_action(game, Action::Playing(PlayingAction::ActionCard(33)), 0)
+    }
+
+    #[test]
+    fn fishing_navigation_costs_only_first_advance_and_keeps_counter() {
+        let game = fixture("Vikings", 2, &["Farming", "Mining"]);
+        let before = save(&game);
+        let before_rng = game.rng.seed;
+        for _ in 0..3 {
+            assert_eq!(
+                categories_with_2_affordable_advances(game.player(0), &game),
+                vec![Advance::Fishing]
+            );
+            assert_eq!(
+                crate::content::action_cards::research_choices(&game, game.player(0), "Synergies"),
+                vec![Advance::Fishing]
+            );
+        }
+        assert_eq!(save(&game), before);
+        assert_eq!(game.rng.seed, before_rng);
+        let tokens = game.player(0).incident_tokens;
+        let actions = game.actions_left;
+        let mut game = play_card(game).unwrap();
+        assert_eq!(game.actions_left, actions - 1);
+        // Fishing is a singleton here and is selected automatically.
+        assert_eq!(
+            game.current_event()
+                .player
+                .handler
+                .as_ref()
+                .unwrap()
+                .request,
+            crate::content::persistent_events::PersistentEventRequest::Payment(vec![
+                PaymentRequest::mandatory(
+                    game.player(0)
+                        .advance_cost(Advance::Fishing, &game, game.execute_cost_trigger())
+                        .cost,
+                    "Pay for Fishing"
+                )
+            ])
+        );
+        game = try_execute_action(
+            game,
+            Action::Response(EventResponse::Payment(vec![ResourcePile::food(2)])),
+            0,
+        )
+        .unwrap();
+        assert!(game.player(0).has_advance(Advance::Fishing));
+        assert!(game.player(0).has_advance(Advance::Navigation));
+        assert_eq!(game.player(0).resources.food, 0);
+        assert_eq!(game.player(0).incident_tokens, tokens);
+        assert_eq!(game.actions_left, actions - 1);
+        assert!(
+            game.events
+                .iter()
+                .all(|e| !matches!(e.event_type, PersistentEventType::ActionCard(_)))
+        );
+    }
+
+    #[test]
+    fn eligibility_is_only_ordered_ship_construction_then_navigation() {
+        for (civ, resources, advances, expected) in [
+            ("Vikings", 1, vec!["Farming", "Mining"], false),
+            ("Rome", 2, vec!["Farming", "Mining"], false),
+            ("Vikings", 2, vec!["Farming", "Mining", "Fishing"], false),
+        ] {
+            let game = fixture(civ, resources, &advances);
+            assert_eq!(
+                categories_with_2_affordable_advances(game.player(0), &game)
+                    .contains(&Advance::Fishing),
+                expected
+            );
+            if expected == false && advances.len() == 2 {
+                assert!(play_card(game).is_err());
+            }
+        }
+        let game = fixture("Vikings", 2, &["Farming", "Mining", "Navigation"]);
+        assert!(
+            !categories_with_2_affordable_advances(game.player(0), &game)
+                .contains(&Advance::Fishing)
+        );
+        let game = fixture("Vikings", 4, &["Farming", "Mining", "Fishing"]);
+        // Already-owned Fishing grants the existing free Navigation cost; no special ordered-pair discount.
+        assert!(
+            game.player(0)
+                .advance_cost(Advance::Navigation, &game, game.execute_cost_trigger())
+                .cost
+                .is_free()
+        );
+    }
+
+    #[test]
+    fn old_singleton_choice_and_live_pending_card_survive_serialization() {
+        let mut legacy = fixture("Vikings", 2, &["Farming", "Mining"]);
+        legacy.synergy_ship_construction_from = Some(usize::MAX);
+        legacy.historical_actions = true;
+        assert!(
+            !categories_with_2_affordable_advances(legacy.player(0), &legacy)
+                .contains(&Advance::Fishing)
+        );
+        // A pending old Synergies event has no saved format bit and must retain its old choice flow.
+        let mut saved = save(&fixture("Vikings", 2, &["Farming", "Mining"]));
+        saved
+            .as_object_mut()
+            .unwrap()
+            .remove("synergy_ship_construction_from");
+        let live = load(saved);
+        assert_eq!(
+            categories_with_2_affordable_advances(live.player(0), &live),
+            vec![Advance::Fishing]
+        );
+        let pending = play_card(live).unwrap();
+        let saved = save(&pending);
+        assert_eq!(
+            saved["events"][0]["event_type"]["ActionCard"]["synergy_ship_construction"],
+            true
+        );
+        assert_eq!(save(&load(saved.clone())), saved);
+        let mut old_pending = saved;
+        old_pending["events"][0]["event_type"]["ActionCard"]
+            .as_object_mut()
+            .unwrap()
+            .remove("synergy_ship_construction");
+        let old_pending = load(old_pending);
+        assert_eq!(
+            match &old_pending.current_event().event_type {
+                PersistentEventType::ActionCard(i) => i.synergy_ship_construction,
+                _ => None,
+            },
+            None
+        );
+        // A pre-upgrade card has no per-card bit. On a live response its event
+        // must not be retroactively stamped with the new rule by the resume path.
+        let old_pending = try_execute_action(
+            old_pending,
+            Action::Response(EventResponse::Payment(vec![ResourcePile::food(2)])),
+            0,
+        )
+        .unwrap();
+        assert!(old_pending.player(0).has_advance(Advance::Fishing));
+        assert!(old_pending.player(0).has_advance(Advance::Navigation));
+
+        let mut old_card = fixture("Vikings", 4, &["Farming", "Mining"]);
+        old_card.synergy_ship_construction_from = Some(usize::MAX);
+        old_card.historical_actions = true;
+        let pending = play_card(old_card).unwrap();
+        let mut old_json = save(&pending);
+        old_json["events"][0]["event_type"]["ActionCard"]
+            .as_object_mut()
+            .unwrap()
+            .remove("synergy_ship_construction");
+        let old_card = load(old_json);
+        assert!(matches!(
+            old_card
+                .current_event()
+                .player
+                .handler
+                .as_ref()
+                .map(|h| &h.request),
+            Some(crate::content::persistent_events::PersistentEventRequest::SelectAdvance(_))
+        ));
+        let resumed = try_execute_action(
+            old_card,
+            Action::Response(EventResponse::SelectAdvance(Advance::Fishing)),
+            0,
+        )
+        .unwrap();
+        assert_eq!(
+            match &resumed.current_event().event_type {
+                PersistentEventType::ActionCard(i) => i.synergy_ship_construction,
+                _ => None,
+            },
+            None
+        );
+    }
+
+    #[test]
+    fn pending_boundary_survives_undo_redo_and_branch() {
+        let mut old = fixture("Vikings", 4, &["Farming", "Mining"]);
+        old.synergy_ship_construction_from = Some(usize::MAX);
+        old.historical_actions = true;
+        let pending = play_card(old).unwrap();
+        let old_json = save(&pending);
+        let undone = try_execute_action(load(old_json.clone()), Action::Undo, 0).unwrap();
+        assert_eq!(undone.synergy_ship_construction_from, Some(usize::MAX));
+        let redone = try_execute_action(undone.clone(), Action::Redo, 0).unwrap();
+        assert_eq!(save(&redone), old_json);
+        // Replacing an undone recorded card with a live action clamps the
+        // rule boundary to the replacement action, without rewriting Redo.
+        let branched =
+            try_execute_action(undone, Action::Playing(PlayingAction::ActionCard(33)), 0).unwrap();
+        assert_ne!(branched.synergy_ship_construction_from, Some(usize::MAX));
+    }
+
+    #[test]
+    fn boundary_replays_and_new_branches_without_activating_old_history() {
+        let game = setup_game(
+            &GameSetupBuilder::new(2)
+                .seed("synergy-boundary".into())
+                .build(),
+        );
+        assert_eq!(game.synergy_ship_construction_from, Some(0));
+        let player = game.active_player();
+        let game =
+            try_execute_action(game, Action::Playing(PlayingAction::EndTurn), player).unwrap();
+        let saved = save(&game);
+        assert_eq!(load(saved.clone()).synergy_ship_construction_from, Some(0));
+        let replayed = replay(serde_json::from_value(saved.clone()).unwrap(), None).unwrap();
+        assert_eq!(replayed.synergy_ship_construction_from, Some(0));
+        let mut old = saved;
+        old.as_object_mut()
+            .unwrap()
+            .remove("synergy_ship_construction_from");
+        let replayed = replay(serde_json::from_value(old).unwrap(), None).unwrap();
+        let next = crate::game_api::log_length(&replayed) + 1;
+        assert_eq!(replayed.synergy_ship_construction_from, Some(next));
+        // Preflight on that branch runs before the next action is logged.
+        let mut branch = fixture("Vikings", 2, &["Farming", "Mining"]);
+        branch.synergy_ship_construction_from = Some(crate::game_api::log_length(&branch) + 1);
+        assert_eq!(
+            categories_with_2_affordable_advances(branch.player(0), &branch),
+            vec![Advance::Fishing]
+        );
+        assert!(play_card(branch.clone()).is_ok());
+        branch.historical_actions = true;
+        assert!(categories_with_2_affordable_advances(branch.player(0), &branch).is_empty());
+        // A recorded action at the switch point is checked after append (index + 1).
+        assert!(play_card(branch).is_ok());
+    }
 }

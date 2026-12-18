@@ -309,6 +309,7 @@ pub struct Game {
     pub roads_retreat_from: Option<usize>,
     /// First action with corrected Viking ship landing terrain and unloaded-cargo movement.
     pub ship_conversion_movement_from: Option<usize>,
+    pub synergy_ship_construction_from: Option<usize>,
     pub warmonger_eligibility_from: Option<usize>,
     pub brutus_rules_from: Option<usize>,
     pub action_modifier_scope_from: Option<usize>,

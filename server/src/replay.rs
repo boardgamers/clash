@@ -46,6 +46,8 @@ pub struct ReplayGameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ship_conversion_movement_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    synergy_ship_construction_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brutus_rules_from: Option<usize>,
@@ -258,6 +260,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         data.ship_conversion_movement_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
+    game.synergy_ship_construction_from = Some(
+        data.synergy_ship_construction_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
     game.warmonger_eligibility_from = Some(
         data.warmonger_eligibility_from
             .unwrap_or(actions.len().saturating_add(1)),
@@ -467,6 +473,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .map(|from| from.min(to.saturating_add(1)));
     game.ship_conversion_movement_from = game
         .ship_conversion_movement_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.synergy_ship_construction_from = game
+        .synergy_ship_construction_from
         .map(|from| from.min(to.saturating_add(1)));
     game.trade_route_markets_from = game
         .trade_route_markets_from
