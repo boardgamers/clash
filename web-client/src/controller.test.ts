@@ -1648,12 +1648,24 @@ test('journal replay starts before the selected action, keeps activity open, and
     assert.deepEqual(app.sent, [], 'journal replay never submits moves');
 
     c.startPlayback();
-    const full = app.session().playback;
     c.startJournalPlayback('0-0-1-1-0-battle');
-    assert.equal(app.session().playback, full, 'journal cannot take over a host full replay');
+    assert.equal(app.session().playback!.range, 'all', 'journal seeks within host full replay instead of replacing it');
+    assert.equal(app.session().playback!.journalEntryId, '0-0-1-1-0-battle');
+    assert.equal(app.session().playback!.frame!.cursor, 2);
+    c.startJournalPlayback('0-0-1-3-0'); // Jump forward to a more recent entry during host full replay.
+    assert.equal(app.session().playback!.range, 'all');
+    assert.equal(app.session().playback!.journalEntryId, '0-0-1-3-0');
+    assert.equal(app.session().playback!.frame!.cursor, 4);
+    c.seekPlayback(0);
+    assert.equal(app.session().playback!.journalEntryId, undefined, 'host slider seek clears stale journal selection');
     c.endPlayback();
-    c.startJournalPlayback('0-0-1-3-0'); // Last active action, previous frame is 4.
+    c.startJournalPlayback('0-0-1-1-0-battle');
+    assert.equal(app.session().playback!.start, 1);
+    c.startJournalPlayback('0-0-1-3-0'); // Selecting a more recent turn during journal replay jumps forward.
+    assert.equal(app.session().playback!.range, 'journal');
     assert.equal(app.session().playback!.start, 2);
+    assert.equal(app.session().playback!.frame!.cursor, 4);
+    assert.equal(app.session().playback!.journalEntryId, '0-0-1-3-0');
     c.endPlayback();
     c.startJournalPlayback('0-0-1-4-0'); // Undo tail is excluded.
     assert.equal(app.session().playback, null);
@@ -4184,5 +4196,47 @@ test('free-advance queue saves and clears keep research open for editing the oth
       assert.equal(app.session().pending, false);
     }
     assert.equal(JSON.parse(raw).early_choices, undefined);
+  } finally { app.close(); }
+});
+
+test('tile inspection and map guides remain usable during decisions without submitting moves', async () => {
+  const app = paymentController(), c = app.controller;
+  try {
+    // Map decision: clicking a non-candidate hex or calling inspectTile opens read-only tile details.
+    const mapState = engine.tryMove(
+      fixture('incidents/earthquake/earthquake'),
+      JSON.stringify({ Playing: { Advance: { advance: 'Storage', payment: { gold: 2 } } } }),
+      0,
+    );
+    c.setPlayer(0);
+    await c.load(engine.stripSecret(mapState, 0));
+    const options = app.session().view!.decision!.options;
+    const candidatePositions = new Set(options.map((o) => o.position));
+    const otherTile = app.session().game!.map.tiles.find(([pos]) => !candidatePositions.has(pos))![0];
+    c.selectTile(otherTile);
+    assert.equal(app.session().tilePanel, true, 'non-candidate map click opens tile inspection during a map decision');
+    assert.equal(app.session().focus, otherTile);
+    assert.deepEqual(app.session().decisionSelection, []);
+    c.showTradeRoutes(true);
+    assert.equal(app.session().tradeRoutes, true, 'trade routes guide stays available during a decision');
+    c.showPirateSpawns(true, 'barbarians');
+    assert.equal(app.session().pirateSpawns, true, 'barbarian guide stays available during a decision');
+    assert.equal(app.session().tradeRoutes, false);
+    const cityPos = options[0].position!;
+    c.inspectTile(cityPos);
+    assert.equal(app.session().tilePanel, true, 'city dock inspection opens read-only details during a decision');
+    assert.equal(app.session().focus, cityPos);
+    assert.deepEqual(app.sent, []);
+
+    // Non-map decision (Spy swap): clicking any tile inspects it without interfering with the choice.
+    let spyState = engine.tryMove(fixture('action_cards/spy'), JSON.stringify({ Playing: { ActionCard: 7 } }), 0);
+    spyState = engine.tryMove(spyState, JSON.stringify({ Response: { Payment: [{ culture_tokens: 1 }] } }), 0);
+    await c.load(engine.stripSecret(spyState, 0));
+    assert.equal(app.session().view!.decision!.name, 'Spy');
+    const anyTile = app.session().game!.map.tiles[0][0];
+    c.selectTile(anyTile);
+    assert.equal(app.session().tilePanel, true, 'map click opens tile inspection during a non-map decision');
+    assert.equal(app.session().focus, anyTile);
+    assert.deepEqual(app.sent, []);
   } finally { app.close(); }
 });

@@ -29,6 +29,7 @@
   import TacticsOption from './TacticsOption.svelte';
   import UnitPicker, { type UnitChoice } from './UnitPicker.svelte';
   import StructurePicker, { type StructureChoice } from './StructurePicker.svelte';
+  import TileUnits from './TileUnits.svelte';
   import { researchPresentation } from './research';
   import { canCancelAbility, captiveCaptureDecision, captiveUnitType, mapDecisionOptions, opponentTacticsLabel, shipConversionDecision, tradeRouteMarketOutcome } from './decision-controls';
   import { steelWeaponsBenefit } from './active-combat';
@@ -444,7 +445,10 @@
       />
     {:else if pieceChoice}
       {@render options()}
-    {:else if !mapChoice}
+    {:else if mapChoice}
+      {@const inspected = selected.length === 1 ? decision.options[selected[0]]?.position : null}
+      {#if inspected}<TileUnits players={$session.game?.players ?? []} position={inspected} />{/if}
+    {:else}
       {@render options()}
     {/if}
   {/if}

@@ -102,7 +102,9 @@
         >
       </span>{/if}
     {#if $session.view?.stopMovement}<span class="movement-remaining" title={bonus?.label}
-        >{movesLeft} {bonus ? 'bonus' : 'group'} {movesLeft === 1 ? 'move' : 'moves'} left</span
+        >{!bonus && movesLeft <= 3
+          ? `${movesLeft}/3 group moves left`
+          : `${movesLeft} ${bonus ? 'bonus' : 'group'} ${movesLeft === 1 ? 'move' : 'moves'} left`}</span
       >{/if}
     {#if $session.view?.stopMovement}<button
         class="movement-done"

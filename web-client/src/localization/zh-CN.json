@@ -5551,5 +5551,10 @@
   "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "交易前请比较当前进度。只有卡牌拥有者才能完成该卡牌。交易不会让过去的事件计入即时目标。",
   "Invalid recorded automatic trade": "记录的自动交易无效",
   "Trade consent changed since Undo": "撤销后交易同意状态已更改",
-  "Cannot redo teammate trade": "无法重做与队友的交易"
+  "Cannot redo teammate trade": "无法重做与队友的交易",
+  "{p0}/3 moves left": "剩余 {p0}/3 次移动",
+  "1 move left": "剩余 1 次移动",
+  "{p0} moves left": "剩余 {p0} 次移动",
+  "{p0}/3 group moves left": "剩余 {p0}/3 次组移动",
+  "{p0} progress": "{p0} 进度"
 }

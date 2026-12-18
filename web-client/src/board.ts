@@ -1150,7 +1150,7 @@ export class World {
       this.boardInteraction = interacting;
       this.updateViewport();
     }
-    const seaGuide = s.seaRoutes && s.mode === 'overview' && !s.view?.decision;
+    const seaGuide = s.seaRoutes && s.mode === 'overview';
     const guideChanged = seaGuide !== this.seaGuide;
     this.seaGuide = seaGuide;
     this.seaPreviewAllowed =
@@ -1170,19 +1170,19 @@ export class World {
       ? tradeRouteMarketOutcome(s.view.decision, s.decisionSelection)
       : null;
     const tradePlayer = s.tradeRoutePlayer ?? s.seat ?? s.view?.activePlayer;
-    this.tradeOverlay.group.visible = !!tradeMarketOutcome || (!!s.tradeRoutes && s.mode === 'overview' && !s.playback &&
-      !s.view?.decision && !s.view?.choiceDecision && !s.view?.objectiveDecision && !s.view?.explorationDecision);
+    const tradeGuideActive = !!s.tradeRoutes && s.mode === 'overview' && !s.playback;
+    this.tradeOverlay.group.visible = tradeGuideActive || !!tradeMarketOutcome;
     const tradeGuide = s.view?.tradeRoutes?.find(p => p.player === tradePlayer);
     this.tradeOverlay.update(
-      tradeMarketOutcome
-        ? tradeMarketOutcome.routes
-        : this.tradeOverlay.group.visible ? tradeGuide?.routes ?? [] : [],
-      '#f4c86b',
-      tradeMarketOutcome
-        ? []
-        : this.tradeOverlay.group.visible && tradeGuide?.enabled
-          ? (tradeGuide.raidedSettlers ?? []).map(source => source.position)
+      tradeGuideActive
+        ? tradeGuide?.routes ?? []
+        : tradeMarketOutcome
+          ? tradeMarketOutcome.routes
           : [],
+      '#f4c86b',
+      tradeGuideActive && tradeGuide?.enabled
+        ? (tradeGuide.raidedSettlers ?? []).map(source => source.position)
+        : [],
       s.game.map.tiles,
     );
 
@@ -1879,10 +1879,6 @@ export class World {
       s.pirateSpawns &&
       s.mode === 'overview' &&
       !playback &&
-      !s.view?.decision &&
-      !s.view?.choiceDecision &&
-      !s.view?.objectiveDecision &&
-      !exploration &&
       !choosingCity;
     const pirateSpawns = pirateGuide
       ? s.view?.pirateSpawns?.find(

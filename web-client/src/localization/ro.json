@@ -5551,5 +5551,10 @@
   "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Compară progresul actual înainte de schimb. Numai deținătorul poate revendica o carte. Schimbul nu face ca evenimentele trecute să conteze pentru obiectivele imediate.",
   "Invalid recorded automatic trade": "Schimb automat înregistrat invalid",
   "Trade consent changed since Undo": "Consimțământul pentru schimb s-a schimbat după anulare",
-  "Cannot redo teammate trade": "Schimbul cu coechipierul nu poate fi refăcut"
+  "Cannot redo teammate trade": "Schimbul cu coechipierul nu poate fi refăcut",
+  "{p0}/3 moves left": "{p0}/3 mutări rămase",
+  "1 move left": "1 mutare rămasă",
+  "{p0} moves left": "{p0} mutări rămase",
+  "{p0}/3 group moves left": "{p0}/3 mutări de grup rămase",
+  "{p0} progress": "Progresul {p0}"
 }

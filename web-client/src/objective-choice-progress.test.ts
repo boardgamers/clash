@@ -93,3 +93,41 @@ test('offered resources update counters and readiness without completing or gain
   assert.deepEqual(JSON.parse(kept).players[0].objective_cards, [1]);
   assert.deepEqual(JSON.parse(kept).players[0].completed_objectives ?? [], []);
 });
+
+test('Spies objective choices expose viewer and target progress and allow undoing back to the swap dialog', async () => {
+  const game = JSON.parse(await engine.init(2, [], {}, 'spy-progress-wasm', {}));
+  game.current_player_index = 0;
+  game.players[0].action_cards = [7];
+  game.players[0].objective_cards = [10];
+  game.players[1].objective_cards = [16, 26];
+  Object.assign(game.players[0].resources, { culture_tokens: 5, food: 3, ore: 3, wood: 3 });
+  Object.assign(game.players[1].resources, { culture_tokens: 1, food: 1, ore: 0, wood: 1 });
+  const move = (state: string, action: unknown) => engine.tryMove(state, JSON.stringify(action), 0);
+  const dialog = move(move(JSON.stringify(game), { Playing: { ActionCard: 7 } }), {
+    Response: { Payment: [{ culture_tokens: 1 }] },
+  });
+  const dialogView = view(dialog, 0);
+  assert.equal(dialogView.canUndo, false, 'cannot undo seeing opponent cards');
+  const options = dialogView.decision!.options;
+  const own = options.find((o) => (o.value as { ObjectiveCard?: number }).ObjectiveCard === 10)!;
+  assert.ok(own.card?.kind === 'objective');
+  const ownStorage = own.card.objectives[0];
+  assert.equal(ownStorage.conditionMet, true);
+  assert.equal(ownStorage.otherProgress?.civilization, game.players[1].civilization);
+  assert.equal(ownStorage.otherProgress?.conditionMet, false);
+  assert.deepEqual(ownStorage.otherProgress?.progress, [
+    { label: 'Food', current: 1, target: 3 },
+    { label: 'Ore', current: 0, target: 3 },
+    { label: 'Wood', current: 1, target: 3 },
+  ]);
+  const opp = options.find((o) => (o.value as { ObjectiveCard?: number }).ObjectiveCard === 26)!;
+  assert.ok(opp.card?.kind === 'objective');
+  for (const objective of opp.card.objectives) {
+    assert.equal(objective.otherProgress?.civilization, game.players[1].civilization);
+  }
+  const swapped = move(dialog, { Response: { SelectHandCards: [{ ObjectiveCard: 10 }, { ObjectiveCard: 16 }] } });
+  assert.equal(view(swapped, 0).canUndo, true, 'card selection in Spies can be undone');
+  const undone = move(swapped, 'Undo');
+  assert.equal(view(undone, 0).canUndo, false, 'undo stops at the Spies swap dialog');
+  assert.equal(view(undone, 0).decision?.name, 'Spy');
+});

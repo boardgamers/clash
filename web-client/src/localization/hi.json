@@ -5551,5 +5551,10 @@
   "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "व्यापार से पहले वर्तमान प्रगति की तुलना करें। केवल मालिक ही कार्ड का दावा कर सकता है। व्यापार करने से पिछली घटनाएँ तत्काल उद्देश्यों में नहीं गिनी जातीं।",
   "Invalid recorded automatic trade": "दर्ज किया गया स्वचालित व्यापार अमान्य है",
   "Trade consent changed since Undo": "पूर्ववत करने के बाद से व्यापार की सहमति बदल गई है",
-  "Cannot redo teammate trade": "सहयोगी के साथ व्यापार फिर से नहीं किया जा सकता"
+  "Cannot redo teammate trade": "सहयोगी के साथ व्यापार फिर से नहीं किया जा सकता",
+  "{p0}/3 moves left": "{p0}/3 चालें शेष",
+  "1 move left": "1 चाल शेष",
+  "{p0} moves left": "{p0} चालें शेष",
+  "{p0}/3 group moves left": "{p0}/3 समूह चालें शेष",
+  "{p0} progress": "{p0} प्रगति"
 }

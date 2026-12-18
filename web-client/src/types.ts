@@ -495,6 +495,12 @@ export interface View {
         progress: { label: string; current: number; target: number }[];
         conditionMet: boolean;
       };
+      /** Spies choices use the viewer's progress above and the spied opponent's here. */
+      otherProgress?: {
+        civilization: string;
+        progress: { label: string; current: number; target: number }[];
+        conditionMet: boolean;
+      };
     }[];
   }[];
   wonderCards: WonderCard[];

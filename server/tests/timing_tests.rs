@@ -87,13 +87,19 @@ fn spy_reveals_without_rng_changes_but_payment_declaration_and_decline_do_not() 
     assert!(!game.can_undo());
     let declined = play(game.clone(), 0, json!({"Response":{"SelectHandCards":[]}}));
     assert_eq!(time_increments(&declined), [1, 0]);
+    assert!(declined.can_undo());
+    let undone_decline = play(declined, 0, json!("Undo"));
+    assert!(!undone_decline.can_undo());
     let swapped = play(
         game,
         0,
         json!({"Response":{"SelectHandCards":[{"ActionCard":1},{"ActionCard":2}]}}),
     );
-    assert_eq!(time_increments(&swapped), [2, 0]);
+    assert_eq!(time_increments(&swapped), [1, 0]);
     assert_eq!(saved(&swapped)["rng"], rng);
+    assert!(swapped.can_undo());
+    let undone_swap = play(swapped, 0, json!("Undo"));
+    assert!(!undone_swap.can_undo());
 }
 
 #[test]

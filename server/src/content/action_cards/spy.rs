@@ -70,13 +70,8 @@ pub(crate) fn spy(id: u8, tactics_card: TacticsCardFactory) -> ActionCard {
             ))
         },
         |game, s, a| {
-            if s.choice.is_empty() {
-                // Keep the existing undo boundary, but declining reveals no card.
-                game.lock_undo();
-            } else {
-                game.information_revealed(); // the other player saw your card
-            }
-
+            // Undo remains locked at the reveal step before this dialog, so
+            // undoing here returns to the swap dialog without unseeing the hand.
             let _ = swap_spy_cards(
                 game,
                 &s.choice,

@@ -5551,5 +5551,10 @@
   "Your progress": "Your progress",
   "Teammate's progress": "Teammate's progress",
   "No current-state progress counter.": "No current-state progress counter.",
-  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives."
+  "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.",
+  "{p0}/3 moves left": "{p0}/3 moves left",
+  "1 move left": "1 move left",
+  "{p0} moves left": "{p0} moves left",
+  "{p0}/3 group moves left": "{p0}/3 group moves left",
+  "{p0} progress": "{p0} progress"
 }

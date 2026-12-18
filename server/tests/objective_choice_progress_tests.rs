@@ -179,3 +179,86 @@ fn offered_counters_are_live_and_choices_stay_private() {
     assert_eq!(after.players[0].objective_cards, vec![1]);
     assert!(after.players[0].completed_objectives.is_empty());
 }
+
+#[test]
+fn spy_objective_options_compare_viewer_and_target_progress_and_swap_is_undoable() {
+    let fresh = game_api::init(2, "spy-objective-comparison".into(), Default::default());
+    let mut data = serde_json::to_value(fresh.cloned_data()).unwrap();
+    data["current_player_index"] = json!(0);
+    data["players"][0]["action_cards"] = json!([7]);
+    data["players"][0]["objective_cards"] = json!([10]);
+    data["players"][1]["objective_cards"] = json!([16, 26]);
+    data["players"][0]["resources"] = json!({"culture_tokens":5,"food":3,"ore":3,"wood":3});
+    data["players"][1]["resources"] = json!({"culture_tokens":1,"food":1,"ore":0,"wood":1});
+    let data: GameData = serde_json::from_value(data).unwrap();
+    let cache = Cache::new(&data.options);
+    let game = Game::from_data(data, cache, GameContext::Play);
+    let dialog = play(
+        play(game, json!({"Playing":{"ActionCard":7}})),
+        json!({"Response":{"Payment":[{"culture_tokens":1}]}}),
+    );
+    assert!(!dialog.can_undo(), "cannot undo seeing the opponent hand");
+
+    let choice = decision(&dialog);
+    let target_civ = dialog.players[1].civilization.name.clone();
+    let options = choice["options"].as_array().unwrap();
+    let own_card = options
+        .iter()
+        .find(|o| o["value"]["ObjectiveCard"] == 10)
+        .unwrap();
+    let opp_card = options
+        .iter()
+        .find(|o| o["value"]["ObjectiveCard"] == 26)
+        .unwrap();
+    // Both viewer's and opponent's objective cards report viewer's progress as
+    // primary and the spied opponent's progress in otherProgress.
+    let own_storage = &own_card["card"]["objectives"][0];
+    assert_eq!(own_storage["conditionMet"], true);
+    assert_eq!(
+        own_storage["progress"],
+        json!([
+            {"label":"Food","current":3,"target":3},
+            {"label":"Ore","current":3,"target":3},
+            {"label":"Wood","current":3,"target":3}
+        ])
+    );
+    assert_eq!(own_storage["otherProgress"]["civilization"], target_civ);
+    assert_eq!(own_storage["otherProgress"]["conditionMet"], false);
+    assert_eq!(
+        own_storage["otherProgress"]["progress"],
+        json!([
+            {"label":"Food","current":1,"target":3},
+            {"label":"Ore","current":0,"target":3},
+            {"label":"Wood","current":1,"target":3}
+        ])
+    );
+    for objective in opp_card["card"]["objectives"].as_array().unwrap() {
+        assert_eq!(objective["otherProgress"]["civilization"], target_civ);
+        assert!(objective["progress"].is_array());
+        assert!(objective["otherProgress"]["progress"].is_array());
+    }
+
+    // Swapping an objective card is undoable back to the Spy dialog, and cannot
+    // undo past the reveal boundary.
+    let swapped = play(
+        dialog,
+        json!({"Response":{"SelectHandCards":[{"ObjectiveCard":10},{"ObjectiveCard":16}]}}),
+    );
+    assert!(swapped.can_undo());
+    assert_eq!(swapped.players[0].objective_cards, vec![16]);
+    assert_eq!(swapped.players[1].objective_cards, vec![10, 26]);
+
+    let back = play(swapped, json!("Undo"));
+    assert!(!back.can_undo(), "undo stops at the Spy swap dialog");
+    assert_eq!(back.players[0].objective_cards, vec![10]);
+    assert_eq!(back.players[1].objective_cards, vec![16, 26]);
+    assert_eq!(decision(&back)["name"], "Spy");
+
+    // Choosing a different card after undoing works cleanly.
+    let reswapped = play(
+        back,
+        json!({"Response":{"SelectHandCards":[{"ObjectiveCard":10},{"ObjectiveCard":26}]}}),
+    );
+    assert_eq!(reswapped.players[0].objective_cards, vec![26]);
+    assert_eq!(reswapped.players[1].objective_cards, vec![10, 16]);
+}

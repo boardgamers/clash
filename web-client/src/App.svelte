@@ -428,6 +428,20 @@
   );
   let objectiveDecision = $derived($session.playback ? null : $session.view?.objectiveDecision);
   let choiceDecision = $derived($session.playback ? null : $session.view?.choiceDecision);
+  const hasDecision = $derived(
+    !!($session.view?.decision || choiceDecision || objectiveDecision || $session.view?.explorationDecision),
+  );
+  const currentTurnActions = $derived(turnActions(game, view, !!playback));
+  const movesLeft = $derived(
+    $session.view?.movementLeft ??
+      (typeof $session.game?.state === 'object' &&
+      $session.game.state !== null &&
+      'Movement' in $session.game.state
+        ? ((
+            $session.game.state as { Movement?: { movement_actions_left?: number } }
+          ).Movement?.movement_actions_left ?? 0)
+        : 0),
+  );
   let activeMovementBonus = $derived(movementBonus($session.game));
   let actionTitle = $derived(
     $session.playback
@@ -658,8 +672,9 @@
   }
 </script>
 
-{#snippet journalRow(entry: JournalEntry, outcome = false)}
-  {@const replayable = !outcome && !$session.analysis && !$session.pending && $session.playback?.range !== 'all' && journalStarts.has(entry.id.split('-').slice(0, 4).join('-'))}
+{#snippet journalRow(entry: JournalEntry, outcome = false, parentStart?: number)}
+  {@const startFrame = journalStarts.get(entry.id.split('-').slice(0, 4).join('-'))}
+  {@const replayable = !$session.analysis && !$session.pending && startFrame !== undefined && (!outcome || startFrame !== parentStart)}
   {@const selected = $session.playback?.journalEntryId === entry.id}
   {@const EntryIcon = journalIcons[entry.kind]}
   {@const research = researchReferences(researchCatalog, entry.player)}
@@ -714,7 +729,7 @@
         {researchCatalog}
         onResearch={showJournalResearch}
       />
-      {#each entry.combat.outcomes as effect}{@render journalRow(effect, true)}{/each}
+      {#each entry.combat.outcomes as effect}{@render journalRow(effect, true, startFrame)}{/each}
     {/if}
     {#if entry.tokens.length}<div class="journal-deltas">
         {#each entry.tokens as token}{@const TokenIcon = journalTokenIcons[token.icon]}
@@ -803,7 +818,7 @@
 
     {#if entry.event}
       {#each entry.event.outcomes as effect (effect.id)}
-        {@render journalRow(effect, true)}
+        {@render journalRow(effect, true, startFrame)}
       {/each}
       {#each entry.event.explanations as explanation}
         {@const faction = $session.game?.players.find((p) => p.id === explanation.player)?.civilization}
@@ -919,7 +934,7 @@
       age={$session.playback?.frame?.age ?? $session.game?.age ?? 1}
       round={$session.playback?.frame?.round ?? $session.game?.round ?? 1}
       {roundHint}
-      turn={turnActions(game, view, !!playback)}
+      turn={currentTurnActions}
     />
     <nav class="header-actions">
       {#if replaying}
@@ -1127,11 +1142,22 @@
                     />{/if}</span
                 ></small
               ><span class="player-events"><EventMarkers remaining={player.eventTokens} /></span>
-              {#if turnLabel || progressLabel}<span class="player-turn" class:round-inactive={!turnLabel}
+              {#if turnLabel || progressLabel || (currentTurnActions && player.index === $session.game?.current_player_index)}<span class="player-turn" class:round-inactive={!turnLabel}
                   >{#if turnLabel || status === 'current'}<ArrowRight
                       size={12}
                       aria-hidden="true"
-                    />{/if}{turnLabel ?? progressLabel}</span
+                    />{/if}{turnLabel ?? progressLabel}{#if currentTurnActions && player.index === $session.game?.current_player_index}<span
+                      class="player-turn-actions"
+                      role="img"
+                      aria-label={`${currentTurnActions.remaining} ${currentTurnActions.remaining === 1 ? 'action' : 'actions'} remaining`}
+                      title={`${translate(`${currentTurnActions.civilization}’s turn`)} · ${translate(`${currentTurnActions.remaining} ${currentTurnActions.remaining === 1 ? 'action' : 'actions'} remaining`)}`}
+                      ><span class="action-markers" aria-hidden="true"
+                        >{#each Array.from({ length: Math.max(3, currentTurnActions.remaining) }) as _, index}<span
+                            class="action-marker"
+                            class:spent={index >= currentTurnActions.remaining}
+                          ></span>{/each}</span
+                      ></span
+                    >{/if}</span
                 >{/if}{#if $session.strategyMap}{@const forces = militarySummary(
                   ($session.playback?.frame?.players ?? $session.game?.players ?? []).find(
                     (p) => p.id === player.index,
@@ -1155,9 +1181,9 @@
           <h2>Loading game…</h2>
         </div>{/if}
       {#if boardError}<div class="map-warning" role="alert">{boardError}</div>{/if}
-      {#if $session.tilePanel && ($session.playback || $session.seat == null)}
+      {#if $session.tilePanel && ($session.playback || $session.seat == null || hasDecision)}
         <TileInspection {controller} />
-      {:else if $session.tilePanel && !$session.seaRoutes && $session.mode === 'overview' && !$session.view?.decision && !choiceDecision && !objectiveDecision && !$session.view?.explorationDecision}
+      {:else if $session.tilePanel && !$session.seaRoutes && $session.mode === 'overview'}
         <TilePanel {controller} onHighlight={(p) => world?.highlightCoordinate(p)} />
       {/if}
       <div class="map-controls">
@@ -1224,10 +1250,10 @@
           <button title="Trade Routes" aria-label="Show trade routes"
             class:active={$session.tradeRoutes && $session.mode === 'overview'}
             aria-pressed={!!$session.tradeRoutes && $session.mode === 'overview'}
-            disabled={!!$session.playback || !!$session.view?.decision || !!choiceDecision || !!objectiveDecision || !!$session.view?.explorationDecision || !$session.view?.tradeRoutes}
+            disabled={!!$session.playback || !$session.view?.tradeRoutes}
             onclick={() => controller.showTradeRoutes(!($session.tradeRoutes && $session.mode === 'overview'))}
           ><Route size={18} /></button>
-          {#if $session.tradeRoutes && $session.mode === 'overview' && !$session.playback && !$session.view?.decision && !choiceDecision && !objectiveDecision && !$session.view?.explorationDecision}
+          {#if $session.tradeRoutes && $session.mode === 'overview' && !$session.playback}
             {@const guide = $session.view?.tradeRoutes?.find(p => p.player === ($session.tradeRoutePlayer ?? $session.seat ?? $session.view?.activePlayer))}
             <MapGuide title="Trade Routes" onClose={() => controller.showTradeRoutes(false)}>
               <label>Civilization
@@ -1255,12 +1281,7 @@
           <button
             aria-label="Show pirate spawn positions"
             title="Pirate spawn positions"
-            disabled={!!$session.playback ||
-              !!$session.view?.decision ||
-              !!$session.view?.choiceDecision ||
-              !!$session.view?.objectiveDecision ||
-              !!$session.view?.explorationDecision ||
-              !$session.view?.pirateSpawns}
+            disabled={!!$session.playback || !$session.view?.pirateSpawns}
             class:active={$session.pirateSpawns &&
               $session.threatGuide !== 'barbarians' &&
               $session.mode === 'overview'}
@@ -1280,17 +1301,14 @@
             aria-pressed={$session.pirateSpawns &&
               $session.threatGuide === 'barbarians' &&
               $session.mode === 'overview'}
-            disabled={!!$session.playback ||
-              !!$session.view?.decision ||
-              !!$session.view?.choiceDecision ||
-              !!$session.view?.explorationDecision}
+            disabled={!!$session.playback}
             onclick={() =>
               controller.showPirateSpawns(
                 !($session.pirateSpawns && $session.threatGuide === 'barbarians'),
                 'barbarians',
               )}><BarbarianIcon /></button
           >
-          {#if $session.pirateSpawns && $session.mode === 'overview' && !$session.view?.decision && !$session.view?.choiceDecision && !$session.view?.objectiveDecision && !$session.view?.explorationDecision && !$session.abilitiesOpen && !$session.playback}
+          {#if $session.pirateSpawns && $session.mode === 'overview' && !$session.abilitiesOpen && !$session.playback}
             <MapGuide title={$session.threatGuide === 'barbarians' ? 'Barbarians' : 'Pirate spawn positions'}
               onClose={() => controller.showPirateSpawns(false, $session.threatGuide === 'barbarians' ? 'barbarians' : 'pirates')}>
               <label
@@ -1428,7 +1446,14 @@
               >{waiting.action}{waiting.source ? ` · ${printedCardName(waiting.source)}` : ''}</span
             >{#if readyObjectives.length}<span class="waiting-action waiting-objectives"
                 ><span>Objective ready</span>: {#each readyObjectives as name, index}{#if index}, {/if}<span>{name}</span>{/each}</span
-              >{/if}{/if}
+              >{/if}{:else if $session.view?.stopMovement && !$session.playback && !$session.pending}<span
+              class="waiting-action movement-progress"
+              >{!activeMovementBonus && movesLeft <= 3
+                ? `${movesLeft}/3 moves left`
+                : movesLeft === 1
+                  ? '1 move left'
+                  : `${movesLeft} moves left`}</span
+            >{/if}
         </div>
         {#if showActionMarkers($session.game, $session.view, !!$session.playback)}<span
             class="action-markers"

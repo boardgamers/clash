@@ -32,13 +32,38 @@
           </span>
         </span>
         <span class="decision-rule"><ResourceText text={objective.description} /></span>
-        {#if objective.timing !== 'Instant' && objective.conditionMet}<span class="objective-ready">Condition met · End of age</span>{/if}
-        {#if objective.progress?.length}<span class="objective-progress" aria-label="Current progress">
-          {#each objective.progress as progress}<span class="objective-progress-row" class:met={progress.current >= progress.target}>
-            <span>{progress.label}</span><strong>{progress.current}/{progress.target}</strong>
-            <meter min="0" max={Math.max(1,progress.target)} value={Math.min(progress.current,progress.target)} aria-label={progress.label}></meter>
-          </span>{/each}
-        </span>{/if}
+        {#if objective.otherProgress && (objective.progress?.length || objective.otherProgress.progress.length || (objective.timing !== 'Instant' && (objective.conditionMet || objective.otherProgress.conditionMet)))}
+          <span class="decision-objective-comparison">
+            <span class="decision-comparison-group">
+              <strong class="decision-comparison-label">Your progress</strong>
+              {#if objective.timing !== 'Instant' && objective.conditionMet}<span class="objective-ready">Condition met · End of age</span>{/if}
+              {#if objective.progress?.length}<span class="objective-progress" aria-label="Your progress">
+                {#each objective.progress as progress}<span class="objective-progress-row" class:met={progress.current >= progress.target}>
+                  <span>{progress.label}</span><strong>{progress.current}/{progress.target}</strong>
+                  <meter min="0" max={Math.max(1,progress.target)} value={Math.min(progress.current,progress.target)} aria-label={progress.label}></meter>
+                </span>{/each}
+              </span>{:else}<span class="decision-progress-note">No current-state progress counter.</span>{/if}
+            </span>
+            <span class="decision-comparison-group">
+              <strong class="decision-comparison-label"><CivilizationEmblem civilization={objective.otherProgress.civilization} size={14} />{objective.otherProgress.civilization}</strong>
+              {#if objective.timing !== 'Instant' && objective.otherProgress.conditionMet}<span class="objective-ready">Condition met · End of age</span>{/if}
+              {#if objective.otherProgress.progress.length}<span class="objective-progress" aria-label={`${objective.otherProgress.civilization} progress`}>
+                {#each objective.otherProgress.progress as progress}<span class="objective-progress-row" class:met={progress.current >= progress.target}>
+                  <span>{progress.label}</span><strong>{progress.current}/{progress.target}</strong>
+                  <meter min="0" max={Math.max(1,progress.target)} value={Math.min(progress.current,progress.target)} aria-label={progress.label}></meter>
+                </span>{/each}
+              </span>{:else}<span class="decision-progress-note">No current-state progress counter.</span>{/if}
+            </span>
+          </span>
+        {:else}
+          {#if objective.timing !== 'Instant' && objective.conditionMet}<span class="objective-ready">Condition met · End of age</span>{/if}
+          {#if objective.progress?.length}<span class="objective-progress" aria-label="Current progress">
+            {#each objective.progress as progress}<span class="objective-progress-row" class:met={progress.current >= progress.target}>
+              <span>{progress.label}</span><strong>{progress.current}/{progress.target}</strong>
+              <meter min="0" max={Math.max(1,progress.target)} value={Math.min(progress.current,progress.target)} aria-label={progress.label}></meter>
+            </span>{/each}
+          </span>{/if}
+        {/if}
       </span>
     {/each}
   {:else if option.card?.kind === 'action'}
@@ -80,6 +105,10 @@
   .decision-face-timings { display:flex; align-items:center; flex-wrap:wrap; column-gap:5px; }
   .decision-card-owner { display:flex; align-items:center; gap:.4rem; padding-bottom:.5rem; margin-bottom:.6rem; border-bottom:1px solid var(--line); color:var(--muted); font-size:.8rem; }
   .objective-progress { display:block; }
+  .decision-objective-comparison { display:grid; gap:10px; margin-top:6px; padding-top:6px; border-top:1px solid var(--line); }
+  .decision-comparison-group { display:grid; gap:4px; }
+  .decision-comparison-label { display:inline-flex; align-items:center; gap:5px; font-size:.76rem; color:var(--ink); }
+  .decision-progress-note { color:var(--muted); font-size:.74rem; }
   .decision-hand-counts { display:flex; flex-wrap:wrap; gap:.35rem .75rem; color:var(--muted); font-size:.7rem; line-height:1.4; }
   .decision-hand-count { display:inline-flex; align-items:center; gap:.25rem; white-space:nowrap; }
   .decision-hand-count b { color:var(--ink); font-variant-numeric:tabular-nums; }

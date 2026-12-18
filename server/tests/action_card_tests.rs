@@ -81,7 +81,7 @@ fn test_spy() {
             TestAction::undoable(0, Action::Playing(PlayingAction::ActionCard(7))).skip_json(),
             TestAction::not_undoable(0, payment_response(ResourcePile::culture_tokens(1)))
                 .skip_json(),
-            TestAction::not_undoable(
+            TestAction::undoable(
                 0,
                 Action::Response(EventResponse::SelectHandCards(vec![
                     HandCard::ActionCard(1),

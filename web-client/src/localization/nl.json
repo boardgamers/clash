@@ -5551,5 +5551,10 @@
   "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Vergelijk de huidige voortgang voordat je ruilt. Alleen de eigenaar kan een kaart claimen. Door te ruilen tellen eerdere gebeurtenissen niet mee voor directe doelen.",
   "Invalid recorded automatic trade": "Ongeldige vastgelegde automatische ruil",
   "Trade consent changed since Undo": "Toestemming voor de ruil is gewijzigd sinds het ongedaan maken",
-  "Cannot redo teammate trade": "Ruil met teamgenoot kan niet opnieuw worden uitgevoerd"
+  "Cannot redo teammate trade": "Ruil met teamgenoot kan niet opnieuw worden uitgevoerd",
+  "{p0}/3 moves left": "{p0}/3 zetten over",
+  "1 move left": "1 zet over",
+  "{p0} moves left": "{p0} zetten over",
+  "{p0}/3 group moves left": "{p0}/3 groepszetten over",
+  "{p0} progress": "Voortgang van {p0}"
 }

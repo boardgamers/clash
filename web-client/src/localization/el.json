@@ -5551,5 +5551,10 @@
   "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Σύγκρινε την τρέχουσα πρόοδο πριν από την ανταλλαγή. Μόνο ο κάτοχος μπορεί να διεκδικήσει μια κάρτα. Η ανταλλαγή δεν προσμετρά παλαιότερα γεγονότα στους άμεσους στόχους.",
   "Invalid recorded automatic trade": "Μη έγκυρη καταγεγραμμένη αυτόματη ανταλλαγή",
   "Trade consent changed since Undo": "Η συναίνεση για την ανταλλαγή άλλαξε μετά την αναίρεση",
-  "Cannot redo teammate trade": "Δεν μπορεί να επαναληφθεί η ανταλλαγή με συμπαίκτη"
+  "Cannot redo teammate trade": "Δεν μπορεί να επαναληφθεί η ανταλλαγή με συμπαίκτη",
+  "{p0}/3 moves left": "{p0}/3 κινήσεις απομένουν",
+  "1 move left": "1 κίνηση απομένει",
+  "{p0} moves left": "{p0} κινήσεις απομένουν",
+  "{p0}/3 group moves left": "{p0}/3 κινήσεις ομάδας απομένουν",
+  "{p0} progress": "Πρόοδος {p0}"
 }

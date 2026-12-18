@@ -1013,9 +1013,14 @@ export class Controller {
   }
   startJournalPlayback(entryId: string) {
     const s = get(this.session);
-    if (s.analysis || s.pending || !s.game || s.playback?.range === 'all') return;
+    if (s.analysis || s.pending || !s.game) return;
     const start = journalReplayStart(s.game, entryId);
     if (start === null) return;
+    if (s.playback?.range === 'all') {
+      this.patch({ playback: { ...s.playback, journalEntryId: entryId } });
+      this.showPlaybackFrame(start, false);
+      return;
+    }
     this.startPlayback(false, start, undefined, 'journal', entryId);
   }
   startPlayback(
@@ -1090,6 +1095,8 @@ export class Controller {
       frames = s.game?.board_history?.frames ?? [];
     const index = seekFrame(frames, cursor, s.playback?.index);
     if (s.playback?.range !== 'all') this.startPlayback();
+    else if (s.playback.journalEntryId)
+      this.patch({ playback: { ...s.playback, journalEntryId: undefined } });
     this.showPlaybackFrame(index, false);
   }
   stepPlayback(direction: number) {
@@ -1379,16 +1386,31 @@ export class Controller {
       // Pieces: open the clicked hex, and choose the clicked unit/building (or a lone candidate).
       if (s.view!.decision!.options.some((o) => o.mapTarget)) this.focusDecisionPosition(position);
       if (index >= 0) this.selectDecisionOption(index);
+      else if (!s.pending && !s.view!.decision!.options.some((o) => o.position === position)) {
+        if (s.seaRoutes && s.mode === 'overview') {
+          if (s.game?.map.tiles.some(([p, terrain]) => p === position && terrain === 'Water'))
+            this.patch({ seaRouteStart: position });
+        } else {
+          this.inspectTile(position);
+        }
+      }
       return;
     }
+    if (s.pending) return;
     if (
-      s.pending ||
       s.view?.decision ||
       s.view?.explorationDecision ||
       s.view?.choiceDecision ||
       s.view?.objectiveDecision
-    )
+    ) {
+      if (s.seaRoutes && s.mode === 'overview') {
+        if (s.game?.map.tiles.some(([p, terrain]) => p === position && terrain === 'Water'))
+          this.patch({ seaRouteStart: position });
+      } else {
+        this.inspectTile(position);
+      }
       return;
+    }
     this.audio.play('select');
     const influence = activeInfluence(s);
     if (influence) {
@@ -1472,7 +1494,13 @@ export class Controller {
   inspectTile(position: string) {
     const s = get(this.session);
     if (s.pending && !s.playback) return;
-    if (s.playback || s.seat == null) {
+    const hasDecision = !!(
+      s.view?.decision ||
+      s.view?.explorationDecision ||
+      s.view?.choiceDecision ||
+      s.view?.objectiveDecision
+    );
+    if (s.playback || s.seat == null || hasDecision) {
       this.patch({ focus: position, tilePanel: true, mode: 'overview' });
       return;
     }

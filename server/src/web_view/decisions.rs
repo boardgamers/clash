@@ -662,16 +662,39 @@ pub(super) fn describe(game: &Game, seat: usize) -> Option<Value> {
                     if let Some(owner) = owner {
                         choice["owner"] = json!({"player":owner.index,"civilization":owner.civilization.name,"you":owner.index == seat});
                     }
+                    let spy_target = if h.origin.name(game) == "Spy"
+                        && let PersistentEventType::ActionCard(info) = &game.current_event().event_type
+                    {
+                        info.selected_player.map(|index| game.player(index))
+                    } else {
+                        None
+                    };
                     choice["card"] = match card {
                         HandCard::ObjectiveCard(id) => {
                             let info = game.cache.get_objective_card(*id);
                             // New Plans' drawn cards are offered before they enter the
                             // chooser's hand. Evaluate them for the chooser without
                             // inventing an owner or installing objective listeners.
-                            // Other hand choices (notably Spies) keep their real owner.
-                            let progress_player = owner.or_else(|| objective_exchange.then(|| game.player(seat)));
+                            // Spies shows both the chooser's and the spied opponent's
+                            // progress so players can compare before swapping.
+                            let progress_player = if spy_target.is_some() {
+                                Some(game.player(seat))
+                            } else {
+                                owner.or_else(|| objective_exchange.then(|| game.player(seat)))
+                            };
                             json!({"kind":"objective", "objectives":info.objectives.iter()
-                                .map(|o| super::objective_description(game, o, progress_player)).collect::<Vec<_>>()})
+                                .map(|o| {
+                                    let mut desc = super::objective_description(game, o, progress_player);
+                                    if let Some(other) = spy_target {
+                                        let comparison = super::objective_description(game, o, Some(other));
+                                        desc["otherProgress"] = json!({
+                                            "civilization": other.civilization.name,
+                                            "progress": comparison["progress"],
+                                            "conditionMet": comparison["conditionMet"],
+                                        });
+                                    }
+                                    desc
+                                }).collect::<Vec<_>>()})
                         }
                         HandCard::ActionCard(id) => {
                             let info = game.cache.get_action_card(*id);

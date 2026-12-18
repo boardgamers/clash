@@ -5551,5 +5551,10 @@
   "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "Vergleicht vor dem Tausch den aktuellen Fortschritt. Nur der Besitzer kann eine Karte beanspruchen. Durch den Tausch zählen vergangene Ereignisse nicht für Sofortziele.",
   "Invalid recorded automatic trade": "Ungültiger aufgezeichneter automatischer Tausch",
   "Trade consent changed since Undo": "Die Zustimmung zum Tausch hat sich seit dem Rückgängigmachen geändert",
-  "Cannot redo teammate trade": "Tausch mit Teammitglied kann nicht wiederholt werden"
+  "Cannot redo teammate trade": "Tausch mit Teammitglied kann nicht wiederholt werden",
+  "{p0}/3 moves left": "{p0}/3 Züge übrig",
+  "1 move left": "1 Zug übrig",
+  "{p0} moves left": "{p0} Züge übrig",
+  "{p0}/3 group moves left": "{p0}/3 Gruppenzüge übrig",
+  "{p0} progress": "Fortschritt von {p0}"
 }

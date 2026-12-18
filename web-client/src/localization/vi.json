@@ -5551,5 +5551,10 @@
   "Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.": "So sánh tiến độ hiện tại trước khi trao đổi. Chỉ chủ sở hữu mới có thể hoàn thành lá bài. Việc trao đổi không tính các sự kiện đã qua cho mục tiêu tức thời.",
   "Invalid recorded automatic trade": "Giao dịch tự động đã ghi lại không hợp lệ",
   "Trade consent changed since Undo": "Sự đồng ý trao đổi đã thay đổi kể từ khi hoàn tác",
-  "Cannot redo teammate trade": "Không thể làm lại giao dịch với đồng đội"
+  "Cannot redo teammate trade": "Không thể làm lại giao dịch với đồng đội",
+  "{p0}/3 moves left": "Còn {p0}/3 lượt di chuyển",
+  "1 move left": "Còn 1 lượt di chuyển",
+  "{p0} moves left": "Còn {p0} lượt di chuyển",
+  "{p0}/3 group moves left": "Còn {p0}/3 lượt di chuyển nhóm",
+  "{p0} progress": "Tiến trình của {p0}"
 }

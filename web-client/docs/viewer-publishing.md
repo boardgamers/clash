@@ -3160,6 +3160,29 @@ at 1400×850, 390×850, 320×640, and 844×390, including keyboard journal selec
 selected-action inclusion, local stepping/playback, unchanged preferences, mobile
 close controls, native host replay, and analysis isolation. Hosted viewer and bridge
 bytes matched the tested final artifacts. Engine and unrelated game metadata were
-compared with the fresh pre-publication snapshot and verified unchanged. Matching
-source was pushed without force to `origin/main` and `coyogit/main` before publication.
+compared with the fresh pre-publication snapshot and verified unchanged. Matching source was pushed without force to `origin/main` and `coyogit/main` before publication.
 No live save, result, or discussion post was modified.
+
+# Viewer 0.1.312 / engine 0.4.223 — journal replay polish, decision info, move counter, and Spies improvements
+
+Journal replay now allows selecting later combat/event outcome entries that belong
+to a distinct recorded frame, and lets journal play icons seek within BGS full
+replay (`range: 'all'`) while reporting the new cursor to the host transport.
+On desktop hover-capable pointers, the journal play button stays hidden until the
+row is hovered, focused, or selected so every row is no longer cluttered by a
+permanent icon.
+
+During active decisions, read-only map guides (Trade Routes, Sea Routes, Pirate
+Spawns, Barbarian Guide) and tile/city inspection remain usable without submitting
+moves, selected `SelectPositions` hexes preview their units inside `DecisionPanel`,
+and the turn owner's remaining action pips remain visible on their player card on
+desktop. While moving units, the turn banner and movement panel display remaining
+moves out of 3 (or remaining bonus moves).
+
+Spies objective choices now show both the chooser's progress and the spied
+opponent's progress (`otherProgress`) side by side, and choosing or declining the
+card swap in Spies is undoable back to the Spies swap dialog while Undo stays
+locked at the earlier hand-reveal step. Publish the engine with its matching
+viewer/bridge. The version-only lockfile change refreshes achievement input
+integrity without publishing artwork or achievement metadata. No live save, result,
+or discussion post is modified.
