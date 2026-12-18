@@ -3273,3 +3273,16 @@ is updated to match. Publish the engine with its matching viewer/bridge. The
 version-only lockfile change refreshes achievement input integrity without
 publishing artwork or achievement metadata. No live save, result, or discussion
 post is modified.
+
+Published and byte-verified on BGS `clash/1` from release source `fc71aea7`:
+- Viewer (`0.1.315`, SHA-256 `976e25ede44804283c650da74f06a936b017cf8c598e9d5486ea7e178b60a476`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-5caf3505e1a096c78a91/viewer.js`
+- Viewer bridge SHA-256: `f4f6828a47e16e5558e74e5d5d4fabe2b5f682e1e36d74719814569dd35a09bb`.
+- Engine (`0.4.226`, SHA-256 `c0b576bbf361407db0394e8c6e79d89cb32864be2af105a38c4288433c3c243d`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/c0b576bbf361407d/boardgamers-clash-server-0.4.226.tgz`
+- Team Variant guide (`clash:team-variant`, SHA-256 `c33e5ea3661a6c13886c48ec5bff0eb5fc987e6385497d985a1970a6c6a55a28`): `https://boardgamers.space/page/clash/team-variant`
+
+Validation passed: pinned Rust 1.94.1 formatting, `team_trading_tests`,
+`team_variant_tests`, Svelte checks, Vitest, full `npm test`, locale
+(17 × 5,572) and achievement integrity checks, pinned bridge and production
+viewer builds, and desktop/mobile Playwright `team-trading-smoke.mjs`. Matching
+source was pushed without force to `origin/main` and `coyogit/main` before
+publication. No live save, result, or discussion post was modified.
