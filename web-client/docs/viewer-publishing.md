@@ -3301,3 +3301,14 @@ Private live planning does not affect rules or historical replay. Publish the
 engine with its matching viewer/bridge. The version-only lockfile change
 refreshes achievement input integrity without publishing artwork or achievement
 metadata. No live save, result, or discussion post is modified.
+
+Published and byte-verified on BGS `clash/1` from release source `90677cbb`:
+- Viewer (`0.1.316`, SHA-256 `aaf6bea9e59ae4c95809ffa7bb3f803d5c7218b0b4be19ebe6f843677ce1f113`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-385cd2afabc0c61777d4/viewer.js`
+- Viewer bridge SHA-256: `d703d68dc959bf45dddc0ff8624ce3c6fe80944457f6b8d420cb42a477884e4d`.
+- Engine (`0.4.227`, SHA-256 `d17accb9dd7b836c9abc2b5135df033ae0345d5769be63d3601ed219a0a2baa9`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/d17accb9dd7b836c/boardgamers-clash-server-0.4.227.tgz`
+
+Validation passed: pinned Rust 1.94.1 formatting, `action_queue_tests` (31/31),
+Svelte checks, Vitest, full `npm test`, locale (17 × 5,572) and achievement
+integrity checks, and pinned bridge and production viewer builds. Matching
+source was pushed without force to `origin/main` and `coyogit/main` before
+publication. No live save, result, or discussion post was modified.
