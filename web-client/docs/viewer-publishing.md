@@ -3075,3 +3075,18 @@ Undo/Redo, and viewer prediction. See [Immortals payments](../../docs/immortals-
 Publish the engine with its matching viewer/bridge. The version-only lockfile
 change refreshes achievement input integrity; no artwork, achievement metadata,
 or live game repair is published.
+
+Published and byte-verified on BGS `clash/1` from release source `491c99ca`:
+- Viewer (`0.1.309`, SHA-256 `7e12838a41c316362f5969121b2f9f7f078559d53dc9fd00938237bf79aa19ad`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-0f225f45758ac76503c0/viewer.js`
+- Viewer bridge SHA-256: `19e751646d75330267a847a8b79bea5c5c5f4fa6d3aacb9b2fc2703ebb25204e`.
+- Engine (`0.4.221`, SHA-256 `c08648f1524b3c291d330fd925d8d56b157c5d168ddd5be7100eb8e2ff327833`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/c08648f1524b3c29/boardgamers-clash-server-0.4.221.tgz`
+
+Validation passed: pinned Rust 1.94.1 full server suite (1,024 passed, 2 ignored),
+formatting, Svelte checks, Vitest, full `npm test`, locale and achievement integrity
+checks, pinned bridge and production viewer builds. The unpacked engine matched
+the tested Node bridge byte for byte and passed all three Immortals WASM tests:
+zero/omitted culture for both combat roles (with gold), bounded positive-culture
+payments and declines, and resuming legacy zero-culture decisions. Unrelated game
+metadata was compared with the pre-publication snapshot and verified unchanged.
+Matching source was pushed without force to `origin/main` and `coyogit/main`
+before publication. No live save or recorded game result was modified.
