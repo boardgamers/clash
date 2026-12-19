@@ -5570,5 +5570,7 @@
   "Tokens: receive {p0} more": "Tokens: receive {p0} more",
   "Tokens: give {p0} more": "Tokens: give {p0} more",
   "{p0}: receive {p1} more": "{p0}: receive {p1} more",
-  "{p0}: give {p1} more": "{p0}: give {p1} more"
+  "{p0}: give {p1} more": "{p0}: give {p1} more",
+  "You have more Obelisks in your color on the board than any other player.": "You have more Obelisks in your color on the board than any other player.",
+  "Obelisks in your color · lead by 1": "Obelisks in your color · lead by 1"
 }

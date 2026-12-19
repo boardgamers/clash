@@ -5570,5 +5570,7 @@
   "Tokens: receive {p0} more": "标记：还需接收 {p0} 个",
   "Tokens: give {p0} more": "标记：还需给出 {p0} 个",
   "{p0}: receive {p1} more": "{p0}：还需接收 {p1} 张",
-  "{p0}: give {p1} more": "{p0}：还需给出 {p1} 张"
+  "{p0}: give {p1} more": "{p0}：还需给出 {p1} 张",
+  "You have more Obelisks in your color on the board than any other player.": "你在版图上拥有本方颜色的方尖碑数量多于任何其他玩家。",
+  "Obelisks in your color · lead by 1": "本方颜色的方尖碑 · 领先1座"
 }

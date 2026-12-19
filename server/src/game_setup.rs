@@ -228,6 +228,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         ship_conversion_movement_from: Some(0),
         synergy_ship_construction_from: Some(0),
         pandemics_contributions_from: Some(0),
+        legacy_obelisk_color_from: Some(0),
         warmonger_eligibility_from: Some(0),
         brutus_rules_from: Some(0),
         action_modifier_scope_from: Some(0),

@@ -5570,5 +5570,7 @@
   "Tokens: receive {p0} more": "Fiches: ontvang er {p0} meer",
   "Tokens: give {p0} more": "Fiches: geef er {p0} meer",
   "{p0}: receive {p1} more": "{p0}: ontvang er {p1} meer",
-  "{p0}: give {p1} more": "{p0}: geef er {p1} meer"
+  "{p0}: give {p1} more": "{p0}: geef er {p1} meer",
+  "You have more Obelisks in your color on the board than any other player.": "Je hebt meer obelisken in jouw kleur op het bord dan elke andere speler.",
+  "Obelisks in your color · lead by 1": "Obelisken in jouw kleur · Voorsprong 1"
 }

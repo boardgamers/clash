@@ -30,7 +30,38 @@ pub(crate) fn traders() -> Objective {
 }
 
 pub(crate) fn legacy() -> Objective {
-    building_lead("Legacy", Building::Obelisk)
+    Objective::builder(
+        "Legacy",
+        "You have more Obelisks in your color on the board than any other player.",
+    )
+    .status_phase_progress(|game, player| {
+        if crate::log::uses_legacy_obelisk_color(game) {
+            vec![leading_progress(
+                "Obelisks in your color · lead by 1",
+                game,
+                player,
+                1,
+                owned_obelisks,
+            )]
+        } else {
+            vec![leading_progress(
+                &format!("Cities with {} · lead by 1", Building::Obelisk),
+                game,
+                player,
+                1,
+                |p, _| buildings(p, Building::Obelisk),
+            )]
+        }
+    })
+    .build()
+}
+
+fn owned_obelisks(player: &Player, game: &Game) -> usize {
+    game.players
+        .iter()
+        .flat_map(|owner| &owner.cities)
+        .filter(|city| city.pieces.obelisk == Some(player.index))
+        .count()
 }
 
 fn building_lead(objective: &'static str, building: Building) -> Objective {
@@ -212,4 +243,65 @@ fn influenced_buildings(player: &Player, game: &Game) -> usize {
         .flat_map(|p| &p.cities)
         .map(|c| c.pieces.buildings(Some(player.index)).len())
         .sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::city::City;
+    use crate::game::GameOptions;
+    use crate::game_setup::{GameSetupBuilder, setup_game};
+    use crate::position::Position;
+
+    #[test]
+    fn legacy_counts_obelisks_in_player_color_across_all_cities() {
+        let setup = GameSetupBuilder::new(2)
+            .options(GameOptions::default())
+            .build();
+        let mut game = setup_game(&setup);
+        game.players[0].cities.clear();
+        game.players[1].cities.clear();
+
+        // Player 0 has 1 own city with Player 0's Obelisk and 0 Markets.
+        let mut p0_city = City::new(0, Position::from_offset("A1"));
+        p0_city.pieces.obelisk = Some(0);
+        game.players[0].cities.push(p0_city);
+
+        // Player 1 owns a captured city holding Player 0's Obelisk and Player 0's Market.
+        let mut p1_city = City::new(1, Position::from_offset("B1"));
+        p1_city.pieces.obelisk = Some(0);
+        p1_city.pieces.market = Some(0);
+        game.players[1].cities.push(p1_city);
+
+        // Under current rules, Legacy counts Obelisks in your color (2 vs 0),
+        // whereas other building-lead objectives (e.g. Traders) count cities containing them (0 vs 1).
+        let legacy_obj = legacy();
+        let legacy_progress = legacy_obj.progress.as_ref().unwrap();
+        let legacy_check = legacy_obj.status_phase_check.as_ref().unwrap();
+        let p0_legacy = legacy_progress(&game, &game.players[0]);
+        let p1_legacy = legacy_progress(&game, &game.players[1]);
+        assert_eq!(p0_legacy[0].current, 2);
+        assert_eq!(p0_legacy[0].target, 1);
+        assert!(legacy_check(&game, &game.players[0]));
+        assert_eq!(p1_legacy[0].current, 0);
+        assert_eq!(p1_legacy[0].target, 3);
+        assert!(!legacy_check(&game, &game.players[1]));
+
+        let traders_obj = traders();
+        let traders_check = traders_obj.status_phase_check.as_ref().unwrap();
+        assert!(!traders_check(&game, &game.players[0]));
+        assert!(traders_check(&game, &game.players[1]));
+
+        // Pre-boundary historical replay preserves the legacy city-based count (1 vs 1, tied).
+        game.historical_actions = true;
+        game.legacy_obelisk_color_from = None;
+        let old_p0 = legacy_progress(&game, &game.players[0]);
+        let old_p1 = legacy_progress(&game, &game.players[1]);
+        assert_eq!(old_p0[0].current, 1);
+        assert_eq!(old_p0[0].target, 2);
+        assert!(!legacy_check(&game, &game.players[0]));
+        assert_eq!(old_p1[0].current, 1);
+        assert_eq!(old_p1[0].target, 2);
+        assert!(!legacy_check(&game, &game.players[1]));
+    }
 }

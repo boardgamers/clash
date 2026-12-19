@@ -5570,5 +5570,7 @@
   "Tokens: receive {p0} more": "Jetons : recevez {p0} de plus",
   "Tokens: give {p0} more": "Jetons : donnez {p0} de plus",
   "{p0}: receive {p1} more": "{p0} : recevez {p1} de plus",
-  "{p0}: give {p1} more": "{p0} : donnez {p1} de plus"
+  "{p0}: give {p1} more": "{p0} : donnez {p1} de plus",
+  "You have more Obelisks in your color on the board than any other player.": "Vous avez plus d’obélisques de votre couleur sur le plateau que tout autre joueur.",
+  "Obelisks in your color · lead by 1": "Obélisques de votre couleur · Avance de 1"
 }

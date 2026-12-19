@@ -5570,5 +5570,7 @@
   "Tokens: receive {p0} more": "टोकन: {p0} और प्राप्त करें",
   "Tokens: give {p0} more": "टोकन: {p0} और दें",
   "{p0}: receive {p1} more": "{p0}: {p1} और प्राप्त करें",
-  "{p0}: give {p1} more": "{p0}: {p1} और दें"
+  "{p0}: give {p1} more": "{p0}: {p1} और दें",
+  "You have more Obelisks in your color on the board than any other player.": "बोर्ड पर आपके रंग के ओबिलिस्क किसी भी अन्य खिलाड़ी से अधिक हैं।",
+  "Obelisks in your color · lead by 1": "आपके रंग के ओबिलिस्क · 1 से आगे"
 }

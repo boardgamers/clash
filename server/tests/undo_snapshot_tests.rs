@@ -16,7 +16,7 @@ use server::{
 
 // Deliberately independent of the production snapshot helper: this is the old
 // full-save/string-roundtrip diff, with only non-reversible paths filtered out.
-const IGNORE_PATHS: [&str; 34] = [
+const IGNORE_PATHS: [&str; 35] = [
     "/calendar_knowledge",
     "/log/",
     "/log_index",
@@ -43,6 +43,7 @@ const IGNORE_PATHS: [&str; 34] = [
     "/ship_conversion_movement_from",
     "/synergy_ship_construction_from",
     "/pandemics_contributions_from",
+    "/legacy_obelisk_color_from",
     "/warmonger_eligibility_from",
     "/brutus_rules_from",
     "/action_modifier_scope_from",
@@ -77,6 +78,7 @@ fn load(raw: &str) -> Game {
     game.ship_conversion_movement_from.get_or_insert(0);
     game.synergy_ship_construction_from.get_or_insert(0);
     game.pandemics_contributions_from.get_or_insert(0);
+    game.legacy_obelisk_color_from.get_or_insert(0);
     game
 }
 

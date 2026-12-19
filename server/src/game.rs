@@ -311,6 +311,7 @@ pub struct Game {
     pub ship_conversion_movement_from: Option<usize>,
     pub synergy_ship_construction_from: Option<usize>,
     pub pandemics_contributions_from: Option<usize>,
+    pub legacy_obelisk_color_from: Option<usize>,
     pub warmonger_eligibility_from: Option<usize>,
     pub brutus_rules_from: Option<usize>,
     pub action_modifier_scope_from: Option<usize>,

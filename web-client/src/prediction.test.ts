@@ -1162,6 +1162,7 @@ test('predicted undo preserves all independent persisted rule boundaries', () =>
     ship_conversion_movement_from: 18,
     synergy_ship_construction_from: 21,
     pandemics_contributions_from: 22,
+    legacy_obelisk_color_from: 23,
     warmonger_eligibility_from: 7,
     brutus_rules_from: 14,
     action_modifier_scope_from: 8,

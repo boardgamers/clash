@@ -5570,5 +5570,7 @@
   "Tokens: receive {p0} more": "Jetoane: primește încă {p0}",
   "Tokens: give {p0} more": "Jetoane: oferă încă {p0}",
   "{p0}: receive {p1} more": "{p0}: primește încă {p1}",
-  "{p0}: give {p1} more": "{p0}: oferă încă {p1}"
+  "{p0}: give {p1} more": "{p0}: oferă încă {p1}",
+  "You have more Obelisks in your color on the board than any other player.": "Ai mai multe Obeliscuri în culoarea ta pe tablă decât orice alt jucător.",
+  "Obelisks in your color · lead by 1": "Obeliscuri în culoarea ta · avans de 1"
 }

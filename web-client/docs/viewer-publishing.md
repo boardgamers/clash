@@ -3312,3 +3312,16 @@ Svelte checks, Vitest, full `npm test`, locale (17 × 5,572) and achievement
 integrity checks, and pinned bridge and production viewer builds. Matching
 source was pushed without force to `origin/main` and `coyogit/main` before
 publication. No live save, result, or discussion post was modified.
+
+# Viewer 0.1.317 / engine 0.4.228 — Legacy objective counts Obelisks in player color
+
+Unlike the other building-lead objectives (which count owned cities containing
+that building in any color), **Legacy** now counts Obelisks in the player's own
+color on the board across all cities (so an Obelisk retained in a captured city
+continues to count for its original builder, not the captor). Card text and
+progress label are updated across all 17 locales, and the rule is gated behind
+an independent `legacy_obelisk_color_from` action-history boundary so historical
+replays of older saves remain unchanged. Publish the engine with its matching
+viewer/bridge. The version-only lockfile change refreshes achievement input
+integrity without publishing artwork or achievement metadata. No live save,
+result, or discussion post is modified.

@@ -5570,5 +5570,7 @@
   "Tokens: receive {p0} more": "Жетоны: получите ещё {p0}",
   "Tokens: give {p0} more": "Жетоны: отдайте ещё {p0}",
   "{p0}: receive {p1} more": "{p0}: получите ещё {p1}",
-  "{p0}: give {p1} more": "{p0}: отдайте ещё {p1}"
+  "{p0}: give {p1} more": "{p0}: отдайте ещё {p1}",
+  "You have more Obelisks in your color on the board than any other player.": "На поле больше обелисков вашего цвета, чем у любого другого игрока.",
+  "Obelisks in your color · lead by 1": "Обелиски вашего цвета · отрыв 1"
 }

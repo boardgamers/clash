@@ -5570,5 +5570,7 @@
   "Tokens: receive {p0} more": "Brikker: modtag {p0} mere",
   "Tokens: give {p0} more": "Brikker: giv {p0} mere",
   "{p0}: receive {p1} more": "{p0}: modtag {p1} mere",
-  "{p0}: give {p1} more": "{p0}: giv {p1} mere"
+  "{p0}: give {p1} more": "{p0}: giv {p1} mere",
+  "You have more Obelisks in your color on the board than any other player.": "Du har flere obelisker i din farve på brættet end nogen anden spiller.",
+  "Obelisks in your color · lead by 1": "Obelisker i din farve · Føring på 1"
 }

@@ -86,6 +86,8 @@ pub struct GameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pandemics_contributions_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    legacy_obelisk_color_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     warmonger_eligibility_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brutus_rules_from: Option<usize>,
@@ -250,6 +252,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         ship_conversion_movement_from: data.ship_conversion_movement_from,
         synergy_ship_construction_from: data.synergy_ship_construction_from,
         pandemics_contributions_from: data.pandemics_contributions_from,
+        legacy_obelisk_color_from: data.legacy_obelisk_color_from,
         warmonger_eligibility_from: data.warmonger_eligibility_from,
         brutus_rules_from: data.brutus_rules_from,
         action_modifier_scope_from: data.action_modifier_scope_from,
@@ -351,6 +354,7 @@ pub fn data(game: Game) -> GameData {
         ship_conversion_movement_from: game.ship_conversion_movement_from,
         synergy_ship_construction_from: game.synergy_ship_construction_from,
         pandemics_contributions_from: game.pandemics_contributions_from,
+        legacy_obelisk_color_from: game.legacy_obelisk_color_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         brutus_rules_from: game.brutus_rules_from,
         action_modifier_scope_from: game.action_modifier_scope_from,
@@ -442,6 +446,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         ship_conversion_movement_from: game.ship_conversion_movement_from,
         synergy_ship_construction_from: game.synergy_ship_construction_from,
         pandemics_contributions_from: game.pandemics_contributions_from,
+        legacy_obelisk_color_from: game.legacy_obelisk_color_from,
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         brutus_rules_from: game.brutus_rules_from,
         action_modifier_scope_from: game.action_modifier_scope_from,
