@@ -3337,3 +3337,17 @@ Vitest, full `npm test`, locale (17 × 5,574) and achievement integrity checks,
 and pinned bridge and production viewer builds. Matching source was pushed
 without force to `origin/main` and `coyogit/main` before publication. No live
 save, result, or discussion post was modified.
+
+# Viewer 0.1.318 / engine 0.4.229 — cultural influence target and supply validation
+
+Cultural influence rejects missing buildings and invalid city/wonder targets.
+The Celts' Druidic Influence supply exemption now applies only to placing a
+culture marker, not to replacing a building or taking a city through Cultural
+Takeover. The card's eligibility preview also requires a spare city center.
+An independent `cultural_influence_validation_from` boundary preserves recorded
+history and pending attempts while enforcing the corrected rules on all newly
+declared live attempts. Viewer-predicted undo retains this boundary.
+See `docs/cultural-influence-validation.md` for the rules and compatibility scope.
+Publish the engine with its matching viewer/bridge. The version-only lockfile
+change refreshes achievement input integrity without publishing artwork or
+achievement metadata. No live save, result, or discussion post is modified.

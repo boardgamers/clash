@@ -464,6 +464,15 @@ pub(crate) fn uses_scoped_action_modifiers(game: &Game) -> bool {
             .is_some_and(|from| crate::game_api::log_length(game) >= from)
 }
 
+/// Live influence declarations always validate the target and replacement supply.
+/// Retained history keeps the validation rules under which it was recorded.
+pub(crate) fn uses_cultural_influence_validation(game: &Game) -> bool {
+    !game.historical_actions
+        || game
+            .cultural_influence_validation_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+}
+
 // Preserve pre-fix naval loss accounting and Brutus prompts while replaying
 // recorded actions. A live continuation uses the corrected rules immediately.
 pub(crate) fn uses_brutus_rules(game: &Game) -> bool {
@@ -534,6 +543,7 @@ pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     game.warmonger_eligibility_from.get_or_insert(next);
     game.brutus_rules_from.get_or_insert(next);
     game.action_modifier_scope_from.get_or_insert(next);
+    game.cultural_influence_validation_from.get_or_insert(next);
     game.trade_route_markets_from.get_or_insert(next);
     game.plague_rules_from.get_or_insert(next);
     game.great_person_discard_from.get_or_insert(next);
@@ -596,6 +606,9 @@ fn clamp_format_boundaries(game: &mut Game, next: usize) {
     game.warmonger_eligibility_from = game.warmonger_eligibility_from.map(|from| from.min(next));
     game.brutus_rules_from = game.brutus_rules_from.map(|from| from.min(next));
     game.action_modifier_scope_from = game.action_modifier_scope_from.map(|from| from.min(next));
+    game.cultural_influence_validation_from = game
+        .cultural_influence_validation_from
+        .map(|from| from.min(next));
     game.trade_route_markets_from = game.trade_route_markets_from.map(|from| from.min(next));
     game.plague_rules_from = game.plague_rules_from.map(|from| from.min(next));
     game.great_person_discard_from = game.great_person_discard_from.map(|from| from.min(next));

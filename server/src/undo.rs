@@ -12,7 +12,7 @@ const LIVE_TRADE_PATHS: [&str; 4] = [
     "/trade_asks_this_turn",
 ];
 
-const IGNORE_PATHS: [&str; 35] = [
+const IGNORE_PATHS: [&str; 36] = [
     "/calendar_knowledge",
     "/log/",
     "/log_index",
@@ -46,6 +46,7 @@ const IGNORE_PATHS: [&str; 35] = [
     "/warmonger_eligibility_from",
     "/brutus_rules_from",
     "/action_modifier_scope_from",
+    "/cultural_influence_validation_from",
     "/trade_route_markets_from",
     "/plague_rules_from",
     "/great_person_discard_from",

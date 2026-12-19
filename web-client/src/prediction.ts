@@ -249,6 +249,7 @@ export function predictUndo(previous: string, current: string): string | null {
     'warmonger_eligibility_from',
     'brutus_rules_from',
     'action_modifier_scope_from',
+    'cultural_influence_validation_from',
     'trade_route_markets_from',
     'plague_rules_from',
     'great_person_discard_from',

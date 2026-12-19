@@ -315,6 +315,8 @@ pub struct Game {
     pub warmonger_eligibility_from: Option<usize>,
     pub brutus_rules_from: Option<usize>,
     pub action_modifier_scope_from: Option<usize>,
+    /// Target existence and piece-supply validation for newly declared influence attempts.
+    pub cultural_influence_validation_from: Option<usize>,
     pub trade_route_markets_from: Option<usize>,
     pub plague_rules_from: Option<usize>,
     /// Great People return to the event discard; preserves pre-fix card history.

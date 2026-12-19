@@ -169,7 +169,9 @@ pub(crate) fn execute_influence_culture_attempt(
         &i.action_type,
         false,
         false,
-        game.get_any_city(s.position).player_index,
+        game.try_get_any_city(s.position)
+            .ok_or("Target city does not exist")?
+            .player_index,
         i.starting_position,
     )?;
 
@@ -357,10 +359,6 @@ fn influence_distance(game: &Game, src: Position, dst: Position) -> u8 {
 }
 
 ///
-/// # Panics
-///
-/// This function panics if the selected structure is a wonder.
-///
 /// # Errors
 ///
 /// This function returns an error if the target can't be influenced.
@@ -422,7 +420,9 @@ pub(crate) fn influence_reference_cost_from(
         &PlayingActionType::InfluenceCultureAttempt,
         false,
         false,
-        game.get_any_city(selected.position).player_index,
+        game.try_get_any_city(selected.position)
+            .ok_or("Target city does not exist")?
+            .player_index,
         starting_position,
         true,
     )
@@ -442,13 +442,19 @@ fn influence_cost_from(
 ) -> Result<InfluenceCultureAttemptInfo, String> {
     let target_city_position = selected.position;
     let structure = &selected.structure;
-    let target_city = game.get_any_city(target_city_position);
+    let target_city = game
+        .try_get_any_city(target_city_position)
+        .ok_or("Target city does not exist")?;
     let target_city_owner = target_city.player_index;
     let target_owner = match structure {
         Structure::CityCenter => Some(target_city_owner),
         Structure::Building(b) => target_city.pieces.building_owner(*b),
-        Structure::Wonder(_) => panic!("Wonder is not allowed here"),
+        Structure::Wonder(_) => return Err("Wonder can't be influenced".into()),
     };
+    let validate = crate::log::uses_cultural_influence_validation(game);
+    if validate && target_owner.is_none() {
+        return Err("Target building does not exist".into());
+    }
 
     if target_owner == Some(player_index) {
         return Err("Target is already owned".to_string());
@@ -473,15 +479,6 @@ fn influence_cost_from(
     }
 
     let attacker = game.player(player_index);
-    if !crate::content::civilizations::celts::can_mark_city(
-        game,
-        player_index,
-        target_city_position,
-    ) && !structure.is_available(attacker, game)
-    {
-        return Err("Structure is not available".to_string());
-    }
-
     let target_player_index = target_city.player_index;
 
     let (start, range_boost) = start_position_cost(
@@ -495,7 +492,7 @@ fn influence_cost_from(
     )?;
 
     let origin = influence_event_origin(action_type, attacker);
-    let mut info = Ok(InfluenceCultureAttemptInfo::new(
+    let info = InfluenceCultureAttemptInfo::new(
         PaymentOptions::resources(
             attacker,
             origin.clone(),
@@ -507,7 +504,22 @@ fn influence_cost_from(
         start,
         barbarian_takeover,
         target_player,
-    ));
+    );
+    // Only placing a Druidic marker consumes no replacement piece. A takeover
+    // (including the card's eligibility preview) still needs a city center.
+    let no_piece_needed = if validate {
+        !barbarian_takeover && places_influence_marker(game, &info)
+    } else {
+        crate::content::civilizations::celts::can_mark_city(
+            game,
+            player_index,
+            target_city_position,
+        )
+    };
+    if !no_piece_needed && !structure.is_available(attacker, game) {
+        return Err("Structure is not available".to_string());
+    }
+    let mut info = Ok(info);
     attacker.trigger_event(
         |e| &e.on_influence_culture_attempt,
         &mut info,
@@ -622,25 +634,8 @@ fn influence_culture(game: &mut Game, influencer_index: usize, info: &InfluenceC
     let barbarian_takeover =
         crate::content::action_cards::cultural_takeover::is_barbarian_takeover(game, info);
     let city_owner = game.get_any_city(city_position).player_index;
-    let takeover_prevents_celtic_marker = if crate::log::uses_scoped_action_modifiers(game) {
-        barbarian_takeover
-    } else {
-        game.permanent_effects
-            .contains(&crate::content::effects::PermanentEffect::CulturalTakeover)
-            || crate::content::action_cards::cultural_takeover::pending_takeover(
-                game,
-                influencer_index,
-            )
-            .is_some()
-    };
     match info.structure {
-        Structure::CityCenter
-            if crate::content::civilizations::celts::can_mark_city(
-                game,
-                influencer_index,
-                city_position,
-            ) && !takeover_prevents_celtic_marker =>
-        {
+        Structure::CityCenter if places_influence_marker(game, info) => {
             game.get_any_city_mut(city_position).influence_marker = Some(influencer_index);
             new.log(
                 game,
@@ -656,6 +651,31 @@ fn influence_culture(game: &mut Game, influencer_index: usize, info: &InfluenceC
     }
     game.successful_cultural_influence = true;
     influence_success(game, influencer_index, info, barbarian_takeover);
+}
+
+/// Shared by legality and resolution so the supply exemption matches the outcome.
+fn places_influence_marker(game: &Game, info: &InfluenceCultureAttemptInfo) -> bool {
+    if !matches!(info.structure, Structure::CityCenter)
+        || !crate::content::civilizations::celts::can_mark_city(
+            game,
+            info.info.player,
+            info.position,
+        )
+    {
+        return false;
+    }
+    let takeover_prevents_marker = if crate::log::uses_scoped_action_modifiers(game) {
+        crate::content::action_cards::cultural_takeover::is_barbarian_takeover(game, info)
+    } else {
+        game.permanent_effects
+            .contains(&crate::content::effects::PermanentEffect::CulturalTakeover)
+            || crate::content::action_cards::cultural_takeover::pending_takeover(
+                game,
+                info.info.player,
+            )
+            .is_some()
+    };
+    !takeover_prevents_marker
 }
 
 /// Rewards that depend on the selected source, not on the target or the roll.

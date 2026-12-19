@@ -243,6 +243,7 @@ fn clean_json(expected: &str) -> String {
         "warmonger_eligibility_from",
         "brutus_rules_from",
         "action_modifier_scope_from",
+        "cultural_influence_validation_from",
         "wonderful_instant_from",
         "final_objectives_from",
         "battle_objectives_from",
@@ -633,6 +634,7 @@ pub fn load_game(path: &GamePath) -> Game {
     game.pandemics_contributions_from.get_or_insert(0);
     game.legacy_obelisk_color_from.get_or_insert(0);
     game.action_modifier_scope_from.get_or_insert(0);
+    game.cultural_influence_validation_from.get_or_insert(0);
     game.plague_rules_from.get_or_insert(0);
     game.great_person_discard_from.get_or_insert(0);
     game.draft_objective_from.get_or_insert(0);

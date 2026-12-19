@@ -94,6 +94,8 @@ pub struct GameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     action_modifier_scope_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    cultural_influence_validation_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     trade_route_markets_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     plague_rules_from: Option<usize>,
@@ -256,6 +258,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         warmonger_eligibility_from: data.warmonger_eligibility_from,
         brutus_rules_from: data.brutus_rules_from,
         action_modifier_scope_from: data.action_modifier_scope_from,
+        cultural_influence_validation_from: data.cultural_influence_validation_from,
         trade_route_markets_from: data.trade_route_markets_from,
         plague_rules_from: data.plague_rules_from,
         great_person_discard_from: data.great_person_discard_from,
@@ -358,6 +361,7 @@ pub fn data(game: Game) -> GameData {
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         brutus_rules_from: game.brutus_rules_from,
         action_modifier_scope_from: game.action_modifier_scope_from,
+        cultural_influence_validation_from: game.cultural_influence_validation_from,
         trade_route_markets_from: game.trade_route_markets_from,
         plague_rules_from: game.plague_rules_from,
         great_person_discard_from: game.great_person_discard_from,
@@ -450,6 +454,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         warmonger_eligibility_from: game.warmonger_eligibility_from,
         brutus_rules_from: game.brutus_rules_from,
         action_modifier_scope_from: game.action_modifier_scope_from,
+        cultural_influence_validation_from: game.cultural_influence_validation_from,
         trade_route_markets_from: game.trade_route_markets_from,
         plague_rules_from: game.plague_rules_from,
         great_person_discard_from: game.great_person_discard_from,

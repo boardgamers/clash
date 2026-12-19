@@ -58,6 +58,8 @@ pub struct ReplayGameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     action_modifier_scope_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    cultural_influence_validation_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     trade_route_markets_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     plague_rules_from: Option<usize>,
@@ -288,6 +290,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         data.action_modifier_scope_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
+    game.cultural_influence_validation_from = Some(
+        data.cultural_influence_validation_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
     game.trade_route_markets_from = Some(
         data.trade_route_markets_from
             .unwrap_or(actions.len().saturating_add(1)),
@@ -509,6 +515,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .map(|from| from.min(to.saturating_add(1)));
     game.map_regions_from = game
         .map_regions_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.cultural_influence_validation_from = game
+        .cultural_influence_validation_from
         .map(|from| from.min(to.saturating_add(1)));
     game.historical_actions = false;
     // Reconstruction preserves completed historical effects/awards, but the
