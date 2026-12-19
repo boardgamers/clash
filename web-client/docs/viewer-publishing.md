@@ -3351,3 +3351,23 @@ See `docs/cultural-influence-validation.md` for the rules and compatibility scop
 Publish the engine with its matching viewer/bridge. The version-only lockfile
 change refreshes achievement input integrity without publishing artwork or
 achievement metadata. No live save, result, or discussion post is modified.
+
+Published and byte-verified on BGS `clash/1` from release source `dde12564`:
+- Viewer (`0.1.318`, SHA-256 `c78290b9c4b73600be6555720a6d0218acb50148409fdcfd2c2ae3cb43be20c0`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-b3179a319dbc3020cffc/viewer.js`
+- Viewer bridge SHA-256: `a2a348894e99df5e1c31e72ff95749f3356a4540f645fa7b4b65284ec1c8e473`.
+- Engine (`0.4.229`, SHA-256 `5bf99434c1475e2d61622b139a96ca21d08da73ceeb01a3feee9db0e0782fd8e`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/5bf99434c1475e2d/boardgamers-clash-server-0.4.229.tgz`
+
+Validation passed: pinned Rust 1.94.1 formatting and CI-configured Clippy,
+1,041 native tests (2 skipped), Svelte checks, Vitest, full `npm test`, locale
+(17 × 5,577) and achievement integrity checks, pinned bridge and production
+viewer builds, and desktop/mobile Cultural Awe and influence-bubble browser
+smokes. All four new WASM regressions pass against the extracted release
+package; the three bug regressions fail against the byte-verified previous
+0.4.228 package, while ordinary supply validation passes on both versions.
+GitHub [Check](https://github.com/boardgamers/clash/actions/runs/50553059545) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/50553059593),
+including all five browser-smoke jobs, passed for the release source before
+publication. Both `origin/main` and `coyogit/main` received that source without
+force. All 39 hosted viewer files and the engine tarball match the frozen local
+release bytes; unrelated BGS metadata, including gallery, achievements, options,
+preferences, settings, and tutorial, remained unchanged.
