@@ -36,6 +36,15 @@ When creating a game, the **Map layout** option lets you choose between the **St
 
 The 4-player Community layout has 13 unexplored regions instead of Standard's 14 (17 regions / 68 hexes total).
 
+## 6 players
+
+Six-player games are available as a free-for-all mode using the fixed six-player community board shared in [this discussion](https://boardgamers.space/discussions/maps-for-6-players-awC_Mf9nYN_yeS45?p=9):
+
+- **Board:** 121 hexes — 6 clockwise starting regions (24 hexes), 24 unexplored regions (96 hexes) dealt from two shuffled copies of the 16-region deck, and 1 revealed center sea space (`G7`) that counts as its own region.
+- **Civilizations:** assigned randomly (with 15 civilizations total, **Choose 1 of 3** is disabled for 6 players).
+- **Objectives:** once the first 38-card objective deck and its discards are exhausted, a second shuffled objective deck is added automatically; draws skip any card you already hold or have completed.
+- **Wonders & other supplies:** standard 8 wonders, standard action/event decks (reshuffled when empty), and standard barbarian/pirate supplies.
+
 ## Source
 
 Based on the diagrams shared by alexsparhawk in [this discussion](https://boardgamers.space/discussions/maps-for-6-players-awC_Mf9nYN_yeS45?p=7) (originally posted on BoardGameGeek). Feel free to share feedback or discuss the layouts there.

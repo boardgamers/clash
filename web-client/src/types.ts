@@ -936,7 +936,7 @@ export const resourceNames: Record<Resource, string> = {
   captives: 'Captives',
 };
 export const resources = Object.keys(resourceNames) as Resource[];
-export const playerColors = ['#5086af', '#b96c4c', '#6d9173', '#ae92b6'];
+export const playerColors = ['#5086af', '#b96c4c', '#6d9173', '#ae92b6', '#c9a23f', '#4f9c9a'];
 const accessiblePlayerColors = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#746800', '#333333'];
 export const playerSymbol = (index: number, preferred: readonly string[] = []) =>
   playerSymbolGlyph(preferred[index], ['●', '▲', '■', '◆', '✚', '✕'][index] ?? String(index + 1));

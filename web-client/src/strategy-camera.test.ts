@@ -6,8 +6,8 @@ import { positionXY } from './model.ts';
 import type { Game } from './types.ts';
 const engine = createRequire(import.meta.url)('../.engine/server.js');
 
-test('every seat faces home-down on two-, three- and four-player boards and rotated bounds fit', async () => {
-  for (const count of [2, 3, 4]) {
+test('every seat faces home-down on two-, three-, four- and six-player boards and rotated bounds fit', async () => {
+  for (const count of [2, 3, 4, 6]) {
     const game: Game = JSON.parse(await engine.init(count, [], {}, 'home-orientation', {}));
     const positions = game.map.tiles.map(([p]) => p);
     for (let seat = 0; seat < count; seat++) {

@@ -389,7 +389,7 @@ fn draw_buildings(
     highlighted: &[SelectedStructureInfo],
     mut i: usize,
 ) -> RenderResult {
-    for player_index in 0..4 {
+    for player_index in 0..rc.game.total_human_players() {
         for b in &city.pieces.buildings(Some(player_index)) {
             let p = building_position(city, center, i, *b);
             rc.draw_circle(p, BUILDING_SIZE, rc.player_color(player_index));

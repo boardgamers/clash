@@ -5,7 +5,7 @@ use crate::payment_ui::Payment;
 use macroquad::color::{Color, PINK};
 use macroquad::input::mouse_position;
 use macroquad::math::{Vec2, bool};
-use macroquad::prelude::{BLACK, LIME, ORANGE, Rect, SKYBLUE, WHITE, set_camera};
+use macroquad::prelude::{BLACK, GOLD, LIME, ORANGE, Rect, SKYBLUE, VIOLET, WHITE, set_camera};
 use server::game::Game;
 use server::payment::PaymentOptions;
 use server::player::Player;
@@ -163,6 +163,8 @@ impl RenderContext<'_> {
             1 => PINK,
             2 => SKYBLUE,
             3 => LIME,
+            4 => GOLD,
+            5 => VIOLET,
             _ => panic!("unexpected player index"),
         }
     }

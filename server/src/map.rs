@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 mod community;
+mod six_player;
 
 /// Immutable map geometry versions. Missing saved options always mean Standard.
 /// Seating compatibility is independently controlled by `HomeLayout`.
@@ -109,7 +110,9 @@ impl Map {
 
     #[must_use]
     pub fn random_map(rng: &mut Rng, setup: &MapSetup) -> Self {
-        let blocks = &mut BLOCKS.to_vec().shuffled(rng);
+        // Six players need 24 hidden regions. Preserve the exact old shuffle and
+        // RNG consumption for every 2–4-player setup.
+        let blocks = &mut region_block_supply(setup).shuffled(rng);
         let unexplored_blocks = setup
             .free_positions
             .iter()
@@ -125,6 +128,9 @@ impl Map {
             map.add_block_tiles(&b.position, &UNEXPLORED_BLOCK, b.position.rotation);
         }
         map.add_unexplored_blocks(unexplored_blocks);
+        for &position in &setup.revealed_seas {
+            map.tiles.insert(position, Terrain::Water);
+        }
         map
     }
 
@@ -308,6 +314,16 @@ pub(crate) const UNEXPLORED_BLOCK: Block = Block {
 };
 
 // by amount of water, descending
+/// Region block deck for a map setup: one copy of `BLOCKS` for 2–4 players,
+/// two copies for the 24-region six-player board.
+pub(crate) fn region_block_supply(setup: &MapSetup) -> Vec<Block> {
+    let mut supply = BLOCKS.to_vec();
+    if setup.free_positions.len() > BLOCKS.len() {
+        supply.extend_from_slice(&BLOCKS);
+    }
+    supply
+}
+
 pub(crate) const BLOCKS: [Block; 16] = [
     // 2 water tiles
     Block {
@@ -508,6 +524,8 @@ impl MapHomePosition {
 pub struct MapSetup {
     pub home_positions: Vec<MapHomePosition>,
     pub free_positions: Vec<BlockPosition>,
+    /// Revealed one-hex sea regions, separate from the four-hex block deck.
+    pub revealed_seas: Vec<Position>,
 }
 
 impl MapSetup {
@@ -516,6 +534,7 @@ impl MapSetup {
         Self {
             home_positions,
             free_positions,
+            revealed_seas: vec![],
         }
     }
 }
@@ -582,9 +601,15 @@ pub(crate) fn get_map_setup(
     layout: HomeLayout,
     preset: MapPreset,
 ) -> MapSetup {
-    let mut setup = match preset {
-        MapPreset::Standard => standard_map_setup(player_count),
-        MapPreset::CommunityV1 => community::map_setup_v1(player_count),
+    // The six-player option has exactly one fixed board, independently of the
+    // historical 2–4-player map selector.
+    let mut setup = if player_count == 6 {
+        six_player::map_setup()
+    } else {
+        match preset {
+            MapPreset::Standard => standard_map_setup(player_count),
+            MapPreset::CommunityV1 => community::map_setup_v1(player_count),
+        }
     };
     if layout == HomeLayout::ClockwiseV1 {
         match player_count {
@@ -699,6 +724,15 @@ pub(crate) fn block_has_player_city(game: &Game, p: &BlockPosition, player: usiz
 pub fn block_for_position(game: &Game, position: Position) -> (u8, BlockPosition) {
     let setup = game_map_setup(game);
     let home = setup.home_positions.len();
+    if setup.revealed_seas.contains(&position) {
+        // Existing callers use the numeric region id; the placeholder anchor is
+        // only a compatibility value. For its actual one-hex extent use
+        // `region_tiles_for_position` instead of `block_tiles`.
+        return (
+            (home + setup.free_positions.len() + 1) as u8,
+            BlockPosition::new(position, 0),
+        );
+    }
     for (i, p) in setup.free_positions.iter().enumerate() {
         if block_tiles(p).contains(&position) {
             return ((i + home + 1) as u8, p.clone());
@@ -715,6 +749,16 @@ pub fn block_for_position(game: &Game, position: Position) -> (u8, BlockPosition
         .unwrap_or_else(
             || (1, setup.free_positions[0].clone()), // for tests
         )
+}
+
+/// Region extent, including the singleton sea in the six-player board.
+#[must_use]
+pub fn region_tiles_for_position(game: &Game, position: Position) -> Vec<Position> {
+    if game_map_setup(game).revealed_seas.contains(&position) {
+        vec![position]
+    } else {
+        block_tiles(&block_for_position(game, position).1)
+    }
 }
 
 #[cfg(test)]

@@ -499,11 +499,11 @@ fn use_legendary_explorer(b: AbilityBuilder) -> AbilityBuilder {
 }
 
 fn is_current_block_tagged(game: &Game, player: &Player, position: Position) -> bool {
-    let block_position = block_for_position(game, position).1;
+    let region_id = block_for_position(game, position).0;
     player.custom_data.get("explorer").is_some_and(|data| {
         data.positions()
             .iter()
-            .any(|p| block_for_position(game, *p).1 == block_position)
+            .any(|p| block_for_position(game, *p).0 == region_id)
     })
 }
 

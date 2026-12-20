@@ -638,32 +638,118 @@ pub(crate) fn log_gain_objective_card(
     );
 }
 
+pub(crate) fn player_has_or_completed_objective(player: &Player, id: u8) -> bool {
+    player.objective_cards.contains(&id) || player.completed_objectives.iter().any(|o| o.card == id)
+}
+
 pub(crate) fn draw_objective_card_from_pile(game: &mut Game, player: &EventPlayer) -> Option<u8> {
+    draw_objective_card_from_pile_excluding(game, player, &[])
+}
+
+pub(crate) fn draw_objective_card_from_pile_excluding(
+    game: &mut Game,
+    player: &EventPlayer,
+    exclude: &[u8],
+) -> Option<u8> {
     draw_great_seer_card(game, player).or_else(|| {
-        // Legacy saves did not store objective discards. Preserve their existing
-        // recycle rules, but retire the public pile when it returns to the deck.
-        if game.objective_cards_left.is_empty() {
-            game.objective_cards_discarded.clear();
+        if game.total_human_players() <= 4 {
+            // Legacy saves did not store objective discards. Preserve their existing
+            // recycle rules, but retire the public pile when it returns to the deck.
+            if game.objective_cards_left.is_empty() {
+                game.objective_cards_discarded.clear();
+            }
+            let card = draw_card_from_pile(
+                game,
+                player,
+                "Objective Card",
+                |g| &mut g.objective_cards_left,
+                |g| g.cache.get_objective_cards().iter().map(|c| c.id).collect(),
+                |p| {
+                    p.objective_cards
+                        .clone()
+                        .into_iter()
+                        .chain(p.completed_objectives.iter().map(|o| o.card))
+                        .collect_vec()
+                },
+            );
+            if let Some(card) = card {
+                log_gain_objective_card(game, player, card, HandCardLocation::DrawPile);
+            }
+            return card;
         }
-        let card = draw_card_from_pile(
-            game,
-            player,
-            "Objective Card",
-            |g| &mut g.objective_cards_left,
-            |g| g.cache.get_objective_cards().iter().map(|c| c.id).collect(),
-            |p| {
-                p.objective_cards
-                    .clone()
-                    .into_iter()
-                    .chain(p.completed_objectives.iter().map(|o| o.card))
-                    .collect_vec()
-            },
-        );
-        if let Some(card) = card {
-            log_gain_objective_card(game, player, card, HandCardLocation::DrawPile);
-        }
-        card
+        draw_six_player_objective_card(game, player, exclude)
     })
+}
+
+fn draw_six_player_objective_card(
+    game: &mut Game,
+    player: &EventPlayer,
+    exclude: &[u8],
+) -> Option<u8> {
+    use crate::utils::Shuffle;
+    use std::collections::HashMap;
+
+    let name = "Objective Card";
+    if game.objective_cards_left.is_empty() {
+        game.objective_cards_discarded.clear();
+        let mut copies: HashMap<u8, usize> = HashMap::new();
+        for p in &game.players {
+            for &id in &p.objective_cards {
+                *copies.entry(id).or_default() += 1;
+            }
+            for o in &p.completed_objectives {
+                *copies.entry(o.card).or_default() += 1;
+            }
+        }
+        for e in &game.permanent_effects {
+            if let PermanentEffect::GreatSeer(seer) = e {
+                for o in &seer.assigned_objectives {
+                    *copies.entry(o.objective_card).or_default() += 1;
+                }
+            }
+        }
+        for &id in exclude {
+            *copies.entry(id).or_default() += 1;
+        }
+        let all_ids: Vec<u8> = game
+            .cache
+            .get_objective_cards()
+            .iter()
+            .map(|c| c.id)
+            .collect();
+        // Recycle unused discards from the first deck before opening a second deck.
+        let mut new_pile: Vec<u8> = all_ids
+            .iter()
+            .copied()
+            .filter(|id| copies.get(id).copied().unwrap_or(0) == 0)
+            .collect();
+        if new_pile.is_empty() {
+            new_pile = all_ids
+                .into_iter()
+                .filter(|id| copies.get(id).copied().unwrap_or(0) < 2)
+                .collect();
+        }
+        if !new_pile.is_empty() {
+            player.log(game, &format!("Reshuffling {name} pile"));
+            game.objective_cards_left = new_pile.shuffled(&mut game.rng);
+        }
+    }
+
+    // Never deal a player a second copy of an objective they already hold or completed.
+    let pos = game.objective_cards_left.iter().position(|&id| {
+        !exclude.contains(&id) && !player_has_or_completed_objective(game.player(player.index), id)
+    });
+    let Some(pos) = pos else {
+        player.log(game, &format!("No {name} left to draw"));
+        return None;
+    };
+
+    if game.age > 0 {
+        game.information_revealed();
+    }
+    let card = game.objective_cards_left.remove(pos);
+    log_gain_objective_card(game, player, card, HandCardLocation::DrawPile);
+    Some(card)
 }
 
 fn draw_great_seer_card(game: &mut Game, player: &EventPlayer) -> Option<u8> {
@@ -810,5 +896,116 @@ mod discard_tests {
             HandCardLocation::CompleteObjective("Test".into()),
         );
         assert!(game.objective_cards_discarded.is_empty());
+    }
+
+    #[test]
+    fn six_player_opens_second_objective_deck_without_per_player_duplicates() {
+        use crate::game_setup::{GameSetupBuilder, setup_game};
+        use std::collections::{HashMap, HashSet};
+
+        let mut game = setup_game(&GameSetupBuilder::new(6).seed("six-obj-deck".into()).build());
+        game.log
+            .last_mut()
+            .unwrap()
+            .rounds
+            .last_mut()
+            .unwrap()
+            .turns
+            .last_mut()
+            .unwrap()
+            .actions
+            .push(crate::log::ActionLogAction::new(
+                crate::action::Action::StartTurn,
+                0,
+                None,
+                0,
+            ));
+        game.log_index = 1;
+        let deck_size = game.cache.get_objective_cards().len();
+        let all_ids: Vec<u8> = game
+            .cache
+            .get_objective_cards()
+            .iter()
+            .map(|c| c.id)
+            .collect();
+        // Reset hands so we can drive deck 1 -> discard recycle -> deck 2 deterministically.
+        for p in &mut game.players {
+            p.objective_cards.clear();
+            p.completed_objectives.clear();
+        }
+        game.objective_cards_left.clear();
+        game.objective_cards_discarded = vec![all_ids[0]];
+        // Hold/complete all cards except all_ids[0] across seats 0..6.
+        for (i, &id) in all_ids.iter().skip(1).enumerate() {
+            let seat = i % 6;
+            if i % 3 == 0 {
+                game.players[seat]
+                    .completed_objectives
+                    .push(CompletedObjective {
+                        card: id,
+                        name: "Test".into(),
+                    });
+            } else {
+                gain_objective_card(&mut game, seat, id);
+            }
+        }
+        assert!(crate::analysis::can_create(&game));
+
+        // First empty-pile draw recycles the unused discard from deck 1 before opening deck 2.
+        let p0 = EventPlayer::new(0, EventOrigin::Ability("Test".into()));
+        let recycled = draw_objective_card_from_pile(&mut game, &p0);
+        assert_eq!(recycled, Some(all_ids[0]));
+        assert!(game.objective_cards_discarded.is_empty());
+        assert!(game.objective_cards_left.is_empty());
+
+        // Drawing a second card across the deck-1 -> deck-2 boundary while excluding
+        // the just-drawn card (as in New Plans) never deals the same card twice.
+        let second = draw_objective_card_from_pile_excluding(&mut game, &p0, &[all_ids[0]])
+            .expect("six-player game should open a second objective deck");
+        assert_ne!(second, all_ids[0]);
+        assert!(!player_has_or_completed_objective(game.player(0), second));
+        gain_objective_card(&mut game, 0, all_ids[0]);
+        gain_objective_card(&mut game, 0, second);
+        assert_eq!(game.objective_cards_left.len(), deck_size - 1);
+        assert!(
+            !crate::analysis::can_create(&game),
+            "analysis fails closed after the second objective deck opens"
+        );
+
+        // Draw the entire rest of the second deck across all 6 players.
+        let mut seat = 1;
+        while !game.objective_cards_left.is_empty() {
+            let ep = EventPlayer::new(seat, EventOrigin::Ability("Test".into()));
+            if let Some(id) = draw_objective_card_from_pile(&mut game, &ep) {
+                assert!(
+                    !player_has_or_completed_objective(game.player(seat), id),
+                    "seat {seat} received duplicate objective {id}"
+                );
+                gain_objective_card(&mut game, seat, id);
+            }
+            seat = (seat + 1) % 6;
+        }
+
+        // Verify total copies across table == 2 per card, zero per-player duplicates,
+        // and drawing further returns None.
+        let mut counts: HashMap<u8, usize> = HashMap::new();
+        for p in game.players.iter().filter(|p| p.is_human()) {
+            let mut seen = HashSet::new();
+            for &id in &p.objective_cards {
+                assert!(seen.insert(id), "duplicate in hand for seat {}", p.index);
+                *counts.entry(id).or_default() += 1;
+            }
+            for o in &p.completed_objectives {
+                assert!(
+                    seen.insert(o.card),
+                    "duplicate completed for seat {}",
+                    p.index
+                );
+                *counts.entry(o.card).or_default() += 1;
+            }
+        }
+        assert_eq!(counts.len(), deck_size);
+        assert!(counts.values().all(|&c| c == 2));
+        assert_eq!(draw_objective_card_from_pile(&mut game, &p0), None);
     }
 }

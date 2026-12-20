@@ -12,7 +12,7 @@ use crate::leader::{Leader, LeaderInfo, leader_position};
 use crate::leader_ability::{
     LeaderAbility, LeaderAbilityBuilder, activate_leader_city, can_activate_leader_city,
 };
-use crate::map::{block_for_position, block_has_player_city};
+use crate::map::region_tiles_for_position;
 use crate::objective_card::{discard_objective_card, gain_objective_card_from_pile};
 use crate::payment::{PaymentConversion, PaymentConversionType, base_resources};
 use crate::player::{can_add_army_unit, gain_unit};
@@ -197,11 +197,9 @@ fn augustus() -> LeaderInfo {
         )
         .add_combat_strength_listener(103, |game, c, s, r| {
             if c.is_land_battle_with_leader(r, game)
-                && !block_has_player_city(
-                    game,
-                    &block_for_position(game, c.defender_position()).1,
-                    c.player(r),
-                )
+                && !region_tiles_for_position(game, c.defender_position())
+                    .iter()
+                    .any(|p| game.player(c.player(r)).try_get_city(*p).is_some())
             {
                 s.extra_combat_value += 2;
                 s.roll_log.push("Emperor adds 2 combat value".to_string());

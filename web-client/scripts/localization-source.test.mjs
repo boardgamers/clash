@@ -87,7 +87,10 @@ test('extracts current continued engine rules and omits test/technical noise', (
     assert.ok(Object.values(inventory).flat().every((file) => !/\.test\.ts|_tests\.rs/.test(file)));
     for (const [key, files] of Object.entries(inventory)) {
       if (/^[A-Z]\d+$/.test(key))
-        assert.ok(!files.includes('../server/src/map/community.rs'), `Geometry anchor ${key} is not translatable prose`);
+        assert.ok(
+          !files.includes('../server/src/map/community.rs') && !files.includes('../server/src/map/six_player.rs'),
+          `Geometry anchor ${key} is not translatable prose`,
+        );
     }
     // Check mode must not write even if output flags are accidentally supplied.
     const before = fs.readFileSync(output, 'utf8');

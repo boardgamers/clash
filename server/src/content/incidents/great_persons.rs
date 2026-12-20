@@ -645,23 +645,38 @@ fn great_seer() -> ActionCard {
     b.build()
 }
 
+/// Base priority for Great Seer's first player choice; preserved at 4 so in-flight
+/// 2–4-player games keep their exact handler priorities (`4..=1`) while 6-player
+/// seats continue downward (`0, -1`).
+pub(crate) const GREAT_SEER_BASE_PRIORITY: i32 = 4;
+
 fn choose_great_seer_cards(b: ActionCardBuilder, player_order: usize) -> ActionCardBuilder {
     b.add_hand_card_request(
         |e| &mut e.play_action_card,
-        (MAX_HUMAN_PLAYERS - player_order) as i32,
+        GREAT_SEER_BASE_PRIORITY - player_order as i32,
         move |game, p, _| {
             if player_order == 0 {
                 game.information_revealed(); // new information revealed about objective cards
             }
 
             let players = game.human_players_sorted(p.index);
-            let target = game.player_name(*players.get(player_order)?);
+            let target_index = *players.get(player_order)?;
+            let target = game.player_name(target_index);
             let cards = game
                 .objective_cards_left
                 .iter()
                 .take(players.len() - player_order)
+                .filter(|&&c| {
+                    !crate::objective_card::player_has_or_completed_objective(
+                        game.player(target_index),
+                        c,
+                    )
+                })
                 .map(|c| HandCard::ObjectiveCard(*c))
                 .collect_vec();
+            if cards.is_empty() {
+                return None;
+            }
 
             let suffix = if player_order == 0 { " (yourself)" } else { "" };
 

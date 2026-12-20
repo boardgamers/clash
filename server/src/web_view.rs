@@ -176,7 +176,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         }
     });
     let setup = crate::map::game_map_setup(game);
-    let regions: Vec<Value> = setup
+    let mut regions: Vec<Value> = setup
         .home_positions
         .iter()
         .enumerate()
@@ -192,6 +192,14 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         })
         .filter(|region| !region["tiles"].as_array().unwrap().is_empty())
         .collect();
+    let sea_base_id = setup.home_positions.len() + setup.free_positions.len();
+    for (offset, &position) in setup.revealed_seas.iter().enumerate() {
+        if game.map.is_inside(position) {
+            regions.push(
+                json!({"id":sea_base_id + offset + 1,"homePlayer":Value::Null,"tiles":[position]}),
+            );
+        }
+    }
     // A map-reading aid, not legal move offers. Use visible terrain only, including for spectators.
     let mut sea_routes = game
         .map

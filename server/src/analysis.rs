@@ -7,7 +7,7 @@ use crate::game::{Game, GameContext, GameState};
 use crate::log::{
     ActionLogAction, ActionLogAge, ActionLogItem, ActionLogRound, ActionLogTurn, TurnType,
 };
-use crate::map::{BLOCKS, Block, Terrain, game_map_setup};
+use crate::map::{Block, Terrain, game_map_setup, region_block_supply};
 use crate::utils::{Rng, Shuffle};
 
 /// Preserve public continuations. Private choices need separate reconstruction.
@@ -19,6 +19,16 @@ pub fn can_create(game: &Game) -> bool {
         && !game.permanent_effects.iter().any(|e| matches!(e, PermanentEffect::GreatSeer(_)))
         // Spy's prose records cannot reliably be mapped back to card identities.
         && game.players.iter().all(|p| p.secrets.is_empty())
+        // Once a six-player game opens the second objective deck, a single-deck
+        // analysis simulation can no longer reconstruct hidden objective hands.
+        && (game.objective_cards_left.len()
+            + game.objective_cards_discarded.len()
+            + game
+                .players
+                .iter()
+                .map(|p| p.objective_cards.len() + p.completed_objectives.len())
+                .sum::<usize>())
+            <= game.cache.get_objective_cards().len()
         // These discard arrays are lifetime archives, not current-cycle piles.
         // Once a pile has refilled, their exclusions are no longer sufficient.
         && !game.log.iter().flat_map(|a| &a.rounds).flat_map(|r| &r.turns)
@@ -231,8 +241,9 @@ fn remaining_blocks(game: &Game) -> Result<Vec<Block>, String> {
             t
         }
     }
-    let mut blocks = BLOCKS.to_vec();
-    for position in game_map_setup(game).free_positions {
+    let setup = game_map_setup(game);
+    let mut blocks = region_block_supply(&setup);
+    for position in setup.free_positions {
         if game
             .map
             .unexplored_blocks
@@ -397,6 +408,7 @@ mod tests {
     use super::*;
     use crate::game::GameOptions;
     use crate::game_api;
+    use crate::map::BLOCKS;
     use crate::playing_actions::PlayingAction;
 
     fn copy(g: &Game) -> Game {

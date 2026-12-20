@@ -12,6 +12,9 @@ const version = process.argv.find((a) => a.startsWith('--version='))?.split('=')
 if (!/^\d+$/.test(version)) throw new Error('Use --version=<integer>');
 const mapOption = JSON.parse(await fs.readFile(path.join(root, 'bgs-map-option.json'), 'utf8'));
 assertMapOptionReady(mapOption);
+const players = JSON.parse(await fs.readFile(path.join(root, 'bgs-players.json'), 'utf8'));
+if (!Array.isArray(players) || players.some((n) => !Number.isInteger(n) || n < 2))
+  throw new Error('bgs-players.json must list supported integer player counts');
 const token =
   process.env.BGS_ADMIN_TOKEN ?? (await fs.readFile(path.join(os.homedir(), '.bgs'), 'utf8')).trim();
 const endpoint = `https://admin.boardgamers.space/api/admin/gameinfo/clash/${version}`;
@@ -83,6 +86,7 @@ console.log(
       bytes: bytes.length,
       sha256: hash,
       previousViewer: previous.viewer.url,
+      players,
       preferences,
       settings,
       options,
@@ -122,6 +126,7 @@ if (!process.argv.includes('--dry-run')) {
   const current = await api(endpoint);
   if (
     !isDeepStrictEqual(current.viewer, previous.viewer) ||
+    !isDeepStrictEqual(current.players, previous.players) ||
     !isDeepStrictEqual(current.preferences, previous.preferences) ||
     !isDeepStrictEqual(current.settings, previous.settings) ||
     !isDeepStrictEqual(current.options, previous.options) ||
@@ -143,12 +148,13 @@ if (!process.argv.includes('--dry-run')) {
   await api(endpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ viewer, preferences, settings, options, tutorial }),
+    body: JSON.stringify({ viewer, players, preferences, settings, options, tutorial }),
   });
   const saved = await api(endpoint);
   if (
     saved.viewer.url !== uploaded.url ||
     saved.viewer.topLevelVariable !== 'clash3d' ||
+    !isDeepStrictEqual(saved.players, players) ||
     !isDeepStrictEqual(saved.preferences, preferences) ||
     !isDeepStrictEqual(saved.settings, settings) ||
     !isDeepStrictEqual(saved.options, options) ||

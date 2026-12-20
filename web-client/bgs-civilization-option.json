@@ -1,5 +1,6 @@
 {
   "label": "Civilization setup",
+  "requiredPlayers": [2, 3, 4],
   "type": "select",
   "name": "civilization",
   "default": "Random",

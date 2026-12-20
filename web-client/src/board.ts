@@ -277,10 +277,10 @@ export class World {
     sun.position.set(-9, 18, 8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -18;
-    sun.shadow.camera.right = 18;
-    sun.shadow.camera.top = 18;
-    sun.shadow.camera.bottom = -18;
+    sun.shadow.camera.left = -28;
+    sun.shadow.camera.right = 28;
+    sun.shadow.camera.top = 28;
+    sun.shadow.camera.bottom = -28;
     sun.shadow.normalBias = 0.045;
     this.scene.add(sun);
     const water = this.mesh(new THREE.PlaneGeometry(150, 150), this.material('#679a9d', 0.4));
@@ -721,11 +721,12 @@ export class World {
     this.controls.maxPolarAngle = this.topDown ? 0 : Math.PI * 0.43;
     this.controls.touches.ONE = this.topDown ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
     this.controls.mouseButtons.LEFT = this.topDown ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-    this.controls.maxDistance = 55;
-    this.camera.far = 120;
+    const boardScale = this.tiles.size > 90 ? 1.25 : 1;
+    this.controls.maxDistance = 55 * boardScale;
+    this.camera.far = 120 * boardScale;
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.near = 55;
-      this.scene.fog.far = 105;
+      this.scene.fog.near = 55 * boardScale;
+      this.scene.fog.far = 105 * boardScale;
     }
     this.controls.target.copy(this.center);
     const homeAngle =
@@ -748,7 +749,8 @@ export class World {
               : 17
             : Math.cos(homeAngle) * (this.topDown ? 0.01 : Math.hypot(12.5, 17)),
         ).multiplyScalar(
-          Math.max(1, 0.92 / this.camera.aspect) *
+          boardScale *
+            Math.max(1, 0.92 / this.camera.aspect) *
             (this.camera.aspect > 1.4 ? 0.85 : 1) *
             (this.seaGuide ? 1.15 : 1),
         ),

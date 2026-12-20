@@ -3371,3 +3371,21 @@ publication. Both `origin/main` and `coyogit/main` received that source without
 force. All 39 hosted viewer files and the engine tarball match the frozen local
 release bytes; unrelated BGS metadata, including gallery, achievements, options,
 preferences, settings, and tutorial, remained unchanged.
+
+# Viewer 0.1.319 / engine 0.4.230 — 6-player mode
+
+Adds a 6-player free-for-all option (`players: [2, 3, 4, 6]`, omitting 5) using
+the fixed 121-hex fan board (6 clockwise inward-facing home regions, 24
+unexplored regions dealt from two shuffled copies of the 16-tile region deck,
+and 1 revealed center sea at `G7` exposed as region 31). Six-player games
+enforce random civilizations (with `civilization` restricted to `[2, 3, 4]` on
+BGS), extend Great Seer across all six seats while keeping priorities `4..=1`
+for existing 2–4-player saves, add a second shuffled objective deck once the
+first 38-card deck and its discards are exhausted without dealing per-player
+duplicates, and expand fallback viewer/native colors and 3D camera/shadow bounds
+for six seats. Two- through four-player setups, seeds, and rules are unchanged.
+See `docs/six-player-map.md` and `docs/community-maps.md` (`clash:alternative-maps`).
+Publish the engine with its matching viewer/bridge and updated `players`/options
+metadata and `clash:alternative-maps` guide. The version-only lockfile change
+refreshes achievement input integrity without publishing artwork or achievement
+metadata. No live save, result, or discussion post is modified.

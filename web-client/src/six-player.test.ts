@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import { playerColor, playerColors, playerSymbol } from './types.ts';
+
+const engine = createRequire(import.meta.url)('../.engine/server.js');
+const readJson = (relative: string) => JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'));
+
+test('BGS metadata declares gapped player counts [2, 3, 4, 6] and restricts civilization setup to 2–4', () => {
+  assert.deepEqual(readJson('../bgs-players.json'), [2, 3, 4, 6]);
+  const civOption = readJson('../bgs-civilization-option.json');
+  assert.deepEqual(civOption.requiredPlayers, [2, 3, 4]);
+  assert.equal(civOption.default, 'Random');
+  assert.deepEqual(readJson('../bgs-map-option.json').requiredPlayers, [2, 3, 4]);
+  assert.deepEqual(readJson('../bgs-teams-option.json').requiredPlayers, [4]);
+});
+
+test('all six seats have distinct fallback colors, accessible colors, and ownership symbols', () => {
+  assert.equal(playerColors.length, 6);
+  const normal = Array.from({ length: 6 }, (_, seat) => playerColor(seat, false));
+  const accessible = Array.from({ length: 6 }, (_, seat) => playerColor(seat, true));
+  const symbols = Array.from({ length: 6 }, (_, seat) => playerSymbol(seat));
+  assert.equal(new Set(normal).size, 6);
+  assert.equal(new Set(accessible).size, 6);
+  assert.equal(new Set(symbols).size, 6);
+});
+
+test('WASM engine initializes six-player games with random civilizations, 31 regions, and analysis support', async () => {
+  const raw = await engine.init(6, [], { civilization: 'DraftThree' }, 'six-player-wasm', {});
+  const game = JSON.parse(raw);
+  assert.equal(game.state, 'Playing');
+  assert.equal(game.civilization_draft, undefined);
+  assert.equal(game.players.length, 8);
+  assert.equal(game.map.tiles.length, 121);
+  assert.equal(game.map.tiles.find(([p]: [string, unknown]) => p === 'G7')?.[1], 'Water');
+
+  const stripped = engine.stripSecret(raw, 5);
+  const view = JSON.parse(engine.webView(stripped, 5));
+  assert.equal(view.regions.length, 31);
+  assert.deepEqual(
+    view.regions.find((r: { id: number }) => r.id === 31),
+    { id: 31, homePlayer: null, tiles: ['G7'] },
+  );
+  assert.equal(engine.scores(raw).length, 6);
+  assert.equal(typeof engine.currentPlayer(raw), 'number');
+
+  const scenario = JSON.parse(
+    engine.createAnalysisScenario(raw, { player: 0, seed: 'six-player-analysis-wasm' }),
+  );
+  assert.equal(scenario.map.tiles.length, 121);
+});

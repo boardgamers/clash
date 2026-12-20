@@ -14,7 +14,8 @@ use crate::content::tactics_cards::{
 };
 use crate::game::Game;
 use crate::objective_card::{
-    discard_objective_card, draw_objective_card_from_pile, gain_objective_card,
+    discard_objective_card, draw_objective_card_from_pile, draw_objective_card_from_pile_excluding,
+    gain_objective_card,
 };
 use crate::player::{Player, gain_unit};
 use crate::resource_pile::ResourcePile;
@@ -57,7 +58,8 @@ fn new_plans(id: u8, tactics_card: TacticsCardFactory) -> ActionCard {
         0,
         |game, p, _| {
             let card1 = draw_objective_card_from_pile(game, p);
-            let card2 = draw_objective_card_from_pile(game, p);
+            let exclude: Vec<u8> = card1.into_iter().collect();
+            let card2 = draw_objective_card_from_pile_excluding(game, p, &exclude);
             let cards = vec![card1, card2]
                 .into_iter()
                 .flatten()

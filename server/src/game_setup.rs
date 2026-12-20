@@ -125,6 +125,25 @@ pub fn setup_game(setup: &GameSetup) -> Game {
 #[must_use]
 pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
     let mut rng = init_rng(setup.seed.clone());
+    // Six-player games enforce random civilizations (15 factions cannot support
+    // 1-of-3 drafting, and lobby setup keeps six-player configuration simple).
+    let normalized_options = if setup.player_amount > 4 {
+        GameOptions {
+            civilization: CivSetupOption::Random,
+            ..setup.options.clone()
+        }
+    } else {
+        setup.options.clone()
+    };
+    let effective_setup = GameSetup {
+        player_amount: setup.player_amount,
+        seed: setup.seed.clone(),
+        random_map: setup.random_map,
+        options: normalized_options,
+        assigned_civilizations: setup.assigned_civilizations.clone(),
+        home_layout: setup.home_layout,
+    };
+    let setup = &effective_setup;
 
     let mut players = create_human_players(setup, &mut rng, &cache);
 

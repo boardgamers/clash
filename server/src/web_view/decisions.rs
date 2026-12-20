@@ -2,8 +2,8 @@
 //! previews never execute a response or advance the random stream.
 use crate::action::Action;
 use crate::card::{HandCard, HandCardType, hand_cards, validate_card_selection};
-use crate::consts::MAX_HUMAN_PLAYERS;
 use crate::content::custom_actions::CustomActionType;
+use crate::content::incidents::great_persons::GREAT_SEER_BASE_PRIORITY;
 use crate::content::persistent_events::*;
 use crate::events::EventOrigin;
 use crate::game::Game;
@@ -156,7 +156,7 @@ fn great_seer_choice_description(game: &Game, handler: &PersistentEventHandler) 
     if handler.origin != EventOrigin::CivilCard(158) {
         return None;
     }
-    let order = MAX_HUMAN_PLAYERS.checked_sub(usize::try_from(handler.priority).ok()?)?;
+    let order = usize::try_from(GREAT_SEER_BASE_PRIORITY.checked_sub(handler.priority)?).ok()?;
     let players = game.human_players_sorted(game.current_event().player.index);
     let target = *players.get(order)?;
     let recipient = if target == game.active_player() {

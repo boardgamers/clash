@@ -10,7 +10,7 @@ test('region perimeters remove internal tile boundaries',()=>{
 import {createRequire} from 'node:module';
 const engine = createRequire(import.meta.url)('../.engine/server.js');
 test('public regions partition each supported map and identify all starting regions', async()=>{
-  for (const count of [2,3,4]) {
+  for (const count of [2,3,4,6]) {
     const raw=await engine.init(count,[],{},'regions',{});
     const game=JSON.parse(engine.stripSecret(raw,0));
     const view=JSON.parse(engine.webView(JSON.stringify(game),0));
