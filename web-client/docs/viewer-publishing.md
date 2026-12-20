@@ -3420,3 +3420,19 @@ mobile. Updates `bgs-teams-option.json` (`requiredPlayers: [4, 6]`),
 unchanged. The version-only lockfile change refreshes achievement input
 integrity without publishing artwork or achievement metadata. No live save,
 result, or discussion post is modified.
+
+Published and byte-verified on BGS `clash/1` from release source `6fa04531`:
+- Viewer (`0.1.320`, SHA-256 `a74b4e3ce68c2e3056f6df3c38f26fad2ead7801165e2db525fc2ce8d5ea7927`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-ea146d9352e5d0bd5394/viewer.js`
+- Viewer bridge SHA-256: `2e1e4cae642ac899dae11b4ee9c302cc8592ff6b2c1d188c9b903092bc8d42ff`.
+- Engine (`0.4.231`, SHA-256 `79853f46c04aafc8fb80f82a583f7475fc5866ec7bcf1f51da4e877df05cb7a4`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/79853f46c04aafc8/boardgamers-clash-server-0.4.231.tgz`
+- BGS options updated: `teams.requiredPlayers: [4, 6]` with `"6": ["A", "A", "B", "B", "C", "C"]` for both `opposite` and `adjacent`.
+- BGS pages published and verified:
+  - `https://boardgamers.space/page/clash/rules` (`clash:rules/en`, SHA-256 `f2098c0d009394fa7ab52113b05de3e1a065792fe8f646e8394e4657b820055e`) — links to `alternative-maps`, `team-variant`, and their discussions.
+  - `https://boardgamers.space/page/clash/alternative-maps` (`clash:alternative-maps/en`, SHA-256 `4c5d1f81b537927d8205bce3c23bb24ec12e68ca0c65e1c3915b25e2949979bd`).
+  - `https://boardgamers.space/page/clash/team-variant` (`clash:team-variant/en`, SHA-256 `b2d70b503440ad40768c11a88d0517c725f3fe019257a3c4cb77cf5940466961`).
+
+Validation passed: Rust formatting, 1,050 native tests (2 skipped), Svelte checks,
+Vitest, full `npm test`, locale (17 × 5,577), community-maps, team-variant guide,
+and achievement integrity checks, bridge and production viewer builds, packed
+engine verification, and Playwright desktop/mobile 6-player 2v2v2 HUD checks.
+Both `origin/main` and `coyogit/main` received the release source without force.
