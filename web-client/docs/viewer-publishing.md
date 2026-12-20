@@ -3389,3 +3389,18 @@ Publish the engine with its matching viewer/bridge and updated `players`/options
 metadata and `clash:alternative-maps` guide. The version-only lockfile change
 refreshes achievement input integrity without publishing artwork or achievement
 metadata. No live save, result, or discussion post is modified.
+
+Published and byte-verified on BGS `clash/1` from release source `633f229b`:
+- Viewer (`0.1.319`, SHA-256 `0bc0d0c537f43a48861961b3e32c9846a132c5bc5ef1f69d4b64d9904bfb645b`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-ac2dde2b287c2c9a5b82/viewer.js`
+- Viewer bridge SHA-256: `732cda2b8f20771e439625a12dfdf67000abb6a8b8d0da52d32a5f2164c1ba58`.
+- Engine (`0.4.230`, SHA-256 `8c094ba0d2d45fbe27a2ef35212614cd8f61d922e914168ee65e6c9d88197e0a`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/8c094ba0d2d45fbe/boardgamers-clash-server-0.4.230.tgz`
+- BGS metadata updated: `players: [2, 3, 4, 6]` and `civilization.requiredPlayers: [2, 3, 4]`.
+- BGS guide updated: `https://boardgamers.space/page/clash/alternative-maps` (`clash:alternative-maps/en`, SHA-256 `4822b2b3fbeaff8c9e1a68ed7346bbbf577f89cedd9ddfbb50e56fc2573731b9`).
+
+Validation passed: Rust formatting, 1,049 native tests (2 skipped), Svelte checks,
+Vitest, full `npm test`, locale (17 × 5,577), community-maps, and achievement
+integrity checks, bridge and production viewer builds, packed-tarball WASM
+verification, and Playwright desktop/mobile 3D & Strategy visual checks on the
+6-player board. Both `origin/main` and `coyogit/main` received the release source
+without force. Hosted viewer, engine tarball, metadata, and public map guide were
+verified against local bytes.
