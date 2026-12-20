@@ -13,7 +13,7 @@ test('BGS metadata declares gapped player counts [2, 3, 4, 6] and restricts civi
   assert.deepEqual(civOption.requiredPlayers, [2, 3, 4]);
   assert.equal(civOption.default, 'Random');
   assert.deepEqual(readJson('../bgs-map-option.json').requiredPlayers, [2, 3, 4]);
-  assert.deepEqual(readJson('../bgs-teams-option.json').requiredPlayers, [4]);
+  assert.deepEqual(readJson('../bgs-teams-option.json').requiredPlayers, [4, 6]);
 });
 
 test('all six seats have distinct fallback colors, accessible colors, and ownership symbols', () => {
@@ -49,4 +49,22 @@ test('WASM engine initializes six-player games with random civilizations, 31 reg
     engine.createAnalysisScenario(raw, { player: 0, seed: 'six-player-analysis-wasm' }),
   );
   assert.equal(scenario.map.tiles.length, 121);
+});
+
+test('WASM engine supports 6-player 2v2v2 Teams (Opposite and Side by side)', async () => {
+  for (const mode of ['opposite', 'adjacent'] as const) {
+    const raw = await engine.init(6, [], { teams: mode }, `six-player-teams-${mode}`, {});
+    assert.deepEqual(engine.teams(raw), ['A', 'A', 'B', 'B', 'C', 'C']);
+    const view = JSON.parse(engine.webView(engine.stripSecret(raw, 4), 4));
+    assert.deepEqual(view.turnOrder, [0, 2, 4, 1, 3, 5]);
+    assert.equal(view.teamTrading.teammate, 5);
+    assert.deepEqual(
+      view.teams.map((t: { id: string; players: number[] }) => [t.id, t.players]),
+      [
+        ['A', [0, 1]],
+        ['B', [2, 3]],
+        ['C', [4, 5]],
+      ],
+    );
+  }
 });

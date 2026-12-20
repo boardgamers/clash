@@ -38,10 +38,11 @@ The 4-player Community layout has 13 unexplored regions instead of Standard's 14
 
 ## 6 players
 
-Six-player games are available as a free-for-all mode using the fixed six-player community board shared in [this discussion](https://boardgamers.space/discussions/maps-for-6-players-awC_Mf9nYN_yeS45?p=9):
+Six-player games use the fixed six-player community board shared in [this discussion](https://boardgamers.space/discussions/maps-for-6-players-awC_Mf9nYN_yeS45?p=9) and support both free-for-all and 2v2v2 [**Teams**](https://boardgamers.space/page/clash/team-variant) (**Opposite** or **Side by side**):
 
 - **Board:** 121 hexes — 6 clockwise starting regions (24 hexes), 24 unexplored regions (96 hexes) dealt from two shuffled copies of the 16-region deck, and 1 revealed center sea space (`G7`) that counts as its own region.
 - **Civilizations:** assigned randomly (with 15 civilizations total, **Choose 1 of 3** is disabled for 6 players).
+- **Teams (optional):** pairs seats into **Team A** (1–2), **Team B** (3–4), and **Team C** (5–6), alternating turns **A1 → B1 → C1 → A2 → B2 → C2** with full 1:1 teammate trading and shared hands.
 - **Objectives:** once the first 38-card objective deck and its discards are exhausted, a second shuffled objective deck is added automatically; draws skip any card you already hold or have completed.
 - **Wonders & other supplies:** standard 8 wonders, standard action/event decks (reshuffled when empty), and standard barbarian/pirate supplies.
 

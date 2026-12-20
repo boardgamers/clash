@@ -2,14 +2,14 @@
 
 <!-- clash-team-variant-guide:v1 -->
 
-When creating a 4-player game, the **Teams** option (**Opposite** or **Side by side**) pairs players into two allied teams (**Team A** and **Team B**, 2v2) competing for the highest combined victory point total.
+When creating a 4-player or 6-player game, the **Teams** option (**Opposite** or **Side by side**) pairs players into allied 2-player teams (**2v2** in 4 players, **2v2v2** in 6 players) competing for the highest combined victory point total.
 
 ## Teams and Seating
 
-- **Team A**: Lobby seats 1 and 2
-- **Team B**: Lobby seats 3 and 4
-- **Map placement**: Choose **Opposite** (teammates start across from each other) or **Side by side** (teammates start next to each other).
-- **Turn order**: Both modes use the same alternating turn order: **A1 → B1 → A2 → B2** (lobby seats 1 → 3 → 2 → 4).
+- **4 players (2v2)**: **Team A** (lobby seats 1 and 2) vs **Team B** (lobby seats 3 and 4).
+- **6 players (2v2v2)**: **Team A** (seats 1 and 2), **Team B** (seats 3 and 4), and **Team C** (seats 5 and 6).
+- **Map placement**: Choose **Opposite** (teammates start across from each other; in 6 players, clockwise **A → B → C → A → B → C**) or **Side by side** (teammates start next to each other).
+- **Turn order**: Both modes use the same alternating turn order: **A1 → B1 → A2 → B2** (4 players: lobby seats 1 → 3 → 2 → 4) or **A1 → B1 → C1 → A2 → B2 → C2** (6 players: lobby seats 1 → 3 → 5 → 2 → 4 → 6).
 - Teams are fixed from setup before civilization selection, and private **Team** chat is available immediately in the chat window.
 
 ## Rules

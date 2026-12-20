@@ -3404,3 +3404,19 @@ verification, and Playwright desktop/mobile 3D & Strategy visual checks on the
 6-player board. Both `origin/main` and `coyogit/main` received the release source
 without force. Hosted viewer, engine tarball, metadata, and public map guide were
 verified against local bytes.
+
+# Viewer 0.1.320 / engine 0.4.231 — 6-player 2v2v2 Teams
+
+Enables the **Teams** variant (**Opposite** and **Side by side**) for 6-player
+games as three 2-player teams (**2v2v2**: `["A", "A", "B", "B", "C", "C"]`).
+Turn order interleaves across teams (`[0, 2, 4, 1, 3, 5]`: A1 → B1 → C1 → A2 →
+B2 → C2); Opposite placement seats teammates directly across the hexagonal board
+(A–B–C–A–B–C), while Side by side seats teammates on adjacent homes. Shared
+hands, 1:1 teammate trading, combined team scoring/tiebreakers, 3-team rankings,
+drop handling, and compact 3-team scoreboard pills work across desktop and
+mobile. Updates `bgs-teams-option.json` (`requiredPlayers: [4, 6]`),
+`docs/team-variant.md` (`clash:team-variant`), and `docs/community-maps.md`
+(`clash:alternative-maps`). Four-player teams and all non-team modes are
+unchanged. The version-only lockfile change refreshes achievement input
+integrity without publishing artwork or achievement metadata. No live save,
+result, or discussion post is modified.

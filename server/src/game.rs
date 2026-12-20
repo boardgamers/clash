@@ -232,7 +232,8 @@ impl GameOptions {
 }
 
 /// Team ID per human seat index (`0..player_count`) when team mode is active.
-/// Groups consecutive lobby seats per team (`["A", "A", "B", "B"]` for 4p 2v2).
+/// Groups consecutive lobby seats per team (`["A", "A", "B", "B"]` for 4p 2v2,
+/// `["A", "A", "B", "B", "C", "C"]` for 6p 2v2v2).
 #[must_use]
 pub fn team_assignments_for(player_count: usize, teams: TeamMode) -> Option<Vec<&'static str>> {
     if !teams.is_enabled() {
@@ -240,6 +241,7 @@ pub fn team_assignments_for(player_count: usize, teams: TeamMode) -> Option<Vec<
     }
     match player_count {
         4 => Some(vec!["A", "A", "B", "B"]),
+        6 => Some(vec!["A", "A", "B", "B", "C", "C"]),
         _ => None,
     }
 }
@@ -616,7 +618,7 @@ impl Game {
 
     #[must_use]
     pub fn is_team_game(&self) -> bool {
-        self.options.teams.is_enabled() && self.total_human_players() == 4
+        team_assignments_for(self.total_human_players(), self.options.teams).is_some()
     }
 
     /// Team identifier for a human seat (`["A", "A", "B", "B"]` in 4p 2v2).

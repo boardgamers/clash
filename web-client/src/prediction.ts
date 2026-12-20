@@ -96,7 +96,16 @@ function excluded(raw: string, move: unknown, seat: number) {
     const humanIds = game.players
       .filter((p: Json) => !['Barbarians', 'Pirates'].includes(p.civilization))
       .map((p: Json) => p.id as number);
-    const ring = (game.options?.teams === true || game.options?.teams === 'opposite' || game.options?.teams === 'adjacent') && humanIds.length === 4 ? [0, 2, 1, 3] : humanIds;
+    const teamsActive =
+      game.options?.teams === true ||
+      game.options?.teams === 'opposite' ||
+      game.options?.teams === 'adjacent';
+    const ring =
+      teamsActive && humanIds.length === 4
+        ? [0, 2, 1, 3]
+        : teamsActive && humanIds.length === 6
+          ? [0, 2, 4, 1, 3, 5]
+          : humanIds;
     const pos = ring.indexOf(game.current_player_index);
     if (pos >= 0 && ring.length > 0) {
       let step = (pos + 1) % ring.length;

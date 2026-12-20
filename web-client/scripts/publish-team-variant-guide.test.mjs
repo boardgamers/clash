@@ -14,11 +14,19 @@ test('team-variant guide source, option link, and dry run stay aligned', async (
   assert.equal(option.name, 'teams');
   assert.equal(option.type, 'select');
   assert.equal(option.default, 'none');
-  assert.deepEqual(option.requiredPlayers, [4]);
+  assert.deepEqual(option.requiredPlayers, [4, 6]);
   assert.deepEqual(option.items, [
     { name: 'none', label: 'None' },
-    { name: 'opposite', label: 'Opposite', teamLayout: { 4: ['A', 'A', 'B', 'B'] } },
-    { name: 'adjacent', label: 'Side by side', teamLayout: { 4: ['A', 'A', 'B', 'B'] } },
+    {
+      name: 'opposite',
+      label: 'Opposite',
+      teamLayout: { 4: ['A', 'A', 'B', 'B'], 6: ['A', 'A', 'B', 'B', 'C', 'C'] },
+    },
+    {
+      name: 'adjacent',
+      label: 'Side by side',
+      teamLayout: { 4: ['A', 'A', 'B', 'B'], 6: ['A', 'A', 'B', 'B', 'C', 'C'] },
+    },
   ]);
   assert.match(source, /Both modes use the same alternating turn order: \*?\*?A1 → B1 → A2 → B2\*?\*?/);
   for (const phrase of ['1:1 Teammate Trading', 'Ask now', 'Leave open', 'Tradable cards', 'Captives cannot be traded']) {

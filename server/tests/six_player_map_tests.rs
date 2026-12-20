@@ -172,3 +172,86 @@ fn six_player_turn_cycle_analysis_drop_and_great_seer_work_for_all_six_seats() {
     assert_eq!(dropped.dropped_players, vec![5]);
     assert_eq!(game_api::scores(&dropped).len(), 6);
 }
+
+#[test]
+fn six_player_teams_supports_2v2v2_opposite_and_adjacent_with_three_teams() {
+    use server::game::TeamMode;
+
+    for (mode, expected_capitals) in [
+        (TeamMode::Opposite, ["G2", "G12", "L4", "B9", "L9", "B4"]),
+        (TeamMode::Adjacent, ["G2", "L4", "L9", "G12", "B9", "B4"]),
+    ] {
+        let mut game = setup_game(
+            &GameSetupBuilder::new(6)
+                .seed("six-player-teams".into())
+                .options(GameOptions {
+                    teams: mode,
+                    ..GameOptions::default()
+                })
+                .build(),
+        );
+        assert!(game.is_team_game());
+        assert_eq!(
+            game_api::teams(&game),
+            Some(vec![
+                "A".to_string(),
+                "A".to_string(),
+                "B".to_string(),
+                "B".to_string(),
+                "C".to_string(),
+                "C".to_string(),
+            ])
+        );
+        assert_eq!(game.turn_order_ring(), vec![0, 2, 4, 1, 3, 5]);
+        let capitals: Vec<String> = (0..6)
+            .map(|seat| game.player(seat).cities[0].position.to_string())
+            .collect();
+        assert_eq!(capitals, expected_capitals);
+
+        // Teammates cannot attack each other; opposing teams can.
+        for (a, b) in [(0, 1), (2, 3), (4, 5)] {
+            assert!(!game.can_attack_player(a, b));
+            assert!(!game.can_attack_player(b, a));
+        }
+        assert!(game.can_attack_player(0, 2));
+        assert!(game.can_attack_player(0, 4));
+        assert!(game.can_attack_player(2, 4));
+
+        // Web view exposes all 3 teams, alternating ring, and each seat's 1 teammate.
+        let view = server::web_view::view(&game, Some(4));
+        assert_eq!(view["turnOrder"], serde_json::json!([0, 2, 4, 1, 3, 5]));
+        assert_eq!(view["teamTrading"]["teammate"], serde_json::json!(5));
+        let teams = view["teams"].as_array().expect("teams array in view");
+        assert_eq!(teams.len(), 3);
+        assert_eq!(teams[0]["id"], "A");
+        assert_eq!(teams[1]["id"], "B");
+        assert_eq!(teams[2]["id"], "C");
+
+        // Three-team rankings: Team A > Team B > Team C => [1, 1, 3, 3, 5, 5].
+        game.player_mut(0).special_victory_points.push(
+            server::victory_points::SpecialVictoryPoints::new(
+                5.0,
+                server::events::EventOrigin::Ability("Test".into()),
+                server::victory_points::VictoryPointAttribution::Events,
+            ),
+        );
+        game.player_mut(2).special_victory_points.push(
+            server::victory_points::SpecialVictoryPoints::new(
+                2.0,
+                server::events::EventOrigin::Ability("Test".into()),
+                server::victory_points::VictoryPointAttribution::Events,
+            ),
+        );
+        assert_eq!(game_api::rankings(&game), vec![1, 1, 3, 3, 5, 5]);
+
+        // Dropping one entire team (Team C) leaves Teams A & B active; game continues.
+        let after_c = game_api::drop_player(game_api::drop_player(game, 4), 5);
+        assert!(!game_api::ended(&after_c));
+        assert_eq!(after_c.active_teams(), vec!["A", "B"]);
+
+        // Dropping a second entire team (Team B) finishes the game with Team A winning.
+        let after_b = game_api::drop_player(game_api::drop_player(after_c, 2), 3);
+        assert!(game_api::ended(&after_b));
+        assert_eq!(after_b.active_teams(), vec!["A"]);
+    }
+}
