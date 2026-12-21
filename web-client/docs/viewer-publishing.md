@@ -3436,3 +3436,22 @@ Vitest, full `npm test`, locale (17 × 5,577), community-maps, team-variant guid
 and achievement integrity checks, bridge and production viewer builds, packed
 engine verification, and Playwright desktop/mobile 6-player 2v2v2 HUD checks.
 Both `origin/main` and `coyogit/main` received the release source without force.
+
+# Viewer 0.1.321 / engine 0.4.232 — automatic NPC tactics casualties
+
+Archers and Martyr now resolve a non-delegated NPC's single casualty automatically,
+using the normal combat casualty ordering (pirates first, then stable fighter order).
+This prevents `currentPlayer` from returning a Barbarian/Pirate seat to BGS when a
+mixed NPC force loses a unit before the combat roll. Human choices and
+Viriatus/Loyalty-controlled Barbarian choices remain unchanged; automatic losses
+use the existing logging and combat-removal callback and require no extra replay
+response. No global current-player remapping or live-save repair is involved.
+
+The reported end-of-age Archers failure was reproduced from a read-only saved
+position and checked locally after the fix: the casualty resolves and control
+returns to a real human's first-player choice. The separate combat estimate remains
+unavailable when simulation reaches the unsupported Raze city decision. No live
+move was submitted. Private production state is not included in the repository.
+
+Both engine and viewer bridge must be updated together. The version-only lockfile
+change refreshes achievement input integrity; no achievement artwork is published.

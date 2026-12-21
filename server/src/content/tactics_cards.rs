@@ -392,6 +392,22 @@ pub(crate) fn scout(id: u8) -> TacticsCard {
     .build()
 }
 
+// Non-delegated NPCs cannot answer a platform decision. Keep the ordinary
+// combat casualty ordering (pirates first, then stable fighter order), and
+// offer only that casualty so the shared request helper resolves it immediately.
+// Humans and Loyalty-controlled Barbarians retain their full choice. This also
+// runs during replay: no extra response is recorded for an automatic casualty.
+fn tactics_casualty_choices(game: &Game, combat: &Combat, player: usize) -> Vec<u32> {
+    let mut choices = combat.fighting_units(game, player);
+    if !game.player(player).is_human()
+        && crate::content::civilizations::celts::delegated_player(game, player) == player
+    {
+        choices.sort_by_key(|id| !game.player(player).get_unit(*id).pirate);
+        choices.truncate(1);
+    }
+    choices
+}
+
 pub(crate) fn martyr(id: u8) -> TacticsCard {
     TacticsCard::builder(
         id,
@@ -409,7 +425,7 @@ pub(crate) fn martyr(id: u8) -> TacticsCard {
             }
             Some(UnitsRequest::new(
                 p.index,
-                s.combat.fighting_units(game, p.index),
+                tactics_casualty_choices(game, &s.combat, p.index),
                 1..=1,
                 "Select a unit to sacrifice",
             ))
@@ -473,7 +489,7 @@ pub(crate) fn archers(id: u8) -> TacticsCard {
 
             Some(UnitsRequest::new(
                 p.index,
-                s.combat.fighting_units(game, p.index),
+                tactics_casualty_choices(game, &s.combat, p.index),
                 1..=1,
                 "Select a unit to sacrifice for Archers",
             ))
