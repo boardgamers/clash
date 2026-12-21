@@ -3633,3 +3633,25 @@ preserved its recorded map, decks, RNG and hands; a local branch before Elder
 Statesman drew twice and passed full/partial replay checks. No live moves or saved
 game repairs were performed, and the private local copies were removed. Publishing
 this fix does not retroactively restore the already-missing card.
+
+### Publication receipt
+
+Published source: `3cf45f6b7383ed226badb94303b5802e876d54ca`, pushed without force
+to both `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/50914669141) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/50914669244) both
+passed, including all browser smoke shards.
+
+- Viewer: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-78407b768b7380eea634/viewer.js`
+  — SHA-256 `80fc341fa84a79c33cef969b9812e2ad9d7a7c2a75f9eee17e636371f7dfcf0f`.
+- Matching sibling `server_bg.wasm`: SHA-256
+  `5543185a98e13cbfab7809cc8fa81236f98425b8ea27de3ff883deaa11c5f74f`.
+- Engine: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/5c0e54e5dd9436f0/boardgamers-clash-server-0.4.235.tgz`
+  — SHA-256 `5c0e54e5dd9436f07c7c1c0ba36432346046e1e0d86ab8db18e0825c2fe32e60`.
+
+All three public artifacts were fetched and byte-compared against the tested
+local files. The engine archive was unpacked and its serialized Mausoleum
+regressions passed. The focused Mausoleum/prediction/replay run passed 60 tests.
+Public metadata confirms engine 0.4.235, supported player counts and civilization
+choices unchanged, and the Play live preset still explicitly uses DraftThree.
+No preset, league, guide, or live game-state changes were part of this release.
