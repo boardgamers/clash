@@ -3455,3 +3455,23 @@ move was submitted. Private production state is not included in the repository.
 
 Both engine and viewer bridge must be updated together. The version-only lockfile
 change refreshes achievement input integrity; no achievement artwork is published.
+
+Published and publicly byte-verified on BGS `clash/1` from source `e544340c`:
+- Viewer `0.1.321`: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-8cd3d6eea49a4fe3fd9d/viewer.js`
+  - SHA-256: `dbbabe4e230cadced7eff5d1b35bc9c22e4882b6b09db365ff471d8b02a27d02`.
+- Viewer bridge SHA-256: `14816dfe4a6538b08e0c2414af61994112b7e100ace2a1291c6dbe8d7e3104d8`.
+- Engine `0.4.232`: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/c532cbe0ec4d817f/boardgamers-clash-server-0.4.232.tgz`
+  - SHA-256: `c532cbe0ec4d817faa1c9b77536fb75aaace8894a2feef98108fce4009937c80`.
+
+Validation: Rust 1.94.1 formatting/build/Clippy, 1,050 native tests (2 skipped),
+Svelte checks, 14 Vitest tests, full `npm test`, production build, and eight packed
+WASM status/combat regressions passed. The added cases cover hit/miss, stable NPC
+casualty ordering, Martyr, human choice, real Loyalty delegation, and save/reload.
+Full replay of these synthetic fixtures is not tested because they lack a setup
+seed. GitHub [Check](https://github.com/boardgamers/clash/actions/runs/50782635209)
+and [Web viewer](https://github.com/boardgamers/clash/actions/runs/50782635199),
+including all five browser-smoke shards, succeeded before publication.
+
+Source pushed without force to `origin/main` and `coyogit/main`. Public metadata
+confirms engine 0.4.232; supported counts remain `[2,3,4,6]` and Teams remains
+available at 4 and 6 players. No live game state, move, page, or result was changed.
