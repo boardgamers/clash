@@ -1,10 +1,14 @@
 use crate::action::{Action, try_execute_action};
+use crate::card::{HandCard, HandCardLocation};
 use crate::consts::NON_HUMAN_PLAYERS;
+use crate::content::persistent_events::PersistentEventType;
+use crate::events::EventOrigin;
 use crate::game::{CivSetupOption, Game, GameOptions};
 use crate::game_api::log_length;
 use crate::game_setup::{GameSetupBuilder, setup_game};
-use crate::log::{ActionLogAge, TurnType};
+use crate::log::{ActionLogAction, ActionLogAge, ActionLogEntry, TurnType};
 use crate::player::PlayerSettings;
+use crate::wonder::Wonder;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, PartialEq)]
@@ -66,6 +70,8 @@ pub struct ReplayGameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     great_person_discard_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    mausoleum_draws_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     draft_objective_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     map_regions_from: Option<usize>,
@@ -126,6 +132,115 @@ pub struct ReplayPlayerData {
     civilization: String,
     #[serde(default)]
     settings: PlayerSettings,
+}
+
+// The saved journal, not response types, is evidence of a historical draw.
+// A Mausoleum decline draws from the deck too; an unrelated Bool response
+// cannot stand in for either transfer. Inspect full entries (not the freshly
+// reconstructed log, which may have already invented an extra prompt).
+fn recorded_mausoleum_draws(action: &ActionLogAction, player: usize) -> usize {
+    action
+        .items
+        .iter()
+        .filter(|item| {
+            (matches!(
+                &item.origin,
+                EventOrigin::Ability(name) if name == "Great Mausoleum"
+            ) || item.origin == EventOrigin::Wonder(Wonder::GreatMausoleum))
+                && matches!(
+                    &item.entry,
+                    ActionLogEntry::HandCard {
+                        card: HandCard::ActionCard(_),
+                        from: HandCardLocation::DiscardPile | HandCardLocation::DrawPile,
+                        to: HandCardLocation::Hand(to),
+                    } if *to == player
+                )
+        })
+        .count()
+}
+
+// A legacy queue is real only when the retained journal contains the draws
+// it would resolve. Responses may be interspersed with unrelated decisions;
+// the first following ordinary action may contain a deferred automatic draw
+// (when the discard pile became empty). Do not borrow draws from later plays.
+pub(crate) fn retained_mausoleum_draws(
+    actions: &[&ActionLogAction],
+    player: usize,
+    waiting: bool,
+) -> usize {
+    let mut draws = 0;
+    for action in actions {
+        if !matches!(action.action, Action::Response(_)) {
+            // A waiting prompt must resolve within its response chain. A new
+            // card-drawing play can create its own Mausoleum transfer, which
+            // cannot be evidence for the older queued draw. With no prompt,
+            // only a non-drawing EndTurn can attest a deferred automatic draw.
+            if !waiting
+                && matches!(
+                    action.action,
+                    Action::Playing(crate::playing_actions::PlayingAction::EndTurn)
+                )
+            {
+                draws += recorded_mausoleum_draws(action, player);
+            }
+            break;
+        }
+        draws += recorded_mausoleum_draws(action, player);
+    }
+    draws
+}
+
+pub(crate) fn reconcile_legacy_mausoleum_queue(
+    game: &mut Game,
+    actions: &[&ActionLogAction],
+    player: usize,
+) {
+    if game.player(player).great_mausoleum_action_cards == 0 {
+        return;
+    }
+    let waiting = game.events.iter().any(|e| {
+        e.player.index == player
+            && e.player.handler.is_some()
+            && matches!(e.event_type, PersistentEventType::ChooseActionCard)
+    });
+    if !waiting
+        && let Some(action) = actions.first()
+        && !matches!(action.action, Action::Response(_))
+    {
+        let recorded = recorded_mausoleum_draws(action, player);
+        if recorded == 0 {
+            game.player_mut(player).great_mausoleum_action_cards = 0;
+            return;
+        }
+        // Old uninterrupted native games could drain the transient queue after
+        // any ordinary action, not just EndTurn. Probe that action without the
+        // old queue: a new Writing/card effect must not attest an older draw,
+        // but an otherwise unexplained recorded transfer preserves that draw.
+        let count = |game: &Game| -> usize {
+            game.log
+                .iter()
+                .flat_map(|age| &age.rounds)
+                .flat_map(|round| &round.turns)
+                .flat_map(|turn| &turn.actions)
+                .map(|entry| recorded_mausoleum_draws(entry, player))
+                .sum()
+        };
+        let before = count(game);
+        let mut probe = game.clone();
+        probe.player_mut(player).great_mausoleum_action_cards = 0;
+        if let Ok(probe) = try_execute_action(probe, action.action.clone(), action.player)
+            && count(&probe).saturating_sub(before) >= recorded
+        {
+            game.player_mut(player).great_mausoleum_action_cards = 0;
+        }
+        return;
+    }
+    // One recorded transfer resolves the existing prompt, not the extra draw.
+    let required =
+        usize::from(waiting) + usize::from(game.player(player).great_mausoleum_action_cards);
+    if retained_mausoleum_draws(actions, player, waiting) < required {
+        game.player_mut(player).great_mausoleum_action_cards = 0;
+    }
 }
 
 /// Reconstruct a current-format save up to the requested history length.
@@ -308,6 +423,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         data.plague_rules_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
+    game.mausoleum_draws_from = Some(
+        data.mausoleum_draws_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
     game.great_person_discard_from = Some(
         data.great_person_discard_from
             .unwrap_or(actions.len().saturating_add(1)),
@@ -358,7 +477,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         }
     };
     track_calendar(&game);
-    for (i, item) in actions.into_iter().take(to).enumerate() {
+    for (i, item) in actions.iter().take(to).enumerate() {
+        if game.mausoleum_draws_from.is_none_or(|from| i + 1 < from) {
+            reconcile_legacy_mausoleum_queue(&mut game, &actions[i..], item.player);
+        }
         for &(cursor, player) in &data.withdrawals {
             if cursor == i {
                 game.apply_withdrawal(player);
@@ -426,6 +548,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         game = try_execute_action(game, item.action.clone(), item.player)
             .map_err(|e| format!("Failed to replay move {}: {e}", i + 1))?;
         game.context = context;
+        if game.mausoleum_draws_from.is_none_or(|from| i + 1 < from) {
+            reconcile_legacy_mausoleum_queue(&mut game, &actions[i + 1..], item.player);
+        }
         if full_replay {
             crate::calendar_knowledge::disclose(&mut game);
         } else {
@@ -513,6 +638,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     game.plague_rules_from = game
         .plague_rules_from
         .map(|from| from.min(to.saturating_add(1)));
+    game.mausoleum_draws_from = game
+        .mausoleum_draws_from
+        .map(|from| from.min(to.saturating_add(1)));
     game.great_person_discard_from = game
         .great_person_discard_from
         .map(|from| from.min(to.saturating_add(1)));
@@ -525,6 +653,13 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     game.cultural_influence_validation_from = game
         .cultural_influence_validation_from
         .map(|from| from.min(to.saturating_add(1)));
+    // A branch cannot execute the discarded future. An old transient queue
+    // survives only when that future explicitly recorded its draw(s).
+    if game.mausoleum_draws_from.is_some_and(|from| to < from) {
+        for player in 0..game.players.len() {
+            reconcile_legacy_mausoleum_queue(&mut game, &actions[to..], player);
+        }
+    }
     game.historical_actions = false;
     // Reconstruction preserves completed historical effects/awards, but the
     // returned cursor is a live branch, not permission to claim an old bug.

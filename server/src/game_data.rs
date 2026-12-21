@@ -102,6 +102,8 @@ pub struct GameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     great_person_discard_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    mausoleum_draws_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     draft_objective_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     map_regions_from: Option<usize>,
@@ -267,6 +269,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         trade_route_markets_from: data.trade_route_markets_from,
         plague_rules_from: data.plague_rules_from,
         great_person_discard_from: data.great_person_discard_from,
+        mausoleum_draws_from: data.mausoleum_draws_from,
         draft_objective_from: data.draft_objective_from,
         map_regions_from: data.map_regions_from,
         home_layout: data.home_layout,
@@ -371,6 +374,7 @@ pub fn data(game: Game) -> GameData {
         trade_route_markets_from: game.trade_route_markets_from,
         plague_rules_from: game.plague_rules_from,
         great_person_discard_from: game.great_person_discard_from,
+        mausoleum_draws_from: game.mausoleum_draws_from,
         draft_objective_from: game.draft_objective_from,
         map_regions_from: game.map_regions_from,
         home_layout: game.home_layout,
@@ -465,6 +469,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         trade_route_markets_from: game.trade_route_markets_from,
         plague_rules_from: game.plague_rules_from,
         great_person_discard_from: game.great_person_discard_from,
+        mausoleum_draws_from: game.mausoleum_draws_from,
         draft_objective_from: game.draft_objective_from,
         map_regions_from: game.map_regions_from,
         home_layout: game.home_layout,
@@ -582,6 +587,8 @@ pub struct PlayerData {
     #[serde(default)]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     action_cards: Vec<u8>,
+    #[serde(default, skip_serializing_if = "u8::is_zero")]
+    great_mausoleum_action_cards: u8,
     #[serde(default)]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     objective_cards: Vec<u8>,
@@ -704,7 +711,7 @@ fn player_from_data(data: PlayerData, game: &Game) -> Player {
         secrets: data.secrets,
         custom_data: data.custom_data,
         objective_opportunities: data.objective_opportunities,
-        great_mausoleum_action_cards: 0,
+        great_mausoleum_action_cards: data.great_mausoleum_action_cards,
     }
 }
 
@@ -744,6 +751,7 @@ pub fn player_data(player: Player) -> PlayerData {
         special_victory_points: player.special_victory_points,
         wonder_cards: player.wonder_cards,
         action_cards: player.action_cards,
+        great_mausoleum_action_cards: player.great_mausoleum_action_cards,
         objective_cards: player.objective_cards,
         objective_opportunities: player.objective_opportunities,
         next_unit_id: player.next_unit_id,
@@ -789,6 +797,7 @@ pub fn cloned_player_data(player: &Player) -> PlayerData {
         special_victory_points: player.special_victory_points.clone(),
         wonder_cards: player.wonder_cards.clone(),
         action_cards: player.action_cards.clone(),
+        great_mausoleum_action_cards: player.great_mausoleum_action_cards,
         objective_cards: player.objective_cards.clone(),
         objective_opportunities: player.objective_opportunities.clone(),
         next_unit_id: player.next_unit_id,

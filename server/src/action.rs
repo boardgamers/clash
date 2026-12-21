@@ -281,9 +281,28 @@ pub(crate) fn after_action(game: &mut Game, player_index: usize) {
         }
     }
 
-    let p = game.player_mut(player_index);
-    if p.great_mausoleum_action_cards > 0 {
-        p.great_mausoleum_action_cards -= 1;
+    if crate::log::uses_mausoleum_draws(game) {
+        // A draw without a discard choice completes synchronously. Keep draining
+        // until a choice (or another event) needs a player's response.
+        while game.player(player_index).great_mausoleum_action_cards > 0 {
+            // Another response may have finished while an earlier Mausoleum
+            // choice is still on the event stack. Never put its next choice
+            // ahead of the one already awaiting a decision.
+            if game.events.iter().any(|e| {
+                e.player.index == player_index
+                    && e.player.handler.is_some()
+                    && matches!(e.event_type, PersistentEventType::ChooseActionCard)
+            }) {
+                break;
+            }
+            game.player_mut(player_index).great_mausoleum_action_cards -= 1;
+            on_action_end(game, player_index);
+            if game.events.iter().any(|e| e.player.handler.is_some()) {
+                break;
+            }
+        }
+    } else if game.player(player_index).great_mausoleum_action_cards > 0 {
+        game.player_mut(player_index).great_mausoleum_action_cards -= 1;
         on_action_end(game, player_index);
     }
     let mut city: Option<Position> = None;

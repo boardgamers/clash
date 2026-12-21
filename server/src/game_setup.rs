@@ -285,6 +285,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         trade_route_markets_from: Some(0),
         plague_rules_from: Some(0),
         great_person_discard_from: Some(0),
+        mausoleum_draws_from: Some(0),
         draft_objective_from: Some(0),
         map_regions_from: Some(0),
         historical_actions: false,

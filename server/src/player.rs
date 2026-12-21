@@ -95,7 +95,7 @@ pub struct Player {
     pub secrets: Vec<String>,
     pub custom_data: HashMap<String, Data>,
     pub(crate) objective_opportunities: Vec<String>, // private; survives pending choices
-    pub(crate) great_mausoleum_action_cards: u8,     // transient
+    pub(crate) great_mausoleum_action_cards: u8,     // pending draws, persisted
 }
 
 #[derive(PartialEq, Eq, Copy, Clone)]

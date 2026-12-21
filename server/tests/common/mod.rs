@@ -255,6 +255,7 @@ fn clean_json(expected: &str) -> String {
         "trade_route_markets_from",
         "plague_rules_from",
         "great_person_discard_from",
+        "mausoleum_draws_from",
         "draft_objective_from",
         "map_regions_from",
     ] {
@@ -637,6 +638,7 @@ pub fn load_game(path: &GamePath) -> Game {
     game.cultural_influence_validation_from.get_or_insert(0);
     game.plague_rules_from.get_or_insert(0);
     game.great_person_discard_from.get_or_insert(0);
+    game.mausoleum_draws_from.get_or_insert(0);
     game.draft_objective_from.get_or_insert(0);
     game.map_regions_from.get_or_insert(0);
     if update_expected() {

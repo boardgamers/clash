@@ -1171,6 +1171,7 @@ test('predicted undo preserves all independent persisted rule boundaries', () =>
     map_regions_from: 11,
     great_person_discard_from: 12,
     draft_objective_from: 13,
+    mausoleum_draws_from: 25,
     six_player_layout: 'SymmetricV1',
   };
   const current = {

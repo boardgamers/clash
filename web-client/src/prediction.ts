@@ -264,6 +264,7 @@ export function predictUndo(previous: string, current: string): string | null {
     'great_person_discard_from',
     'draft_objective_from',
     'map_regions_from',
+    'mausoleum_draws_from',
     'six_player_layout',
   ]) {
     if (after[field] !== undefined) before[field] = after[field];

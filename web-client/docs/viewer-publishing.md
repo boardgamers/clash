@@ -3606,3 +3606,30 @@ expectation and game-server remote-bot retry timeout failures predate this chang
 and remain outside this release; do not describe all platform CI as green.
 
 Matching Clash source was pushed without force to `origin/main` and `coyogit/main`.
+
+## Elder Statesman / Great Mausoleum — viewer 0.1.324, engine 0.4.235
+
+Pending Mausoleum action-card draws are now saved with the player and restored by
+load, clone, Undo and Redo. Multiple draws resolve sequentially, with a separate
+discard/deck choice for each card; when no discard remains, automatic draws drain
+immediately rather than stranding the second Elder Statesman draw.
+
+The independent `mausoleum_draws_from` boundary preserves retained historical
+outcomes. Legacy replay uses attributed journal transfers to distinguish a real
+second draw from a transient queue that older BGS saves lost. It does not infer a
+Mausoleum draw from an unrelated Boolean response or a later card-drawing action.
+Old uninterrupted native histories can retain recorded deferred automatic draws.
+The viewer's predicted Undo preserves the same rule boundary.
+
+Coverage includes all discard/deck combinations, government-advance selection,
+serialized reloads before both choices, empty/last-discard handling, no-wonder
+behavior, queue cloning, Undo/Redo, and legacy replay queue attribution. Rust
+1.94.1 format/build/Clippy completed (Clippy retains repository warnings); 1,069
+native tests passed with 2 skipped. The full web test suite, 14 Vitest tests,
+Svelte checks and production build passed. Independent review approved the fix.
+
+A read-only local copy of the reported game reproduced the loss. Full replay
+preserved its recorded map, decks, RNG and hands; a local branch before Elder
+Statesman drew twice and passed full/partial replay checks. No live moves or saved
+game repairs were performed, and the private local copies were removed. Publishing
+this fix does not retroactively restore the already-missing card.

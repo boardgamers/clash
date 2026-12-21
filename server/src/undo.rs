@@ -12,7 +12,7 @@ const LIVE_TRADE_PATHS: [&str; 4] = [
     "/trade_asks_this_turn",
 ];
 
-const IGNORE_PATHS: [&str; 37] = [
+const IGNORE_PATHS: [&str; 38] = [
     // Immutable setup geometry must not be changed by retained undo patches.
     "/six_player_layout",
     "/calendar_knowledge",
@@ -52,6 +52,7 @@ const IGNORE_PATHS: [&str; 37] = [
     "/trade_route_markets_from",
     "/plague_rules_from",
     "/great_person_discard_from",
+    "/mausoleum_draws_from",
     "/draft_objective_from",
     "/map_regions_from",
 ];
