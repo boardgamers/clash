@@ -7,11 +7,23 @@ import { playerColor, playerColors, playerSymbol } from './types.ts';
 const engine = createRequire(import.meta.url)('../.engine/server.js');
 const readJson = (relative: string) => JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'));
 
-test('BGS metadata declares gapped player counts [2, 3, 4, 6] and restricts civilization setup to 2–4', () => {
+test('BGS metadata offers only feasible draft sizes and defaults to three, or two for six players', () => {
   assert.deepEqual(readJson('../bgs-players.json'), [2, 3, 4, 6]);
   const civOption = readJson('../bgs-civilization-option.json');
-  assert.deepEqual(civOption.requiredPlayers, [2, 3, 4]);
-  assert.equal(civOption.default, 'Random');
+  assert.deepEqual(civOption.requiredPlayers, [2, 3, 4, 6]);
+  assert.equal(civOption.default, 'DraftThree');
+  for (const [count, expected] of [
+    [2, ['DraftTwo', 'DraftThree', 'DraftFour', 'Random', 'ChooseCivilization']],
+    [3, ['DraftTwo', 'DraftThree', 'DraftFour', 'Random', 'ChooseCivilization']],
+    [4, ['DraftTwo', 'DraftThree', 'Random', 'ChooseCivilization']],
+    [6, ['DraftTwo', 'Random']],
+  ] as const) {
+    const available = civOption.items.filter((item: { requiredPlayers?: number[] }) =>
+      !item.requiredPlayers || item.requiredPlayers.includes(count));
+    assert.deepEqual(available.map((item: { name: string }) => item.name), expected);
+    const selected = available.find((item: { name: string }) => item.name === civOption.default) ?? available[0];
+    assert.equal(selected.name, count === 6 ? 'DraftTwo' : 'DraftThree');
+  }
   assert.deepEqual(readJson('../bgs-map-option.json').requiredPlayers, [2, 3, 4]);
   assert.deepEqual(readJson('../bgs-teams-option.json').requiredPlayers, [4, 6]);
 });

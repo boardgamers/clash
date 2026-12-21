@@ -320,7 +320,7 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         data.map_regions_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
-    if data.options.civilization == CivSetupOption::DraftThree {
+    if data.options.civilization.draft_size().is_some() {
         // Draft locks are private and absent from the action log; setup turns
         // record their final choices. Re-deal before locking to preserve the RNG.
         for player in 0..player_amount {

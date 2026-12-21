@@ -36,12 +36,25 @@ pub enum CivSetupOption {
     Random,
     ChooseCivilization,
     DraftThree,
+    DraftTwo,
+    DraftFour,
 }
 
 impl CivSetupOption {
     #[must_use]
     pub fn is_default(&self) -> bool {
         self == &CivSetupOption::Random
+    }
+
+    /// Number of civilizations offered to each player in a draft.
+    #[must_use]
+    pub fn draft_size(&self) -> Option<usize> {
+        match self {
+            Self::DraftTwo => Some(2),
+            Self::DraftThree => Some(3),
+            Self::DraftFour => Some(4),
+            Self::Random | Self::ChooseCivilization => None,
+        }
     }
 }
 

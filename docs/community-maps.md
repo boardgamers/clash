@@ -42,7 +42,7 @@ Six-player games use the fixed six-player community board shared in [this discus
 
 - **Board:** 121 hexes — 6 clockwise starting regions (24 hexes), 24 unexplored regions (96 hexes) dealt from two shuffled copies of the 16-region deck, and 1 revealed center sea space (`G7`) that counts as its own region.
 - **Symmetric regions:** new games use the sixfold-symmetric arrangement of four-hex regions shown in the reference diagram. Games created before this correction retain their original regions, including when reloaded or replayed ([reported discrepancy](https://boardgamers.space/discussions/maps-for-6-players-awC_Mf9nYN_yeS45?p=29)). Terrain is still dealt randomly; symmetry applies to region boundaries, not matching terrain.
-- **Civilizations:** assigned randomly (with 15 civilizations total, **Choose 1 of 3** is disabled for 6 players).
+- **Civilizations:** **Choose 1 of 2** or **Random civilization**. Each draft offer is private and non-overlapping; choices reveal together after everyone submits. With 15 civilizations total, the three- and four-choice draft options are hidden for 6 players.
 - **Teams (optional):** pairs seats into **Team A** (1–2), **Team B** (3–4), and **Team C** (5–6), alternating turns **A1 → B1 → C1 → A2 → B2 → C2** with full 1:1 teammate trading and shared hands.
 - **Objectives:** once the first 38-card objective deck and its discards are exhausted, a second shuffled objective deck is added automatically; draws skip any card you already hold or have completed.
 - **Wonders & other supplies:** standard 8 wonders, standard action/event decks (reshuffled when empty), and standard barbarian/pirate supplies.

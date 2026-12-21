@@ -3527,3 +3527,35 @@ GitHub [Check](https://github.com/boardgamers/clash/actions/runs/50876633527) an
 all five browser-smoke shards, passed before publication. Source was pushed
 without force to `origin/main` and `coyogit/main`. No live game state, move, or
 server replay was changed; existing games retain the legacy partition.
+
+# Viewer 0.1.323 / engine 0.4.234 — variable civilization draft sizes
+
+Civilization setup offers Choose 1 of 2, 3 or 4 with non-overlapping private
+choices. Two- and three-player games support all sizes; four players support two
+or three, and six players support two. Existing `DraftThree` saves, seeded deals
+and replay semantics are unchanged. Omitting the engine option still means
+Random for backward compatibility; unsupported requested drafts safely normalize
+to Random. The lobby default is `DraftThree`, falling back to the first available
+item (`DraftTwo`) when six players are selected. Random remains an explicit choice.
+
+**Deployment dependency:** publish this option metadata only after shared BGS
+select-item `requiredPlayers` support is deployed to the website and API.
+
+After publishing the matching engine/viewer, run
+`node scripts/publish-civilization-presets.mjs --dry-run` then `--apply` to explicitly
+pin the existing Clash Play live preset to `DraftThree`. Unlike the map guide's
+offline dry run, this dry run authenticates and reads current site configuration,
+but performs no writes. The apply path backs up the configuration, checks for
+concurrent edits, preserves other games, timing and unrelated options, and verifies
+the saved result. A six-player preset uses `DraftTwo` instead. It fails if no Clash
+preset exists rather than silently claiming success.
+
+League seasons are separate from Play live presets: active Clash Season 1 stores
+`DraftThree` in both resolved options and overrides, and new seasons inherit the
+previous resolved setup. A narrow read-only production check found no hidden draft
+season. Do not edit active fixtures or reconfigure existing games to update defaults.
+
+Tests cover all supported draft/player-count combinations, offer privacy,
+reconnects, replay, six-player team layouts, and original three-choice seeded
+deals. The new browser smoke verifies four choices on desktop/mobile and six-player
+two-choice setup in both team layouts; it runs in the map-overlays CI shard.

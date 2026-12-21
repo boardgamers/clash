@@ -29,12 +29,12 @@ const compareState = (actual: string, expected: string) => {
   assert.equal(engine.logLength(actual), engine.logLength(expected));
 };
 
-for (const civilization of ['Random', 'ChooseCivilization', 'DraftThree']) {
+for (const civilization of ['Random', 'ChooseCivilization', 'DraftTwo', 'DraftThree', 'DraftFour']) {
   test(`current ${civilization} history reconstructs setup and exact move-count targets`, async () => {
     let game = await engine.init(3, [], { civilization }, 'current-replay', {});
     if (civilization === 'ChooseCivilization') {
       for (const name of ['Babylonia', 'Rome', 'Phoenicia']) game = move(game, { ChooseCivilization: name });
-    } else if (civilization === 'DraftThree') {
+    } else if (civilization.startsWith('Draft')) {
       const offers = JSON.parse(game).civilization_draft.offers;
       for (const i of [2, 0, 1]) game = move(game, { ChooseCivilization: offers[i][1] }, i);
     }

@@ -94,6 +94,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
             "ready": draft.ready,
             "chosen": seat.and_then(|i| draft.choices[i].clone()),
             "waiting": seat.is_none_or(|i| draft.ready[i]),
+            "offerCount": game.options.civilization.draft_size().unwrap_or(3),
         })
     });
     let playing = game.state == GameState::Playing && game.events.is_empty();

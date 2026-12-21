@@ -1,12 +1,14 @@
 {
   "label": "Civilization setup",
-  "requiredPlayers": [2, 3, 4],
+  "requiredPlayers": [2, 3, 4, 6],
   "type": "select",
   "name": "civilization",
-  "default": "Random",
+  "default": "DraftThree",
   "items": [
+    { "name": "DraftTwo", "label": "Choose 1 of 2" },
+    { "name": "DraftThree", "label": "Choose 1 of 3", "requiredPlayers": [2, 3, 4] },
+    { "name": "DraftFour", "label": "Choose 1 of 4", "requiredPlayers": [2, 3] },
     { "name": "Random", "label": "Random civilization" },
-    { "name": "ChooseCivilization", "label": "Choose a civilization" },
-    { "name": "DraftThree", "label": "Choose 1 of 3" }
+    { "name": "ChooseCivilization", "label": "Choose a civilization", "requiredPlayers": [2, 3, 4] }
   ]
 }

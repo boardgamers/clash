@@ -393,7 +393,7 @@ export interface View {
   waitingFor?: { player: number; action: string; source: string | null } | null;
   logOriginNames?: Record<string, string>;
   activePlayers?: number[];
-  civilizationDraft?: { ready: boolean[]; chosen: string | null; waiting: boolean } | null;
+  civilizationDraft?: { ready: boolean[]; chosen: string | null; waiting: boolean; offerCount?: number } | null;
   builtWonders?: Pick<WonderCard, 'id' | 'name' | 'description' | 'builtPoints' | 'ownedPoints'>[];
   eventCatalog?: EventInfo[];
   objectiveCatalog?: (View['objectiveCards'][number] & { name: string })[];

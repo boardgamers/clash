@@ -2,8 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const engine = createRequire(import.meta.url)('../.engine/server.js');
-const start = (count = 4, seed = 'private-civilization-draft') =>
-  engine.init(count, [], { civilization: 'DraftThree' }, seed, {});
+const modes = [
+  { civilization: 'DraftTwo', size: 2, counts: [2, 3, 4, 6] },
+  { civilization: 'DraftThree', size: 3, counts: [2, 3, 4] },
+  { civilization: 'DraftFour', size: 4, counts: [2, 3] },
+];
+const start = (count = 4, seed = 'private-civilization-draft', civilization = 'DraftThree') =>
+  engine.init(count, [], { civilization }, seed, {});
 const view = (s: string, seat?: number) => JSON.parse(engine.webView(engine.stripSecret(s, seat), seat));
 const choose = (s: string, seat: number, civilization: string) =>
   engine.tryMove(s, JSON.stringify({ ChooseCivilization: civilization }), seat);
@@ -22,13 +27,23 @@ function unstarted(s: string) {
     assert.equal(p.objective_cards?.length ?? 0, 0);
   }
 }
-for (const count of [2, 3, 4])
-  test(`${count} players receive disjoint saved offers and can lock simultaneously before setup`, async () => {
-    let s = await start(count);
+for (const { civilization, size, counts } of modes)
+for (const count of counts)
+  test(`${count} players ${civilization}: disjoint saved offers and simultaneous locks before setup`, async () => {
+    let s = await start(count, 'private-civilization-draft', civilization);
     unstarted(s);
     const offers = Array.from({ length: count }, (_, i) => options(s, i));
-    assert.ok(offers.every((o) => o.length === 3));
-    assert.equal(new Set(offers.flat()).size, 3 * count);
+    assert.ok(offers.every((o) => o.length === size));
+    assert.equal(new Set(offers.flat()).size, size * count);
+    assert.equal(view(s).civilizationDraft.offerCount, size);
+    for (let seat = 0; seat < count; seat++) {
+      assert.equal(view(s, seat).civilizationDraft.offerCount, size);
+      assert.throws(() => choose(s, seat, offers[(seat + 1) % count][0]));
+      const privateState = JSON.parse(engine.stripSecret(s, seat));
+      for (let other = 0; other < count; other++)
+        if (other !== seat) assert.deepEqual(privateState.civilization_draft.offers[other], []);
+    }
+    assert.deepEqual(view(s).civilizations ?? [], []);
     assert.deepEqual(
       engine.currentPlayer(s),
       Array.from({ length: count }, (_, i) => i),
@@ -104,10 +119,10 @@ test('invalid and non-setup moves cannot bypass the private offer', async () => 
   const offered = options(s, 0)[0],
     foreign = options(s, 1)[0];
   for (const civ of [foreign, 'Barbarians', 'Pirates', 'Unknown'])
-    assert.throws(() => choose(s, 0, civ), /three civilizations/);
+    assert.throws(() => choose(s, 0, civ), /offered civilizations/);
   for (const seat of [4, 5, 99]) assert.throws(() => choose(s, seat, offered), /cannot choose/);
   for (const action of ['Undo', 'Redo', { Playing: 'EndTurn' }])
-    assert.throws(() => engine.tryMove(s, JSON.stringify(action), 0), /three civilizations/);
+    assert.throws(() => engine.tryMove(s, JSON.stringify(action), 0), /offered civilizations/);
   s = choose(s, 0, offered);
   const revised = options(s, 0)[1];
   const payload = JSON.stringify({ ChooseCivilization: revised });

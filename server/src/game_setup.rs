@@ -141,9 +141,19 @@ pub fn setup_game(setup: &GameSetup) -> Game {
 #[must_use]
 pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
     let mut rng = init_rng(setup.seed.clone());
-    // Six-player games enforce random civilizations (15 factions cannot support
-    // 1-of-3 drafting, and lobby setup keeps six-player configuration simple).
-    let normalized_options = if setup.player_amount > 4 {
+    // Six-player choose-civilization remains unsupported. A draft also needs
+    // disjoint offers for every seat; fall back before allocating or dealing.
+    let available = cache
+        .get_civilizations()
+        .iter()
+        .filter(|c| c.can_choose())
+        .count();
+    let option = &setup.options.civilization;
+    let unsupported = (setup.player_amount > 4 && *option == CivSetupOption::ChooseCivilization)
+        || option
+            .draft_size()
+            .is_some_and(|size| setup.player_amount * size > available);
+    let normalized_options = if unsupported {
         GameOptions {
             civilization: CivSetupOption::Random,
             ..setup.options.clone()
@@ -165,21 +175,19 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
     let mut players = create_human_players(setup, &mut rng, &cache);
 
     let starting_player = rng.range(0, players.len());
-    let civilization_draft = if setup.options.civilization == CivSetupOption::DraftThree {
+    let civilization_draft = if let Some(size) = setup.options.civilization.draft_size() {
         let mut pool = cache
             .get_civilizations()
             .iter()
             .filter(|c| c.can_choose())
             .map(|c| c.name.clone())
             .collect_vec();
-        assert!(
-            pool.len() >= setup.player_amount * 3,
-            "Not enough civilizations for three per player"
-        );
+        // Capacity was checked before constructing players; the legacy
+        // DraftThree shuffle/deal consumes precisely the same RNG calls.
         pool.shuffle(&mut rng);
         Some(CivilizationDraft {
             offers: pool
-                .chunks_exact(3)
+                .chunks_exact(size)
                 .take(setup.player_amount)
                 .map(<[String]>::to_vec)
                 .collect(),
@@ -519,13 +527,13 @@ pub(crate) fn execute_draft_choice(
         .as_mut()
         .ok_or("No civilization draft")?;
     let Action::ChooseCivilization(civilization) = action else {
-        return Err("Choose one of your three civilizations".into());
+        return Err("Choose one of your offered civilizations".into());
     };
     if player >= draft.ready.len() || game.dropped_players.contains(&player) {
         return Err("This player cannot choose a civilization now".into());
     }
     if !draft.offers[player].contains(civilization) {
-        return Err("Choose one of your three civilizations".into());
+        return Err("Choose one of your offered civilizations".into());
     }
     draft.live_update = draft.ready[player];
     draft.choices[player] = Some(civilization.clone());
