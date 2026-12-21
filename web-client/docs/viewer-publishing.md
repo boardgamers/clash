@@ -3475,3 +3475,23 @@ including all five browser-smoke shards, succeeded before publication.
 Source pushed without force to `origin/main` and `coyogit/main`. Public metadata
 confirms engine 0.4.232; supported counts remain `[2,3,4,6]` and Teams remains
 available at 4 and 6 players. No live game state, move, page, or result was changed.
+
+# Viewer 0.1.322 / engine 0.4.233 — symmetric regions for new six-player games
+
+Corrects the four-hex unexplored region partition to match the sixfold-symmetric
+fan diagram linked from [the report](https://boardgamers.space/discussions/maps-for-6-players-awC_Mf9nYN_yeS45?p=29).
+The 121-hex outline, six homes and inward capitals, central revealed G7 sea,
+24 random regions, and both 2v2v2 team modes are unchanged. Terrain is still random;
+only the region boundaries are symmetric.
+
+New six-player setups persist `six_player_layout: "SymmetricV1"`. Missing markers
+retain the first published partition, its ordered region IDs and hidden deals.
+This setup version is copied through saves, filtered views, clones, analysis,
+full/partial replay, and protected from native and predicted undo. Existing games
+are not migrated. Two-to-four-player setups remain unchanged and omit the marker.
+The replay player-count guard now also accepts six (but not five), enabling replay
+coverage for both old and corrected six-player layouts.
+
+Publish the engine with its matching viewer WASM bridge and updated map guide.
+No live game is edited or replayed on the server. The version-only lockfile change
+refreshes achievement input integrity without publishing artwork.

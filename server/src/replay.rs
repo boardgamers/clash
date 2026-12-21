@@ -71,6 +71,11 @@ pub struct ReplayGameData {
     map_regions_from: Option<usize>,
     #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
     home_layout: crate::map::HomeLayout,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::map::SixPlayerLayout::is_legacy"
+    )]
+    six_player_layout: crate::map::SixPlayerLayout,
     log: Vec<ActionLogAge>,
     log_index: usize,
     // Look-only information boundaries are intentionally absent from the log.
@@ -166,13 +171,14 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .players
         .len()
         .checked_sub(NON_HUMAN_PLAYERS)
-        .filter(|n| (2..=4).contains(n))
+        .filter(|n| matches!(n, 2 | 3 | 4 | 6))
         .ok_or("Invalid replay player count")?;
     if data.players.iter().enumerate().any(|(i, p)| p.id != i) {
         return Err("Invalid replay player indices".to_string());
     }
     let mut builder = GameSetupBuilder::new(player_amount)
         .home_layout(data.home_layout)
+        .six_player_layout(data.six_player_layout)
         .seed(data.seed)
         .options(data.options.clone());
     if data.options.civilization == CivSetupOption::Random {

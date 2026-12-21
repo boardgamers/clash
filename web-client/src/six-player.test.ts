@@ -30,6 +30,7 @@ test('WASM engine initializes six-player games with random civilizations, 31 reg
   const raw = await engine.init(6, [], { civilization: 'DraftThree' }, 'six-player-wasm', {});
   const game = JSON.parse(raw);
   assert.equal(game.state, 'Playing');
+  assert.equal(game.six_player_layout, 'SymmetricV1');
   assert.equal(game.civilization_draft, undefined);
   assert.equal(game.players.length, 8);
   assert.equal(game.map.tiles.length, 121);
@@ -49,6 +50,31 @@ test('WASM engine initializes six-player games with random civilizations, 31 reg
     engine.createAnalysisScenario(raw, { player: 0, seed: 'six-player-analysis-wasm' }),
   );
   assert.equal(scenario.map.tiles.length, 121);
+  assert.equal(scenario.six_player_layout, 'SymmetricV1');
+  assert.equal(JSON.parse(stripped).six_player_layout, 'SymmetricV1');
+});
+
+test('new six-player region boundaries have sixfold symmetry in FFA and both team modes', async () => {
+  const rotate = (position: string) => {
+    const q = position.charCodeAt(0) - 65;
+    const r = Number(position.slice(1)) - 1 - (q - q % 2) / 2;
+    // Rotate axial coordinates 60 degrees around G7 (q=6, r=3).
+    const nextQ = 6 - (r - 3);
+    const nextR = 3 + (q - 6) + (r - 3);
+    return String.fromCharCode(65 + nextQ) + (nextR + (nextQ - nextQ % 2) / 2 + 1);
+  };
+  const key = (tiles: string[]) => tiles.slice().sort().join(',');
+  for (const teams of ['none', 'opposite', 'adjacent']) {
+    let raw = await engine.init(6, [], { teams }, 'symmetric-six-regions', {});
+    const regions = JSON.parse(engine.webView(engine.stripSecret(raw, 0), 0)).regions;
+    const shapes = new Set(regions.map((r: { tiles: string[] }) => key(r.tiles)));
+    for (const region of regions) assert.ok(shapes.has(key(region.tiles.map(rotate))));
+    const actor = engine.currentPlayer(raw);
+    raw = engine.move(raw, JSON.stringify({ Playing: 'EndTurn' }), actor);
+    const replayed = engine.replay(raw, {});
+    assert.equal(JSON.parse(replayed).six_player_layout, 'SymmetricV1');
+    assert.deepEqual(JSON.parse(engine.webView(engine.stripSecret(replayed, 0), 0)).regions, regions);
+  }
 });
 
 test('WASM engine supports 6-player 2v2v2 Teams (Opposite and Side by side)', async () => {

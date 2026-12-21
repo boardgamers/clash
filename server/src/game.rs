@@ -329,6 +329,7 @@ pub struct Game {
     /// Executing retained history, never supplied by a serialized live save.
     pub(crate) historical_actions: bool,
     pub home_layout: crate::map::HomeLayout,
+    pub six_player_layout: crate::map::SixPlayerLayout,
     pub version: u16, // JSON schema version
     pub state: GameState,
     pub events: Vec<PersistentEventState>,

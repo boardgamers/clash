@@ -107,6 +107,11 @@ pub struct GameData {
     map_regions_from: Option<usize>,
     #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
     home_layout: crate::map::HomeLayout,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::map::SixPlayerLayout::is_legacy"
+    )]
+    six_player_layout: crate::map::SixPlayerLayout,
     #[serde(default)]
     #[serde(skip_serializing_if = "String::is_empty")]
     seed: String,
@@ -265,6 +270,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         draft_objective_from: data.draft_objective_from,
         map_regions_from: data.map_regions_from,
         home_layout: data.home_layout,
+        six_player_layout: data.six_player_layout,
         state: data.state,
         players: Vec::new(),
         map: Map::from_data(data.map),
@@ -368,6 +374,7 @@ pub fn data(game: Game) -> GameData {
         draft_objective_from: game.draft_objective_from,
         map_regions_from: game.map_regions_from,
         home_layout: game.home_layout,
+        six_player_layout: game.six_player_layout,
         state: game.state,
         events: game.events,
         action_plan: game.action_plan,
@@ -461,6 +468,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         draft_objective_from: game.draft_objective_from,
         map_regions_from: game.map_regions_from,
         home_layout: game.home_layout,
+        six_player_layout: game.six_player_layout,
         state: game.state.clone(),
         events: game.events.clone(),
         action_plan: game.action_plan.clone(),

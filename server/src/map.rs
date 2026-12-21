@@ -555,10 +555,31 @@ impl HomeLayout {
     }
 }
 
+/// Six-player region partition. Missing values retain the first published map;
+/// only newly initialized six-player games opt into the symmetric partition.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SixPlayerLayout {
+    #[default]
+    Legacy,
+    SymmetricV1,
+}
+
+impl SixPlayerLayout {
+    #[must_use]
+    pub fn is_legacy(&self) -> bool {
+        *self == Self::Legacy
+    }
+}
+
 /// All runtime geometry consumers must use the original human seats, including
 /// withdrawals. NPC seats and current turn participation never change the map.
 pub(crate) fn game_map_setup(game: &Game) -> MapSetup {
-    get_map_setup_for_options(game.total_human_players(), game.home_layout, &game.options)
+    get_map_setup_for_options(
+        game.total_human_players(),
+        game.home_layout,
+        game.six_player_layout,
+        &game.options,
+    )
 }
 
 /// Returns the map setup with `home_positions` indexed by BGS seat (`0..player_count`),
@@ -569,9 +590,14 @@ pub(crate) fn game_map_setup(game: &Game) -> MapSetup {
 pub(crate) fn get_map_setup_for_options(
     player_count: usize,
     layout: HomeLayout,
+    six_player_layout: SixPlayerLayout,
     options: &crate::game::GameOptions,
 ) -> MapSetup {
-    let mut setup = get_map_setup(player_count, layout, options.map);
+    let mut setup = if player_count == 6 && six_player_layout == SixPlayerLayout::SymmetricV1 {
+        six_player::symmetric_map_setup()
+    } else {
+        get_map_setup(player_count, layout, options.map)
+    };
     // Keep the exact legacy `teams: true` permutation for Opposite saves.
     // In particular, do not normalize Legacy homes to ClockwiseV1 here:
     // doing so would move saved capitals and break historical replay.

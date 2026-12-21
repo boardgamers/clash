@@ -102,6 +102,106 @@ fn photograph_geometry_is_121_cells_with_six_homes_24_regions_and_one_sea() {
     assert_eq!(visited, seen, "the board is connected");
 }
 
+// Four independently read silhouettes from the reference, one from each
+// orbit. These are cell lists, not anchors: a mistaken anchor or rotation
+// cannot silently change the expected photograph geometry.
+const PHOTOGRAPH_REGIONS: [[&str; 4]; 4] = [
+    ["D2", "E2", "E3", "F2"], // outer, northwest of A
+    ["G3", "H2", "H3", "I3"], // outer, northeast of A
+    ["E4", "F3", "F4", "G4"], // middle, northwest of A
+    ["G5", "G6", "H4", "H5"], // inner, northeast of A
+];
+
+#[test]
+fn symmetric_regions_match_photograph_and_rotate_six_times_without_gaps() {
+    let center = Position::from_offset("G7");
+    let setup = symmetric_map_setup();
+    let legacy = map_setup();
+    assert_eq!(setup.home_positions.len(), 6);
+    assert_eq!(setup.revealed_seas, vec![center]);
+    assert_eq!(setup.free_positions.len(), 24);
+    assert_eq!(
+        setup
+            .home_positions
+            .iter()
+            .map(|home| positions(&home.block, &home.position))
+            .collect::<Vec<_>>(),
+        legacy
+            .home_positions
+            .iter()
+            .map(|home| positions(&home.block, &home.position))
+            .collect::<Vec<_>>()
+    );
+    assert_ne!(setup.free_positions, legacy.free_positions);
+
+    let region_cells = |block: &BlockPosition| -> HashSet<Position> {
+        positions(&super::super::UNEXPLORED_BLOCK, block)
+            .into_iter()
+            .collect()
+    };
+    let actual: HashSet<Vec<Position>> = setup
+        .free_positions
+        .iter()
+        .map(|block| {
+            let mut cells: Vec<_> = region_cells(block).into_iter().collect();
+            assert_eq!(cells.len(), 4);
+            cells.sort();
+            cells
+        })
+        .collect();
+    assert_eq!(actual.len(), 24, "each four-hex region is distinct");
+
+    let mut expected = HashSet::new();
+    for seed in PHOTOGRAPH_REGIONS {
+        let mut cells: Vec<_> = seed.map(Position::from_offset).to_vec();
+        for turn in 0..6 {
+            let mut sorted = cells.clone();
+            sorted.sort();
+            assert!(expected.insert(sorted), "orbit overlaps at turn {turn}");
+            cells = cells
+                .into_iter()
+                .map(|point| {
+                    Position::from_coordinate(
+                        point
+                            .coordinate()
+                            .rotate_around(center.coordinate(), hex2d::Angle::Left),
+                    )
+                })
+                .collect();
+        }
+        assert_eq!(cells, seed.map(Position::from_offset));
+    }
+    assert_eq!(expected.len(), 24);
+    assert_eq!(
+        actual, expected,
+        "the photographed outlines determine every region"
+    );
+
+    let mut occupied = HashSet::from([center]);
+    for home in &setup.home_positions {
+        for point in positions(&home.block, &home.position) {
+            assert!(occupied.insert(point), "overlapping home at {point}");
+        }
+    }
+    for region in actual {
+        for point in region {
+            assert!(occupied.insert(point), "overlapping region at {point}");
+        }
+    }
+    let mut old_footprint = HashSet::from([center]);
+    for home in &legacy.home_positions {
+        old_footprint.extend(positions(&home.block, &home.position));
+    }
+    for block in &legacy.free_positions {
+        old_footprint.extend(region_cells(block));
+    }
+    assert_eq!(occupied.len(), 121);
+    assert_eq!(
+        occupied, old_footprint,
+        "preserve the six notches and outline"
+    );
+}
+
 #[test]
 fn homes_follow_a_b_c_a_b_c_clockwise_with_unmoved_start_cities() {
     let expected = ["G2", "L4", "L9", "G12", "B9", "B4"];

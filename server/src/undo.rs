@@ -12,7 +12,9 @@ const LIVE_TRADE_PATHS: [&str; 4] = [
     "/trade_asks_this_turn",
 ];
 
-const IGNORE_PATHS: [&str; 36] = [
+const IGNORE_PATHS: [&str; 37] = [
+    // Immutable setup geometry must not be changed by retained undo patches.
+    "/six_player_layout",
     "/calendar_knowledge",
     "/log/",
     "/log_index",
@@ -204,10 +206,12 @@ mod tests {
     }
 
     #[test]
-    fn clean_patch_ignores_messages_paths() {
+    fn clean_patch_ignores_messages_and_immutable_layout() {
         let patch: Vec<json_patch::PatchOperation> = serde_json::from_value(serde_json::json!([
             {"op": "remove", "path": "/messages/0"},
             {"op": "replace", "path": "/messages", "value": []},
+            {"op": "remove", "path": "/six_player_layout"},
+            {"op": "replace", "path": "/six_player_layout", "value": "Legacy"},
             {"op": "replace", "path": "/actions_left", "value": 3}
         ]))
         .expect("valid json patch");
