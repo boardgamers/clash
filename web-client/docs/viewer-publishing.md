@@ -3559,3 +3559,50 @@ Tests cover all supported draft/player-count combinations, offer privacy,
 reconnects, replay, six-player team layouts, and original three-choice seeded
 deals. The new browser smoke verifies four choices on desktop/mobile and six-player
 two-choice setup in both team layouts; it runs in the map-overlays CI shard.
+
+## Publication receipt
+
+Published source: `768fe76ac140cb66e94176fa646e873e41fc5cb4`.
+
+- Viewer: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-9aacaecd9a585e1c9555/viewer.js`
+  — SHA-256 `ff8a075459be3d077bdbb1cf8f9ba8c1f8e2adc8a8a37c5607f1493dcd149bf8`.
+- Matching sibling `server_bg.wasm`: SHA-256
+  `c1649eca7b17549c71c52535960a9b112a104d198593426e9e42059a99fd19fa`.
+- Engine: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/d4fd6779bbd76ea5/boardgamers-clash-server-0.4.234.tgz`
+  — SHA-256 `d4fd6779bbd76ea5e793ffc1981702a89c8f284b67a71fd16da332c92e3e9a0f`.
+- Updated public map guide SHA-256:
+  `ddcffcdfbb5df89229b692413fb1c4a5110e1ab81936d3ae611054f6de96d509`.
+
+Fetched and byte-compared all three public artifacts; public metadata matches the
+source civilization dropdown, including item-level restrictions and DraftThree
+default. The live new-game form was exercised without creating games: 2/3 players
+show all draft sizes, 4 hides four-choice, 6 hides three/four-choice, and changing
+counts resets stale selections to DraftThree or DraftTwo as appropriate.
+
+Play live now explicitly stores `options.civilization: "DraftThree"` for the Clash
+preset (2 live / 3 asynchronous players), with all other fields preserved. Both
+admin and public responses were verified, and rerunning the publisher is a no-op.
+Read-only inspection confirmed the sole stored Clash league season is active
+Season 1 with DraftThree in both resolved options and overrides, and no hidden
+draft seasons. No league/game state, moves, or fixtures were changed.
+
+Rust 1.94.1 format/build/Clippy completed; 1,061 native tests passed (2 skipped).
+Svelte checks, 14 Vitest tests, full web tests, preset publisher tests, production
+build and new desktop/mobile draft smokes passed. The packed engine reproduces
+previously published DraftThree initial states, partially locked continuation,
+and replay map/decks/RNG for 2–4 players exactly. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/50891833670) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/50891833903) passed
+before publication. Team-trading initially timed out opening a dialog; a local
+desktop/mobile run and the failed-job rerun both passed without code changes.
+
+Shared BGS support shipped at `e3801579d9f6de865bc56f090c07829c7c993f2b`, followed
+by lint/format cleanup `ff37dc273e7726bacc6ad724667eaba70f2f5de7`. Independent review
+approved the implementation, screenshots and cleanup. The final platform
+[deployment](https://git.coyo.dev/boardgamers/boardgamers/actions/runs/546), format,
+API and models CI passed; all seven deployments rolled out `ff37dc27`, also
+confirmed by the public version endpoint. Its separate web documentation-link
+expectation and game-server remote-bot retry timeout failures predate this change
+and remain outside this release; do not describe all platform CI as green.
+
+Matching Clash source was pushed without force to `origin/main` and `coyogit/main`.
