@@ -380,6 +380,18 @@
                     },
                     {
                       "player": 0,
+                      "Structure": {
+                        "structure": "CityCenter",
+                        "balance": "Loss",
+                        "position": "B2",
+                        "port_position": null
+                      },
+                      "origin": {
+                        "Incident": 31
+                      }
+                    },
+                    {
+                      "player": 0,
                       "Text": "City center at B2 permanently destroyed; city limit reduced to 6",
                       "origin": {
                         "Incident": 31
@@ -482,6 +494,18 @@
                     },
                     {
                       "player": 1,
+                      "Structure": {
+                        "structure": "CityCenter",
+                        "balance": "Loss",
+                        "position": "A1",
+                        "port_position": null
+                      },
+                      "origin": {
+                        "Incident": 31
+                      }
+                    },
+                    {
+                      "player": 1,
                       "Text": "City center at A1 permanently destroyed; city limit reduced to 6",
                       "origin": {
                         "Incident": 31
@@ -490,6 +514,18 @@
                     {
                       "player": 1,
                       "Text": "Gain 2 points for the city center at A1",
+                      "origin": {
+                        "Incident": 31
+                      }
+                    },
+                    {
+                      "player": 1,
+                      "Structure": {
+                        "structure": "CityCenter",
+                        "balance": "Loss",
+                        "position": "A3",
+                        "port_position": null
+                      },
                       "origin": {
                         "Incident": 31
                       }

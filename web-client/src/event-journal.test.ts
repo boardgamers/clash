@@ -444,6 +444,21 @@ test('automatic exploration explains why the block rotation was forced', () => {
   );
 });
 
+test('Major Earthquake does not mislabel a participant who destroyed cities as below the threshold', () => {
+  const game = JSON.parse(fixture('earthquake/earthquake'));
+  game.players[0].civilization = 'India';
+  game.players[0].cities = game.players[0].cities.slice(0, 3);
+  let state = run(JSON.stringify(game), advance);
+  const request = JSON.parse(state).events.at(-1).handler.request.SelectStructures;
+  const center = request.choices.find((choice: any) => choice.structure === 'CityCenter');
+  state = run(state, { Response: { SelectStructures: [center] } });
+  assert.equal(JSON.parse(state).players[0].cities.length, 2);
+  const event = entries(state).find((entry) => entry.event)!.event!;
+  assert.equal(event.info!.id, 31);
+  assert.deepEqual(event.explanations, [], 'starting with 3 cities satisfied the requirement before destruction');
+  assert.ok(event.outcomes.some((outcome) => outcome.notes.some((note) => note.includes('permanently destroyed'))));
+});
+
 test('Earthquake never labels a non-target player as below its city threshold', () => {
   const catalog = view(fixture('earthquake/earthquake')).eventCatalog!;
   const earthquake = catalog.find(e => e.id === 30)!;

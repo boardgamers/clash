@@ -77,6 +77,28 @@ fn earthquake_reports_surviving_capacity_for_the_actual_piece_owner() {
             .iter()
             .any(|(p, text)| *p == 0 && text.starts_with("Temple at"))
     );
+    let log = serde_json::to_value(&game.log).unwrap();
+    let losses: Vec<_> = log
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|a| a["rounds"].as_array().unwrap())
+        .flat_map(|r| r["turns"].as_array().unwrap())
+        .flat_map(|t| t["actions"].as_array().unwrap())
+        .flat_map(|a| a["items"].as_array().unwrap())
+        .filter(|item| {
+            item["player"] == 0
+                && item["origin"]["Incident"] == 31
+                && item["Structure"]["structure"] == "CityCenter"
+                && item["Structure"]["balance"] == "Loss"
+        })
+        .collect();
+    assert_eq!(
+        losses.len(),
+        1,
+        "permanent center loss is structured for journals"
+    );
+    assert_eq!(losses[0]["Structure"]["position"], "B2");
 }
 
 #[test]

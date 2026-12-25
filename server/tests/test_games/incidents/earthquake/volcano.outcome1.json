@@ -338,6 +338,18 @@
                     },
                     {
                       "player": 0,
+                      "Structure": {
+                        "structure": "CityCenter",
+                        "balance": "Loss",
+                        "position": "C2",
+                        "port_position": null
+                      },
+                      "origin": {
+                        "Incident": 29
+                      }
+                    },
+                    {
+                      "player": 0,
                       "Text": "City center at C2 permanently destroyed; city limit reduced to 6",
                       "origin": {
                         "Incident": 29

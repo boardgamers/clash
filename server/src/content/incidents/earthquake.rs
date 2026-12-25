@@ -9,7 +9,7 @@ use crate::game::Game;
 use crate::incident::{DecreaseMood, Incident, IncidentBaseEffect, MoodModifier};
 use crate::player_events::{IncidentInfo, IncidentTarget};
 use crate::position::Position;
-use crate::structure::Structure;
+use crate::structure::{Structure, log_lose_city};
 use crate::unit::kill_units;
 use crate::wonder::{Wonder, destroy_wonder};
 use itertools::Itertools;
@@ -184,6 +184,12 @@ fn destroy_city_center(game: &mut Game, position: Position, origin: &EventOrigin
     p.gain_event_victory_points(2.0, origin);
     p.destroyed_structures.cities += 1;
     let limit = p.city_limit();
+    log_lose_city(
+        game,
+        &EventPlayer::new(owner, origin.clone()),
+        Structure::CityCenter,
+        position,
+    );
     game.log(
         owner,
         origin,

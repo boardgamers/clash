@@ -3725,3 +3725,19 @@ The hosted engine passed the pirate cancellation/manual replacement regression, 
 the live hosted viewer passed the desktop/mobile browser flow. Public metadata confirms
 engine 0.4.236 and supported player counts 2, 3, 4 and 6. No preset, league, guide,
 preference or live game-state changes were part of this release.
+
+# Viewer 0.1.327 / engine 0.4.237 — earthquake journal eligibility
+
+Permanent city-center destruction now records a structured CityCenter loss while
+preserving the existing destruction messages and scoring. Journal eligibility uses
+the city count when the event started, so a player who began Major Earthquake with
+three cities and destroyed one is no longer incorrectly shown as below the 3-city
+requirement. Older text-only logs retain their existing presentation.
+
+Migration's existing queue behavior was reviewed and remains unchanged: the turn
+owner can plan while the selected recipient places the settler; the owner's own
+choices and the recipient's mandatory placement remain manual.
+
+Coverage includes structured engine log assertions, updated incident goldens, a
+three-city India journal regression, all 1,070 native tests, the full web suite,
+and desktop/mobile piece-loss journal smokes.
