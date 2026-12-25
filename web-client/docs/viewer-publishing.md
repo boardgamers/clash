@@ -3741,3 +3741,29 @@ choices and the recipient's mandatory placement remain manual.
 Coverage includes structured engine log assertions, updated incident goldens, a
 three-city India journal regression, all 1,070 native tests, the full web suite,
 and desktop/mobile piece-loss journal smokes.
+
+### Publication receipt
+
+Published source: `6ff1822c1c3ade746daefb90598a1da5e97e746d`, pushed without force
+to both `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/51861901771) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/51861901908) passed,
+including all browser smoke shards.
+
+Rust 1.94.1 build/format/Clippy completed; 1,070 native tests passed with 2 skipped.
+Svelte checks, 14 Vitest tests, the full web suite, production build, and desktop/mobile
+piece-loss and cancellation smokes passed. The engine tarball was unpacked and every
+declared file byte-compared with the tested bridge.
+
+- Viewer: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-bddcb9c2c71925b3ea08/viewer.js`
+  — SHA-256 `4ebcd7447d9eea426cf0b4e8eab2832dc308a0e240c08d74958c10fb0b269382`.
+- Matching sibling `server_bg.wasm`: SHA-256
+  `eeef82a7c902f97ab05adb3e93e49004e7b1f9f19eb58f79e56395f8e66d60e4`.
+- Engine: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/12d0a11bb0fde02a/boardgamers-clash-server-0.4.237.tgz`
+  — SHA-256 `12d0a11bb0fde02ac849cbb7256efb685bef3c6c017148461142eb7f6f816c3e`.
+
+All three public artifacts were fetched and byte-compared with the tested local files.
+The hosted engine passed the three-city earthquake eligibility regression, and the live
+hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms engine
+0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
+or live game-state changes were part of this release.
