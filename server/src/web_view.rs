@@ -469,9 +469,27 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
             "shogunateDraft":p.has_special_advance(crate::special_advance::SpecialAdvance::Shogunate)&&p.can_use_advance(Advance::Draft)&&!p.event_info.contains_key("Shogunate Draft"),
             "canActivate":city.can_activate(), "activationMood":after_activation.mood_state,"activationCapacity":after_activation.mood_modified_size(p)})
     }).collect::<Vec<_>>();
+    let active_event = seat == active && !game.events.is_empty();
+    let advance_response = active_event
+        && game.current_event_handler().is_some_and(|handler| {
+            handler.response.is_none()
+                && matches!(handler.request, PersistentEventRequest::SelectAdvance(_))
+        });
+    let cancel_only = active_event && !advance_response;
     let early_offers: Vec<_> = crate::early_choices::offers(game, seat)
         .into_iter()
-        .filter(|_| seat != active || game.events.is_empty())
+        .filter(|offer| {
+            !active_event || crate::early_choices::is_saved_offer(game, seat, &offer.key)
+        })
+        .map(|mut offer| {
+            if cancel_only {
+                offer.cancel_only = true;
+                offer
+                    .options
+                    .retain(|option| Some(&option.response) == offer.selected.as_ref());
+            }
+            offer
+        })
         .collect();
     let early_advance = early_offers.iter().find(|o| o.key.ends_with("/advance"));
     let early_advance_choices: Vec<_> = early_advance
@@ -524,7 +542,8 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
         else if let Some(required) = info.required.filter(|a| !p.has_advance(*a)) { Some(format!("Requires {}", required.name(game))) }
         else if !p.can_advance_free(*advance, game) { Some("Conflicts with your current advances".to_string()) }
         else if payment.is_none() { Some("Not enough resources".to_string()) } else { None };
-        let action = if reason.is_some() { None }
+        let action = if reason.is_some() || cancel_only { None }
+            else if advance_response { Some(Action::Response(EventResponse::SelectAdvance(*advance))) }
             else if let Some(offer) = early_advance { Some(Action::QueueChoice { key: offer.key.clone(), response: Some(EventResponse::SelectAdvance(*advance)) }) }
             else if advance_choice.is_some() { Some(Action::Response(EventResponse::SelectAdvance(*advance))) }
             else { payment.clone().map(|payment| Action::Playing(PlayingAction::Advance(AdvanceAction::new(*advance, payment)))) };
@@ -555,7 +574,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
             "costAmount":cost_amount,"costResources":resources,
             "costGroups":cost_groups,
             "payments":payment_options.into_iter().filter(|payment| advance_choice.is_none() && p.resources.has_at_least(payment)).map(|payment| {
-                json!({"action":reason.is_none().then(|| Action::Playing(PlayingAction::Advance(AdvanceAction::new(*advance, payment.clone())))),"payment":payment})
+                json!({"action":(reason.is_none() && !cancel_only).then(|| Action::Playing(PlayingAction::Advance(AdvanceAction::new(*advance, payment.clone())))),"payment":payment})
             }).collect::<Vec<_>>()
         }).as_object().unwrap().clone());
         item

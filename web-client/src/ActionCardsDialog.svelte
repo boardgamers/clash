@@ -15,6 +15,7 @@
   let { controller }: { controller: Controller } = $props();
   const session = $derived(controller.session);
   const offers = $derived(!$session.playback ? $session.view?.earlyChoices?.filter(o => o.key.endsWith('/offer')) ?? [] : []);
+  const cancelOnly = $derived(!!offers[0]?.cancelOnly);
   let tab = $state<'hand' | DiscardTab>($session.seat === undefined ? 'actions' : 'hand');
   const piles = $derived(discardedCards($session.game, $session.view));
 
@@ -62,15 +63,18 @@
       </details>
       <div class="queued-person-actions">
         {#each offer.options as option}
+          {@const queued = JSON.stringify(offer.selected) === JSON.stringify(option.response)}
           {@const payment = (option.response as {Payment: Record<string, number>[]}).Payment[0]}
           {@const take = Object.values(payment).some(Boolean)}
-          <button class={take ? 'primary' : 'secondary'} disabled={$session.pending}
-            onclick={() => controller.submit({QueueChoice:{key:offer.key,response:option.response}})}>
-            {take ? 'Queue take if offered' : 'Queue pass'}{#if take}<ResourceAmount pile={payment} />{/if}
-          </button>
+          {#if !cancelOnly || queued}
+            <button class={take ? 'primary' : 'secondary'} disabled={$session.pending || (cancelOnly && !queued)}
+              onclick={() => controller.submit({QueueChoice:{key:offer.key,response:cancelOnly && queued ? null : option.response}})}>
+              {cancelOnly && queued ? 'Cancel queued choice' : take ? 'Queue take if offered' : 'Queue pass'}{#if take && !cancelOnly}<ResourceAmount pile={payment} />{/if}
+            </button>
+          {/if}
         {/each}
       </div>
-      {#if offer.selected}
+      {#if offer.selected && !cancelOnly}
         <div class="queued-person-status">
           <span>Queued: {Object.values((offer.selected as {Payment: Record<string, number>[]}).Payment[0]).some(Boolean) ? 'take if offered' : 'pass'}</span>
           <button disabled={$session.pending} onclick={() => controller.submit({QueueChoice:{key:offer.key,response:null}})}>Cancel queued choice</button>

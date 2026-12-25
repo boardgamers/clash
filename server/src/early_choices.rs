@@ -29,6 +29,12 @@ pub struct Offer {
     pub title: String,
     pub options: Vec<OptionChoice>,
     pub selected: Option<EventResponse>,
+    #[serde(
+        rename = "cancelOnly",
+        default,
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub cancel_only: bool,
 }
 
 fn scope(game: &Game, index: usize) -> Option<String> {
@@ -92,6 +98,7 @@ fn objective_offers(game: &Game, player: usize) -> Vec<Offer> {
                 title: name,
                 options,
                 selected,
+                cancel_only: false,
             }
         })
         .collect()
@@ -226,6 +233,7 @@ fn advance_offer(game: &Game, player: usize, second: bool) -> Option<Offer> {
         .into(),
         options,
         selected,
+        cancel_only: false,
     })
 }
 
@@ -299,6 +307,7 @@ fn current_offers(game: &Game, player: usize) -> Vec<Offer> {
                         )
                     })
                     .collect(),
+                cancel_only: false,
             }]
         } else {
             vec![]
@@ -335,6 +344,7 @@ fn current_offers(game: &Game, player: usize) -> Vec<Offer> {
             title,
             options,
             selected,
+            cancel_only: false,
         });
     };
     match &event.event_type {
@@ -397,7 +407,25 @@ fn current_offers(game: &Game, player: usize) -> Vec<Offer> {
     result
 }
 
+fn saved_choice<'a>(game: &'a Game, player: usize, key: &str) -> Option<&'a SavedChoice> {
+    let first = matches_advance_key(game, key, false);
+    game.early_choices.iter().find(|choice| {
+        choice.player == player
+            && (choice.key == key || first && matches_advance_key(game, &choice.key, false))
+    })
+}
+
+pub fn is_saved_offer(game: &Game, player: usize, key: &str) -> bool {
+    saved_choice(game, player, key).is_some()
+}
+
 pub fn can_save(game: &Game, player: usize, key: &str, response: Option<&EventResponse>) -> bool {
+    // Clearing an existing private commitment is always safe, including while
+    // this player answers a nested incident. It neither resolves that incident
+    // nor consumes the saved response. New/edited commitments remain off-turn.
+    if response.is_none() && saved_choice(game, player, key).is_some() {
+        return true;
+    }
     (player != game.active_player() || (game.events.is_empty() && key.contains(":objective:")))
         && offers(game, player).iter().any(|offer| {
             (offer.key == key

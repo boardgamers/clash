@@ -101,6 +101,62 @@ test('Great Person preacceptance respects priority and waits through the recipie
   assert.equal(JSON.parse(after).players[1].resources.culture_tokens, 2);
 });
 
+test('an active player can cancel a saved advance while answering a pirate raid, then chooses normally', () => {
+  const g = JSON.parse(fixture('incidents/pirates_spawn'));
+  g.incidents_left = [55];
+  g.players[1].resources = { food: 2, culture_tokens: 4 };
+  let raw = JSON.stringify(g);
+  const early = view(raw, 1).earlyChoices.find((offer: any) => offer.key.endsWith('/advance'));
+  assert.ok(early);
+  raw = queue(raw, 1, early.key, { SelectAdvance: 'Math' });
+  for (const response of [
+    { SelectAdvance: 'Storage' },
+    { SelectPositions: ['A2'] },
+    { SelectPositions: ['D1'] },
+    { Payment: [{ food: 1 }] },
+    { Payment: [{}] },
+  ]) raw = apply(raw, { Response: response }, 0);
+  assert.equal(engine.currentPlayer(raw), 1);
+  assert.equal(JSON.parse(raw).events.at(-1).handler.request.Payment[0].name, 'Pay 1 Resource or token to bribe the pirates');
+  assert.deepEqual(JSON.parse(raw).early_choices, [{ player: 1, key: early.key, response: { SelectAdvance: 'Math' } }]);
+
+  const before = JSON.parse(raw);
+  const visible = view(raw, 1).earlyChoices.find((offer: any) => offer.key === early.key);
+  assert.deepEqual(visible.selected, { SelectAdvance: 'Math' }, 'saved choice remains visible during the active response');
+  assert.equal(visible.cancelOnly, true);
+  assert.deepEqual(visible.options.map((option: any) => option.response), [{ SelectAdvance: 'Math' }], 'active view is cancel-only');
+  const activeView = view(raw, 1);
+  assert.ok(activeView.advances.every((advance: any) => advance.action === null && advance.payments.every((payment: any) => payment.action === null)), 'no new advance action is offered while cancelling');
+  assert.equal(view(raw, 0).earlyChoices.find((offer: any) => offer.key === early.key)?.selected ?? null, null, 'choice stays private');
+  const command = JSON.stringify({ QueueChoice: { key: early.key, response: null } });
+  assert.equal(engine.canMoveOutOfTurn(raw, command, 1), true);
+  assert.equal(engine.canMoveOutOfTurn(raw, JSON.stringify({ QueueChoice: { key: early.key, response: { SelectAdvance: 'Storage' } } }), 1), false, 'active player cannot edit in a new commitment');
+  raw = queue(raw, 1, early.key, null);
+  const cancelled = JSON.parse(raw);
+  assert.equal(engine.isLiveUpdate(raw), true);
+  assert.equal(engine.currentPlayer(raw), 1);
+  assert.equal(cancelled.events.at(-1).handler.request.Payment[0].name, 'Pay 1 Resource or token to bribe the pirates', 'cancellation does not answer the raid');
+  assert.equal(cancelled.early_choices, undefined);
+  assert.deepEqual(cancelled.players, before.players);
+  assert.deepEqual(cancelled.log, before.log);
+  assert.equal(view(raw, 1).earlyChoices.some((offer: any) => offer.key === early.key), false);
+  assert.throws(() => queue(raw, 1, early.key, null), 'clearing an absent choice is not authorization to queue');
+
+  raw = apply(raw, { Response: { Payment: [{ food: 1 }] } }, 1);
+  raw = apply(raw, { Response: { Payment: [{}] } }, 1);
+  assert.equal(engine.currentPlayer(raw), 1);
+  assert.equal(JSON.parse(raw).events.at(-1).event_type.StatusPhase, 'FreeAdvance');
+  const request = JSON.parse(raw).events.at(-1).handler.request.SelectAdvance;
+  assert.ok(request.choices.includes('Storage'), 'the normal free-advance prompt remains available');
+  assert.ok(!JSON.parse(raw).players[1].advances.includes('Math'), 'cancelling never grants the old advance');
+  const prompt = view(raw, 1);
+  assert.ok(prompt.earlyChoices.every((offer: any) => !offer.cancelOnly));
+  assert.ok(prompt.advances.some((advance: any) => advance.action?.Response?.SelectAdvance === 'Storage'), 'the actual prompt keeps its normal Response action');
+  raw = apply(raw, { Response: { SelectAdvance: 'Storage' } }, 1);
+  assert.ok(JSON.parse(raw).players[1].advances.includes('Storage'));
+  assert.ok(!JSON.parse(raw).players[1].advances.includes('Math'));
+});
+
 test('Great Person claimed by earlier player expires conditional offers without charging others', () => {
   const raw = person();
   const offer = view(raw, 1).earlyChoices[0];

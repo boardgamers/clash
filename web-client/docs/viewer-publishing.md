@@ -3682,3 +3682,18 @@ The public viewer and WASM were fetched and byte-compared with the tested local
 files. Saved public metadata confirms the new viewer URL and unchanged engine and
 supported player counts. No preset, league, guide, preference or live game-state
 changes were part of this release.
+
+# Viewer 0.1.326 / engine 0.4.236 — cancel saved choices during event responses
+
+Players can now cancel an existing private queued choice while actively answering
+another player's event, including a pirate raid caused by an earlier player's free
+advance. Cancellation is metadata-only: it does not answer the event, grant the
+advance, spend resources, change turns or create an undo boundary. New or edited
+commitments remain off-turn only. After the event response, the ordinary choice
+prompt remains manual, so the player can select a different advance.
+
+The viewer exposes saved choices in a cancel-only form during non-advance event
+responses. Actual advance prompts retain their normal Response actions, and
+existing off-turn queue editing is unchanged. Coverage includes engine authorization,
+privacy, unchanged players/log/events, the complete pirate-payment/free-advance
+sequence, and desktop/mobile production-viewer browser checks.

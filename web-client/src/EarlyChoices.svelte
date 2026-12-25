@@ -28,7 +28,7 @@
             <button class="primary" disabled={$session.pending} onclick={() => controller.patch({mode: 'research', selectedAdvance: (offer.selected as {SelectAdvance?: string} | null)?.SelectAdvance ?? null})}>
               {saved >= 0 ? offer.options[saved].label : 'Choose an advance'}
             </button>
-            {#if saved >= 0}<button disabled={$session.pending} onclick={() => controller.submit({QueueChoice:{key:offer.key,response:null}})}>Clear</button>{/if}
+            {#if saved >= 0}<button disabled={$session.pending} onclick={() => controller.submit({QueueChoice:{key:offer.key,response:null}})}>Cancel queued choice</button>{/if}
           </div>
           {#if saved >= 0}<p class="hint"><Check size={13} /> Saved</p>{/if}
         {:else if offer.key.endsWith('/raze')}

@@ -64,6 +64,7 @@
     ? (view?.earlyChoices ?? []).filter((o) => o.key.endsWith('/advance')) : []);
   let earlyKey = $state<string | null>(null);
   const early = $derived(earlyAdvances.find((o) => o.key === earlyKey) ?? earlyAdvances[0]);
+  const cancelOnlyEarly = $derived(!!early?.cancelOnly);
   const secondEarly = $derived(early?.key.endsWith('/second/advance') ?? false);
   function queuedAdvance(response: unknown): string | null {
     return (response as { SelectAdvance?: string } | null)?.SelectAdvance ?? null;
@@ -76,7 +77,7 @@
     const saved = queuedAdvance(early?.selected);
     if (key) untrack(() => selectAdvance(saved));
   });
-  const choice = $derived(early ? { name: early.title, description: '', advanceMode: 'free', endOfAge: true } : !reference && !$session.playback && researchDecision(view) ? view!.decision : null);
+  const choice = $derived(early && !cancelOnlyEarly ? { name: early.title, description: '', advanceMode: 'free', endOfAge: true } : !reference && !$session.playback && researchDecision(view) ? view!.decision : null);
   const freeResearch = $derived(!!choice && choice.advanceMode === 'free');
   const borrowing = $derived(choice?.advanceMode === 'borrow');
   let query = $state('');
@@ -123,7 +124,7 @@
     captives: Link,
   };
   let advances = $derived((view?.advances ?? []).map((advance) => {
-    if (!early) return advance;
+    if (!early || cancelOnlyEarly) return advance;
     const option = early.options.find((o) => queuedAdvance(o.response) === advance.id);
     return {
       ...advance,
@@ -212,7 +213,7 @@
     ),
   );
   const selectedAqueduct = $derived(aqueduct(selected));
-  const selectedAction = $derived(choice ? selected?.action : selectedPayment?.action);
+  const selectedAction = $derived(cancelOnlyEarly ? null : choice ? selected?.action : selectedPayment?.action);
   const researchPlan = $derived(
     !choice && !reference
       ? controller.researchPlan(selectedAction ?? null)
@@ -326,7 +327,7 @@
       /></label
     >
   </header>
-  {#if early && earlyAdvances.length > 1}
+  {#if early && (cancelOnlyEarly || earlyAdvances.length > 1)}
     <div class="early-advance-bar" role="group" aria-label="Queued free advances">
       {#each earlyAdvances as offer (offer.key)}
         {@const savedId = queuedAdvance(offer.selected)}
@@ -353,6 +354,16 @@
           {/if}
         </div>
       {/each}
+    </div>
+  {/if}
+  {#if cancelOnlyEarly && early}
+    <div class="early-cancel-panel">
+      <span><Check size={15} aria-hidden="true" />Queued: {early.options.find((option) => queuedAdvance(option.response) === queuedAdvance(early.selected))?.label}</span>
+      <button
+        class="secondary"
+        disabled={$session.pending}
+        onclick={() => controller.submit({ QueueChoice: { key: early.key, response: null } })}
+      >Cancel queued choice</button>
     </div>
   {/if}
   {#if !choice && !reference && !$session.playback}<ContextualCards {controller} context="research" />{/if}
@@ -671,7 +682,7 @@
       </div>
       {#if !reference && !$session.playback}<div class="research-payment" class:early-payment={!!early}>
 
-          {#if !choice && !selected.owned && selected.payments.length > 1}
+          {#if !choice && !cancelOnlyEarly && !selected.owned && selected.payments.length > 1}
             <PaymentPicker
               options={selected.payments.map((option) => ({
                 payment: option.payment,
@@ -704,11 +715,11 @@
           {/if}
           {#if selectedIsQueued && early}
             <span class="early-queued-status"><Check size={15} aria-hidden="true" />Queued</span>
-            <button
+            {#if !cancelOnlyEarly}<button
               class="secondary clear-choice"
               disabled={$session.pending}
               onclick={() => controller.submit({ QueueChoice: { key: early.key, response: null } })}
-            >Cancel queued choice</button>
+            >Cancel queued choice</button>{/if}
           {:else}
             <button
               class="primary"
@@ -753,6 +764,8 @@
 
 {#if cardReference}<CardReferenceDialog card={cardReference} onDismiss={() => (cardReference = null)} />{/if}
 <style>
+  .early-cancel-panel { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 0 25px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; }
+  .early-cancel-panel > span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
   .early-advance-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: -4px; padding: 0 25px 12px; flex-shrink: 0; }
   .early-slot-pill {
     display: inline-flex;

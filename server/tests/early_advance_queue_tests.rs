@@ -107,6 +107,32 @@ fn hypothetical_government_excludes_conflicting_second_government() {
 }
 
 #[test]
+fn active_player_can_clear_only_an_existing_choice_without_resolving_the_event() {
+    let mut game = setup(GameLength::Standard);
+    save(&mut game, false, Some(Advance::Math));
+    game.current_player_index = 0;
+    let before = game.clone();
+    let key = format!("{}:status/advance", game.age);
+    assert!(early_choices::can_save(&game, 0, &key, None));
+    assert!(!early_choices::can_save(
+        &game,
+        0,
+        &key,
+        Some(&EventResponse::SelectAdvance(Advance::Storage))
+    ));
+    early_choices::save(&mut game, 0, &key, None).unwrap();
+    assert!(game.early_choices.is_empty());
+    assert!(game.early_choice_update);
+    assert_eq!(game.active_player(), before.active_player());
+    assert_eq!(game.events, before.events);
+    let after_data = serde_json::to_value(game.cloned_data()).unwrap();
+    let before_data = serde_json::to_value(before.cloned_data()).unwrap();
+    assert_eq!(after_data["players"], before_data["players"]);
+    assert_eq!(after_data["log"], before_data["log"]);
+    assert!(early_choices::save(&mut game, 0, &key, None).is_err());
+}
+
+#[test]
 fn only_shorter_nonfinal_finished_round_three_players_get_two_slots() {
     for (length, count) in [
         (GameLength::Shorter, 2),

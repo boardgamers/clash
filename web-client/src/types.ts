@@ -386,7 +386,7 @@ export interface View {
     attacker: { value: number; hits: number };
     defender: { value: number; hits: number };
   } | null;
-  earlyChoices?: { key: string; title: string; options: { label: string; description: string; response: unknown }[]; selected: unknown | null }[];
+  earlyChoices?: { key: string; title: string; options: { label: string; description: string; response: unknown }[]; selected: unknown | null; cancelOnly?: boolean }[];
   activeEffects?: ActiveEffect[];
   cardCatalog?: Pick<ActionCard, 'id' | 'name' | 'description' | 'free' | 'tactics'>[];
   influenceContext?: InfluenceContext | null;
