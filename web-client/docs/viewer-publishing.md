@@ -3662,3 +3662,23 @@ Terrain, water, unexplored and other non-city tile hovercards now display the sa
 coordinate badge as city hovercards, in both 3D and Strategy views. The desktop and
 mobile tile-hover regression check covers the coordinate and existing tooltip behavior.
 No rules engine, saved-game data, lobby options or preferences change.
+
+### Publication receipt
+
+Published source: `fcd58c410f30e1edac3d21c617531bcfcee176d4`, pushed without force
+to both `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/51800308362) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/51800308177) both
+passed, including all browser smoke shards. Local Svelte checks, 14 Vitest tests,
+the full web suite, production build and desktop/mobile tile-hover smoke also passed.
+
+- Viewer: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-3ab93fa75b60f6095d3b/viewer.js`
+  — SHA-256 `85ae1cb799f1989a5c85351fda391e90c4913b4cefaaf3f9b325a99e40b18519`.
+- Matching sibling `server_bg.wasm`: SHA-256
+  `5543185a98e13cbfab7809cc8fa81236f98425b8ea27de3ff883deaa11c5f74f`.
+- Engine remains `0.4.235` at `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/5c0e54e5dd9436f0/boardgamers-clash-server-0.4.235.tgz`.
+
+The public viewer and WASM were fetched and byte-compared with the tested local
+files. Saved public metadata confirms the new viewer URL and unchanged engine and
+supported player counts. No preset, league, guide, preference or live game-state
+changes were part of this release.
