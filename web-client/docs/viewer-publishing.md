@@ -3655,3 +3655,10 @@ regressions passed. The focused Mausoleum/prediction/replay run passed 60 tests.
 Public metadata confirms engine 0.4.235, supported player counts and civilization
 choices unchanged, and the Play live preset still explicitly uses DraftThree.
 No preset, league, guide, or live game-state changes were part of this release.
+
+# Viewer 0.1.325 / engine unchanged (0.4.235) — coordinates on every tile hover
+
+Terrain, water, unexplored and other non-city tile hovercards now display the same
+coordinate badge as city hovercards, in both 3D and Strategy views. The desktop and
+mobile tile-hover regression check covers the coordinate and existing tooltip behavior.
+No rules engine, saved-game data, lobby options or preferences change.

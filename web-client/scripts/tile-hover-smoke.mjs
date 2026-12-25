@@ -90,7 +90,8 @@ try {
     assert.match(await tooltip.innerText(), /Aboard/);
     assert.match(await tooltip.innerText(), /Infantry/);
     assert.match(await tooltip.innerText(), /Cavalry/);
-    assert.doesNotMatch(await tooltip.innerText(), /E4|#\d/);
+    assert.match(await tooltip.locator('.tile-hover-terrain .tile-coordinate').innerText(), /^E4$/);
+    assert.doesNotMatch(await tooltip.innerText(), /#\d/);
     assert.equal(await ships.getAttribute('title'), null);
     await page.screenshot({ path: `/tmp/clash-tile-hover-ship-${width}.png` });
     await page.keyboard.press('Escape');

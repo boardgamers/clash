@@ -20,10 +20,14 @@
       ></strong
     >
   {:else}<strong class="tile-hover-terrain"
-      ><TerrainIcon terrain={$data.terrain} size={15} />{terrainInfo($data.terrain).label}</strong
+      ><TerrainIcon terrain={$data.terrain} size={15} />{terrainInfo($data.terrain).label}<small
+        class="tile-coordinate">{$data.position}</small
+      ></strong
     >{/if}
   {#if $data.city && terrainInfo($data.terrain).exhausted}
-    <strong class="tile-hover-terrain"><TerrainIcon terrain={$data.terrain} size={15} />{terrainInfo($data.terrain).label}</strong>
+    <strong class="tile-hover-terrain"
+      ><TerrainIcon terrain={$data.terrain} size={15} />{terrainInfo($data.terrain).label}</strong
+    >
   {/if}
   {#if $data.city}
     <div class="tile-hover-buildings">
