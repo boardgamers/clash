@@ -3697,3 +3697,31 @@ responses. Actual advance prompts retain their normal Response actions, and
 existing off-turn queue editing is unchanged. Coverage includes engine authorization,
 privacy, unchanged players/log/events, the complete pirate-payment/free-advance
 sequence, and desktop/mobile production-viewer browser checks.
+
+### Publication receipt
+
+Published source: `293ad1bb5d11e24d7ddd57987c97c75425aabe10`, pushed without force
+to both `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/51809569677) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/51809569335) passed.
+The team-trading smoke initially timed out opening its dialog; the identical local
+desktop/mobile run and failed-job rerun passed without code changes.
+
+Rust 1.94.1 build/format/Clippy completed; 1,070 native tests passed with 2 skipped.
+Svelte checks, 14 Vitest tests, the full web suite, production build, and cancellation,
+free-advance and pirate desktop/mobile smokes passed. The engine tarball was unpacked
+and every declared file byte-compared with the tested bridge; its cancellation
+regression passed.
+
+- Viewer: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-5ecc3d058f0e1ba3650b/viewer.js`
+  — SHA-256 `11e75296ca61c597eaa53c11b91e3c4cea7403251aba6773ff74fa2e09854012`.
+- Matching sibling `server_bg.wasm`: SHA-256
+  `bdc0ab860eec190e4fbbfbe68408cb15dce375eaea41da3a847be04a3aba3ce7`.
+- Engine: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/c020653a0bdcb423/boardgamers-clash-server-0.4.236.tgz`
+  — SHA-256 `c020653a0bdcb4236bc890ac199e4e435b5e10592f199b0784cd9507f5583c9e`.
+
+All three public artifacts were fetched and byte-compared with the tested local files.
+The hosted engine passed the pirate cancellation/manual replacement regression, and
+the live hosted viewer passed the desktop/mobile browser flow. Public metadata confirms
+engine 0.4.236 and supported player counts 2, 3, 4 and 6. No preset, league, guide,
+preference or live game-state changes were part of this release.
