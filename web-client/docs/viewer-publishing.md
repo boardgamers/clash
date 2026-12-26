@@ -3788,6 +3788,30 @@ determinism, hidden-information filtering, wrong-seat rejection and unchanged
 live resources. The desktop/mobile browser smoke verifies visible comparisons,
 selection and explicit confirmation, and runs in the combat-payments CI shard.
 
+### Publication receipt
+
+Published source: `22589b2d6b69df64cd183c4153c3ab0c532564e4`, pushed without
+force to `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/52003491298) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/52003491327) passed,
+including all five browser smoke shards and the new Immortals smoke.
+
+The Rust 1.94.1 bridge rebuild, Svelte checks, 14 Vitest tests, full web test
+suite, localization/asset integrity checks, production build and desktop/mobile
+Immortals smoke passed locally. The package-version bump also refreshes the
+achievement asset input's lockfile digest; no artwork was changed or published.
+
+- Viewer: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-f98c497ee8c3a6901693/viewer.js`
+  — 1,973,988 bytes; SHA-256 `da6608d263bb8ece01c44f6facedadb5278e906983751ef92fbad3a1259800be`.
+- Matching sibling `server_bg.wasm`: 9,928,379 bytes; SHA-256
+  `23601c680e3480bf298795c721a45902bdfd44b6e7b5161999d6135528ebbf31`.
+
+The publisher downloaded and byte-verified all 39 assets before switching the
+viewer. An independent post-publication download matched the viewer and sibling
+WASM to the tested build. Live metadata confirms engine 0.4.241 is unchanged,
+along with players, options, preferences, settings, tutorial, gallery and assets.
+No live game states were modified.
+
 # Viewer 0.1.331 / engine 0.4.241 — cancel setup drops and export flexible round labels
 
 An explicit `dropPlayer` during civilization setup or Age I now cancels the game
