@@ -380,7 +380,9 @@ fn invalid_terms_seats_and_hidden_or_duplicate_cards_are_rejected_without_partia
     }
     g.options.teams = TeamMode::None;
     reject(&g, 0, good);
-    let dropped = game_api::drop_player(stocked(), 1);
+    let mut later = stocked();
+    later.age = 2;
+    let dropped = game_api::drop_player(later, 1);
     reject(
         &dropped,
         0,
@@ -2336,7 +2338,9 @@ fn web_trade_can_post_reflects_draft_drop_and_prompt_metadata_permissions() {
         web_view::view(&draft, Some(0))["teamTrading"]["canPost"],
         false
     );
-    let dropped = game_api::drop_player(g.clone(), 1);
+    let mut later = g.clone();
+    later.age = 2;
+    let dropped = game_api::drop_player(later, 1);
     assert_eq!(
         web_view::view(&dropped, Some(0))["teamTrading"]["canPost"],
         false

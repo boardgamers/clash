@@ -13,7 +13,8 @@ use crate::utils::{Rng, Shuffle};
 /// Preserve public continuations. Private choices need separate reconstruction.
 #[must_use]
 pub fn can_create(game: &Game) -> bool {
-    matches!(game.state, GameState::Playing | GameState::ChooseCivilization | GameState::Movement(_))
+    !game.cancelled
+        && matches!(game.state, GameState::Playing | GameState::ChooseCivilization | GameState::Movement(_))
         && game.events.iter().all(public_continuation)
         && crate::team_trading::prompt(game).is_none()
         && !game.permanent_effects.iter().any(|e| matches!(e, PermanentEffect::GreatSeer(_)))
@@ -86,6 +87,9 @@ pub fn create(mut game: Game, seat: Option<usize>, seed: &str) -> Result<Game, S
         || seat.is_some_and(|s| game.players.get(s).is_none_or(|player| !player.is_human()))
     {
         return Err("Analysis requires a seed and a valid requesting seat".into());
+    }
+    if game.cancelled {
+        return Err("Analysis is unavailable for a cancelled game".into());
     }
     if !can_create(&game) {
         return Err("Analysis is unavailable during this private choice, Great Seer, remembered Spy information or after action/incident pile reshuffling".into());

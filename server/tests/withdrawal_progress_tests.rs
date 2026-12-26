@@ -52,6 +52,8 @@ fn fixture(raw: &str) -> Value {
 }
 fn battle() -> Game {
     let mut v = fixture(include_str!("test_games/tactics_cards/peltasts.json"));
+    // These fixtures exercise withdrawal automation after the Age-I cancellation window.
+    v["age"] = json!(2);
     for p in 0..2 {
         v["players"][p]["advances"]
             .as_array_mut()
@@ -100,6 +102,7 @@ fn future_dropped_defender_settles_at_ordinary_exported_move_boundary() {
 #[test]
 fn mandatory_dropped_casualties_are_removed_before_living_retreat() {
     let mut v = fixture(include_str!("test_games/combat/retreat.json"));
+    v["age"] = json!(2);
     v["players"][0]["units"]
         .as_array_mut()
         .unwrap()
@@ -151,9 +154,11 @@ fn pending_status_advance_stays_attributed_to_departed_seat() {
 }
 #[test]
 fn withdrawal_after_government_payment_completes_without_paying_twice() {
-    let g = load(fixture(include_str!(
+    let mut v = fixture(include_str!(
         "test_games/status_phase/change_government.json"
-    )));
+    ));
+    v["age"] = json!(2);
+    let g = load(v);
     let g = play(g, 1, json!({"Response":{"SelectPositions":[]}}));
     let g = if g.active_player() == 2 {
         play(g, 2, json!({"Response":{"SelectPositions":[]}}))
@@ -204,6 +209,7 @@ fn withdrawal_last_survivor_and_no_survivors_have_terminal_rankings() {
 #[test]
 fn captured_city_still_grants_dropped_loser_mandatory_settler() {
     let mut v = fixture(include_str!("test_games/combat/capture_and_raze_city.json"));
+    v["age"] = json!(2);
     v["players"][1]["cities"]
         .as_array_mut()
         .unwrap()

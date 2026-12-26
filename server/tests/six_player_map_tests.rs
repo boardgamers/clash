@@ -226,6 +226,7 @@ fn six_player_teams_supports_2v2v2_opposite_and_adjacent_with_three_teams() {
         assert_eq!(teams[0]["id"], "A");
         assert_eq!(teams[1]["id"], "B");
         assert_eq!(teams[2]["id"], "C");
+        game.age = 2; // Exercise team withdrawal after the Age-I cancellation window.
 
         // Three-team rankings: Team A > Team B > Team C => [1, 1, 3, 3, 5, 5].
         game.player_mut(0).special_victory_points.push(

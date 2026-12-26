@@ -48,6 +48,8 @@ pub struct GameData {
     #[serde(default)]
     #[serde(skip_serializing_if = "u16::is_zero")]
     version: u16,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cancelled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     asynchronous_combat_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -247,6 +249,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         cache,
         options: data.options,
         version: data.version,
+        cancelled: data.cancelled,
         asynchronous_combat_from: data.asynchronous_combat_from,
         finalized_combat_from: data.finalized_combat_from,
         routing_casualties_from: data.routing_casualties_from,
@@ -354,6 +357,7 @@ pub fn data(game: Game) -> GameData {
         historical_actions: game.historical_actions,
         options: game.options,
         version: game.version,
+        cancelled: game.cancelled,
         asynchronous_combat_from: game.asynchronous_combat_from,
         finalized_combat_from: game.finalized_combat_from,
         routing_casualties_from: game.routing_casualties_from,
@@ -451,6 +455,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         historical_actions: game.historical_actions,
         options: game.options.clone(),
         version: game.version,
+        cancelled: game.cancelled,
         asynchronous_combat_from: game.asynchronous_combat_from,
         finalized_combat_from: game.finalized_combat_from,
         routing_casualties_from: game.routing_casualties_from,

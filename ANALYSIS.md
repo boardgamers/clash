@@ -9,7 +9,10 @@ must use that sanitized state. The export throws for unsupported positions.
 
 `canLaunchAnalysisMode(data)` allows finished games through the existing path,
 and permits ongoing ordinary play, civilization selection and movement when
-there is no pending event. Pending event stacks, Great Seer assignments and
+there is no pending event. Cancelled games are rejected consistently by
+`canLaunchAnalysisMode`, `createAnalysisScenario`, `createAnalysis` and the Rust
+`analysis::create` entry point; they cannot be converted into award-eligible
+analysis branches. Pending event stacks, Great Seer assignments and
 remembered Spy information are currently excluded. Positions after an Action
 Card or Events pile reshuffle are also excluded: the engine keeps lifetime
 discard archives, which no longer describe the current deck cycle. These hold private choices

@@ -11,6 +11,7 @@ const compareState = (actual: string, expected: string) => {
     b = JSON.parse(expected);
   for (const key of [
     'state',
+    'cancelled',
     'players',
     'map',
     'age',

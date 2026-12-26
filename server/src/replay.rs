@@ -115,6 +115,8 @@ pub struct ReplayGameData {
     round: Option<u32>,
     #[serde(default)]
     current_player_index: Option<usize>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    cancelled: bool,
     players: Vec<ReplayPlayerData>,
     #[serde(default)]
     dropped_players: Vec<usize>,
@@ -282,6 +284,7 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         return Err("Cannot replay an empty action history".to_string());
     }
     let full_replay = to.is_none_or(|to| to == actions.len());
+    let cancelled = data.cancelled;
     let to = to.unwrap_or(actions.len());
     if to > actions.len() {
         return Err(format!("Replay target {to} is outside the action history"));
@@ -496,6 +499,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         for &(cursor, player) in &data.withdrawals {
             if cursor == i {
                 game.apply_withdrawal(player);
+                if cancelled && game.age == 1 {
+                    game.cancel_after_early_drop();
+                }
             }
         }
         if item.action == Action::StartTurn {
@@ -691,6 +697,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     for &(cursor, player) in &data.withdrawals {
         if cursor == to {
             game.apply_withdrawal(player);
+            if cancelled && game.age == 1 {
+                game.cancel_after_early_drop();
+            }
         }
     }
     let has_withdrawal_history = !data.withdrawals.is_empty();
@@ -701,6 +710,11 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .collect();
     if full_replay || !has_withdrawal_history {
         game.dropped_players = data.dropped_players;
+    }
+    if full_replay {
+        // Legacy dropped-seat saves may have no withdrawal cursor. Preserve an
+        // explicitly cancelled terminal save instead of turning it into a win.
+        game.cancelled = cancelled;
     }
     // Clock totals belong to the live session, not the historical position.
     // Reconstructing any cursor must neither earn nor revoke existing credits.

@@ -14,6 +14,7 @@ const third = structuredClone(game.players[0]);
 Object.assign(third, { id: 2, civilization: 'Persia', units: [], cities: [{ position: 'B2', mood_state: 'Happy' }], action_cards: [], objective_cards: [] });
 game.players.splice(2, 0, third);
 game.players.forEach((p, i) => p.id = i);
+game.age = 2; // Exercise withdrawal automation after the Age-I cancellation window.
 game.players[0].units = game.players[0].units.filter(u => u.id < 4).map(u => ({ ...u, unit_type: 'Infantry' }));
 game.players[1].units = Array.from({ length: 4 }, (_, id) => ({ id, position: 'C1', unit_type: id === 3 ? 'Infantry' : 'Cavalry' }));
 game.dice_roll_outcomes = Array(8).fill(4);

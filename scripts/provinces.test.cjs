@@ -32,7 +32,13 @@ for (const [culture, mood, arena] of [[0, 0, false], [0, 0, true], [1, 0, false]
 }
 
 test('withdrawn Provinces owner deterministically declines optional Happy payment', async () => {
-  const pending = capture(await setup(1, 0, false, false));
+  const initial = await setup(1, 0, false, false);
+  initial.age = 2;
+  const third = structuredClone(initial.players[0]);
+  Object.assign(third, { id: 2, civilization: 'Persia', units: [], cities: [{ position: 'B2', mood_state: 'Happy' }], action_cards: [], objective_cards: [] });
+  initial.players.splice(2, 0, third);
+  initial.players.forEach((p, i) => p.id = i);
+  const pending = capture(initial);
   const g = JSON.parse(await engine.dropPlayer(JSON.stringify(pending), 0));
   assert.equal(city(g).mood_state, 'Neutral');
   assert.equal(g.players[0].resources?.culture_tokens, 1);

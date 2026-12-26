@@ -25,6 +25,12 @@ fn previous_release_saves_load_without_changing_the_position() {
         let before: Value = serde_json::from_str(raw).unwrap();
         let data: GameData = serde_json::from_str(raw).unwrap();
         let saved = serde_json::to_value(&data).unwrap();
+        assert_eq!(
+            saved.get("cancelled"),
+            None,
+            "legacy saves default to not cancelled"
+        );
+        assert!(!load(raw).cancelled);
         for key in [
             "map",
             "state",

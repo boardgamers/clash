@@ -64,6 +64,7 @@ async function fixture() {
   const g = JSON.parse(readFileSync(new URL('../../server/tests/test_games/combat/direct_capture_city_fortress.json', import.meta.url), 'utf8'));
   const initial = JSON.parse(await engine.init(2, [], {}, 'drop-player', {}));
   g.players.push(...initial.players.slice(2));
+  g.age = 2; // Withdrawal wins are tested after the Age-I cancellation window.
   return g;
 }
 for (const dropped of [0, 1]) test(`dropping seat ${dropped} ends the game with the remaining player winning regardless of points`, async () => {
@@ -74,6 +75,7 @@ for (const dropped of [0, 1]) test(`dropping seat ${dropped} ends the game with 
   const raw = await engine.dropPlayer(JSON.stringify(g), dropped);
   const result = JSON.parse(raw);
   assert.equal(engine.ended(raw), true);
+  assert.equal(engine.cancelled(raw), false);
   assert.equal(result.current_player_index, 1 - dropped);
   assert.deepEqual(Array.from(engine.rankings(raw)), dropped === 0 ? [2, 1] : [1, 2]);
   assert.deepEqual(result.players.map((p: any) => p.units), g.players.map((p: any) => p.units));
@@ -90,6 +92,52 @@ test('dropping during a pending battle clears decisions and ends the game', asyn
   assert.equal(JSON.parse(raw).events?.length ?? 0, 0);
   assert.deepEqual(Array.from(engine.rankings(raw)), [2, 1]);
 });
+test('Age-I drop cancels immediately without a winner, achievements or board conversion', async () => {
+  let initialRaw = await engine.init(4, [], {}, 'age-one-cancel', {});
+  const initial = JSON.parse(initialRaw);
+  assert.equal(initial.age, 1);
+  assert.equal(engine.cancelled(initialRaw), false);
+  initialRaw = engine.tryMove(initialRaw, JSON.stringify({ Playing: 'EndTurn' }), engine.currentPlayer(initialRaw));
+  const active = engine.currentPlayer(initialRaw);
+  const beforePieces = JSON.parse(initialRaw);
+  const pieces = beforePieces.players.map((p: any) => ({ units: p.units, cities: p.cities }));
+  const raw = await engine.dropPlayer(initialRaw, active);
+  const result = JSON.parse(raw);
+  assert.equal(engine.ended(raw), true);
+  assert.equal(engine.cancelled(raw), true);
+  assert.equal(result.cancelled, true);
+  assert.equal(result.state, 'Finished');
+  assert.deepEqual(result.dropped_players, [active]);
+  assert.deepEqual(result.players.map((p: any) => ({ units: p.units, cities: p.cities })), pieces);
+  assert.equal(result.events?.length ?? 0, 0);
+  assert.ok(!result.messages.some((m: any) => m.text.includes('wins')));
+  assert.deepEqual(engine.achievements(raw), []);
+  assert.equal(await engine.dropPlayer(raw, (active + 1) % 4), raw, 'repeat drops are idempotent');
+  assert.equal(engine.cancelled(JSON.stringify(result)), true, 'save/load preserves cancellation');
+
+  const replayed = engine.replay(raw, {});
+  assert.equal(engine.ended(replayed), true);
+  assert.equal(engine.cancelled(replayed), true);
+  const cursor = result.withdrawals[0][0];
+  const before = engine.replay(raw, { to: cursor - 1 });
+  assert.equal(engine.ended(before), false);
+  assert.equal(engine.cancelled(before), false);
+  const at = engine.replay(raw, { to: cursor });
+  assert.equal(engine.ended(at), true);
+  assert.equal(engine.cancelled(at), true);
+
+  assert.equal(engine.canLaunchAnalysisMode(raw), false);
+  assert.throws(
+    () => engine.createAnalysisScenario(raw, { player: 0, seed: 'cancelled-analysis' }),
+    /cancelled game/,
+  );
+  assert.throws(
+    () => engine.createAnalysis(raw, { to: engine.logLength(raw) }),
+    /cancelled game/,
+  );
+  assert.deepEqual(engine.achievements(raw), []);
+});
+
 test('full replay repairs an old unfinished dropped game without replaying an extra move', async () => {
   const start = await engine.init(2, [], {}, 'drop-replay', {});
   const next = engine.tryMove(start, JSON.stringify({ Playing: 'EndTurn' }), engine.currentPlayer(start));
@@ -98,6 +146,7 @@ test('full replay repairs an old unfinished dropped game without replaying an ex
   const saved = JSON.stringify(g);
   const result = engine.replay(saved, {});
   assert.equal(engine.ended(result), true);
+  assert.equal(engine.cancelled(result), false, 'legacy unflagged saves keep their historical outcome');
   assert.deepEqual(Array.from(engine.rankings(result)), [1, 2]);
   assert.equal(engine.logLength(result), engine.logLength(saved));
   assert.equal(engine.ended(engine.replay(saved, { to: engine.logLength(start) })), false);

@@ -45,7 +45,12 @@ pub fn execute(game: Game, action: Action, player_index: usize) -> Game {
 
 #[must_use]
 pub fn ended(game: &Game) -> bool {
-    matches!(game.state, Finished)
+    game.cancelled || matches!(game.state, Finished)
+}
+
+#[must_use]
+pub fn cancelled(game: &Game) -> bool {
+    game.cancelled
 }
 
 #[must_use]
@@ -94,6 +99,7 @@ pub fn can_undo_move(before: &Game, after: &Game, player: usize) -> bool {
     if before.civilization_draft.is_some()
         || after.civilization_draft.is_some()
         || after.state == Finished
+        || before.cancelled != after.cancelled
         || before.log.is_empty()
         || after.log.is_empty()
         || before.secrets_stripped

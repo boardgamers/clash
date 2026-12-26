@@ -779,6 +779,7 @@ fn turn_advancement_wraparound_and_status_phase_follow_alternating_ring() {
 #[test]
 fn single_drop_skips_cleanly_along_ring_and_advances_starting_player_along_ring() {
     let mut game = new_team_game("ring-drop-skip");
+    game.age = 2;
     game.starting_player_index = 0;
     game.current_player_index = 0;
     game.round = 1;
@@ -804,6 +805,7 @@ fn single_drop_skips_cleanly_along_ring_and_advances_starting_player_along_ring(
     // Dropping the starting player (seat 0) while seat 1 is active advances starting_player_index
     // clockwise along the ring [0, 2, 1, 3] to seat 2 (NOT seat 1!).
     let mut start_drop = new_team_game("ring-start-drop");
+    start_drop.age = 2;
     start_drop.starting_player_index = 0;
     start_drop.current_player_index = 1;
     let after_start_drop = game_api::drop_player(start_drop, 0);
@@ -1255,7 +1257,8 @@ fn combined_team_scoring_tiebreakers_and_rankings() {
 
 #[test]
 fn drop_player_continues_on_single_drop_and_finishes_when_whole_team_drops() {
-    let game = new_team_game("team-drops");
+    let mut game = new_team_game("team-drops");
+    game.age = 2;
     // Drop one player on Team B (seat 2) -> game continues (Team A has 2, Team B has 1).
     let after_one_drop = game_api::drop_player(game, 2);
     assert!(!game_api::ended(&after_one_drop));
@@ -1440,8 +1443,10 @@ fn team_achievements_award_both_winning_teammates_and_handle_early_withdrawal_an
             .contains(&"pyramids-tiebreaker".into())
     );
 
-    // Early withdrawal (Age 1, whole opposing team dropped) withholds win/completion achievements.
-    let early = game_api::drop_player(game_api::drop_player(new_team_game("early-drop"), 2), 3);
+    // Early withdrawal after Age I (whole opposing team dropped) withholds win/completion achievements.
+    let mut early_game = new_team_game("early-drop");
+    early_game.age = 2;
+    let early = game_api::drop_player(game_api::drop_player(early_game, 2), 3);
     assert!(game_api::ended(&early));
     let early_ach = achievements::achievements(&early);
     assert_eq!(early_ach.len(), 2);
@@ -1739,6 +1744,7 @@ fn legacy_boolean_teams_roundtrip_through_full_save_and_replay() {
 
             let history: ReplayGameData = serde_json::from_value(saved).unwrap();
             let replay_json = serde_json::to_value(&history).unwrap();
+            assert!(replay_json.get("cancelled").is_none());
             if legacy {
                 assert_eq!(replay_json["options"]["teams"], "opposite");
             } else {
@@ -1750,6 +1756,7 @@ fn legacy_boolean_teams_roundtrip_through_full_save_and_replay() {
             assert_eq!(restored.home_layout, layout);
             assert_eq!(restored.turn_order_ring(), played.turn_order_ring());
             assert_eq!(restored.current_player_index, played.current_player_index);
+            assert!(!restored.cancelled);
             assert_eq!(restored.map.tiles, played.map.tiles);
             assert_eq!(
                 restored

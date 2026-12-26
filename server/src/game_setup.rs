@@ -292,6 +292,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         map_regions_from: Some(0),
         historical_actions: false,
         version: JSON_SCHEMA_VERSION,
+        cancelled: false,
         options: GameOptions {
             legacy_undo: None,
             ..setup.options.clone()

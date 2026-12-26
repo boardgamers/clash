@@ -11,6 +11,8 @@ function fixture(name) {
   Object.assign(third, {id:2,civilization:'Persia',units:[],cities:[{position:'B2',mood_state:'Happy'}],action_cards:[],objective_cards:[]});
   g.players.splice(2,0,third);
   g.players.forEach((p,i)=>p.id=i);
+  // Withdrawal automation is tested after the Age-I cancellation window.
+  g.age=2;
   return g;
 }
 const move = (g,a,p) => JSON.parse(engine.move(JSON.stringify(g), JSON.stringify(a), p));
@@ -94,6 +96,7 @@ test('government already paid for completes without a second token payment',asyn
 });
 test('multiple inactive seats skip ordinary turns across round boundaries',async()=>{
   let g=JSON.parse(await engine.init(4,[],{},'withdrawal-four-seats',{}));
+  g.age=2;
   // init uses the default simultaneous civilization draft; use its offers.
   if(g.civilization_draft) {
     for(let p=0;p<4;p++) g=move(g,{ChooseCivilization:g.civilization_draft.offers[p][0]},p);
@@ -153,6 +156,7 @@ test('private early QueueMoves update waits, then withdrawal resolves saved acto
     Object.assign(third,{id:2,civilization:'Persia',units:[],cities:[{position:'B2',mood_state:'Happy'}],action_cards:[],objective_cards:[]});
     g.players.splice(2,0,third);g.players.forEach((p,i)=>p.id=i);
   });
+  g.age=2;
   const info=q.planning(g);assert.ok(info);
   const events=structuredClone(g.events), before=clocks(g);
   g=move(g,{QueueMoves:{key:info.key,actions:[{Movement:'Stop'}],waiting:true}},0);
@@ -164,22 +168,51 @@ test('private early QueueMoves update waits, then withdrawal resolves saved acto
   assert.deepEqual(clocks(g),before);
 });
 
+async function ageTwoGame() {
+  let raw=await engine.init(4,[],{},'withdrawal-json-replay-age-two',{});
+  let g=JSON.parse(raw);
+  if(g.civilization_draft) {
+    for(let p=0;p<4;p++) raw=move(raw,{ChooseCivilization:g.civilization_draft.offers[p][0]},p),g=JSON.parse(raw);
+  }
+  for(let step=0;step<200&&g.age===1&&g.state!=='Finished';step++) {
+    const actor=active(g),event=(g.events||[]).at(-1);
+    let action={Playing:'EndTurn'};
+    if(event) {
+      const request=event.handler?.request,key=request&&Object.keys(request)[0];
+      if(key==='SelectAdvance') action={Response:{SelectAdvance:request.SelectAdvance.choices[0]}};
+      else if(key==='SelectPositions') action={Response:{SelectPositions:[]}};
+      else if(key==='SelectPlayer') action={Response:{SelectPlayer:request.SelectPlayer.choices[0]}};
+      else if(key==='SelectHandCards') action={Response:{SelectHandCards:[]}};
+      else if(key==='Payment') action={Response:{Payment:request.Payment.map(()=>({}))}};
+      else if(key==='BoolRequest') action={Response:{Bool:false}};
+      else if(key==='ResourceReward') action={Response:{ResourceReward:request.ResourceReward.reward.payment_options.default}};
+      else assert.fail(`Unsupported status decision: ${key}`);
+    }
+    g=move(g,action,actor);
+  }
+  assert.equal(g.age,2,'reach Age II through real turns and status decisions');
+  assert.equal(g.state,'Playing');
+  assert.equal((g.events||[]).length,0);
+  return g;
+}
+
 test('JSON full and partial replay retain the exact drop boundary and seal undo', async () => {
-  let g=JSON.parse(await engine.init(4,[],{},'withdrawal-json-replay',{}));
-  g=move(g,{Playing:'EndTurn'},active(g));
-  const cursor=engine.logLength(JSON.stringify(g));
-  const seat=(active(g)+1)%4;
+  let g=await ageTwoGame();
+  const seat=active(g);
   g=await drop(g,seat);
-  const boundary=structuredClone(g.withdrawals);
+  assert.equal(engine.cancelled(JSON.stringify(g)),false);
+  const boundary=structuredClone(g.withdrawals),cursor=boundary[0][0];
   assert.throws(()=>move(g,'Undo',active(g)),'withdrawal seals earlier history');
   for(let n=0;n<2;n++)g=move(g,{Playing:'EndTurn'},active(g));
   const raw=JSON.stringify(g);
   const full=JSON.parse(engine.replay(raw,{}));
   assert.deepEqual(full.withdrawals,boundary);assert.deepEqual(full.dropped_players,[seat]);
-  assert.equal(full.current_player_index,g.current_player_index);assert.equal(full.round,g.round);
+  assert.equal(full.current_player_index,g.current_player_index);assert.equal(full.round,g.round);assert.equal(full.age,2);
+  assert.equal(engine.cancelled(JSON.stringify(full)),false);
   const before=JSON.parse(engine.replay(raw,{to:cursor-1}));
   assert.ok(!(before.dropped_players||[]).includes(seat));assert.equal(before.withdrawals,undefined);
+  assert.equal(before.age,1);
   const at=JSON.parse(engine.replay(raw,{to:cursor}));
-  assert.deepEqual(at.withdrawals,boundary);assert.deepEqual(at.dropped_players,[seat]);
+  assert.deepEqual(at.withdrawals,boundary);assert.deepEqual(at.dropped_players,[seat]);assert.equal(at.age,2);
   assert.deepEqual(clocks(at),clocks(g));
 });

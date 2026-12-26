@@ -205,8 +205,16 @@ test('WASM Win Teams awards both winning teammates, not losers, draws, nonteams 
   const draws = hooks.achievements(JSON.stringify(data));
   assert.ok(draws.every((r) => r.outcome === 'draw' && !r.earned.includes('win-teams')));
 
-  const early = await engine.dropPlayer(await engine.dropPlayer(initial, 2), 3);
+  const ageOne = await engine.dropPlayer(initial, 2);
+  assert.equal(engine.ended(ageOne), true);
+  assert.equal(engine.cancelled(ageOne), true);
+  assert.deepEqual(hooks.achievements(ageOne), []);
+
+  const later = JSON.parse(initial);
+  later.age = 2;
+  const early = await engine.dropPlayer(await engine.dropPlayer(JSON.stringify(later), 2), 3);
   assert.equal(engine.ended(early), true);
+  assert.equal(engine.cancelled(early), false);
   const earlyResults = hooks.achievements(early);
   assert.deepEqual(earlyResults.map((r) => r.outcome), ['win', 'win']);
   assert.ok(earlyResults.every((r) => !r.earned.includes('win-teams')));

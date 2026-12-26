@@ -90,11 +90,19 @@ test('WASM engine exports teams(), team rankings(), and team webView data', asyn
   assert.equal(teamView.teams[1].id, 'B');
   assert.deepEqual(teamView.teams[1].players, [2, 3]);
 
-  // Dropping both seats of Team B (2 & 3) finishes immediately and ranks Team A [1, 1, 3, 3].
-  const afterDrop1 = await engine.dropPlayer(teamRaw, 2);
+  const ageOneDrop = await engine.dropPlayer(teamRaw, 2);
+  assert.equal(engine.ended(ageOneDrop), true);
+  assert.equal(engine.cancelled(ageOneDrop), true);
+
+  // After Age I, dropping both seats of Team B (2 & 3) finishes immediately and ranks Team A.
+  const later = JSON.parse(teamRaw);
+  later.age = 2;
+  const afterDrop1 = await engine.dropPlayer(JSON.stringify(later), 2);
   assert.equal(engine.ended(afterDrop1), false);
+  assert.equal(engine.cancelled(afterDrop1), false);
   const afterDrop2 = await engine.dropPlayer(afterDrop1, 3);
   assert.equal(engine.ended(afterDrop2), true);
+  assert.equal(engine.cancelled(afterDrop2), false);
   assert.deepEqual(engine.rankings(afterDrop2), [1, 1, 3, 3]);
 });
 

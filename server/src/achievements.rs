@@ -311,7 +311,7 @@ fn wins_pyramids_tiebreaker(player: &Player, players: &[&Player], game: &Game) -
 /// Panics if a game length is added without a corresponding catalog entry.
 #[must_use]
 pub fn achievements(game: &Game) -> Vec<SeatAchievements> {
-    if !matches!(game.state, GameState::Finished) || game.secrets_stripped {
+    if game.cancelled || !matches!(game.state, GameState::Finished) || game.secrets_stripped {
         return vec![];
     }
     let players: Vec<_> = game
@@ -1232,19 +1232,30 @@ mod tests {
     fn early_withdrawal_withholds_win_and_completion_but_keeps_feats_and_wonders() {
         for (length, length_id, _) in LENGTHS {
             for variant in [GameVariant::Standard, GameVariant::Builder] {
-                // Turn-1 withdrawal: no feats or wonders earned, no win/completion farming.
+                // An Age-I drop cancels the game and earns no achievements.
                 let mut turn1 = setup_variant(length.clone(), variant.clone());
                 turn1.age = 1;
                 turn1.round = 1;
                 turn1.drop_player(1);
                 assert_eq!(turn1.state, GameState::Finished);
-                let turn1_results = achievements(&turn1);
+                assert!(turn1.cancelled);
+                assert!(achievements(&turn1).is_empty());
+
+                // An early withdrawal after Age I keeps board-state feats but
+                // withholds win/completion awards.
+                let mut early = setup_variant(length.clone(), variant.clone());
+                early.age = 2;
+                early.round = 1;
+                early.drop_player(1);
+                assert_eq!(early.state, GameState::Finished);
+                assert!(!early.cancelled);
+                let turn1_results = achievements(&early);
                 assert_eq!(turn1_results.len(), 1);
                 assert_eq!(turn1_results[0].seat, 0);
                 assert_eq!(turn1_results[0].outcome, "win");
                 assert!(
                     turn1_results[0].earned.is_empty(),
-                    "turn-1 drop should not earn awards for {length_id}: {:?}",
+                    "early drop should not earn awards for {length_id}: {:?}",
                     turn1_results[0].earned
                 );
 

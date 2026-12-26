@@ -8,12 +8,22 @@ player's pieces. They do not become barbarians, and no full-turn AI is installed
 
 ## Policy
 
-* Continue with two or more surviving human seats; retain seat indices. Skip
-  future normal turns of dropped seats. Complete an already-started transaction
-  before stopping movement/ending that seat's current turn.
-* End immediately with one survivor; all-withdrawn games are terminal with tied
-  rankings. Draft withdrawal retains its existing deterministic offered-choice
-  handling and now also ends when only one survivor remains.
+* **Age-I cancellation:** the first explicit non-draft `dropPlayer` while
+  `age == 1` sets the serialized `cancelled` flag, clears pending decisions and
+  trades, and enters `Finished` without declaring a withdrawal winner. The WASM
+  `cancelled()` hook lets BGS record `game.cancelled = true`; `ended()` remains
+  true so clients stop play. This applies even when several humans remain.
+  Cities and units still belong to their original players. Repeated drop
+  notifications after cancellation are no-ops. Draft/setup withdrawal is not
+  part of this rule and retains its existing behavior.
+* After Age I, continue with two or more surviving human seats; retain seat
+  indices. Skip future normal turns of dropped seats. Complete an
+  already-started transaction before stopping movement/ending that seat's
+  current turn.
+* After Age I, end immediately with one survivor; all-withdrawn games are
+  terminal with tied rankings. Draft withdrawal retains its existing
+  deterministic offered-choice handling and now also ends when only one
+  survivor remains.
 * At a persistent decision, use the actual responder, not the normal turn owner.
   Stop at living-player input, including a living defender of a dropped attacker.
   Existing saved living-player settings/queued choices remain separately honored.
@@ -54,6 +64,17 @@ Undo/Redo does not run a fresh automatic cascade. Withdrawal seals prior undo.
 New ordinary-play withdrawals save `(action cursor, seat)` bookkeeping in
 `withdrawals`, so history reconstruction applies the drop at its original
 boundary and replays the recorded responses without generating them again.
+The `cancelled` flag is restored only at that same boundary; earlier replay
+cursors remain playable and are not retroactively cancelled. Saves from before
+this policy have no flag and retain their historical withdrawal outcome.
+
+BGS gives `cancelled()` precedence over `ended()` on ordinary drop processing.
+Its separate claim-win, resignation and all-remaining-timed-out policies remain
+platform-authoritative and can override or bypass the engine outcome; this hook
+does not change those platform rules. BGS also stores scores/rankings on an
+ordinary cancelled game, while suppressing its cancelled-game achievement and
+feed processing. Engine `achievements()` independently returns no awards for a
+save carrying `cancelled = true`.
 Old saves without these markers retain their historical replay limitations;
 this is not a speculative reconstruction of when an old player left.
 
@@ -90,7 +111,9 @@ code release.
 
 * Native unit tests: Banking current/legacy shapes, first-seat/round handoff,
   idempotence, survivor finish, invalid-handler nonmutation, payment-group
-  backtracking, valid minimum selection, and withdrawal replay boundaries.
+  backtracking, valid minimum selection, withdrawal replay boundaries, Age-I
+  cancellation with multiple survivors, legacy dropped-seat upgrade, unchanged
+  draft withdrawal, and exact cancellation replay boundaries.
 * Exported JSON round trips: current/future dropped defender Steel/tactics,
   compulsory casualties before living retreat, dropped attacker with living
   defender, status actor attribution, paid government completion, captured-city

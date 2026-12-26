@@ -88,14 +88,20 @@ pub struct AnalysisOptions {
 #[wasm_bindgen(js_name = "canLaunchAnalysisMode")]
 pub fn can_launch_analysis_mode(data: String) -> bool {
     let game = get_game(data);
-    game_api::ended(&game) || crate::analysis::can_create(&game)
+    !game.cancelled && (game_api::ended(&game) || crate::analysis::can_create(&game))
 }
 
 #[wasm_bindgen(js_name = "createAnalysisScenario")]
 pub fn create_analysis_scenario(data: String, options: JsValue) -> Result<String, JsValue> {
     let options: AnalysisOptions =
         serde_wasm_bindgen::from_value(options).map_err(|e| JsValue::from_str(&e.to_string()))?;
-    let game = crate::analysis::create(get_game(data), options.player, &options.seed)
+    let game = get_game(data);
+    if game.cancelled {
+        return Err(JsValue::from_str(
+            "Analysis is unavailable for a cancelled game",
+        ));
+    }
+    let game = crate::analysis::create(game, options.player, &options.seed)
         .map_err(|e| JsValue::from_str(&e))?;
     // Canonical object ordering also covers custom_data maps.
     let value = serde_json::to_value(game.data()).map_err(|e| JsValue::from_str(&e.to_string()))?;
@@ -112,6 +118,11 @@ pub fn create_analysis(data: String, options: JsValue) -> Result<String, JsValue
     let options: CreateAnalysisOptions =
         serde_wasm_bindgen::from_value(options).map_err(|e| JsValue::from_str(&e.to_string()))?;
     let mut game = get_game(data);
+    if game.cancelled {
+        return Err(JsValue::from_str(
+            "Analysis is unavailable for a cancelled game",
+        ));
+    }
     if options.to != game_api::log_length(&game) {
         return Err(JsValue::from_str(
             "Clash analysis starts from the current position; historical board snapshots cannot be used to simulate hidden cards.",
@@ -156,6 +167,12 @@ pub fn execute_move(game: String, move_data: String, player_index: usize) -> Str
 pub fn ended(game: String) -> JsValue {
     let game = get_game(game);
     JsValue::from_bool(game_api::ended(&game))
+}
+
+#[wasm_bindgen]
+pub fn cancelled(game: String) -> JsValue {
+    let game = get_game(game);
+    JsValue::from_bool(game_api::cancelled(&game))
 }
 
 /// Public catalog; contains no game or player data.

@@ -351,6 +351,8 @@ pub struct Game {
     pub six_player_layout: crate::map::SixPlayerLayout,
     pub version: u16, // JSON schema version
     pub state: GameState,
+    /// Set only when an explicit platform drop cancels the game during Age I.
+    pub cancelled: bool,
     pub events: Vec<PersistentEventState>,
     pub early_choices: Vec<crate::early_choices::SavedChoice>,
     pub early_choice_update: bool,
@@ -1056,6 +1058,11 @@ impl Game {
 
     /// End by withdrawal independently of points or pending choices.
     pub(crate) fn finish_after_drop(&mut self) -> bool {
+        if self.cancelled {
+            self.events.clear();
+            self.state = GameState::Finished;
+            return true;
+        }
         if self.dropped_players.is_empty() {
             return false;
         }
@@ -1162,6 +1169,9 @@ impl Game {
     /// # Panics
     /// Panics if the saved human-seat layout is inconsistent with its active players.
     pub fn drop_player(&mut self, player_index: usize) {
+        if self.cancelled {
+            return;
+        }
         self.trade_offers
             .retain(|o| o.from != player_index && o.to != player_index);
         self.trade_marks.retain(|m| m.player != player_index);
@@ -1188,6 +1198,10 @@ impl Game {
                 .push((crate::game_api::log_length(self), player_index));
         }
         self.apply_withdrawal(player_index);
+        if self.age == 1 {
+            self.cancel_after_early_drop();
+            return;
+        }
         if self.finish_after_drop() {
             return;
         }
@@ -1199,6 +1213,17 @@ impl Game {
         // The platform quit transaction preserves all existing deadlines. Even
         // a living queued plan resumed here must not award quit-time credits.
         self.time_increments = clocks;
+    }
+
+    /// Cancel without scoring or declaring a withdrawal winner. Shared by the
+    /// authoritative drop and replay at the same recorded action boundary.
+    pub(crate) fn cancel_after_early_drop(&mut self) {
+        self.cancelled = true;
+        self.events.clear();
+        self.trade_offers.clear();
+        self.trade_marks.clear();
+        self.trade_asks_this_turn = 0;
+        self.state = GameState::Finished;
     }
 
     /// Apply recorded platform bookkeeping without generating any responses.

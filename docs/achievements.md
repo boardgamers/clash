@@ -323,20 +323,23 @@ the isolated preview/tutorial adapters explicitly report those unsupported.
 
 ## Eligibility and outcome
 
-Only `Finished` authoritative saves are evaluated. Secret-stripped snapshots,
-ongoing games, barbarian/pirate players, and withdrawn seats earn nothing.
+Only `Finished` authoritative, non-cancelled saves are evaluated.
+Secret-stripped snapshots, ongoing games, cancelled games, barbarian/pirate
+players, and withdrawn seats earn nothing.
 Original seat indexes are preserved. An all-withdrawn game returns no results.
 The engine's score comparison includes withdrawal precedence and every existing
 scoring tiebreaker. An unresolved shared first place is a draw, not a win; other
 seats lose. Completion and other feats do not require a win. Withdrawal victories
 follow the engine's terminal state rather than inventing an age minimum.
 
-Clash has no serialized cancellation flag or `cancelled` hook. Platform-side
-cancellation, practice/analysis eligibility, account identity, and bot-account
-filtering remain BGS responsibilities; the evaluator cannot authenticate a save
-or detect metadata absent from it. `is_human()` distinguishes playable civilization
-seats from NPC factions, not account ownership. Do not run these hooks on arbitrary
-client submissions or use their results as proof of platform eligibility.
+Clash serializes `cancelled` and exports a `cancelled()` hook. An explicit
+non-draft drop during Age I cancels the game; cancelled saves return no engine
+achievements. Other platform-side cancellation, practice/analysis eligibility,
+account identity, and bot-account filtering remain BGS responsibilities; the
+evaluator cannot authenticate a save or detect metadata absent from it.
+`is_human()` distinguishes playable civilization seats from NPC factions, not
+account ownership. Do not run these hooks on arbitrary client submissions or use
+their results as proof of platform eligibility.
 
 Evaluation does not advance play, consume randomness, change saves, or expose
 hands, hidden cards, seeds, history, or account identifiers. Civilization wins use
