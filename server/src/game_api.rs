@@ -567,10 +567,20 @@ pub fn rankings(game: &Game) -> Vec<u32> {
 }
 
 #[must_use]
-pub fn round(game: &Game) -> u32 {
-    // idea: you can easily see that "12" is age 1, round 2
-    // round 4 is status phase
-    (game.age) * 10 + game.round
+pub fn round(game: &Game) -> String {
+    if game.age == 0
+        || matches!(game.state, ChooseCivilization)
+        || game.civilization_draft.is_some()
+    {
+        return "Setup".to_string();
+    }
+    if ended(game) {
+        return format!("{}.{}", game.age, game.round.clamp(1, 3));
+    }
+    if crate::status_phase::get_status_phase(game).is_some() || game.round > 3 {
+        return format!("{}.S", game.age);
+    }
+    format!("{}.{}", game.age, game.round.clamp(1, 3))
 }
 
 #[must_use]

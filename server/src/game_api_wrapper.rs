@@ -352,7 +352,7 @@ pub fn rankings(game: String) -> JsValue {
 #[wasm_bindgen(js_name = "round")]
 pub fn round_number(game: String) -> JsValue {
     let game = get_game(game);
-    JsValue::from_f64(game_api::round(&game) as f64)
+    JsValue::from_str(&game_api::round(&game))
 }
 
 #[wasm_bindgen]

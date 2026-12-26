@@ -947,3 +947,44 @@ test('age and wonder chat announcements serialize as plain keyed objects and rep
   const replayed = engine.replay(afterDrain, {});
   assert.deepEqual(engine.messages(replayed).messages, []);
 });
+
+test('BGS round(data) export returns Age.Round strings for Setup, action rounds, Status Phase, and Finished', async () => {
+  const chooseRaw = await engine.init(2, [], { civilization: 'ChooseCivilization' }, 'bgs-round-choose', {});
+  assert.equal(engine.round(chooseRaw), 'Setup');
+  assert.equal(typeof engine.round(chooseRaw), 'string');
+
+  const draftRaw = await engine.init(2, [], { civilization: 'DraftThree' }, 'bgs-round-draft', {});
+  assert.equal(engine.round(draftRaw), 'Setup');
+
+  const playingRaw = await initial();
+  assert.equal(engine.round(playingRaw), '1.1');
+
+  const statusFixture = readFileSync(
+    new URL('../../server/tests/test_games/status_phase/determine_first_player.json', import.meta.url),
+    'utf8',
+  );
+  assert.equal(engine.round(statusFixture), '1.S');
+  const nextAge = engine.tryMove(
+    engine.messages(statusFixture).data,
+    JSON.stringify({ Response: { SelectPlayer: 0 } }),
+    0,
+  );
+  assert.equal(engine.round(nextAge), '2.1');
+
+  const endData = JSON.parse(
+    readFileSync(
+      new URL('../../server/tests/test_games/status_phase/end_game.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  endData.round = 3;
+  const ageSixRoundThree = JSON.stringify(endData);
+  assert.equal(engine.round(ageSixRoundThree), '6.3');
+  const finished = engine.tryMove(
+    engine.messages(ageSixRoundThree).data,
+    JSON.stringify({ Playing: 'EndTurn' }),
+    0,
+  );
+  assert.equal(engine.ended(finished), true);
+  assert.equal(engine.round(finished), '6.3');
+});

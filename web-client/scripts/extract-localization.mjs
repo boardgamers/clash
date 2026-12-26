@@ -61,8 +61,9 @@ function rust(directory) {
       for (const { value, start } of rustStrings(content)) {
         // Ignore test modules and diagnostics: these are not player-facing rules.
         if (/#\[cfg\(test\)\]/.test(content.slice(0, start))) continue;
-        // Host API errors are diagnostics, not viewer prose.
+        // Host API errors and BGS round labels are platform metadata, not viewer prose.
         if (value.startsWith('Analysis is unavailable') || value.startsWith('Clash analysis starts')) continue;
+        if (item.name === 'game_api.rs' && (value === '{}.{}' || value === '{}.S')) continue;
         // Serialized per-turn objective offer bookkeeping, never player-facing text.
         if (['objective_card.rs', 'player.rs'].includes(item.name) && value.startsWith('Instant objective offered:')) continue;
         // Region anchors in the immutable geometry table are coordinates, not prose.

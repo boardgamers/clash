@@ -389,3 +389,169 @@ fn test_construct_port() {
         )],
     );
 }
+
+#[test]
+fn test_round_label_across_game_phases() {
+    // ChooseCivilization setup -> "Setup" until every player has chosen.
+    let mut choose = game_api::init(
+        2,
+        "round-choose-civ".to_string(),
+        GameOptions {
+            civilization: CivSetupOption::ChooseCivilization,
+            ..GameOptions::default()
+        },
+    );
+    assert_eq!(game_api::round(&choose), "Setup");
+    let first = choose.active_player();
+    choose = game_api::execute(
+        choose,
+        Action::ChooseCivilization("Rome".to_string()),
+        first,
+    );
+    assert_eq!(game_api::round(&choose), "Setup");
+    let second = choose.active_player();
+    choose = game_api::execute(
+        choose,
+        Action::ChooseCivilization("Greece".to_string()),
+        second,
+    );
+    assert_eq!(game_api::round(&choose), "1.1");
+
+    // Draft setup -> "Setup" until draft completes, or stays "Setup" if everyone drops.
+    let mut draft = game_api::init(
+        2,
+        "round-draft".to_string(),
+        GameOptions {
+            civilization: CivSetupOption::DraftThree,
+            ..GameOptions::default()
+        },
+    );
+    assert_eq!(game_api::round(&draft), "Setup");
+    let dropped_draft = game_api::drop_player(draft.clone(), 0);
+    assert!(game_api::ended(&dropped_draft));
+    assert_eq!(game_api::round(&dropped_draft), "Setup");
+
+    let p0_pick = draft.civilization_draft.as_ref().unwrap().offers[0][0].clone();
+    let p1_pick = draft.civilization_draft.as_ref().unwrap().offers[1][0].clone();
+    draft = game_api::execute(draft, Action::ChooseCivilization(p0_pick), 0);
+    assert_eq!(game_api::round(&draft), "Setup");
+    draft = game_api::execute(draft, Action::ChooseCivilization(p1_pick), 1);
+    assert_eq!(game_api::round(&draft), "1.1");
+
+    // Regular action rounds 1.1 -> 1.2 -> 1.3 -> Status Phase 1.S -> 2.1.
+    let mut game = setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("round-progression".to_string())
+            .assigned_civilizations(vec!["Rome".to_string(), "Greece".to_string()])
+            .build(),
+    );
+    for p in &mut game.players {
+        p.objective_cards.clear();
+    }
+    game.starting_player_index = 0;
+    game.current_player_index = 0;
+    assert_eq!(game_api::round(&game), "1.1");
+
+    for expected_after in ["1.1", "1.2", "1.2", "1.3", "1.3", "1.S"] {
+        let actor = game.active_player();
+        game = game_api::execute(game, Action::Playing(EndTurn), actor);
+        assert_eq!(game_api::round(&game), expected_after);
+    }
+    assert!(server::status_phase::get_status_phase(&game).is_some());
+
+    // Cancellation during Age 1 Status Phase -> final round "1.3" (not "1.4").
+    let cancelled_status = game_api::drop_player(game.clone(), 0);
+    assert!(game_api::cancelled(&cancelled_status));
+    assert!(game_api::ended(&cancelled_status));
+    assert_eq!(game_api::round(&cancelled_status), "1.3");
+
+    // Complete Status Phase of Age 1 -> transitions into Age 2 Round 1 ("2.1").
+    for _ in 0..2 {
+        let actor = game.active_player();
+        game = game_api::execute(
+            game,
+            Action::Response(EventResponse::SelectAdvance(advance::Advance::Storage)),
+            actor,
+        );
+        assert_eq!(game_api::round(&game), "1.S");
+    }
+    // Decline raze size-1 city for each player if prompted, then choose first player.
+    while server::status_phase::get_status_phase(&game).is_some() {
+        assert_eq!(game_api::round(&game), "1.S");
+        let actor = game.active_player();
+        let response = match server::status_phase::get_status_phase(&game).unwrap() {
+            server::status_phase::StatusPhaseState::RazeSize1City => {
+                EventResponse::SelectPositions(vec![])
+            }
+            server::status_phase::StatusPhaseState::DetermineFirstPlayer(_) => {
+                EventResponse::SelectPlayer(0)
+            }
+            other => panic!("unexpected status phase step: {other:?}"),
+        };
+        game = game_api::execute(game, Action::Response(response), actor);
+    }
+    assert_eq!(game_api::round(&game), "2.1");
+
+    // Withdrawal win in Age 2 Round 1 -> "2.1".
+    let dropped_age2 = game_api::drop_player(game.clone(), 1);
+    assert!(game_api::ended(&dropped_age2));
+    assert!(!game_api::cancelled(&dropped_age2));
+    assert_eq!(game_api::round(&dropped_age2), "2.1");
+
+    // Normal final age completion (Age 6 Round 3 -> Status Phase -> Finished) -> "6.3".
+    game.age = 6;
+    game.round = 3;
+    game.starting_player_index = 0;
+    game.current_player_index = 1;
+    assert_eq!(game_api::round(&game), "6.3");
+    game = game_api::execute(game, Action::Playing(EndTurn), 1);
+    assert!(game_api::ended(&game));
+    assert_eq!(game.round, 4);
+    assert_eq!(game_api::round(&game), "6.3");
+
+    // Variable ending (RollToEnd ending at start of Age 6 Round 2) -> "6.2".
+    let mut roll_to_end = setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("round-roll-to-end".to_string())
+            .assigned_civilizations(vec!["Rome".to_string(), "Greece".to_string()])
+            .options(GameOptions {
+                length: server::game::GameLength::RollToEnd,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    for p in &mut roll_to_end.players {
+        p.objective_cards.clear();
+    }
+    roll_to_end.age = 6;
+    roll_to_end.round = 1;
+    roll_to_end.starting_player_index = 0;
+    roll_to_end.current_player_index = 1;
+    roll_to_end.dice_roll_outcomes = vec![10]; // die face 6 -> meets threshold 6 for 6.2
+    roll_to_end = game_api::execute(roll_to_end, Action::Playing(EndTurn), 1);
+    assert!(game_api::ended(&roll_to_end));
+    assert_eq!(game_api::round(&roll_to_end), "6.2");
+
+    // Variable ending (WonderfulEnding ending after Age 6 Round 2) -> "6.2".
+    let mut wonderful = setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("round-wonderful".to_string())
+            .assigned_civilizations(vec!["Rome".to_string(), "Greece".to_string()])
+            .options(GameOptions {
+                length: server::game::GameLength::WonderfulEnding,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    for p in &mut wonderful.players {
+        p.objective_cards.clear();
+    }
+    wonderful.age = 6;
+    wonderful.round = 2;
+    wonderful.starting_player_index = 0;
+    wonderful.current_player_index = 1;
+    wonderful.variable_end = Some(server::game::VariableEnd::WonderfulEnding);
+    wonderful = game_api::execute(wonderful, Action::Playing(EndTurn), 1);
+    assert!(game_api::ended(&wonderful));
+    assert_eq!(game_api::round(&wonderful), "6.2");
+}
