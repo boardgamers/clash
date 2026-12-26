@@ -16,27 +16,47 @@
     action,
     siege = false,
     steel = false,
-  }: { controller: Controller; action: Move; siege?: boolean; steel?: boolean } = $props();
+    comparisons,
+  }: {
+    controller: Controller;
+    action: Move;
+    siege?: boolean;
+    steel?: boolean;
+    comparisons?: CombatScenario[];
+  } = $props();
   const session = $derived(controller.session);
   let results = $state<(CombatEstimate | undefined)[]>([]);
   let errors = $state<(string | undefined)[]>([]);
   let done = $state(false);
   let expanded = $state(false);
-  const scenarios = $derived<CombatScenario[]>([
-    { label: siege ? 'No Siegecraft' : 'Battle estimate', siege: 0, steel: true },
-    ...(steel ? [{ label: 'Without your Steel Weapons', siege: 0, steel: false }] : []),
-    ...(siege
-      ? [
-          { label: 'Cancel extra die', siege: 1, steel: true },
-          { label: 'Cancel ignored hit', siege: 2, steel: true },
-          { label: 'Cancel both', siege: 3, steel: true },
-        ]
-      : []),
-  ]);
+  const scenarios = $derived<CombatScenario[]>(
+    comparisons ?? [
+      { label: siege ? 'No Siegecraft' : 'Battle estimate', siege: 0, steel: true },
+      ...(steel ? [{ label: 'Without your Steel Weapons', siege: 0, steel: false }] : []),
+      ...(siege
+        ? [
+            { label: 'Cancel extra die', siege: 1, steel: true },
+            { label: 'Cancel ignored hit', siege: 2, steel: true },
+            { label: 'Cancel both', siege: 3, steel: true },
+          ]
+        : []),
+    ],
+  );
+  const selectedIndex = $derived(
+    comparisons
+      ? Math.max(
+          0,
+          scenarios.findIndex((scenario) => JSON.stringify(scenario.action) === JSON.stringify(action)),
+        )
+      : 0,
+  );
+  const selectedResult = $derived(results[selectedIndex]);
+  const selectedError = $derived(errors[selectedIndex]);
   $effect(() => {
     // Subscribe to game replacements as well as selection changes; never show stale odds.
     const game = $session.game;
-    const currentAction = action;
+    // Every comparison has its own action; selection alone can reuse all computed odds.
+    const currentAction = comparisons?.[0]?.action ?? action;
     const variants = scenarios;
     results = [];
     errors = [];
@@ -57,22 +77,25 @@
       try {
         worker = new EstimateWorker();
       } catch {
-        errors = ['Background simulation is unavailable in this browser.'];
+        errors = variants.map(() => 'Background simulation is unavailable in this browser.');
         done = true;
         return;
       }
       worker.onmessage = ({ data }) => {
         results = data.results ?? [];
-        errors = data.errors ?? [data.error];
+        errors = data.errors ?? variants.map(() => data.error);
         done = data.done;
         if (data.done) {
-          cacheEstimate(key, { results: data.results ?? [], errors: data.errors ?? [data.error] });
+          cacheEstimate(key, {
+            results: data.results ?? [],
+            errors: data.errors ?? variants.map(() => data.error),
+          });
           worker?.terminate();
         }
       };
       worker.onerror = () => {
         results = [];
-        errors = ['Estimate unavailable'];
+        errors = variants.map(() => 'Estimate unavailable');
         done = true;
         worker?.terminate();
       };
@@ -92,12 +115,13 @@
 
 <div class="combat-estimate" aria-label="Estimated combat outcome">
   <div class="estimate-overview">
-    {#if results[0] && results[0].samples >= 256}
-      {@const odds = percentages(results[0])}
+    {#if selectedResult && selectedResult.samples >= 256}
+      {@const odds = percentages(selectedResult)}
       <div class="estimate-summary">
         <strong>Win ≈{odds[0]}%</strong><span>Draw {odds[1]}%</span><span>Loss {odds[2]}%</span>
       </div>
-    {:else if done}<span class="estimate-losses" title={errors[0]}>Estimate unavailable for this battle.</span
+    {:else if done}<span class="estimate-losses" title={selectedError}
+        >Estimate unavailable for this battle.</span
       >
     {:else}<span class="estimate-losses">Estimating battle…</span>{/if}
     <button
@@ -105,41 +129,54 @@
       onclick={() => (expanded = !expanded)}
       aria-expanded={expanded}
       title="Assumptions & options"
-      >{expanded ? 'Hide' : 'Details'}{!done && (results[0]?.samples ?? 0) >= 256
+      >{expanded ? 'Hide' : 'Details'}{!done && (selectedResult?.samples ?? 0) >= 256
         ? ' · refining…'
         : ''}</button
     >
   </div>
   {#if expanded}
-    {#if results[0] && results[0].samples >= 256}
+    {#if selectedResult && selectedResult.samples >= 256}
       <div class="estimate-losses">
-        Average losses: you {(results[0].ownLosses / results[0].samples).toFixed(1)} · enemy {(
-          results[0].enemyLosses / results[0].samples
+        Average losses: you {(selectedResult.ownLosses / selectedResult.samples).toFixed(1)} · enemy {(
+          selectedResult.enemyLosses / selectedResult.samples
         ).toFixed(1)}
       </div>
     {/if}
-    {#if errors[0]}<p>{errors[0]}</p>{/if}
+    {#if selectedError}<p>{selectedError}</p>{/if}
     <p>Selected choice included; no extra/hidden tactics. Affordable Steel only; no voluntary retreat.</p>
     <p>Loss order: infantry, cavalry, elephants, leaders. Forced retreat: defender wins.</p>
-    {#if scenarios.length > 1}
-      <div class="estimate-options">
-        {#each scenarios as scenario, i}
-          <div class="estimate-option">
-            <span>{scenario.label}</span>
-            {#if results[i] && results[i]!.samples >= 256}<strong>≈{percentages(results[i]!)[0]}% win</strong
-              >{#if Object.values(results[i]!.cost).some(Boolean)}<ResourceAmount
+  {/if}
+  {#if comparisons?.length}
+    <p>Immortals spending applies to this round only; no further Immortals spending is assumed.</p>
+  {/if}
+  {#if comparisons?.length || (expanded && scenarios.length > 1)}
+    <div class="estimate-options">
+      {#each scenarios as scenario, i}
+        <div class="estimate-option" class:selected={!!comparisons && i === selectedIndex}>
+          <span>{scenario.label}</span>
+          {#if scenario.payment}
+            {#if Object.values(scenario.payment).some(Boolean)}<ResourceAmount
+                pile={scenario.payment}
+              />{:else}<span>Free</span>{/if}
+          {/if}
+          {#if results[i] && results[i]!.samples >= 256}<strong>≈{percentages(results[i]!)[0]}% win</strong>
+            {#if !scenario.payment}
+              {#if Object.values(results[i]!.cost).some(Boolean)}<ResourceAmount
                   pile={results[i]!.cost}
                 />{:else}<span>Free</span>{/if}
-            {:else if errors[i]}<small title={errors[i]}>Unavailable</small>{:else}<small>Calculating…</small
-              >{/if}
-          </div>
-        {/each}
-      </div>
-      <p>Costs shown are Steel Weapons and Siegecraft payments. Comparisons do not select or spend them.</p>
-    {/if}
-    {#if results[0]?.samples}
-      <p>{results[0].samples} simulations{done ? '' : ' · refining'}</p>
-    {/if}
+            {/if}
+          {:else if errors[i]}<small title={errors[i]}>Unavailable</small>{:else}<small>Calculating…</small
+            >{/if}
+        </div>
+      {/each}
+    </div>
+    {#if comparisons}<p>Comparisons do not select or spend resources.</p>
+    {:else}<p>
+        Costs shown are Steel Weapons and Siegecraft payments. Comparisons do not select or spend them.
+      </p>{/if}
+  {/if}
+  {#if expanded && selectedResult?.samples}
+    <p>{selectedResult.samples} simulations{done ? '' : ' · refining'}</p>
   {/if}
 </div>
 
@@ -191,6 +228,11 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 0.35rem 0.65rem;
+  }
+  .estimate-option.selected {
+    outline: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--paper2);
   }
   .estimate-option > span:first-child {
     flex: 1;

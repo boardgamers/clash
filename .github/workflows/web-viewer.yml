@@ -90,7 +90,8 @@ jobs:
               node scripts/recruit-replacement-stack-smoke.mjs &&
               node scripts/payment-defaults-smoke.mjs &&
               node scripts/wonder-payment-perf.mjs &&
-              node scripts/combat-reaction-smoke.mjs
+              node scripts/combat-reaction-smoke.mjs &&
+              node scripts/immortals-estimate-smoke.mjs
           - shard: team-trading
             cmd: >-
               node scripts/team-trading-smoke.mjs

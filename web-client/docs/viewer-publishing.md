@@ -3768,6 +3768,26 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.1.332 — Immortals culture-payment estimates
+
+The Immortals payment window compares estimated battle win percentages for every
+legal culture amount, including declining and up to four culture. The selected
+amount also shows win/draw/loss percentages. Changing the amount previews the
+outcome; a separate Confirm button submits the payment. Comparisons are visible
+without expanding Details and display the actual culture payment, not the
+simulator's separate Steel Weapons/Siegecraft cost accounting.
+
+The existing engine simulates each legal payment on a disposable snapshot for
+2,048 samples. Estimates apply the selected Immortals payment in this round only
+and decline subsequent Immortals payments. This assumption and the no-spending
+comparison notice are translated in all 17 locales. Engine 0.4.241 is unchanged;
+the viewer bridge is rebuilt from the matching current release source.
+
+Regression coverage exercises both combat roles, every affordable amount,
+determinism, hidden-information filtering, wrong-seat rejection and unchanged
+live resources. The desktop/mobile browser smoke verifies visible comparisons,
+selection and explicit confirmation, and runs in the combat-payments CI shard.
+
 # Viewer 0.1.331 / engine 0.4.241 — cancel setup drops and export flexible round labels
 
 An explicit `dropPlayer` during civilization setup or Age I now cancels the game

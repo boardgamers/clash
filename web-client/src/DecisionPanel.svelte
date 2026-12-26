@@ -7,6 +7,7 @@
   import GreatPersonAcquisition from './GreatPersonAcquisition.svelte';
   import RazeActions from './RazeActions.svelte';
   import CombatEstimate from './CombatEstimate.svelte';
+  import { immortalsScenarios } from './combat-estimate';
   import CombatForces from './CombatForces.svelte';
   import { printedCardName } from './card-names';
   import { onDestroy } from 'svelte';
@@ -166,6 +167,10 @@
       }
     });
   });
+  const immortalsComparisons = $derived(
+    decision.name === 'Immortals' && directPayments ? immortalsScenarios(directPayments) : undefined,
+  );
+  const paymentEstimate = $derived(decision.name === 'Steel Weapons' || decision.name === 'Immortals');
   function choosePayment(i: number, payment: Pile) {
     payments = payments.map((p, j) => (i === j ? payment : p));
   }
@@ -518,7 +523,7 @@
         options={directPayments.map((choice) => ({ payment: choice.payment, disabled: !choice.action }))}
         value={payments[0]}
         onChange={(payment) => choosePayment(0, payment)}
-        onPay={decision.name === 'Steel Weapons' ? undefined : (payment) => {
+        onPay={paymentEstimate ? undefined : (payment) => {
           const action = directPayments.find((choice) => samePayment(choice.payment, payment))?.action;
           if (action) controller.submit(action);
         }}
@@ -531,8 +536,8 @@
         label={field.name}
       />
     {/if}
-    {#if decision.name === 'Steel Weapons' && preview.action}
-      <CombatEstimate {controller} action={preview.action} />
+    {#if paymentEstimate && preview.action}
+      <CombatEstimate {controller} action={preview.action} comparisons={immortalsComparisons} />
       <button class="primary wide" disabled={$session.pending} onclick={() => preview.action && controller.submit(preview.action)}>Confirm<Check size={16} /></button>
     {/if}
   {:else}

@@ -1,4 +1,4 @@
-import type { Pile } from './types.ts';
+import type { Move, Pile } from './types.ts';
 export interface CombatEstimate {
   samples: number;
   wins: number;
@@ -12,7 +12,18 @@ export interface CombatScenario {
   label: string;
   siege: number;
   steel: boolean;
+  action?: Move;
+  payment?: Pile;
 }
+
+/** Compare only legal payments offered by the engine, including declining. */
+export function immortalsScenarios(choices: { payment: Pile; action: Move | null }[]): CombatScenario[] {
+  return choices
+    .filter((choice): choice is { payment: Pile; action: Move } => choice.action !== null)
+    .sort((a, b) => (a.payment.culture_tokens ?? 0) - (b.payment.culture_tokens ?? 0))
+    .map(({ payment, action }) => ({ label: 'Immortals', siege: 0, steel: true, payment, action }));
+}
+
 export function addEstimate(a: CombatEstimate | undefined, b: CombatEstimate): CombatEstimate {
   if (!a) return b;
   return {
