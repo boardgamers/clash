@@ -247,6 +247,7 @@ fn clean_json(expected: &str) -> String {
         "wonderful_instant_from",
         "final_objectives_from",
         "battle_objectives_from",
+        "great_battle_retreat_from",
         "roads_retreat_from",
         "ship_conversion_movement_from",
         "synergy_ship_construction_from",
@@ -629,6 +630,7 @@ pub fn load_game(path: &GamePath) -> Game {
     game.wonderful_instant_from.get_or_insert(0);
     game.final_objectives_from.get_or_insert(0);
     game.battle_objectives_from.get_or_insert(0);
+    game.great_battle_retreat_from.get_or_insert(0);
     game.roads_retreat_from.get_or_insert(0);
     game.ship_conversion_movement_from.get_or_insert(0);
     game.synergy_ship_construction_from.get_or_insert(0);

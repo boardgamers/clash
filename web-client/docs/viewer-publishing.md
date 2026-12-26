@@ -3767,3 +3767,24 @@ The hosted engine passed the three-city earthquake eligibility regression, and t
 hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms engine
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
+
+# Viewer 0.1.328 / engine 0.4.238 — Great Battle after retreat
+
+Great Battle now recognizes participation in a qualifying land battle even when the
+attacker retreats. Previously, retreat bypassed `CombatEnd`, so an eligible objective
+was never offered. The new post-retreat check reuses the existing land/six-Army
+predicate and does not fire victory, capture, or replacement-Settler effects. Great
+Battle and Legend use distinct retreat-listener priorities so holding both cards is
+safe.
+
+`great_battle_retreat_from` preserves recorded history. New games enable the corrected
+behavior from action zero. Older saves without the field retain their recorded response
+sequence; a playable branch clamps the boundary to its next action. This prevents a new
+objective prompt from invalidating old histories.
+
+Verification includes native combat/save-reload tests and public WASM JSON tests for
+both Great Battle cards, attacker/defender handoff, completion, serialization, and
+shared Great Battle/Legend ownership. A read-only download of the reported league save
+was also verified without modifying the source game: its full old history replays, the
+actual 4v4 retreat offers card 19 in a new branch, and claiming/replaying that objective
+succeeds. The downloaded private save is not committed.

@@ -1,5 +1,5 @@
 use crate::ability_initializer::AbilityInitializerSetup;
-use crate::combat::CombatRetreatState;
+use crate::combat_listeners::is_final_retreat;
 use crate::combat_stats::{Battleground, CombatStats};
 use crate::content::advances::AdvanceGroup;
 use crate::content::advances::trade_routes::find_trade_route_for_unit;
@@ -9,6 +9,10 @@ use crate::objective_card::{Objective, objective_is_ready};
 use crate::player::Player;
 use crate::unit::{Unit, UnitType};
 use itertools::Itertools;
+
+#[cfg(test)]
+#[path = "great_battle_tests.rs"]
+mod great_battle_tests;
 
 #[cfg(test)]
 #[path = "bold_tests.rs"]
@@ -167,20 +171,32 @@ pub(crate) fn great_battle() -> Objective {
     .add_simple_persistent_event_listener(
         |event| &mut event.combat_end,
         4,
-        |game, player, s| {
-            if !s.is_battle() {
-                return;
-            }
-
-            let b = s.battleground;
-            let army_units_present: u8 =
-                s.attacker.fighters(b).amount() + s.defender.fighters(b).amount();
-            if s.battleground.is_land() && army_units_present >= 6 {
-                objective_is_ready(player.get_mut(game), name);
+        |game, player, s| check_great_battle(game, player.index, s),
+    )
+    .add_simple_persistent_event_listener(
+        |event| &mut event.combat_retreat,
+        -2, // after the retreat decision (priority 0), including forced retreats
+        |game, player, r| {
+            if crate::log::uses_great_battle_retreat(game) && is_final_retreat(r) {
+                // Retreats do not fire combat_end. Participation still counts,
+                // without firing unrelated combat/victory rewards.
+                check_great_battle(game, player.index, &r.combat.stats);
             }
         },
     )
     .build()
+}
+
+fn check_great_battle(game: &mut Game, player: usize, s: &CombatStats) {
+    if (s.attacker.player != player && s.defender.player != player) || !s.is_battle() {
+        return;
+    }
+
+    let b = s.battleground;
+    let army_units_present: u8 = s.attacker.fighters(b).amount() + s.defender.fighters(b).amount();
+    if s.battleground.is_land() && army_units_present >= 6 {
+        objective_is_ready(game.player_mut(player), "Great Battle");
+    }
 }
 
 pub(crate) fn defiance() -> Objective {
@@ -288,11 +304,9 @@ pub(crate) fn legendary_battle() -> Objective {
     )
     .add_simple_persistent_event_listener(
         |event| &mut event.combat_retreat,
-        -1, // after the retreat decision (priority 0), including forced retreats
+        -3, // after the retreat decision (priority 0), including forced retreats
         |game, p, r| {
-            if r.final_result.is_none()
-                && r.combat.retreat == CombatRetreatState::EndAfterCurrentRound
-            {
+            if is_final_retreat(r) {
                 // Retreats do not fire combat_end. Check this outcome-independent
                 // objective without firing unrelated combat/victory rewards.
                 r.combat.stats.record_defender_city(game);

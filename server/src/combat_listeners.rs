@@ -448,6 +448,15 @@ const ROUTING_ROUND_END_TYPES: &[CombatEventPhase] = &[
     CombatEventPhase::Retreat,
 ];
 
+/// Whether this listener invocation is the final retreat phase of a battle.
+/// `combat_retreat` runs every round, so callers must not treat it as a
+/// once-per-battle event. Forced retreats set the state without a Bool prompt.
+pub(crate) fn is_final_retreat(round: &CombatRoundEnd) -> bool {
+    round.phase == CombatEventPhase::Retreat
+        && round.final_result.is_none()
+        && round.combat.retreat == CombatRetreatState::EndAfterCurrentRound
+}
+
 pub(crate) fn combat_round_end(game: &mut Game, r: CombatRoundEnd) -> Option<Combat> {
     let phases = if r.combat.routing_after_casualties {
         for player in r.combat.players() {
