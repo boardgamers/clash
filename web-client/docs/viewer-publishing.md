@@ -3788,3 +3788,34 @@ shared Great Battle/Legend ownership. A read-only download of the reported leagu
 was also verified without modifying the source game: its full old history replays, the
 actual 4v4 retreat offers card 19 in a new branch, and claiming/replaying that objective
 succeeds. The downloaded private save is not committed.
+
+### Publication receipt
+
+Published source: `93dce0c5ce2b00e34c189ce8c9e1849a888736af`, pushed without force
+to both `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/51869078669) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/51869078695) both
+passed, including the build/check/test job and all five browser smoke shards.
+
+Rust 1.94.1 formatting and Clippy completed; 1,074 native tests passed with 2
+skipped. The four focused native Great Battle tests and four public WASM tests
+passed. Svelte checks, Vitest, the full web suite, production build, engine
+release checks and deterministic replay checks passed. The packaged engine was
+unpacked and every declared file byte-compared with the tested bridge.
+
+- Viewer: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-835bb1d76a80bb292bff/viewer.js`
+  — 1,972,357 bytes; SHA-256 `49daabb4414dc912d8f00d78909e624b836a5d8611d61dfda4acdb61dfafb571`.
+- Matching sibling `server_bg.wasm`: 9,909,443 bytes; SHA-256
+  `65ce3b5ad44b2f1d5087268f148f63225eb9da7e22333651eda6cd4da89c2f0e`.
+- Engine: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/97d7b5d18d0102ae/boardgamers-clash-server-0.4.238.tgz`
+  — 2,020,855 bytes; SHA-256 `97d7b5d18d0102ae3cd8ca3d65ec023d9e8d7cdc1a4ef8f6ce2cdd406fd0f624`.
+
+All three public artifacts were fetched and byte-compared with the tested local
+files. The hosted engine passed the downloaded real-save regression: legacy
+replay preserved the old response sequence without inventing Great Battle; the
+actual 4v4 retreat offered card 19 at boundary 633; claiming completed the
+objective; and the completed state replayed successfully. This verification used
+only local branches of the downloaded JSON and did not modify or retroactively
+award the objective in the live game. Public metadata confirms engine 0.4.238
+and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
+or live game-state changes were part of this release.
