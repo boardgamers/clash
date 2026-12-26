@@ -274,6 +274,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         final_objectives_from: Some(0),
         battle_objectives_from: Some(0),
         great_battle_retreat_from: Some(0),
+        retreat_objectives_from: Some(0),
         roads_retreat_from: Some(0),
         ship_conversion_movement_from: Some(0),
         synergy_ship_construction_from: Some(0),

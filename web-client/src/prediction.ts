@@ -251,6 +251,7 @@ export function predictUndo(previous: string, current: string): string | null {
     'final_objectives_from',
     'battle_objectives_from',
     'great_battle_retreat_from',
+    'retreat_objectives_from',
     'roads_retreat_from',
     'ship_conversion_movement_from',
     'synergy_ship_construction_from',

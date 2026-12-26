@@ -26,6 +26,9 @@ use crate::wonder::Wonder;
 use serde_json::{Value, json};
 mod actions;
 mod collection_potential;
+#[cfg(test)]
+pub(crate) mod combat_estimate;
+#[cfg(not(test))]
 mod combat_estimate;
 mod combat_summary;
 mod decisions;

@@ -79,6 +79,8 @@ pub struct GameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     great_battle_retreat_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    retreat_objectives_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     roads_retreat_from: Option<usize>,
     /// First action with corrected Viking ship landing terrain and unloaded-cargo movement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -260,6 +262,7 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         final_objectives_from: data.final_objectives_from,
         battle_objectives_from: data.battle_objectives_from,
         great_battle_retreat_from: data.great_battle_retreat_from,
+        retreat_objectives_from: data.retreat_objectives_from,
         roads_retreat_from: data.roads_retreat_from,
         ship_conversion_movement_from: data.ship_conversion_movement_from,
         synergy_ship_construction_from: data.synergy_ship_construction_from,
@@ -366,6 +369,7 @@ pub fn data(game: Game) -> GameData {
         final_objectives_from: game.final_objectives_from,
         battle_objectives_from: game.battle_objectives_from,
         great_battle_retreat_from: game.great_battle_retreat_from,
+        retreat_objectives_from: game.retreat_objectives_from,
         roads_retreat_from: game.roads_retreat_from,
         ship_conversion_movement_from: game.ship_conversion_movement_from,
         synergy_ship_construction_from: game.synergy_ship_construction_from,
@@ -462,6 +466,7 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         final_objectives_from: game.final_objectives_from,
         battle_objectives_from: game.battle_objectives_from,
         great_battle_retreat_from: game.great_battle_retreat_from,
+        retreat_objectives_from: game.retreat_objectives_from,
         roads_retreat_from: game.roads_retreat_from,
         ship_conversion_movement_from: game.ship_conversion_movement_from,
         synergy_ship_construction_from: game.synergy_ship_construction_from,

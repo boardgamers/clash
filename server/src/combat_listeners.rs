@@ -457,6 +457,39 @@ pub(crate) fn is_final_retreat(round: &CombatRoundEnd) -> bool {
         && round.combat.retreat == CombatRetreatState::EndAfterCurrentRound
 }
 
+/// Evaluate a retreat listener immediately before its callback. The mandatory
+/// Retreat decision always runs first; later effects see the updated round.
+pub(crate) fn retreat_listener_enabled(
+    game: &Game,
+    round: &CombatRoundEnd,
+    origin: &EventOrigin,
+) -> bool {
+    if matches!(origin, EventOrigin::Ability(name) if name == "Retreat") {
+        return true;
+    }
+    if !is_final_retreat(round) || game.context == crate::game::GameContext::CombatPreview {
+        return false;
+    }
+    match origin {
+        EventOrigin::Objective(name) if name == "Great Battle" => {
+            crate::log::uses_great_battle_retreat(game)
+        }
+        EventOrigin::Objective(name)
+            if matches!(name.as_str(), "General" | "Aggressor" | "Resistance") =>
+        {
+            crate::log::uses_retreat_objectives(game)
+        }
+        EventOrigin::SpecialAdvance(crate::special_advance::SpecialAdvance::Embalming)
+        | EventOrigin::SpecialAdvance(crate::special_advance::SpecialAdvance::RuneStones) => {
+            crate::log::uses_retreat_objectives(game)
+        }
+        EventOrigin::LeaderAbility(name) if name == "Mythical" => {
+            crate::log::uses_retreat_objectives(game)
+        }
+        _ => true,
+    }
+}
+
 pub(crate) fn combat_round_end(game: &mut Game, r: CombatRoundEnd) -> Option<Combat> {
     let phases = if r.combat.routing_after_casualties {
         for player in r.combat.players() {

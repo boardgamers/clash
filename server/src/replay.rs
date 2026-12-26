@@ -47,6 +47,8 @@ pub struct ReplayGameData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     great_battle_retreat_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    retreat_objectives_from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     roads_retreat_from: Option<usize>,
     /// First action with corrected Viking ship landing terrain and unloaded-cargo movement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -385,6 +387,10 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         data.great_battle_retreat_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
+    game.retreat_objectives_from = Some(
+        data.retreat_objectives_from
+            .unwrap_or(actions.len().saturating_add(1)),
+    );
     game.roads_retreat_from = Some(
         data.roads_retreat_from
             .unwrap_or(actions.len().saturating_add(1)),
@@ -625,6 +631,9 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         .map(|from| from.min(to.saturating_add(1)));
     game.great_battle_retreat_from = game
         .great_battle_retreat_from
+        .map(|from| from.min(to.saturating_add(1)));
+    game.retreat_objectives_from = game
+        .retreat_objectives_from
         .map(|from| from.min(to.saturating_add(1)));
     game.roads_retreat_from = game
         .roads_retreat_from

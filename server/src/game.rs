@@ -323,6 +323,8 @@ pub struct Game {
     pub battle_objectives_from: Option<usize>,
     /// First action whose retreat-ended battles can offer Great Battle.
     pub great_battle_retreat_from: Option<usize>,
+    /// First action whose retreat-ended battles trigger the other scoped listeners.
+    pub retreat_objectives_from: Option<usize>,
     pub roads_retreat_from: Option<usize>,
     /// First action with corrected Viking ship landing terrain and unloaded-cargo movement.
     pub ship_conversion_movement_from: Option<usize>,

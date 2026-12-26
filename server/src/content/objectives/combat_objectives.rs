@@ -146,20 +146,34 @@ pub(crate) fn general() -> Objective {
     .add_simple_persistent_event_listener(
         |event| &mut event.combat_end,
         3,
-        |game, player, s| {
-            let army_units_killed_by_you: u8 = s
-                .opponent(player.index)
-                .fighter_losses(s.battleground)
-                .clone()
-                .into_iter()
-                .filter_map(|(u, loss)| u.is_army_unit().then_some(loss))
-                .sum();
-            if s.battleground.is_land() && army_units_killed_by_you >= 3 {
-                objective_is_ready(player.get_mut(game), name);
+        |game, player, s| check_general(game, player.index, s),
+    )
+    .add_simple_persistent_event_listener(
+        |event| &mut event.combat_retreat,
+        -11,
+        |game, player, r| {
+            if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+                check_general(game, player.index, &r.combat.stats);
             }
         },
     )
     .build()
+}
+
+fn check_general(game: &mut Game, player: usize, s: &CombatStats) {
+    if s.attacker.player != player && s.defender.player != player {
+        return;
+    }
+    let army_units_killed_by_you: u8 = s
+        .opponent(player)
+        .fighter_losses(s.battleground)
+        .clone()
+        .into_iter()
+        .filter_map(|(u, loss)| u.is_army_unit().then_some(loss))
+        .sum();
+    if s.battleground.is_land() && army_units_killed_by_you >= 3 {
+        objective_is_ready(game.player_mut(player), "General");
+    }
 }
 
 pub(crate) fn great_battle() -> Objective {
@@ -306,7 +320,7 @@ pub(crate) fn legendary_battle() -> Objective {
         |event| &mut event.combat_retreat,
         -3, // after the retreat decision (priority 0), including forced retreats
         |game, p, r| {
-            if is_final_retreat(r) {
+            if game.context != crate::game::GameContext::CombatPreview && is_final_retreat(r) {
                 // Retreats do not fire combat_end. Check this outcome-independent
                 // objective without firing unrelated combat/victory rewards.
                 r.combat.stats.record_defender_city(game);
@@ -365,27 +379,45 @@ pub(crate) fn aggressor() -> Objective {
     .add_simple_persistent_event_listener(
         |event| &mut event.combat_end,
         10,
-        |game, p, s| {
-            let player = p.index;
-            // The boundary is the action evaluating combat_end, not the battle's
-            // start: an old pending battle completed by a new move uses new rules.
-            let corrected = game.aggressor_eligibility_from.is_some_and(|from| {
-                crate::game_api::log_length(game) >= from
-            });
-            let eligible = if corrected {
-                s.is_attacker(player) && s.opponent_is_human(player, game)
-            } else {
-                s.is_winner(player)
-            };
-            if eligible
-                && s.battleground.is_land()
-                && s.opponent(player).fighter_losses(s.battleground).amount() >= 2
-            {
-                objective_is_ready(game.player_mut(player), name);
+        |game, player, s| check_aggressor(game, player.index, s),
+    )
+    .add_simple_persistent_event_listener(
+        |event| &mut event.combat_retreat,
+        -13,
+        |game, player, r| {
+            if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+                check_aggressor(game, player.index, &r.combat.stats);
             }
         },
     )
     .build()
+}
+
+fn check_aggressor(game: &mut Game, player: usize, s: &CombatStats) {
+    if s.attacker.player != player && s.defender.player != player {
+        return;
+    }
+    // The boundary is the action evaluating combat_end, not the battle's
+    // start: an old pending battle completed by a new move uses new rules.
+    let eligible = if s.result.is_none() {
+        // A retreat has no winner. Only the corrected printed rule applies.
+        s.is_attacker(player) && s.opponent_is_human(player, game)
+    } else {
+        let corrected = game
+            .aggressor_eligibility_from
+            .is_some_and(|from| crate::game_api::log_length(game) >= from);
+        if corrected {
+            s.is_attacker(player) && s.opponent_is_human(player, game)
+        } else {
+            s.is_winner(player)
+        }
+    };
+    if eligible
+        && s.battleground.is_land()
+        && s.opponent(player).fighter_losses(s.battleground).amount() >= 2
+    {
+        objective_is_ready(game.player_mut(player), "Aggressor");
+    }
 }
 
 pub(crate) fn barbarian_conquest() -> Objective {
@@ -422,25 +454,35 @@ pub(crate) fn resistance() -> Objective {
     .add_simple_persistent_event_listener(
         |event| &mut event.combat_end,
         12,
-        |game, p, s| {
-            let player = p.index;
-            if !s.is_battle() || s.defender.player != player {
-                return;
-            }
-
-            let army_losses: u8 = s
-                .opponent(player)
-                .losses
-                .clone()
-                .into_iter()
-                .filter_map(|(unit, count)| unit.is_army_unit().then_some(count))
-                .sum();
-            if army_losses >= 2 {
-                objective_is_ready(game.player_mut(player), name);
+        |game, player, s| check_resistance(game, player.index, s),
+    )
+    .add_simple_persistent_event_listener(
+        |event| &mut event.combat_retreat,
+        -14,
+        |game, player, r| {
+            if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+                check_resistance(game, player.index, &r.combat.stats);
             }
         },
     )
     .build()
+}
+
+fn check_resistance(game: &mut Game, player: usize, s: &CombatStats) {
+    if !s.is_battle() || s.defender.player != player {
+        return;
+    }
+
+    let army_losses: u8 = s
+        .opponent(player)
+        .losses
+        .clone()
+        .into_iter()
+        .filter_map(|(unit, count)| unit.is_army_unit().then_some(count))
+        .sum();
+    if army_losses >= 2 {
+        objective_is_ready(game.player_mut(player), "Resistance");
+    }
 }
 
 pub(crate) fn great_commander() -> Objective {
@@ -570,3 +612,7 @@ mod resistance_tests;
 #[cfg(test)]
 #[path = "aggressor_tests.rs"]
 mod aggressor_tests;
+
+#[cfg(test)]
+#[path = "retreat_objective_tests.rs"]
+mod retreat_objective_tests;

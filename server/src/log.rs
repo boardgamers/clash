@@ -5,6 +5,7 @@ use crate::combat_roll::UnitCombatRoll;
 use crate::combat_stats::CombatStats;
 use crate::cultural_influence::InfluenceCultureAttemptInfo;
 use crate::events::EventOrigin;
+use crate::game::GameContext;
 use crate::map::Terrain;
 use crate::movement::{MoveUnits, move_event_origin};
 use crate::player::Player;
@@ -483,10 +484,19 @@ pub(crate) fn uses_brutus_rules(game: &Game) -> bool {
 }
 
 pub(crate) fn uses_great_battle_retreat(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .great_battle_retreat_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
+    game.context != GameContext::CombatPreview
+        && (!game.historical_actions
+            || game
+                .great_battle_retreat_from
+                .is_some_and(|from| crate::game_api::log_length(game) >= from))
+}
+
+pub(crate) fn uses_retreat_objectives(game: &Game) -> bool {
+    game.context != GameContext::CombatPreview
+        && (!game.historical_actions
+            || game
+                .retreat_objectives_from
+                .is_some_and(|from| crate::game_api::log_length(game) >= from))
 }
 
 pub(crate) fn uses_draft_objective_rules(game: &Game) -> bool {
@@ -552,6 +562,7 @@ pub(crate) fn add_log_action(game: &mut Game, item: Action) {
     game.final_objectives_from.get_or_insert(next);
     game.battle_objectives_from.get_or_insert(next);
     game.great_battle_retreat_from.get_or_insert(next);
+    game.retreat_objectives_from.get_or_insert(next);
     game.roads_retreat_from.get_or_insert(next);
     game.ship_conversion_movement_from.get_or_insert(next);
     game.synergy_ship_construction_from.get_or_insert(next);
@@ -612,6 +623,7 @@ fn clamp_format_boundaries(game: &mut Game, next: usize) {
     game.final_objectives_from = game.final_objectives_from.map(|from| from.min(next));
     game.battle_objectives_from = game.battle_objectives_from.map(|from| from.min(next));
     game.great_battle_retreat_from = game.great_battle_retreat_from.map(|from| from.min(next));
+    game.retreat_objectives_from = game.retreat_objectives_from.map(|from| from.min(next));
     game.roads_retreat_from = game.roads_retreat_from.map(|from| from.min(next));
     game.ship_conversion_movement_from = game
         .ship_conversion_movement_from

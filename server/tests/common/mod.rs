@@ -236,6 +236,12 @@ fn clean_json(expected: &str) -> String {
             .unwrap()
             .remove("trade_route_markets_from");
     }
+    if value["retreat_objectives_from"] == serde_json::json!(usize::MAX) {
+        value
+            .as_object_mut()
+            .unwrap()
+            .remove("retreat_objectives_from");
+    }
     // These golden fixtures execute new live actions under the corrected rules.
     // Their explicit current-format sentinel is test plumbing, not gameplay.
     for key in [
@@ -248,6 +254,7 @@ fn clean_json(expected: &str) -> String {
         "final_objectives_from",
         "battle_objectives_from",
         "great_battle_retreat_from",
+        "retreat_objectives_from",
         "roads_retreat_from",
         "ship_conversion_movement_from",
         "synergy_ship_construction_from",
@@ -631,6 +638,9 @@ pub fn load_game(path: &GamePath) -> Game {
     game.final_objectives_from.get_or_insert(0);
     game.battle_objectives_from.get_or_insert(0);
     game.great_battle_retreat_from.get_or_insert(0);
+    if game.retreat_objectives_from.is_none() {
+        game.retreat_objectives_from = Some(usize::MAX);
+    }
     game.roads_retreat_from.get_or_insert(0);
     game.ship_conversion_movement_from.get_or_insert(0);
     game.synergy_ship_construction_from.get_or_insert(0);

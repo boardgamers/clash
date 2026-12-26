@@ -4,6 +4,8 @@ use crate::ability_initializer::AbilityInitializerSetup;
 use crate::advance::Advance;
 use crate::city_pieces::Building;
 use crate::civilization::Civilization;
+use crate::combat_listeners::is_final_retreat;
+use crate::combat_stats::CombatStats;
 use crate::content::custom_actions::CustomActionType;
 use crate::content::persistent_events::ResourceRewardRequest;
 use crate::events::{EventOrigin, EventPlayer};
@@ -84,10 +86,27 @@ fn embalming() -> SpecialAdvanceInfo {
         SpecialAdvanceRequirement::Advance(Advance::Rituals), "Embalming",
         "After a battle, gain 1 culture token if you have 4 or fewer. Gain 1 culture token when your leader dies or is discarded.")
     .add_simple_persistent_event_listener(|e| &mut e.combat_end, 23, |game, p, s| {
-        if s.is_battle() && p.get(game).resources.culture_tokens <= 4 {
-            p.gain_resources(game, ResourcePile::culture_tokens(1));
-        }
-    }).build()
+        check_embalming(game, p, s);
+    })
+    .add_simple_persistent_event_listener(
+        |e| &mut e.combat_retreat,
+        -21,
+        |game, p, r| {
+            if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+                check_embalming(game, p, &r.combat.stats);
+            }
+        },
+    ).build()
+}
+
+fn check_embalming(game: &mut Game, p: &EventPlayer, s: &CombatStats) {
+    if (s.attacker.player != p.index && s.defender.player != p.index)
+        || !s.is_battle()
+        || p.get(game).resources.culture_tokens > 4
+    {
+        return;
+    }
+    p.gain_resources(game, ResourcePile::culture_tokens(1));
 }
 
 pub(crate) const MAN_GOD: [(Advance, Advance); 4] = [

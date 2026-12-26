@@ -168,6 +168,9 @@ impl<T, U, V, W> Listener<T, U, V, W> {
 pub struct Event<T, U = (), V = (), W = ()> {
     pub(crate) name: String, // for debugging
     listeners: Vec<Listener<T, U, V, W>>,
+    /// Optional dynamic gate evaluated before every listener callback. This is
+    /// used where an earlier callback can change whether later ones are legal.
+    dispatch_filter: Option<Arc<dyn Fn(&T, &W, &EventPlayer) -> bool + Sync + Send>>,
 }
 
 impl<T, U, V, W> Event<T, U, V, W>
@@ -179,7 +182,16 @@ where
         Self {
             name: name.to_string(),
             listeners: Vec::new(),
+            dispatch_filter: None,
         }
+    }
+
+    pub(crate) fn with_dispatch_filter(
+        mut self,
+        filter: impl Fn(&T, &W, &EventPlayer) -> bool + 'static + Sync + Send,
+    ) -> Self {
+        self.dispatch_filter = Some(Arc::new(filter));
+        self
     }
 
     //return the id of the listener witch can be used to remove the listener later
@@ -253,6 +265,13 @@ where
         if trigger == CostTrigger::WithModifiers {
             let mut modifiers = Vec::new();
             for l in &self.listeners {
+                if self
+                    .dispatch_filter
+                    .as_ref()
+                    .is_some_and(|filter| !filter(value, extra_value, &l.player))
+                {
+                    continue;
+                }
                 let previous_value = value.clone();
                 let previous_extra_value = extra_value.clone();
                 (l.callback)(value, info, details, extra_value, &l.player);
@@ -269,6 +288,13 @@ where
 
     pub(crate) fn trigger(&self, value: &mut T, info: &U, details: &V, extra_value: &mut W) {
         for l in &self.listeners {
+            if self
+                .dispatch_filter
+                .as_ref()
+                .is_some_and(|filter| !filter(value, extra_value, &l.player))
+            {
+                continue;
+            }
             (l.callback)(value, info, details, extra_value, &l.player);
         }
     }

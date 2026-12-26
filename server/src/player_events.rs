@@ -187,7 +187,11 @@ impl PersistentEvents {
             combat_round_end_routing: Event::new("combat_round_end_routing"),
             combat_routing_casualties: Event::new("combat_routing_casualties"),
             combat_round_end_survivors: Event::new("combat_round_end_survivors"),
-            combat_retreat: Event::new("combat_retreat"),
+            combat_retreat: Event::new("combat_retreat").with_dispatch_filter(
+                |game, round, player| {
+                    crate::combat_listeners::retreat_listener_enabled(game, round, &player.origin)
+                },
+            ),
             combat_end: Event::new("combat_end"),
             units_killed: Event::new("units_killed"),
             select_objective_cards: Event::new("select_objective_cards"),

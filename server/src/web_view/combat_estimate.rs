@@ -13,6 +13,12 @@ use crate::unit::UnitType;
 use crate::utils::Rng;
 use serde_json::{Value, json};
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static SAMPLE_OBSERVER: std::cell::RefCell<Option<Box<dyn FnMut(&Game)>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 pub(super) fn estimate(game: &Game, seat: usize, input: &Value) -> Result<Value, String> {
     let mut visible = crate::game_api::strip_secret(game.clone(), Some(seat));
     // Replay frames have no rules effect and can dominate late-game copy costs.
@@ -249,6 +255,12 @@ pub(super) fn estimate(game: &Game, seat: usize, input: &Value) -> Result<Value,
         own_losses += removed(seat);
         enemy_losses += removed(enemy);
         cost = paid;
+        #[cfg(test)]
+        SAMPLE_OBSERVER.with(|observer| {
+            if let Some(observer) = observer.borrow_mut().as_mut() {
+                observer(&sim);
+            }
+        });
     }
     Ok(
         json!({"samples":count,"wins":wins,"draws":draws,"losses":losses,"ownLosses":own_losses,"enemyLosses":enemy_losses,"cost":cost}),

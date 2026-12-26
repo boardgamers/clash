@@ -4,6 +4,8 @@ use crate::city::MoodState;
 use crate::city_pieces::Building;
 use crate::civilization::Civilization;
 use crate::combat::move_with_possible_combat;
+use crate::combat_listeners::is_final_retreat;
+use crate::combat_stats::CombatStats;
 use crate::consts::STACK_LIMIT;
 use crate::content::ability::{Ability, AbilityBuilder};
 use crate::content::advances::economy::use_taxes;
@@ -30,6 +32,10 @@ use crate::victory_points::{
 };
 use itertools::Itertools;
 use std::ops::RangeInclusive;
+
+#[cfg(test)]
+#[path = "retreat_civilization_tests.rs"]
+mod retreat_civilization_tests;
 
 pub(crate) fn vikings() -> Civilization {
     Civilization::new(
@@ -289,28 +295,56 @@ fn runes() -> SpecialAdvanceInfo {
     .add_bool_request(
         |event| &mut event.combat_end,
         24,
-        |game, p, s| {
-            (s.player(p.index).fighter_losses(s.battleground).amount() >= 2
-                && p.get(game).is_building_available(Building::Obelisk, game))
-            .then_some("Do you want to convert an Obelisk to a Rune Stone?".to_string())
-        },
-        move |game, s, _| {
-            if s.choice {
-                let p = game.player_mut(s.player_index);
-                p.destroyed_structures.add_building(Building::Obelisk);
-                p.gain_objective_victory_points(1.0, &s.origin);
-                let limit = p.building_piece_limit(Building::Obelisk);
-                s.log(
-                    game,
-                    "Converted an Obelisk to a Rune Stone for 1 objective point",
-                );
-                s.log(game, &format!("Obelisk total piece limit reduced to {limit}"));
+        |game, p, s| rune_stone_request(game, p.index, s),
+        convert_rune_stone,
+    )
+    .add_bool_request(
+        |event| &mut event.combat_retreat,
+        -22,
+        |game, p, r| {
+            if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+                rune_stone_request(game, p.index, &r.combat.stats)
             } else {
-                s.log(game, "Did not convert an Obelisk to a Rune Stone");
+                None
             }
         },
+        convert_rune_stone,
     )
     .build()
+}
+
+fn rune_stone_request(game: &Game, player: usize, s: &CombatStats) -> Option<String> {
+    if s.attacker.player != player && s.defender.player != player {
+        return None;
+    }
+    (s.player(player).fighter_losses(s.battleground).amount() >= 2
+        && game
+            .player(player)
+            .is_building_available(Building::Obelisk, game))
+    .then_some("Do you want to convert an Obelisk to a Rune Stone?".to_string())
+}
+
+fn convert_rune_stone(
+    game: &mut Game,
+    s: &crate::ability_initializer::SelectedWithoutChoices<bool>,
+    _: &mut impl Sized,
+) {
+    if s.choice {
+        let p = game.player_mut(s.player_index);
+        p.destroyed_structures.add_building(Building::Obelisk);
+        p.gain_objective_victory_points(1.0, &s.origin);
+        let limit = p.building_piece_limit(Building::Obelisk);
+        s.log(
+            game,
+            "Converted an Obelisk to a Rune Stone for 1 objective point",
+        );
+        s.log(
+            game,
+            &format!("Obelisk total piece limit reduced to {limit}"),
+        );
+    } else {
+        s.log(game, "Did not convert an Obelisk to a Rune Stone");
+    }
 }
 
 fn knut() -> LeaderInfo {

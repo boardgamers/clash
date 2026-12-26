@@ -6,6 +6,8 @@ use crate::card::{HandCard, HandCardLocation};
 use crate::city_pieces::{BUILDINGS, Building};
 use crate::civilization::Civilization;
 use crate::combat::{Combat, CombatModifier};
+use crate::combat_listeners::is_final_retreat;
+use crate::combat_stats::CombatStats;
 use crate::content::ability::{Ability, AbilityBuilder};
 use crate::content::custom_actions::{
     CustomAction, CustomActionActivation, CustomActionType, on_custom_action,
@@ -213,15 +215,65 @@ fn jimmu() -> LeaderInfo {
         LeaderAbility::builder("Fortified","Your Fortresses within 2 spaces of Jimmu add +2 combat value in every round, including against Siegecraft.")
             .add_combat_strength_listener(110,|game,c,s,r|{if !r.is_attacker()&&c.defender_fortress(game)&&game.map.within_revealed_distance(leader_position(game.player(c.player(r))),c.defender_position(),2){s.extra_combat_value+=2;s.roll_log.push("Fortified adds +2 combat value".into());}}).build(),
         LeaderAbility::builder("Mythical","After Jimmu survives a battle, you may pay 1 culture token to recover one tactics card you used in that battle.")
-            .add_hand_card_request(|e|&mut e.combat_end,30,|game,p,c|{
-                let stats=c.player(p.index);if !stats.survived_leader()||p.get(game).resources.culture_tokens==0{return None;}
-                let cards=stats.tactics_cards.iter().filter(|id|game.action_cards_discarded.contains(id)).map(|id|HandCard::ActionCard(*id)).collect::<Vec<_>>();
-                (!cards.is_empty()).then(||HandCardsRequest::new(cards,0..=1,"Mythical · Pay 1 culture to recover a tactics card"))
-            },|game,s,_|{if let Some(HandCard::ActionCard(id))=s.choice.first(){
-                crate::resource::pay_cost(game,s.player_index,&PaymentRequest::mandatory(s.player().payment_options().resources(s.player().get(game),ResourcePile::culture_tokens(1)),"Mythical"),&ResourcePile::culture_tokens(1));
-                game.action_cards_discarded.retain(|c|c!=id);crate::action_card::gain_action_card(game,&s.player(),*id,HandCardLocation::DiscardPile);
-            }}).build())
+            .add_hand_card_request(|e|&mut e.combat_end,30,|game,p,c| mythical_request(game,p.index,c),recover_tactics_card)
+            .add_hand_card_request(
+                |e| &mut e.combat_retreat,
+                -23,
+                |game, p, r| {
+                    if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+                        mythical_request(game, p.index, &r.combat.stats)
+                    } else {
+                        None
+                    }
+                },
+                recover_tactics_card,
+            ).build())
 }
+fn mythical_request(game: &Game, player: usize, stats: &CombatStats) -> Option<HandCardsRequest> {
+    if stats.attacker.player != player && stats.defender.player != player {
+        return None;
+    }
+    let combatant = stats.player(player);
+    if !combatant.survived_leader() || game.player(player).resources.culture_tokens == 0 {
+        return None;
+    }
+    let cards = combatant
+        .tactics_cards
+        .iter()
+        .filter(|id| game.action_cards_discarded.contains(id))
+        .map(|id| HandCard::ActionCard(*id))
+        .collect::<Vec<_>>();
+    (!cards.is_empty()).then(|| {
+        HandCardsRequest::new(
+            cards,
+            0..=1,
+            "Mythical · Pay 1 culture to recover a tactics card",
+        )
+    })
+}
+
+fn recover_tactics_card(
+    game: &mut Game,
+    s: &crate::ability_initializer::SelectedMultiChoice<Vec<HandCard>>,
+    _: &mut impl Sized,
+) {
+    if let Some(HandCard::ActionCard(id)) = s.choice.first() {
+        crate::resource::pay_cost(
+            game,
+            s.player_index,
+            &PaymentRequest::mandatory(
+                s.player()
+                    .payment_options()
+                    .resources(s.player().get(game), ResourcePile::culture_tokens(1)),
+                "Mythical",
+            ),
+            &ResourcePile::culture_tokens(1),
+        );
+        game.action_cards_discarded.retain(|c| c != id);
+        crate::action_card::gain_action_card(game, &s.player(), *id, HandCardLocation::DiscardPile);
+    }
+}
+
 fn reclaimable(game: &Game, p: &Player) -> Vec<SelectedStructure> {
     let pos = leader_position(p);
     let Some(city) = p.try_get_city(pos) else {
