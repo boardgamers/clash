@@ -3783,6 +3783,38 @@ The BGS `round(data)` export now returns `"Setup"` during civilization selection
 `"{age}.S"` such as `"1.S"` during Status Phase. This replaces the former numeric
 age/round encoding without changing game state or replay history.
 
+### Publication receipt
+
+Published source: implementations `4d035d95` and `e2a015c4`, release metadata
+`5ba30abf`, pushed without force to `origin/main` and `coyogit/main`.
+Main-branch Check [51989184834](https://github.com/boardgamers/clash/actions/runs/51989184834)
+and Web viewer [51989184846](https://github.com/boardgamers/clash/actions/runs/51989184846)
+both passed, including all five browser smoke shards.
+
+Rust 1.94.1 / wasm-bindgen 0.2.105: 1,099 native tests passed (2 ignored).
+The full web suite, Svelte checks, 14 Vitest tests, localization and achievement
+asset checks, engine diagnostics and production build passed. The unpacked engine
+package matched every tested bridge file and passed setup cancellation, replay,
+idempotency, achievement/analysis and round-label checks. The hosted engine also
+passed all 14 withdrawal protocol tests. Current desktop/mobile civilization,
+draft-size and withdrawal browser smokes passed locally.
+
+- Engine: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/5da9fefeddf96dc6/boardgamers-clash-server-0.4.241.tgz`
+  — 2,008,026 bytes; SHA-256 `5da9fefeddf96dc67e019dab91ff0af5f23247dd38d79afc4dfe991fdace62dd`.
+- Viewer: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-23f46c09a3814d606046/viewer.js`
+  — SHA-256 `cffc7ddb38b5c02c9b8894d694fe34adb22fdd5c64a45c7886b5c20e1e727e99`.
+- Matching sibling `server_bg.wasm`: SHA-256
+  `8c5ade61a2fadb491a6856c43d40a991b7ff8cdbabc1e88f050cb96816bdc042`.
+
+The hosted engine archive and decompressed viewer/WASM bytes were independently
+downloaded and matched exactly. Public metadata confirms engine 0.4.241, the new
+viewer, supported player counts 2/3/4/6 and achievement manifest revision 10;
+options, preferences, settings, tutorial, gallery and manifest were preserved.
+The downloaded production engine passed setup/Age-I cancellation, terminal hooks,
+replay, repeated-drop idempotency, achievement/analysis rejection and flexible
+round-label smoke checks. No npm publish or GitHub tag was required by the current
+direct-BGS release workflow. No live games or historical saves were modified.
+
 # Viewer 0.1.330 / engine 0.4.240 — cancel games dropped during Age I
 
 An explicit non-draft `dropPlayer` during Age I now cancels the game immediately,
