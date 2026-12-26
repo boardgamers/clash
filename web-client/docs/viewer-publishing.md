@@ -3768,6 +3768,29 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.1.329 / engine 0.4.239 — outcome-independent effects after retreat
+
+General, Aggressor, Resistance (printed Defiance), Egypt Embalming, Vikings Rune
+Stones, and Japan Jimmu’s Mythical now resolve their outcome-independent conditions
+after a voluntary or forced retreat. Great Battle retains its existing boundary;
+the new listeners share `retreat_objectives_from`, which preserves old recorded
+response sequences while allowing corrected new branches. A dynamic `combat_retreat`
+filter runs before each callback, so disabled listeners cannot advance event
+cursors, grant rewards, or open prompts during old-history replay or combat estimates.
+Legend keeps its historical behavior and is excluded from previews.
+
+Retreat is not represented as a win, loss, or draw: no `CombatEnd`, capture,
+winner reward, or replacement Settler is synthesized. Scavenger and Warmonger remain
+unchanged because their lost-unit/history data needs a separate correction. The
+Pirates battle reward remains for a separate audit.
+
+Coverage includes real voluntary and forced retreats, listener combinations,
+accept/decline behavior, save/reload, undo/redo, full and partial replay, mixed
+Aggressor boundaries, complete legacy serialized-state comparisons, and forced-final-
+retreat combat previews. The downloaded reported 4v4 save also passed full/partial
+replay, objective offer, completion, and exactly-once replay without modifying the
+live game. See `docs/retreat-objectives.md` for scope and compatibility details.
+
 # Viewer 0.1.328 / engine 0.4.238 — Great Battle after retreat
 
 Great Battle now recognizes participation in a qualifying land battle even when the
