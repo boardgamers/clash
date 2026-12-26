@@ -3768,6 +3768,21 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.1.331 / engine 0.4.241 — cancel setup drops and export flexible round labels
+
+An explicit `dropPlayer` during civilization setup or Age I now cancels the game
+immediately, including simultaneous drafts and sequential civilization selection.
+Setup cancellation does not auto-select civilizations, grant setup pieces/cards or
+advance map/setup RNG. Cancelled games finish without a withdrawal winner, earn no
+achievements, reject analysis and ignore repeated drops. Replay preserves the exact
+cancellation boundary, with a narrow seed-based reconstruction for cancelled empty
+drafts; legacy unflagged saves retain their historical outcomes.
+
+The BGS `round(data)` export now returns `"Setup"` during civilization selection,
+`"{age}.{round}"` such as `"6.2"` during action rounds and finished games, and
+`"{age}.S"` such as `"1.S"` during Status Phase. This replaces the former numeric
+age/round encoding without changing game state or replay history.
+
 # Viewer 0.1.330 / engine 0.4.240 — cancel games dropped during Age I
 
 An explicit non-draft `dropPlayer` during Age I now cancels the game immediately,
