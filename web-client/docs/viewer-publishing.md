@@ -3783,6 +3783,33 @@ BGS claim-win, resignation and all-remaining-timed-out policies remain
 platform-authoritative and can override or bypass the engine result. Existing
 unflagged saves are not retroactively cancelled.
 
+### Publication receipt
+
+Published source: implementation `63602978` and release metadata `ab44aaa9`,
+pushed without force to `origin/main` and `coyogit/main` before publication.
+Main-branch Check [51966635820](https://github.com/boardgamers/clash/actions/runs/51966635820)
+and Web viewer [51966635782](https://github.com/boardgamers/clash/actions/runs/51966635782)
+both passed, including all five browser smoke shards.
+
+Rust 1.94.1 formatting, workspace tests and Clippy completed. The full web suite,
+achievement assets, locales, Svelte checks, Vitest, production build, protocol and
+engine release checks passed. The packaged engine was unpacked and every declared
+file byte-compared with the tested Node bridge. The exact archive also passed the
+withdrawal/Provinces suites and all five local browser smoke shards.
+
+- Engine: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/f78eed028920315c/boardgamers-clash-server-0.4.240.tgz`
+  — 2,060,951 bytes; SHA-256 `f78eed028920315c54857f50ee0c7f4142917f489f2263667b2b6b7eadea8303`.
+- Viewer unchanged: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-314d917277839cda22eb/viewer.js`.
+
+The hosted archive was downloaded and hash-checked. Against that exact production
+artifact, an Age-I drop returned `ended = true` and `cancelled = true`, preserved
+pieces, produced no achievements and rejected analysis; replay retained the exact
+boundary and an Age-II drop continued without cancellation. The hosted withdrawal
+and Provinces suites passed 23/23. Public admin and anonymous metadata confirm
+engine 0.4.240, achievement manifest revision 10 with 48 definitions, and supported
+player counts 2, 3, 4 and 6. Viewer, options, preferences, settings, tutorial and
+gallery were preserved. No live games or historical saves were modified.
+
 # Viewer 0.1.329 / engine 0.4.239 — outcome-independent effects after retreat
 
 General, Aggressor, Resistance (printed Defiance), Egypt Embalming, Vikings Rune
