@@ -2334,6 +2334,7 @@ fn web_trade_can_post_reflects_draft_drop_and_prompt_metadata_permissions() {
         false
     );
     draft = game_api::drop_player(draft, 1);
+    assert!(game_api::cancelled(&draft));
     assert_eq!(
         web_view::view(&draft, Some(0))["teamTrading"]["canPost"],
         false

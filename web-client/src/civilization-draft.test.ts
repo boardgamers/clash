@@ -153,19 +153,23 @@ test('submission order does not affect the map, decks, starting player or assign
   assert.ok(frames[0].tiles.length > 0);
 });
 
-test('a player leaving during the draft does not block the other choices', async () => {
+test('a player leaving during the draft cancels setup without advancing it', async () => {
   let s = await start(3);
-  const offers = Array.from({ length: 3 }, (_, i) => options(s, i));
+  const before = JSON.parse(s);
   s = await engine.dropPlayer(s, 1);
-  assert.deepEqual(engine.currentPlayer(s), [0, 2]);
-  unstarted(s);
-  s = choose(s, 2, offers[2][0]);
-  s = choose(s, 0, offers[0][0]);
-  assert.equal(JSON.parse(s).state, 'Playing');
-  assert.notEqual(engine.currentPlayer(s), 1);
-  assert.ok(
-    JSON.parse(s)
-      .players.slice(0, 3)
-      .every((p: any) => p.cities.length === 1),
-  );
+  const cancelled = JSON.parse(s);
+  assert.equal(engine.ended(s), true);
+  assert.equal(engine.cancelled(s), true);
+  assert.equal(cancelled.state, 'Finished');
+  assert.equal(cancelled.civilization_draft, undefined);
+  assert.deepEqual(cancelled.dropped_players, [1]);
+  assert.deepEqual(cancelled.players, before.players);
+  assert.deepEqual(cancelled.map, before.map);
+  assert.equal(cancelled.rng, before.rng);
+  assert.deepEqual(engine.achievements(s), []);
+  assert.equal(engine.canLaunchAnalysisMode(s), false);
+  assert.equal(await engine.dropPlayer(s, 0), s, 'repeat setup drops are idempotent');
+  assert.equal(engine.cancelled(engine.replay(s, {})), true);
+  assert.equal(engine.cancelled(engine.replay(s, { to: 0 })), true);
+  assert.throws(() => choose(s, 0, before.civilization_draft.offers[0][0]));
 });

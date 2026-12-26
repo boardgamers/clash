@@ -280,7 +280,12 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
             turn.actions.iter().take(limit)
         })
         .collect();
-    if actions.is_empty() {
+    if actions.is_empty()
+        && !(data.cancelled
+            && data.age == Some(0)
+            && data.options.civilization.draft_size().is_some()
+            && data.withdrawals.iter().any(|(cursor, _)| *cursor == 0))
+    {
         return Err("Cannot replay an empty action history".to_string());
     }
     let full_replay = to.is_none_or(|to| to == actions.len());
@@ -454,9 +459,11 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         data.map_regions_from
             .unwrap_or(actions.len().saturating_add(1)),
     );
-    if data.options.civilization.draft_size().is_some() {
+    if data.options.civilization.draft_size().is_some() && !actions.is_empty() {
         // Draft locks are private and absent from the action log; setup turns
         // record their final choices. Re-deal before locking to preserve the RNG.
+        // A cancelled, still-empty draft has no choices to reconstruct: its
+        // recorded cursor-zero withdrawal is applied below instead.
         for player in 0..player_amount {
             let civilization = turns
                 .iter()
@@ -499,7 +506,7 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         for &(cursor, player) in &data.withdrawals {
             if cursor == i {
                 game.apply_withdrawal(player);
-                if cancelled && game.age == 1 {
+                if cancelled && game.age <= 1 {
                     game.cancel_after_early_drop();
                 }
             }
@@ -697,7 +704,7 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     for &(cursor, player) in &data.withdrawals {
         if cursor == to {
             game.apply_withdrawal(player);
-            if cancelled && game.age == 1 {
+            if cancelled && game.age <= 1 {
                 game.cancel_after_early_drop();
             }
         }

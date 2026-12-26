@@ -113,17 +113,22 @@ test('multiple inactive seats skip ordinary turns across round boundaries',async
   assert.ok(!dead.includes(active(g)));
   for(const p of dead) assert.equal(clocks(g)[p],0);
 });
-test('draft withdrawal locks only departed offers and ends at one survivor',async()=>{
-  let g=JSON.parse(await engine.init(4,[],{civilization:'DraftThree'},'withdrawal-draft',{}));
-  assert.ok(g.civilization_draft);
-  const offers=structuredClone(g.civilization_draft.offers);
-  g=await drop(g,0);
-  assert.equal(g.civilization_draft.ready[0],true);
-  assert.equal(g.civilization_draft.choices[0],offers[0][0]);
-  assert.deepEqual(active(g),[1,2,3]);
-  g=await drop(g,1);assert.deepEqual(active(g),[2,3]);
-  g=await drop(g,2);assert.equal(g.state,'Finished');
-  assert.equal(engine.rankings(JSON.stringify(g))[3],1);
+test('draft withdrawal cancels immediately without auto-selecting or advancing setup',async()=>{
+  const initial=JSON.parse(await engine.init(4,[],{civilization:'DraftThree'},'withdrawal-draft',{}));
+  assert.ok(initial.civilization_draft);
+  const g=await drop(initial,0);
+  assert.equal(g.state,'Finished');
+  assert.equal(g.cancelled,true);
+  assert.equal(g.civilization_draft,undefined);
+  assert.deepEqual(g.dropped_players,[0]);
+  assert.deepEqual(g.withdrawals,[[0,0]]);
+  assert.deepEqual(g.players,initial.players);
+  assert.deepEqual(g.map,initial.map);
+  assert.equal(g.rng,initial.rng);
+  assert.equal(engine.cancelled(JSON.stringify(g)),true);
+  assert.deepEqual(engine.achievements(JSON.stringify(g)),[]);
+  assert.deepEqual(await drop(g,1),g);
+  assert.equal(engine.cancelled(engine.replay(JSON.stringify(g),{})),true);
 });
 
 for (const legacy of [false, true]) test(`withdrawn Horse Master defender declines pending modifier (${legacy ? 'legacy' : 'finalized'})`, async () => {

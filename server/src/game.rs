@@ -351,7 +351,7 @@ pub struct Game {
     pub six_player_layout: crate::map::SixPlayerLayout,
     pub version: u16, // JSON schema version
     pub state: GameState,
-    /// Set only when an explicit platform drop cancels the game during Age I.
+    /// Set only when an explicit platform drop cancels the game during setup or Age I.
     pub cancelled: bool,
     pub events: Vec<PersistentEventState>,
     pub early_choices: Vec<crate::early_choices::SavedChoice>,
@@ -1175,20 +1175,6 @@ impl Game {
         self.trade_offers
             .retain(|o| o.from != player_index && o.to != player_index);
         self.trade_marks.retain(|m| m.player != player_index);
-        if self.civilization_draft.is_some() {
-            crate::game_setup::drop_draft_player(self, player_index);
-            crate::withdrawal::discard_plans(self);
-            let should_finish = if self.is_team_game() {
-                self.active_teams().len() <= 1
-            } else {
-                self.human_players_count() <= 1
-            };
-            if should_finish {
-                self.civilization_draft = None;
-                self.finish_after_drop();
-            }
-            return;
-        }
         assert!(
             self.players.get(player_index).is_some_and(Player::is_human),
             "Invalid dropped seat"
@@ -1198,7 +1184,7 @@ impl Game {
                 .push((crate::game_api::log_length(self), player_index));
         }
         self.apply_withdrawal(player_index);
-        if self.age == 1 {
+        if self.age <= 1 {
             self.cancel_after_early_drop();
             return;
         }
@@ -1219,6 +1205,9 @@ impl Game {
     /// authoritative drop and replay at the same recorded action boundary.
     pub(crate) fn cancel_after_early_drop(&mut self) {
         self.cancelled = true;
+        // Do not auto-select a draft civilization or consume map/setup RNG.
+        // A cancelled draft remains reconstructible from its original seed.
+        self.civilization_draft = None;
         self.events.clear();
         self.trade_offers.clear();
         self.trade_marks.clear();

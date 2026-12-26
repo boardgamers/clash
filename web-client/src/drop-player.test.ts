@@ -138,6 +138,50 @@ test('Age-I drop cancels immediately without a winner, achievements or board con
   assert.deepEqual(engine.achievements(raw), []);
 });
 
+test('setup drops cancel both civilization selection modes and preserve their replay boundaries', async () => {
+  for (const civilization of ['DraftThree', 'ChooseCivilization']) {
+    for (const chosen of civilization === 'DraftThree' ? [false] : [false, true]) {
+      let initial = await engine.init(3, [], { civilization }, `setup-cancel-${civilization}`, {});
+      let before = JSON.parse(initial);
+      assert.equal(before.age, 0);
+      if (chosen) {
+        initial = engine.tryMove(initial, JSON.stringify({ ChooseCivilization: 'Rome' }), engine.currentPlayer(initial));
+        before = JSON.parse(initial);
+      }
+      const dropped = civilization === 'DraftThree' ? 1 : engine.currentPlayer(initial);
+      const cursor = engine.logLength(initial);
+      const raw = await engine.dropPlayer(initial, dropped);
+      const result = JSON.parse(raw);
+      assert.equal(result.age, 0);
+      assert.equal(result.state, 'Finished');
+      assert.equal(engine.ended(raw), true);
+      assert.equal(engine.cancelled(raw), true);
+      assert.equal(result.civilization_draft, undefined);
+      assert.deepEqual(result.dropped_players, [dropped]);
+      assert.deepEqual(result.withdrawals, [[cursor, dropped]]);
+      assert.deepEqual(result.players, before.players);
+      assert.deepEqual(result.map, before.map);
+      assert.equal(result.rng, before.rng);
+      assert.deepEqual(engine.achievements(raw), []);
+      assert.equal(engine.canLaunchAnalysisMode(raw), false);
+      assert.throws(() => engine.createAnalysisScenario(raw, { player: 0, seed: 'cancelled-setup' }), /cancelled game/);
+      assert.throws(() => engine.createAnalysis(raw, { to: cursor }), /cancelled game/);
+      assert.equal(await engine.dropPlayer(raw, (dropped + 1) % 3), raw);
+      assert.equal(engine.cancelled(engine.replay(raw, {})), true);
+      assert.equal(engine.cancelled(engine.replay(raw, { to: cursor })), true);
+      if (chosen) {
+        const beforeDrop = engine.replay(raw, { to: cursor - 1 });
+        assert.equal(engine.cancelled(beforeDrop), false);
+        assert.equal(engine.ended(beforeDrop), false);
+        assert.equal(JSON.parse(beforeDrop).age, 0);
+      }
+      const legacy = JSON.parse(raw);
+      delete legacy.cancelled;
+      if (cursor === 0) assert.throws(() => engine.replay(JSON.stringify(legacy), {}), /empty action history/);
+    }
+  }
+});
+
 test('full replay repairs an old unfinished dropped game without replaying an extra move', async () => {
   const start = await engine.init(2, [], {}, 'drop-replay', {});
   const next = engine.tryMove(start, JSON.stringify({ Playing: 'EndTurn' }), engine.currentPlayer(start));

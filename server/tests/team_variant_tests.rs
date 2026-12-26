@@ -1256,7 +1256,7 @@ fn combined_team_scoring_tiebreakers_and_rankings() {
 }
 
 #[test]
-fn drop_player_continues_on_single_drop_and_finishes_when_whole_team_drops() {
+fn drop_player_continues_after_age_one_and_cancels_during_setup() {
     let mut game = new_team_game("team-drops");
     game.age = 2;
     // Drop one player on Team B (seat 2) -> game continues (Team A has 2, Team B has 1).
@@ -1276,7 +1276,7 @@ fn drop_player_continues_on_single_drop_and_finishes_when_whole_team_drops() {
             .any(|m| format!("{m:?}").contains("Team A wins"))
     );
 
-    // Draft-phase withdrawal of an entire team (Team A = seats 0 & 1) also finishes cleanly.
+    // The first setup draft withdrawal cancels the whole game, without a team winner.
     let draft_game = game_api::init(
         4,
         "team-draft-drop".into(),
@@ -1287,12 +1287,17 @@ fn drop_player_continues_on_single_drop_and_finishes_when_whole_team_drops() {
         },
     );
     let draft_after_one = game_api::drop_player(draft_game, 0);
-    assert!(!game_api::ended(&draft_after_one));
-    assert!(draft_after_one.civilization_draft.is_some());
+    assert!(game_api::ended(&draft_after_one));
+    assert!(game_api::cancelled(&draft_after_one));
+    assert!(draft_after_one.civilization_draft.is_none());
+    assert!(achievements::achievements(&draft_after_one).is_empty());
+    let saved = serde_json::to_value(draft_after_one.cloned_data()).unwrap();
     let draft_after_two = game_api::drop_player(draft_after_one, 1);
-    assert!(game_api::ended(&draft_after_two));
-    assert!(draft_after_two.civilization_draft.is_none());
-    assert_eq!(game_api::rankings(&draft_after_two), vec![3, 3, 1, 1]);
+    assert_eq!(
+        serde_json::to_value(draft_after_two.cloned_data()).unwrap(),
+        saved,
+        "repeat setup drops are idempotent after cancellation"
+    );
 }
 
 #[test]

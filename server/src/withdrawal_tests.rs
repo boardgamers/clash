@@ -238,7 +238,7 @@ fn age_one_drop_cancels_without_a_winner_and_preserves_the_board() {
 }
 
 #[test]
-fn age_one_drop_upgrades_a_legacy_dropped_seat_but_not_the_draft() {
+fn age_one_drop_upgrades_a_legacy_dropped_seat() {
     let mut legacy = age_one_game();
     let dropped = legacy.active_player();
     legacy.dropped_players.push(dropped);
@@ -254,19 +254,6 @@ fn age_one_drop_upgrades_a_legacy_dropped_seat_but_not_the_draft() {
     assert!(crate::game_api::ended(&replayed));
     assert_eq!(replayed.state, GameState::Finished);
     assert!(crate::achievements::achievements(&replayed).is_empty());
-
-    let mut draft = crate::game_api::init(
-        4,
-        "age-one-draft-cancellation".into(),
-        crate::game::GameOptions {
-            civilization: crate::game::CivSetupOption::DraftThree,
-            ..crate::game::GameOptions::default()
-        },
-    );
-    assert!(draft.civilization_draft.is_some());
-    draft.drop_player(0);
-    assert!(!draft.cancelled);
-    assert!(!crate::game_api::ended(&draft));
 }
 
 #[test]
@@ -304,4 +291,164 @@ fn age_one_cancellation_replays_only_at_its_recorded_boundary() {
     let full = crate::replay::replay(serde_json::from_value(raw).unwrap(), None).unwrap();
     assert!(full.cancelled);
     assert_eq!(full.state, GameState::Finished);
+}
+
+fn assert_early_cancellation(game: &Game, dropped: usize, cursor: usize) {
+    assert_eq!(game.age, 0);
+    assert!(game.cancelled);
+    assert!(crate::game_api::cancelled(game));
+    assert!(crate::game_api::ended(game));
+    assert_eq!(game.state, GameState::Finished);
+    assert_eq!(game.dropped_players, vec![dropped]);
+    assert_eq!(game.withdrawals, vec![(cursor, dropped)]);
+    assert!(game.civilization_draft.is_none());
+    assert!(game.events.is_empty());
+    assert!(crate::achievements::achievements(game).is_empty());
+    assert!(!crate::analysis::can_create(game));
+    assert!(crate::analysis::create(game.clone(), Some(0), "cancelled-setup").is_err());
+    assert!(
+        !game
+            .messages
+            .iter()
+            .any(|message| format!("{message:?}").contains("wins"))
+    );
+}
+
+#[test]
+fn setup_draft_drop_cancels_without_advancing_setup_or_rng() {
+    for locked in [false, true] {
+        let mut game = crate::game_api::init(
+            4,
+            "setup-draft-cancellation".into(),
+            crate::game::GameOptions {
+                civilization: crate::game::CivSetupOption::DraftThree,
+                ..crate::game::GameOptions::default()
+            },
+        );
+        assert_eq!(game.age, 0);
+        assert!(game.civilization_draft.is_some());
+        if locked {
+            let choice = game.civilization_draft.as_ref().unwrap().offers[0][0].clone();
+            game = crate::action::try_execute_action(
+                game,
+                crate::action::Action::ChooseCivilization(choice),
+                0,
+            )
+            .unwrap();
+        }
+        let before = serde_json::to_value(game.cloned_data()).unwrap();
+        let rng = game.rng.seed;
+        let cursor = crate::game_api::log_length(&game);
+        assert_eq!(cursor, 0);
+        game.drop_player(1);
+        assert_early_cancellation(&game, 1, cursor);
+
+        let after = serde_json::to_value(game.cloned_data()).unwrap();
+        for key in ["players", "map", "rng", "age", "round", "log", "log_index"] {
+            assert_eq!(after[key], before[key], "setup changed at {key}");
+        }
+        assert_eq!(game.rng.seed, rng);
+        assert_ne!(before, after);
+
+        let saved = snapshot(&game);
+        game.drop_player(1);
+        game.drop_player(2);
+        assert_eq!(snapshot(&game), saved, "repeat drops are idempotent");
+        assert_eq!(snapshot(&reload(&game)), saved);
+
+        let replayed = crate::replay::replay(
+            serde_json::from_value(serde_json::to_value(game.cloned_data()).unwrap()).unwrap(),
+            None,
+        )
+        .unwrap();
+        assert_early_cancellation(&replayed, 1, cursor);
+        let mut expected = after;
+        expected["messages"] = json!([]);
+        assert_eq!(
+            serde_json::to_value(replayed.cloned_data()).unwrap(),
+            expected,
+            "replay differs only by its intentional message cleanup"
+        );
+        let at = crate::replay::replay(
+            serde_json::from_value(serde_json::to_value(game.cloned_data()).unwrap()).unwrap(),
+            Some(0),
+        )
+        .unwrap();
+        assert_early_cancellation(&at, 1, cursor);
+
+        let mut legacy = serde_json::to_value(game.cloned_data()).unwrap();
+        legacy.as_object_mut().unwrap().remove("cancelled");
+        assert!(
+            crate::replay::replay(serde_json::from_value(legacy).unwrap(), None).is_err(),
+            "legacy empty draft history keeps its historical rejection"
+        );
+    }
+}
+
+#[test]
+fn sequential_setup_drop_cancels_only_at_its_replay_boundary() {
+    for chosen in [false, true] {
+        sequential_setup_drop(chosen);
+    }
+}
+
+fn sequential_setup_drop(chosen: bool) {
+    let mut game = crate::game_api::init(
+        3,
+        "sequential-setup-cancellation".into(),
+        crate::game::GameOptions {
+            civilization: crate::game::CivSetupOption::ChooseCivilization,
+            ..crate::game::GameOptions::default()
+        },
+    );
+    assert_eq!(game.age, 0);
+    assert_eq!(game.state, GameState::ChooseCivilization);
+    if chosen {
+        let actor = game.active_player();
+        game = crate::board_history::execute(
+            game,
+            crate::action::Action::ChooseCivilization("Rome".into()),
+            actor,
+        )
+        .unwrap();
+    }
+    let dropped = game.active_player();
+    let cursor = crate::game_api::log_length(&game);
+    assert!(cursor > 0);
+    assert_eq!(cursor > 3, chosen);
+    let before = snapshot(&game);
+    game.drop_player(dropped);
+    assert!(game.cancelled);
+    assert!(crate::game_api::ended(&game));
+    assert_eq!(game.state, GameState::Finished);
+    assert_eq!(game.dropped_players, vec![dropped]);
+    assert_eq!(game.withdrawals, vec![(cursor, dropped)]);
+    assert!(crate::achievements::achievements(&game).is_empty());
+    assert!(crate::analysis::create(game.clone(), Some(0), "cancelled-setup").is_err());
+    assert_ne!(snapshot(&game), before);
+
+    let raw = serde_json::to_value(game.cloned_data()).unwrap();
+    let replay =
+        |to| crate::replay::replay(serde_json::from_value(raw.clone()).unwrap(), Some(to)).unwrap();
+    if chosen {
+        let earlier = replay(cursor - 1);
+        assert_eq!(earlier.age, 0);
+        assert!(!earlier.cancelled);
+        assert!(!earlier.dropped_players.contains(&dropped));
+        assert_ne!(earlier.state, GameState::Finished);
+    }
+    let at = replay(cursor);
+    assert!(at.cancelled);
+    assert!(at.dropped_players.contains(&dropped));
+    assert_eq!(at.state, GameState::Finished);
+    assert!(crate::achievements::achievements(&at).is_empty());
+    let full = crate::replay::replay(serde_json::from_value(raw).unwrap(), None).unwrap();
+    assert!(full.cancelled);
+    assert_eq!(full.state, GameState::Finished);
+    assert_eq!(full.dropped_players, vec![dropped]);
+    assert_eq!(full.withdrawals, vec![(cursor, dropped)]);
+
+    let saved = snapshot(&game);
+    game.drop_player((dropped + 1) % 3);
+    assert_eq!(snapshot(&game), saved);
 }

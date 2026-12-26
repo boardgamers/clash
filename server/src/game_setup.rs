@@ -577,25 +577,6 @@ fn finish_civilization_draft(game: &mut Game) {
     game.information_revealed();
 }
 
-pub(crate) fn drop_draft_player(game: &mut Game, player: usize) {
-    let draft = game.civilization_draft.as_mut().expect("draft exists");
-    if player >= draft.ready.len() || game.dropped_players.contains(&player) {
-        return;
-    }
-    draft.live_update = false;
-    if !draft.ready[player] {
-        draft.choices[player] = draft.offers[player].first().cloned();
-        draft.ready[player] = true;
-    }
-    game.dropped_players.push(player);
-    if game.dropped_players.len() == draft.ready.len() {
-        game.civilization_draft = None;
-        game.state = GameState::Finished;
-    } else {
-        finish_civilization_draft(game);
-    }
-}
-
 pub(crate) fn civilization_choices(game: &Game, player: usize) -> Vec<&Civilization> {
     if game.state != GameState::ChooseCivilization {
         return vec![];

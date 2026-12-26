@@ -333,9 +333,10 @@ seats lose. Completion and other feats do not require a win. Withdrawal victorie
 follow the engine's terminal state rather than inventing an age minimum.
 
 Clash serializes `cancelled` and exports a `cancelled()` hook. An explicit
-non-draft drop during Age I cancels the game; cancelled saves return no engine
-achievements. Other platform-side cancellation, practice/analysis eligibility,
-account identity, and bot-account filtering remain BGS responsibilities; the
+drop during setup or Age I cancels the game, including either civilization
+selection mode; cancelled saves return no engine achievements. Other
+platform-side cancellation, practice/analysis eligibility, account identity, and
+bot-account filtering remain BGS responsibilities; the
 evaluator cannot authenticate a save or detect metadata absent from it.
 `is_human()` distinguishes playable civilization seats from NPC factions, not
 account ownership. Do not run these hooks on arbitrary client submissions or use
