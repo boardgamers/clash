@@ -3768,6 +3768,21 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.1.330 / engine 0.4.240 — cancel games dropped during Age I
+
+An explicit non-draft `dropPlayer` during Age I now cancels the game immediately,
+even when multiple humans remain. The serialized `cancelled` flag and new WASM
+`cancelled()` hook let BGS distinguish this outcome from a normal withdrawal win;
+`ended()` remains true. Pending decisions and trades are cleared without converting
+cities or units, repeated drops are idempotent, and cancelled games earn no engine
+achievements or analysis branches. Draft/setup withdrawal and drops after Age I
+retain their previous behavior. Full and partial replay preserve the cancellation
+boundary, including cancelled legacy-shaped saves without withdrawal markers.
+
+BGS claim-win, resignation and all-remaining-timed-out policies remain
+platform-authoritative and can override or bypass the engine result. Existing
+unflagged saves are not retroactively cancelled.
+
 # Viewer 0.1.329 / engine 0.4.239 — outcome-independent effects after retreat
 
 General, Aggressor, Resistance (printed Defiance), Egypt Embalming, Vikings Rune

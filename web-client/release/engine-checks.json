@@ -8,9 +8,9 @@
       "missing": []
     },
     "optional": {
-      "completed": 17,
+      "completed": 18,
       "total": 30,
-      "percent": 57,
+      "percent": 60,
       "missing": [
         "presenceChanged",
         "phase",
@@ -19,7 +19,6 @@
         "advanceTime",
         "nextWakeup",
         "moveAI",
-        "cancelled",
         "toSave",
         "stats",
         "analysisUsesSimulation",
