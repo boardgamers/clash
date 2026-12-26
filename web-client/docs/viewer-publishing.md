@@ -3791,6 +3791,49 @@ retreat combat previews. The downloaded reported 4v4 save also passed full/parti
 replay, objective offer, completion, and exactly-once replay without modifying the
 live game. See `docs/retreat-objectives.md` for scope and compatibility details.
 
+### Publication receipt
+
+Published source: implementation `33695be5c2c7dea22e2787dc52cb1c6aade57f4c` and
+release metadata `92469c6b3d1c2661a3a68ac8279a5f97fa2b73ac`, pushed without force
+to both `origin/main` and `coyogit/main` before publication. PR
+[#531](https://github.com/boardgamers/clash/pull/531) passed Check
+[51881746587](https://github.com/boardgamers/clash/actions/runs/51881746587), Web
+viewer [51881746577](https://github.com/boardgamers/clash/actions/runs/51881746577),
+Test Release [51881746575](https://github.com/boardgamers/clash/actions/runs/51881746575),
+and Performance Benchmark
+[51881746611](https://github.com/boardgamers/clash/actions/runs/51881746611).
+The same source then passed main-branch
+[Check](https://github.com/boardgamers/clash/actions/runs/51882548234) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/51882548233),
+including all five browser smoke shards.
+
+Rust 1.94.1 formatting, nextest and Clippy completed; 1,093 native tests passed
+with 2 skipped. Clippy retained the repository's existing 185 warnings. Svelte
+checks, Vitest, the full web suite, achievement assets, locales, production build,
+engine release checks and deterministic replay checks passed. All 15 achievement
+badges built and verified. The BGS publisher dry run passed before the live upload.
+The packaged engine was unpacked and every declared file byte-compared with the
+preserved tested Node bridge.
+
+- Viewer: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-314d917277839cda22eb/viewer.js`
+  — 1,972,383 bytes; SHA-256 `87db856cf2c77a9a9be4ccf0217b9ba790f54e2cfb8ba89137f8437ccd88ad57`.
+- Matching sibling `server_bg.wasm`: 10,094,987 bytes; SHA-256
+  `ff88dd639563a3ce16c1daafa9bb63b926350e15091c84b5d48b6698e6d554f3`.
+- Engine: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/engine/741f932e00c31236/boardgamers-clash-server-0.4.239.tgz`
+  — 2,057,456 bytes; SHA-256 `741f932e00c312364f86868a82eeebb208122314b67258dea4634bb667209d21`.
+
+All 39 public viewer assets, the sibling WASM and the engine tarball were fetched
+and byte-compared with the tested local files. Every declared file in the hosted
+engine also matched the preserved tested package. The hosted engine passed the
+downloaded real-save regression: the 645-action legacy history replayed without
+inventing Great Battle; a local branch offered card 19 at cursor 633; claiming
+completed it at cursor 634; completed and partial replay succeeded with exactly
+one award and `retreat_objectives_from` 633. This used only local branches of the
+downloaded JSON and did not modify or retroactively award the objective in the
+live game. Public metadata confirms engine 0.4.239 and supported player counts 2,
+3, 4 and 6. No preset, league, guide, preference or live game-state changes were
+part of this release.
+
 # Viewer 0.1.328 / engine 0.4.238 — Great Battle after retreat
 
 Great Battle now recognizes participation in a qualifying land battle even when the
