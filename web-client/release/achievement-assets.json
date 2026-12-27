@@ -10,7 +10,7 @@
     "lucideVersion": "0.577.0"
   },
   "integrity": {
-    "web-client/src/civilization-emblems.ts": "01b0cbf3fa77a8466532ccd73d63c1a3ddc9bbc79fc06ce7224b425322a9c9f0",
+    "web-client/src/civilization-emblems.ts": "ce6c517bf74ab1110f786b8f1428a40954d5616e9d0c3d1083c5f56aa0b0286e",
     "web-client/src/civilization-flags.ts": "cd176076bfe05b3059093b80c88596b7ae46b77898695c6c7406cbe1a3a0f78b",
     "server/src/content/civilizations.rs": "73602f3db506f3dc2dbc6de43d01179440fd3bb034c997ff209336faaef2a332",
     "web-client/package-lock.json": "f6a000f8444d3f6bf01038ad06bea1ff6919b59e9e0e2b02aeb400845128e5f6",
@@ -24,13 +24,13 @@
       "key": "achievement-faction-rome",
       "source": {
         "type": "png",
-        "path": "client/assets/colosseum-rome-svgrepo-com.png",
+        "path": "web-client/src/assets/colosseum-rome-svgrepo-com.png",
         "sha256": "660f60ac288e2ed97ae208fce824ec4b39681008b68429b82b76f9dfeefb6d67",
         "provenance": {
           "type": "verified-existing-project-asset",
           "license": null,
           "licenseStatus": "per-item-license-unverified",
-          "sourcePath": "client/assets/colosseum-rome-svgrepo-com.png",
+          "sourcePath": "web-client/src/assets/colosseum-rome-svgrepo-com.png",
           "sourceSha256": "660f60ac288e2ed97ae208fce824ec4b39681008b68429b82b76f9dfeefb6d67",
           "historicalCommit": "603be9b8f0a361bebcef69d019c6451d75255eb8",
           "existingUse": {
@@ -47,13 +47,13 @@
       "key": "achievement-faction-greece",
       "source": {
         "type": "png",
-        "path": "client/assets/temple-building-with-columns-svgrepo-com.png",
+        "path": "web-client/src/assets/temple-building-with-columns-svgrepo-com.png",
         "sha256": "939ab2c36bb3f29aa066348f5ea0f8418e76442f1fcae1537a27ec1706a57e0f",
         "provenance": {
           "type": "verified-existing-project-asset",
           "license": null,
           "licenseStatus": "per-item-license-unverified",
-          "sourcePath": "client/assets/temple-building-with-columns-svgrepo-com.png",
+          "sourcePath": "web-client/src/assets/temple-building-with-columns-svgrepo-com.png",
           "sourceSha256": "939ab2c36bb3f29aa066348f5ea0f8418e76442f1fcae1537a27ec1706a57e0f",
           "historicalCommit": "7fc48ab4187c9d8bb874b11ec2581ce1b4a1fc97",
           "existingUse": {
@@ -70,13 +70,13 @@
       "key": "achievement-faction-china",
       "source": {
         "type": "png",
-        "path": "client/assets/great-wall-of-china-chinese-svgrepo-com.png",
+        "path": "web-client/src/assets/great-wall-of-china-chinese-svgrepo-com.png",
         "sha256": "edc3bfe45c937482fedb708bcd794ed589241f96b095a55daa25be7bb4656e3c",
         "provenance": {
           "type": "verified-existing-project-asset",
           "license": null,
           "licenseStatus": "per-item-license-unverified",
-          "sourcePath": "client/assets/great-wall-of-china-chinese-svgrepo-com.png",
+          "sourcePath": "web-client/src/assets/great-wall-of-china-chinese-svgrepo-com.png",
           "sourceSha256": "edc3bfe45c937482fedb708bcd794ed589241f96b095a55daa25be7bb4656e3c",
           "historicalCommit": "603be9b8f0a361bebcef69d019c6451d75255eb8",
           "existingUse": {
@@ -93,13 +93,13 @@
       "key": "achievement-faction-vikings",
       "source": {
         "type": "png",
-        "path": "client/assets/viking-ship-svgrepo-com.png",
+        "path": "web-client/src/assets/viking-ship-svgrepo-com.png",
         "sha256": "a195e2fcafbb2338a6b79c05f55f6c3e5aa64fd68352c30f82e13b8d9094274b",
         "provenance": {
           "type": "verified-existing-project-asset",
           "license": null,
           "licenseStatus": "per-item-license-unverified",
-          "sourcePath": "client/assets/viking-ship-svgrepo-com.png",
+          "sourcePath": "web-client/src/assets/viking-ship-svgrepo-com.png",
           "sourceSha256": "a195e2fcafbb2338a6b79c05f55f6c3e5aa64fd68352c30f82e13b8d9094274b",
           "historicalCommit": "77bfc205eec2b664b24846753e0680ebf6ec9740",
           "existingUse": {

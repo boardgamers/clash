@@ -26,22 +26,22 @@ function httpsUrl(value) {
 // These pins establish project identity/history, NOT per-item license clearance.
 const existingProjectPngs = {
   'achievement-faction-rome': [
-    'client/assets/colosseum-rome-svgrepo-com.png',
+    'web-client/src/assets/colosseum-rome-svgrepo-com.png',
     '660f60ac288e2ed97ae208fce824ec4b39681008b68429b82b76f9dfeefb6d67',
     '603be9b8f0a361bebcef69d019c6451d75255eb8',
   ],
   'achievement-faction-greece': [
-    'client/assets/temple-building-with-columns-svgrepo-com.png',
+    'web-client/src/assets/temple-building-with-columns-svgrepo-com.png',
     '939ab2c36bb3f29aa066348f5ea0f8418e76442f1fcae1537a27ec1706a57e0f',
     '7fc48ab4187c9d8bb874b11ec2581ce1b4a1fc97',
   ],
   'achievement-faction-china': [
-    'client/assets/great-wall-of-china-chinese-svgrepo-com.png',
+    'web-client/src/assets/great-wall-of-china-chinese-svgrepo-com.png',
     'edc3bfe45c937482fedb708bcd794ed589241f96b095a55daa25be7bb4656e3c',
     '603be9b8f0a361bebcef69d019c6451d75255eb8',
   ],
   'achievement-faction-vikings': [
-    'client/assets/viking-ship-svgrepo-com.png',
+    'web-client/src/assets/viking-ship-svgrepo-com.png',
     'a195e2fcafbb2338a6b79c05f55f6c3e5aa64fd68352c30f82e13b8d9094274b',
     '77bfc205eec2b664b24846753e0680ebf6ec9740',
   ],

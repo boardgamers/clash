@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTranslator } from './localization/runtime.js';
-import { createTranslator as createLegacyTranslator } from '../../client/js/src/localization/runtime.js';
 
 const catalogs = {
   fr: {
@@ -15,10 +14,7 @@ const catalogs = {
   },
 };
 
-for (const [client, create] of [
-  ['web', createTranslator],
-  ['legacy', createLegacyTranslator],
-] as const) {
+for (const [client, create] of [['web', createTranslator]] as const) {
   test(`${client}: broad connectors leave unknown prose intact`, () => {
     const translator = create(catalogs, 'fr');
     for (const text of [

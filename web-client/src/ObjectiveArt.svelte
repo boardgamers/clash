@@ -46,9 +46,9 @@
     Package,
     Triangle,
   } from 'lucide-svelte';
-  import obelisk from '../../client/assets/obelisk-svgrepo-com.png';
-  import horse from '../../client/assets/horse-head-svgrepo-com.png';
-  import elephant from '../../client/assets/elephant-svgrepo-com.png';
+  import obelisk from './assets/obelisk-svgrepo-com.png';
+  import horse from './assets/horse-head-svgrepo-com.png';
+  import elephant from './assets/elephant-svgrepo-com.png';
   const glyphs: Record<string, string> = {
     Legacy: obelisk,
     'Horse Power': horse,

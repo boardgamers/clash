@@ -151,7 +151,7 @@ test('shared instant objectives never imply retrospective completion', () => {
 });
 
 test('all viewer and native locales include Wonderful’s new rule and dual timing', () => {
-  for (const directory of ['localization', '../../client/js/src/localization']) {
+  for (const directory of ['localization']) {
     const path = new URL(`${directory}/`, import.meta.url);
     const files = readdirSync(path).filter((file) => file.endsWith('.json'));
     assert.equal(files.length, 17);

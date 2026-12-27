@@ -12,11 +12,11 @@ import {
   Anchor,
   Castle,
 } from 'lucide-svelte';
-import vikings from '../../client/assets/viking-ship-svgrepo-com.png';
-import rome from '../../client/assets/colosseum-rome-svgrepo-com.png';
-import greece from '../../client/assets/temple-building-with-columns-svgrepo-com.png';
-import china from '../../client/assets/great-wall-of-china-chinese-svgrepo-com.png';
-import pirates from '../../client/assets/pirate-symbol-mark-svgrepo-com.png';
+import vikings from './assets/viking-ship-svgrepo-com.png';
+import rome from './assets/colosseum-rome-svgrepo-com.png';
+import greece from './assets/temple-building-with-columns-svgrepo-com.png';
+import china from './assets/great-wall-of-china-chinese-svgrepo-com.png';
+import pirates from './assets/pirate-symbol-mark-svgrepo-com.png';
 import barbarians from './assets/barbarian-helmet.svg';
 
 const icons: Record<string, typeof Landmark> = {

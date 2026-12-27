@@ -69,18 +69,8 @@ export function previewApi(): Plugin {
           }
           return;
         }
-        if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/legacy/')) return next();
+        if (!url.pathname.startsWith('/api/')) return next();
         try {
-          if (url.pathname.startsWith('/legacy/')) {
-            const base =
-              'https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/locales-b2602be75e79cd1b/';
-            const response = await fetch(new URL(url.pathname.slice(8), base));
-            res.writeHead(response.status, {
-              'content-type': response.headers.get('content-type') ?? 'application/octet-stream',
-            });
-            res.end(Buffer.from(await response.arrayBuffer()));
-            return;
-          }
           await ready;
           res.setHeader('content-type', 'application/json');
           res.setHeader('cache-control', 'no-store');
