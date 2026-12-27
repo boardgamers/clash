@@ -16,7 +16,8 @@ use server::{
 
 // Deliberately independent of the production snapshot helper: this is the old
 // full-save/string-roundtrip diff, with only non-reversible paths filtered out.
-const IGNORE_PATHS: [&str; 39] = [
+const IGNORE_PATHS: [&str; 40] = [
+    "/board_history",
     "/calendar_knowledge",
     "/log/",
     "/log_index",

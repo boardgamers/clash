@@ -17,18 +17,88 @@ use sha2::{Digest, Sha256};
 #[derive(Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct BoardHistory {
     pub id: String,
-    pub frames: Vec<BoardFrame>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deltas: Vec<BoardFrameDelta>,
 }
 impl BoardHistory {
     pub fn is_empty(&self) -> bool {
-        self.id.is_empty() && self.frames.is_empty()
+        self.id.is_empty() && self.deltas.is_empty()
     }
 
     pub(crate) fn ensure_id(&mut self, seed: &str) {
         if self.id.is_empty() {
-            self.id = format!("{:x}", Sha256::digest(format!("clash-board-v1:{seed}")));
+            self.id = format!("{:x}", Sha256::digest(format!("clash-board-v2:{seed}")));
         }
     }
+
+    #[must_use]
+    pub fn latest_state(&self) -> Option<BoardFrame> {
+        let mut state = None;
+        for delta in &self.deltas {
+            apply_delta(&mut state, delta);
+        }
+        state
+    }
+
+    #[must_use]
+    pub fn hydrate(&self) -> Vec<BoardFrame> {
+        let mut state = None;
+        let mut out = Vec::with_capacity(self.deltas.len());
+        for delta in &self.deltas {
+            apply_delta(&mut state, delta);
+            if let Some(frame) = &state {
+                out.push(frame.clone());
+            }
+        }
+        out
+    }
+
+    pub(crate) fn push_after(&mut self, prev: Option<&BoardFrame>, next: &BoardFrame) {
+        self.deltas.push(diff_frame(prev, next));
+    }
+}
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
+pub struct BoardFrameDelta {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combat: Option<BoardCombat>,
+    pub cursor: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor: Option<usize>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ended_turn: bool,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub age: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round: Option<u32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tiles: Vec<(Position, Terrain)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tiles_removed: Vec<Position>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<BoardEffect>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub players: Vec<BoardPlayerDelta>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub players_removed: Vec<usize>,
+}
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
+pub struct BoardPlayerDelta {
+    pub id: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub civilization: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resources: Option<ResourcePile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_limit: Option<ResourcePile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cities: Vec<CityData>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cities_removed: Vec<Position>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub units: Vec<UnitData>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub units_removed: Vec<u32>,
 }
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct BoardFrame {
@@ -92,15 +162,17 @@ pub struct BoardPlayer {
     pub id: usize,
     pub civilization: String,
     // Public, actual balances after the action, not deltas inferred from the log.
-    // Old recordings omit these fields; absence must not deserialize as zero.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub resources: Option<ResourcePile>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub resource_limit: Option<ResourcePile>,
+    pub resources: ResourcePile,
+    pub resource_limit: ResourcePile,
     pub cities: Vec<CityData>,
     pub units: Vec<UnitData>,
 }
-fn snapshot(game: &Game, actor: Option<usize>, title: String, ended_turn: bool) -> BoardFrame {
+pub(crate) fn snapshot(
+    game: &Game,
+    actor: Option<usize>,
+    title: String,
+    ended_turn: bool,
+) -> BoardFrame {
     BoardFrame {
         combat: board_combat(game),
         effects: vec![],
@@ -123,9 +195,14 @@ fn snapshot(game: &Game, actor: Option<usize>, title: String, ended_turn: bool) 
             .map(|p| BoardPlayer {
                 id: p.index,
                 civilization: p.civilization.name.clone(),
-                resources: Some(p.resources.clone()),
-                resource_limit: Some(p.resource_limit.clone()),
-                cities: p.cities.iter().map(|c| c.cloned_data()).collect(),
+                resources: p.resources.clone(),
+                resource_limit: p.resource_limit.clone(),
+                cities: p
+                    .cities
+                    .iter()
+                    .map(|c| c.cloned_data())
+                    .sorted_by_key(|c| c.position)
+                    .collect(),
                 units: p
                     .units
                     .iter()
@@ -134,6 +211,260 @@ fn snapshot(game: &Game, actor: Option<usize>, title: String, ended_turn: bool) 
                     .collect(),
             })
             .collect(),
+    }
+}
+fn diff_frame(prev: Option<&BoardFrame>, next: &BoardFrame) -> BoardFrameDelta {
+    let Some(prev) = prev else {
+        return BoardFrameDelta {
+            combat: next.combat.clone(),
+            cursor: next.cursor,
+            actor: next.actor,
+            ended_turn: next.ended_turn,
+            title: next.title.clone(),
+            age: Some(next.age),
+            round: Some(next.round),
+            tiles: next.tiles.clone(),
+            tiles_removed: vec![],
+            effects: next.effects.clone(),
+            players: next
+                .players
+                .iter()
+                .map(|p| BoardPlayerDelta {
+                    id: p.id,
+                    civilization: Some(p.civilization.clone()),
+                    resources: Some(p.resources.clone()),
+                    resource_limit: Some(p.resource_limit.clone()),
+                    cities: p.cities.clone(),
+                    cities_removed: vec![],
+                    units: p.units.clone(),
+                    units_removed: vec![],
+                })
+                .collect(),
+            players_removed: vec![],
+        };
+    };
+
+    let mut tiles = Vec::new();
+    let mut tiles_removed = Vec::new();
+    if prev.tiles != next.tiles {
+        let mut i = 0;
+        let mut j = 0;
+        while i < prev.tiles.len() && j < next.tiles.len() {
+            match prev.tiles[i].0.cmp(&next.tiles[j].0) {
+                std::cmp::Ordering::Less => {
+                    tiles_removed.push(prev.tiles[i].0);
+                    i += 1;
+                }
+                std::cmp::Ordering::Greater => {
+                    tiles.push(next.tiles[j].clone());
+                    j += 1;
+                }
+                std::cmp::Ordering::Equal => {
+                    if prev.tiles[i].1 != next.tiles[j].1 {
+                        tiles.push(next.tiles[j].clone());
+                    }
+                    i += 1;
+                    j += 1;
+                }
+            }
+        }
+        for (pos, _) in &prev.tiles[i..] {
+            tiles_removed.push(*pos);
+        }
+        for tile in &next.tiles[j..] {
+            tiles.push(tile.clone());
+        }
+    }
+
+    let mut players = Vec::new();
+    let mut players_removed = Vec::new();
+    for np in &next.players {
+        match prev.players.iter().find(|pp| pp.id == np.id) {
+            None => players.push(BoardPlayerDelta {
+                id: np.id,
+                civilization: Some(np.civilization.clone()),
+                resources: Some(np.resources.clone()),
+                resource_limit: Some(np.resource_limit.clone()),
+                cities: np.cities.clone(),
+                cities_removed: vec![],
+                units: np.units.clone(),
+                units_removed: vec![],
+            }),
+            Some(pp) if pp != np => {
+                let mut cities = Vec::new();
+                let mut cities_removed = Vec::new();
+                if pp.cities != np.cities {
+                    for nc in &np.cities {
+                        if pp
+                            .cities
+                            .iter()
+                            .find(|pc| pc.position == nc.position)
+                            .is_none_or(|pc| pc != nc)
+                        {
+                            cities.push(nc.clone());
+                        }
+                    }
+                    for pc in &pp.cities {
+                        if !np.cities.iter().any(|nc| nc.position == pc.position) {
+                            cities_removed.push(pc.position);
+                        }
+                    }
+                }
+                let mut units = Vec::new();
+                let mut units_removed = Vec::new();
+                if pp.units != np.units {
+                    for nu in &np.units {
+                        if pp
+                            .units
+                            .iter()
+                            .find(|pu| pu.id == nu.id)
+                            .is_none_or(|pu| pu != nu)
+                        {
+                            units.push(nu.clone());
+                        }
+                    }
+                    for pu in &pp.units {
+                        if !np.units.iter().any(|nu| nu.id == pu.id) {
+                            units_removed.push(pu.id);
+                        }
+                    }
+                }
+                players.push(BoardPlayerDelta {
+                    id: np.id,
+                    civilization: (np.civilization != pp.civilization)
+                        .then(|| np.civilization.clone()),
+                    resources: (np.resources != pp.resources).then(|| np.resources.clone()),
+                    resource_limit: (np.resource_limit != pp.resource_limit)
+                        .then(|| np.resource_limit.clone()),
+                    cities,
+                    cities_removed,
+                    units,
+                    units_removed,
+                });
+            }
+            Some(_) => {}
+        }
+    }
+    for pp in &prev.players {
+        if !next.players.iter().any(|np| np.id == pp.id) {
+            players_removed.push(pp.id);
+        }
+    }
+
+    BoardFrameDelta {
+        combat: next.combat.clone(),
+        cursor: next.cursor,
+        actor: next.actor,
+        ended_turn: next.ended_turn,
+        title: next.title.clone(),
+        age: (next.age != prev.age).then_some(next.age),
+        round: (next.round != prev.round).then_some(next.round),
+        tiles,
+        tiles_removed,
+        effects: next.effects.clone(),
+        players,
+        players_removed,
+    }
+}
+fn apply_delta(state: &mut Option<BoardFrame>, delta: &BoardFrameDelta) {
+    let frame = state.get_or_insert_with(|| BoardFrame {
+        combat: None,
+        cursor: delta.cursor,
+        actor: None,
+        ended_turn: false,
+        title: String::new(),
+        age: 0,
+        round: 0,
+        tiles: vec![],
+        effects: vec![],
+        players: vec![],
+    });
+    frame.combat = delta.combat.clone();
+    frame.cursor = delta.cursor;
+    frame.actor = delta.actor;
+    frame.ended_turn = delta.ended_turn;
+    frame.title = delta.title.clone();
+    if let Some(age) = delta.age {
+        frame.age = age;
+    }
+    if let Some(round) = delta.round {
+        frame.round = round;
+    }
+    frame.effects = delta.effects.clone();
+    if !delta.tiles_removed.is_empty() {
+        frame
+            .tiles
+            .retain(|(pos, _)| !delta.tiles_removed.contains(pos));
+    }
+    if !delta.tiles.is_empty() {
+        for (pos, terrain) in &delta.tiles {
+            match frame.tiles.binary_search_by_key(pos, |(p, _)| *p) {
+                Ok(idx) => frame.tiles[idx].1 = terrain.clone(),
+                Err(idx) => frame.tiles.insert(idx, (*pos, terrain.clone())),
+            }
+        }
+    }
+    if !delta.players_removed.is_empty() {
+        frame
+            .players
+            .retain(|p| !delta.players_removed.contains(&p.id));
+    }
+    for dp in &delta.players {
+        let player = match frame.players.iter_mut().find(|p| p.id == dp.id) {
+            Some(existing) => existing,
+            None => {
+                frame.players.push(BoardPlayer {
+                    id: dp.id,
+                    civilization: String::new(),
+                    resources: ResourcePile::empty(),
+                    resource_limit: ResourcePile::empty(),
+                    cities: vec![],
+                    units: vec![],
+                });
+                frame.players.sort_by_key(|p| p.id);
+                frame
+                    .players
+                    .iter_mut()
+                    .find(|p| p.id == dp.id)
+                    .expect("just inserted")
+            }
+        };
+        if let Some(civ) = &dp.civilization {
+            player.civilization = civ.clone();
+        }
+        if let Some(resources) = &dp.resources {
+            player.resources = resources.clone();
+        }
+        if let Some(limit) = &dp.resource_limit {
+            player.resource_limit = limit.clone();
+        }
+        if !dp.cities_removed.is_empty() {
+            player
+                .cities
+                .retain(|c| !dp.cities_removed.contains(&c.position));
+        }
+        if !dp.cities.is_empty() {
+            for city in &dp.cities {
+                match player
+                    .cities
+                    .binary_search_by_key(&city.position, |c| c.position)
+                {
+                    Ok(idx) => player.cities[idx] = city.clone(),
+                    Err(idx) => player.cities.insert(idx, city.clone()),
+                }
+            }
+        }
+        if !dp.units_removed.is_empty() {
+            player.units.retain(|u| !dp.units_removed.contains(&u.id));
+        }
+        if !dp.units.is_empty() {
+            for unit in &dp.units {
+                match player.units.binary_search_by_key(&unit.id, |u| u.id) {
+                    Ok(idx) => player.units[idx] = unit.clone(),
+                    Err(idx) => player.units.insert(idx, unit.clone()),
+                }
+            }
+        }
     }
 }
 fn title(action: &Action) -> String {
@@ -430,39 +761,14 @@ fn auto_keep_cities(game: &Game) -> bool {
         })
 }
 
-fn execute_one(mut game: Game, action: Action, player: usize) -> Result<Game, String> {
-    let choosing_civilization = matches!(game.state, crate::game::GameState::ChooseCivilization);
-    // Kept outside the undo patch: undo trims playback; it never creates new history.
-    let mut history = std::mem::take(&mut game.board_history);
-    let before_cursor = log_length(&game);
-    let before = snapshot(&game, None, "Earlier position".to_owned(), false);
-    history.ensure_id(&game.seed);
-    history.frames.retain(|frame| frame.cursor <= before.cursor);
-    if !before.tiles.is_empty()
-        && history
-            .frames
-            .last()
-            .is_none_or(|f| f.cursor != before.cursor)
-    {
-        history.frames.push(before);
-    }
-    let undo = matches!(action, Action::Undo);
-    let recorded = if matches!(action, Action::Redo) {
-        crate::log::current_turn_log(&game)
-            .actions
-            .get(game.log_index)
-            .map_or(&action, |a| &a.action)
-    } else {
-        &action
-    };
-    let ended_turn = matches!(recorded, Action::Playing(PlayingAction::EndTurn));
-    let label = if let Action::Playing(PlayingAction::Custom(custom)) = recorded {
+pub(crate) fn action_label(game: &Game, recorded: &Action, player: usize) -> String {
+    if let Action::Playing(PlayingAction::Custom(custom)) = recorded {
         game.player(player)
             .special_actions
             .get(&crate::content::custom_actions::SpecialAction::Custom(
                 custom.action,
             ))
-            .map(|info| info.event_origin.name(&game))
+            .map(|info| info.event_origin.name(game))
             .unwrap_or_else(|| title(recorded))
     } else if matches!(recorded, Action::Response(_)) {
         game.events
@@ -477,11 +783,42 @@ fn execute_one(mut game: Game, action: Action, player: usize) -> Result<Game, St
                         | crate::events::EventOrigin::Ability(_)
                 )
             })
-            .map(|handler| handler.origin.name(&game))
+            .map(|handler| handler.origin.name(game))
             .unwrap_or_else(|| title(recorded))
     } else {
         title(recorded)
+    }
+}
+
+fn execute_one(mut game: Game, action: Action, player: usize) -> Result<Game, String> {
+    let choosing_civilization = matches!(game.state, crate::game::GameState::ChooseCivilization);
+    // Kept outside the undo patch: undo trims playback; it never creates new history.
+    let mut history = std::mem::take(&mut game.board_history);
+    let before_cursor = log_length(&game);
+    let before = snapshot(&game, None, "Earlier position".to_owned(), false);
+    history.ensure_id(&game.seed);
+    history.deltas.retain(|frame| frame.cursor <= before.cursor);
+    let mut prev = history.latest_state();
+    if !before.tiles.is_empty()
+        && history
+            .deltas
+            .last()
+            .is_none_or(|f| f.cursor != before.cursor)
+    {
+        history.push_after(prev.as_ref(), &before);
+        prev = Some(before);
+    }
+    let undo = matches!(action, Action::Undo);
+    let recorded = if matches!(action, Action::Redo) {
+        crate::log::current_turn_log(&game)
+            .actions
+            .get(game.log_index)
+            .map_or(&action, |a| &a.action)
+    } else {
+        &action
     };
+    let ended_turn = matches!(recorded, Action::Playing(PlayingAction::EndTurn));
+    let label = action_label(&game, recorded, player);
     let mut next = crate::timing::execute(game, action, player)?;
     // Simultaneous setup belongs to everyone, regardless of who locked in last.
     let mut after = if choosing_civilization {
@@ -492,25 +829,25 @@ fn execute_one(mut game: Game, action: Action, player: usize) -> Result<Game, St
     if !undo {
         after.effects = effects(&next, before_cursor);
     }
-    history.frames.retain(|f| f.cursor <= after.cursor);
+    let prev_len = history.deltas.len();
+    history.deltas.retain(|f| f.cursor <= after.cursor);
+    if history.deltas.len() != prev_len {
+        prev = history.latest_state();
+    }
     if !undo
         && !after.tiles.is_empty()
         && history
-            .frames
+            .deltas
             .last()
             .is_none_or(|f| f.cursor != after.cursor)
     {
-        history.frames.push(after);
-    }
-    // Keep several turns while bounding save and download size on long games.
-    if history.frames.len() > 192 {
-        history.frames.drain(..history.frames.len() - 192);
+        history.push_after(prev.as_ref(), &after);
     }
     next.board_history = history;
     Ok(next)
 }
 
-fn effects(game: &Game, from: usize) -> Vec<BoardEffect> {
+pub(crate) fn effects(game: &Game, from: usize) -> Vec<BoardEffect> {
     let turns: Vec<_> = game
         .log
         .iter()
@@ -573,26 +910,6 @@ mod terminology_tests {
     use super::*;
 
     #[test]
-    fn legacy_resource_snapshots_remain_absent_instead_of_zero() {
-        let old = serde_json::json!({"id": 0, "civilization": "Rome", "cities": [], "units": []});
-        let player: BoardPlayer = serde_json::from_value(old.clone()).unwrap();
-        assert!(player.resources.is_none());
-        assert!(player.resource_limit.is_none());
-        assert_eq!(serde_json::to_value(player).unwrap(), old);
-        let known_zero = BoardPlayer {
-            id: 0,
-            civilization: "Rome".into(),
-            resources: Some(ResourcePile::empty()),
-            resource_limit: Some(ResourcePile::empty()),
-            cities: vec![],
-            units: vec![],
-        };
-        let value = serde_json::to_value(known_zero).unwrap();
-        assert_eq!(value["resources"], serde_json::json!({}));
-        assert_eq!(value["resource_limit"], serde_json::json!({}));
-    }
-
-    #[test]
     fn resource_snapshots_are_exact_public_piles_without_hands() {
         let data: crate::game_data::GameData =
             serde_json::from_str(include_str!("../tests/test_games/base/collect.json")).unwrap();
@@ -600,11 +917,8 @@ mod terminology_tests {
         let mut game = Game::from_data(data, cache, crate::game::GameContext::Play);
         let frame = snapshot(&game, None, "Earlier position".into(), false);
         for (recorded, actual) in frame.players.iter().zip(&game.players) {
-            assert_eq!(recorded.resources.as_ref(), Some(&actual.resources));
-            assert_eq!(
-                recorded.resource_limit.as_ref(),
-                Some(&actual.resource_limit)
-            );
+            assert_eq!(recorded.resources, actual.resources);
+            assert_eq!(recorded.resource_limit, actual.resource_limit);
             let value = serde_json::to_value(recorded).unwrap();
             for private in [
                 "action_cards",
@@ -615,12 +929,65 @@ mod terminology_tests {
                 assert!(value.get(private).is_none());
             }
         }
-        game.board_history.frames.push(frame);
-        let before = serde_json::to_value(&game.board_history.frames).unwrap();
+        game.board_history.push_after(None, &frame);
+        let before = serde_json::to_value(&game.board_history.deltas).unwrap();
         let public = crate::game_api::strip_secret(game, None);
         assert_eq!(
-            serde_json::to_value(&public.board_history.frames).unwrap(),
+            serde_json::to_value(&public.board_history.deltas).unwrap(),
             before
+        );
+        assert!(public.board_history.hydrate() == vec![frame]);
+    }
+
+    #[test]
+    fn delta_history_roundtrips_without_truncating_long_games() {
+        let data: crate::game_data::GameData =
+            serde_json::from_str(include_str!("../tests/test_games/base/collect.json")).unwrap();
+        let cache = crate::cache::Cache::new(&data.options);
+        let game = Game::from_data(data, cache, crate::game::GameContext::Play);
+        let base = snapshot(&game, None, "Earlier position".into(), false);
+        let mut history = BoardHistory::default();
+        history.ensure_id("delta-long-game");
+        let mut expected = Vec::new();
+        let mut current = base.clone();
+        history.push_after(None, &current);
+        expected.push(current.clone());
+        for step in 1..=260usize {
+            let mut next = current.clone();
+            next.cursor = step;
+            next.actor = Some(step % 2);
+            next.title = if step % 5 == 0 {
+                "End turn".into()
+            } else {
+                "Collect".into()
+            };
+            next.ended_turn = step % 5 == 0;
+            if step % 20 == 0 {
+                next.round += 1;
+            }
+            if step % 3 == 0 {
+                next.players[0].resources.food = (step as u8) % 7;
+            }
+            if step == 50 {
+                next.players[0].units.pop();
+            }
+            if step == 100 {
+                next.tiles[0].1 = Terrain::Barren;
+            }
+            history.push_after(Some(&current), &next);
+            expected.push(next.clone());
+            current = next;
+        }
+        assert_eq!(history.deltas.len(), 261, "no 192-frame cap");
+        assert!(history.hydrate() == expected);
+        assert!(history.latest_state().as_ref() == expected.last());
+        let raw_deltas = serde_json::to_string(&history).unwrap();
+        let raw_full = serde_json::to_string(&expected).unwrap();
+        assert!(
+            raw_deltas.len() * 5 < raw_full.len(),
+            "delta history ({}) should be >5x smaller than full frames ({})",
+            raw_deltas.len(),
+            raw_full.len()
         );
     }
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { hydrateBoardFrames } from './board-history.ts';
 const engine = createRequire(import.meta.url)('../.engine/server.js');
 const modes = [
   { civilization: 'DraftTwo', size: 2, counts: [2, 3, 4, 6] },
@@ -96,7 +97,7 @@ test('private offers and locked choices never leak through player/spectator stat
   let s = await start(3);
   const offers = Array.from({ length: 3 }, (_, i) => options(s, i));
   s = choose(s, 2, offers[2][0]);
-  assert.deepEqual(JSON.parse(s).board_history?.frames ?? [], [], 'no empty-map or private draft frames');
+  assert.deepEqual(hydrateBoardFrames(JSON.parse(s).board_history), [], 'no empty-map or private draft frames');
   for (const seat of [undefined, 0, 1, 2]) {
     const stripped = engine.stripSecret(s, seat),
       g = JSON.parse(stripped);
@@ -146,7 +147,7 @@ test('submission order does not affect the map, decks, starting player or assign
   const offers = Array.from({ length: 4 }, (_, i) => options(initial, i));
   const finish = (order: number[]) => order.reduce((s, i) => choose(s, i, offers[i][0]), initial);
   assert.deepEqual(JSON.parse(finish([0, 1, 2, 3])), JSON.parse(finish([3, 1, 0, 2])));
-  const frames = JSON.parse(finish([0, 1, 2, 3])).board_history.frames;
+  const frames = hydrateBoardFrames(JSON.parse(finish([0, 1, 2, 3])).board_history);
   assert.equal(frames.length, 1);
   assert.equal(frames[0].actor, null);
   assert.equal(frames[0].title, 'Game setup');

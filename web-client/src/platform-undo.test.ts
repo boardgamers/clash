@@ -300,21 +300,49 @@ test('external rewind via replay() clears battles, exits playback, and clamps bo
     });
     assert.equal(app.session().battles?.length, 1);
 
-    // BGS performs undo via engine.replay(afterEnd, { to: beforeCursor }), leaving board_history.frames empty!
+    // BGS performs undo via engine.replay(afterEnd, { to: beforeCursor }), which now populates board_history.deltas.
     const rewoundRaw = engine.replay(afterEnd, { to: beforeCursor });
     const rewoundStripped = engine.stripSecret(rewoundRaw, seat);
-    assert.equal(JSON.parse(rewoundStripped).board_history.frames.length, 0, 'replay leaves frames empty');
+    const rewoundDeltas = JSON.parse(rewoundStripped).board_history.deltas;
+    assert(rewoundDeltas.length > 0, 'replay populates board_history.deltas');
+    assert.equal(rewoundDeltas.at(-1).cursor, beforeCursor, 'replay ends at rewound cursor');
 
     await c.load(rewoundStripped);
 
-    assert.equal(app.session().playback, null, 'external rewind must close open playback even with 0 frames');
-    assert.deepEqual(app.session().battles, [], 'external rewind must clear stale battles overlay even with 0 frames');
+    assert.equal(app.session().playback, null, 'external rewind must close open playback');
+    assert.deepEqual(app.session().battles, [], 'external rewind must clear stale battles overlay');
     assert.equal(
       Number(storage.store.get(seenKey)),
       beforeCursor,
       'external rewind must clamp clash:board-seen downward to rewound cursor',
     );
     assert(app.clearReplayCalls() >= 1, 'endPlayback informs host to clear replay toolbar');
+
+    // Also verify the 0-frames fallback with an empty board_history payload.
+    await c.load(engine.stripSecret(afterEnd, seat));
+    c.startPlayback();
+    assert.ok(app.session().playback, 'playback is open before 0-frame rewind');
+    c.patch({
+      battles: [
+        {
+          key: 'stale-battle-empty',
+          combat: { round: 1, attacker: { player: 0, value: 5, hits: 1, rolls: [] }, defender: { player: 1, value: 3, hits: 0, rolls: [] } } as never,
+          location: null,
+          roll: true,
+          losses: [],
+        },
+      ],
+    });
+    const emptyHistoryRewound = JSON.parse(rewoundStripped);
+    emptyHistoryRewound.board_history = { id: gameId };
+    await c.load(JSON.stringify(emptyHistoryRewound));
+    assert.equal(app.session().playback, null, 'external rewind must close open playback even with 0 frames');
+    assert.deepEqual(app.session().battles, [], 'external rewind must clear stale battles overlay even with 0 frames');
+    assert.equal(
+      Number(storage.store.get(seenKey)),
+      beforeCursor,
+      'external rewind must clamp clash:board-seen downward even with 0 frames',
+    );
 
     // Also check clamping does NOT bump a lower unseen bookmark upward on rewind.
     storage.store.set(seenKey, String(beforeCursor - 1));

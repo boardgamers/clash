@@ -507,7 +507,11 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         } else {
             Vec::new()
         },
-        board_history: game.board_history.clone(),
+        board_history: if include_log {
+            game.board_history.clone()
+        } else {
+            Default::default()
+        },
         time_increments: game.time_increments.clone(),
         log_index: game.log_index,
         undo_limit: game.undo_limit,

@@ -125,13 +125,13 @@ test('sea-space transport pool relays cargo via WASM webQuery and tryMove with U
   state.players[0].units = [
     { id: 1, position: 'E7', unit_type: 'Ship' },
     { id: 2, position: 'E7', unit_type: 'Ship' },
-    { id: 7, position: 'E7', unit_type: 'Settler', carrier_id: 2 },
-    { id: 10, position: 'E7', unit_type: 'Ship' },
     { id: 3, position: 'E7', unit_type: 'Infantry', carrier_id: 10 },
     { id: 5, position: 'E7', unit_type: 'Infantry', carrier_id: 10 },
-    { id: 14, position: 'E7', unit_type: 'Ship' },
+    { id: 7, position: 'E7', unit_type: 'Settler', carrier_id: 2 },
+    { id: 10, position: 'E7', unit_type: 'Ship' },
     { id: 12, position: 'E7', unit_type: 'Infantry', carrier_id: 14 },
     { id: 13, position: 'E7', unit_type: { Leader: 'Pygmalion' }, carrier_id: 14 },
+    { id: 14, position: 'E7', unit_type: 'Ship' },
   ];
   state.map.tiles = state.map.tiles.map(([p]) => [
     p,

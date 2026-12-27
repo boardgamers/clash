@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
+import { hydrateBoardFrames } from '../src/board-history.ts';
 
 const engine = createRequire(import.meta.url)('../.engine/server.js');
 let raw = await engine.init(2, [], { civilization: 'Random' }, 'header-replay-resources', {});
@@ -15,7 +16,7 @@ const seat = engine.currentPlayer(raw);
 const snapshots = new Map();
 const remember = () => {
   const game = JSON.parse(raw);
-  snapshots.set(game.board_history?.frames.at(-1)?.cursor, game);
+  snapshots.set(game.board_history?.deltas?.at(-1)?.cursor, game);
 };
 const move = (action, player) => {
   raw = engine.tryMove(raw, JSON.stringify(action), player);
@@ -35,7 +36,7 @@ advance(seat, 'Writing');
 const currentRaw = raw;
 const current = JSON.parse(currentRaw);
 assert.equal(current.round, 3);
-const history = current.board_history.frames;
+const history = hydrateBoardFrames(current.board_history);
 advance(seat, 'Storage');
 const updatedRaw = raw;
 const updated = JSON.parse(updatedRaw);
@@ -244,11 +245,11 @@ try {
     // Old saves intentionally keep the row visible but unavailable: public gains
     // do not reliably include every storage clip, so never reverse their ledger.
     const legacy = JSON.parse(publicRaw(currentRaw));
-    for (const frame of legacy.board_history.frames)
-      for (const player of frame.players) {
-        delete player.resources;
-        delete player.resource_limit;
-      }
+    const legacyFrames = hydrateBoardFrames(legacy.board_history).map((frame) => ({
+      ...frame,
+      players: frame.players.map(({ resources: _r, resource_limit: _l, ...player }) => player),
+    }));
+    legacy.board_history = { id: legacy.board_history.id, frames: legacyFrames };
     await page.evaluate((raw) => host.emit('state', raw), JSON.stringify(legacy));
     await page.evaluate(() => host.emit('replay:start'));
     await page.locator('.game-shell.full-replay').waitFor();

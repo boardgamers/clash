@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { hydrateBoardFrames } from './board-history.ts';
 import { groupPlaybackFrames } from './replay-actions.ts';
 import { passengerLandings } from './map-actions.ts';
 const engine = createRequire(import.meta.url)('../.engine/server.js');
@@ -20,8 +21,9 @@ test('public board history survives reload, trims undo, and never exposes hidden
   const action = view(raw, seat).advances.find((a: any) => a.id === 'Storage').action;
   raw = engine.tryMove(raw, JSON.stringify(action), seat);
   const history = JSON.parse(raw).board_history;
+  const frames = hydrateBoardFrames(history);
   assert.deepEqual(
-    history.frames.map((f: any) => f.cursor),
+    frames.map((f) => f.cursor),
     [before, engine.logLength(raw)],
   );
   for (const observer of [seat, 1 - seat, undefined])
@@ -32,10 +34,11 @@ test('public board history survives reload, trims undo, and never exposes hidden
   );
   const undone = engine.tryMove(raw, '"Undo"', seat);
   assert.equal(engine.logLength(undone), before);
-  assert.equal(JSON.parse(undone).board_history.frames.length, 1);
+  assert.equal(JSON.parse(undone).board_history.deltas.length, 1);
   const redone = engine.tryMove(undone, '"Redo"', seat);
-  assert.equal(JSON.parse(redone).board_history.frames.length, 2);
-  assert.deepEqual(JSON.parse(redone).board_history.frames.at(-1).players, history.frames.at(-1).players);
+  const redoneFrames = hydrateBoardFrames(JSON.parse(redone).board_history);
+  assert.equal(redoneFrames.length, 2);
+  assert.deepEqual(redoneFrames.at(-1)!.players, frames.at(-1)!.players);
 });
 
 test('drawing a card records a public card-back effect, including for opponents', async () => {
@@ -47,9 +50,9 @@ test('drawing a card records a public card-back effect, including for opponents'
   const writing = view(raw, seat).advances.find((a: any) => a.id === 'Writing');
   assert.ok(writing.action);
   raw = engine.tryMove(raw, JSON.stringify(writing.action), seat);
-  const effects = JSON.parse(engine.stripSecret(raw, 1 - seat)).board_history.frames.at(-1).effects;
-  assert.ok(effects?.some((e: any) => e.player === seat && e.kind === 'action'));
-  assert.ok(effects.every((e: any) => Object.keys(e).sort().join(',') === 'kind,label,player'));
+  const effects = hydrateBoardFrames(JSON.parse(engine.stripSecret(raw, 1 - seat)).board_history).at(-1)!.effects;
+  assert.ok(effects?.some((e) => e.player === seat && e.kind === 'action'));
+  assert.ok(effects!.every((e) => Object.keys(e).sort().join(',') === 'kind,label,player'));
 });
 
 test('analysis retains a public pending payment and resamples hidden state independently', async () => {

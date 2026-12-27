@@ -13,6 +13,7 @@ import { explorationPreview } from './exploration-preview.ts';
 import { contextualCards, activeCollectionCard } from './contextual-cards.ts';
 import { requiredRecruitDiscards } from './recruit-discards.ts';
 import { happinessPreview, happinessCities } from './happiness.ts';
+import { hydrateBoardFrames } from './board-history.ts';
 import { frameDetails } from './playback.ts';
 import { frameResources } from './resource-playback.ts';
 import { activeInfluence, influenceKey } from './influence.ts';
@@ -2007,9 +2008,9 @@ test('engine skips an offline player’s end-of-age raze choice after another pl
   assert.notEqual(JSON.parse(engine.webView(after, engine.currentPlayer(after))).decision?.name, 'Raze city');
   assert.deepEqual(JSON.parse(after).players[1].cities, JSON.parse(raw).players[1].cities);
   assert.deepEqual(JSON.parse(after).players[1].resources, JSON.parse(raw).players[1].resources);
-  const frames = JSON.parse(after).board_history.frames;
-  assert.equal(frames.at(-1).actor, 1, 'the offline player’s response is recorded for replay');
-  assert.equal(frames.at(-1).title, 'Raze city');
+  const frames = hydrateBoardFrames(JSON.parse(after).board_history);
+  assert.equal(frames.at(-1)!.actor, 1, 'the offline player’s response is recorded for replay');
+  assert.equal(frames.at(-1)!.title, 'Raze city');
   const optedOut = engine.setPlayerSettings(saved, 1, { skipRazeCity: false });
   const manual = engine.tryMove(optedOut, answer, 0);
   assert.equal(engine.currentPlayer(manual), 1);
@@ -2167,7 +2168,7 @@ test('Redo restores an undone collection, remains private to the active seat, an
     await c.load(engine.stripSecret(raw, 0));
     assert.equal(app.session().view!.canRedo, false);
     assert.deepEqual(JSON.parse(raw).players[0].resources, collected.players[0].resources);
-    assert.equal(JSON.parse(raw).board_history.frames.at(-1).title, 'Collect');
+    assert.equal(JSON.parse(raw).board_history.deltas.at(-1).title, 'Collect');
     assert.equal(app.session().view!.canUndo, true);
     raw = engine.tryMove(raw, JSON.stringify('Undo'), 0);
     raw = engine.tryMove(
@@ -2384,13 +2385,13 @@ test('the first battle recorded in an older game animates live and stores only p
     await c.load(engine.stripSecret(raw, 0));
     assert.equal(app.session().battles!.length, 1);
     assert.equal(app.session().battles![0].combat.attacker.value, 12);
-    const combat = JSON.parse(raw).board_history.frames.at(-1).combat;
+    const combat = JSON.parse(raw).board_history.deltas.at(-1).combat;
     assert.deepEqual(combat, {
       round: 1,
       attacker: { player: 0, position: 'C3' },
       defender: { player: 1, position: 'D2' },
     });
-    assert.deepEqual(JSON.parse(engine.stripSecret(raw, 1)).board_history.frames.at(-1).combat, combat);
+    assert.deepEqual(JSON.parse(engine.stripSecret(raw, 1)).board_history.deltas.at(-1).combat, combat);
     await c.load(engine.stripSecret(raw, 0));
     assert.equal(app.session().battles!.length, 1, 'refresh must not enqueue the battle twice');
   } finally {
@@ -2411,7 +2412,7 @@ test('real Taxes commands load as one replay action with public resources and pe
       { Response: { ResourceReward: { food: 1, wood: 1, ore: 1, gold: 1 } } },
     ])
       raw = engine.tryMove(raw, JSON.stringify(action), 0);
-    assert.equal(JSON.parse(raw).board_history.frames.length, 4);
+    assert.equal(JSON.parse(raw).board_history.deltas.length, 4);
     c.setPlayer(1);
     await c.load(engine.stripSecret(raw, 1));
     const visible = app.session().game!,
@@ -2459,7 +2460,7 @@ test('engine resolves consecutive offline raze choices and records responses tha
     'Determine First Player',
     'all three raze choices are skipped, while the next choice remains manual',
   );
-  const frames = JSON.parse(after).board_history.frames.filter((f: any) => f.title === 'Raze city');
+  const frames = hydrateBoardFrames(JSON.parse(after).board_history).filter((f) => f.title === 'Raze city');
   assert.equal(frames.length, 3);
   let manual = raw;
   for (let seat = 0; seat < 3; seat++)
@@ -2467,7 +2468,7 @@ test('engine resolves consecutive offline raze choices and records responses tha
   manual = engine.tryMove(manual, advance, seat);
   for (const frame of frames) {
     assert.equal(engine.currentPlayer(manual), frame.actor);
-    manual = engine.tryMove(manual, JSON.stringify({ Response: { SelectPositions: [] } }), frame.actor);
+    manual = engine.tryMove(manual, JSON.stringify({ Response: { SelectPositions: [] } }), frame.actor!);
   }
   for (const key of ['age', 'round', 'state', 'events', 'current_player_index', 'actions_left'])
     assert.deepEqual(JSON.parse(manual)[key], JSON.parse(after)[key], key);

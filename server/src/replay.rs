@@ -499,6 +499,8 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         }
     };
     track_calendar(&game);
+    let mut board_history = crate::board_history::BoardHistory::default();
+    let mut prev_board: Option<crate::board_history::BoardFrame> = None;
     for (i, item) in actions.iter().take(to).enumerate() {
         if game.mausoleum_draws_from.is_none_or(|from| i + 1 < from) {
             reconcile_legacy_mausoleum_queue(&mut game, &actions[i..], item.player);
@@ -570,9 +572,43 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         ) {
             game.context = crate::game::GameContext::Replay;
         }
+        let choosing_civilization =
+            matches!(game.state, crate::game::GameState::ChooseCivilization);
+        let before_cursor = log_length(&game);
+        if !game.map.tiles.is_empty()
+            && board_history
+                .deltas
+                .last()
+                .is_none_or(|f| f.cursor != before_cursor)
+        {
+            let before =
+                crate::board_history::snapshot(&game, None, "Earlier position".to_owned(), false);
+            board_history.push_after(prev_board.as_ref(), &before);
+            prev_board = Some(before);
+        }
+        let ended_turn = matches!(
+            item.action,
+            Action::Playing(crate::playing_actions::PlayingAction::EndTurn)
+        );
+        let label = crate::board_history::action_label(&game, &item.action, item.player);
         game = try_execute_action(game, item.action.clone(), item.player)
             .map_err(|e| format!("Failed to replay move {}: {e}", i + 1))?;
         game.context = context;
+        let mut after = if choosing_civilization {
+            crate::board_history::snapshot(&game, None, "Game setup".to_owned(), false)
+        } else {
+            crate::board_history::snapshot(&game, Some(item.player), label, ended_turn)
+        };
+        after.effects = crate::board_history::effects(&game, before_cursor);
+        if !after.tiles.is_empty()
+            && board_history
+                .deltas
+                .last()
+                .is_none_or(|f| f.cursor != after.cursor)
+        {
+            board_history.push_after(prev_board.as_ref(), &after);
+            prev_board = Some(after);
+        }
         if game.mausoleum_draws_from.is_none_or(|from| i + 1 < from) {
             reconcile_legacy_mausoleum_queue(&mut game, &actions[i + 1..], item.player);
         }
@@ -803,6 +839,14 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
     {
         game.action_plan = Some(plan);
     }
+    if board_history.deltas.is_empty() && !game.map.tiles.is_empty() {
+        let initial = crate::board_history::snapshot(&game, None, "Game setup".to_owned(), false);
+        board_history.push_after(None, &initial);
+    }
+    if !board_history.deltas.is_empty() {
+        board_history.ensure_id(&game.seed);
+    }
+    game.board_history = board_history;
     // Replaying historical turns must not re-emit already delivered chat announcements.
     game.messages.clear();
     Ok(game)

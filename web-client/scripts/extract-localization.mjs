@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { parse } from 'svelte/compiler';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
-const source = JSON.parse(fs.readFileSync(path.join(root, '../client/js/src/localization/en.json'), 'utf8'));
+const source = {};
 const existingSource = path.join(root, 'src/localization/en.json');
 if (fs.existsSync(existingSource)) Object.assign(source, JSON.parse(fs.readFileSync(existingSource, 'utf8')));
 const locations = new Map();

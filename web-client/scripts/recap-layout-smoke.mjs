@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { hydrateBoardFrames } from '../src/board-history.ts';
 
 const engine = createRequire(import.meta.url)('../.engine/server.js');
 const dist = new URL('../dist/', import.meta.url);
@@ -28,11 +29,11 @@ export async function createFixture(stress = false) {
   );
   let raw = JSON.stringify(initial);
   for (const action of actions) raw = engine.tryMove(raw, JSON.stringify(action.action), action.player);
-  const battleCursor = JSON.parse(raw).board_history.frames.at(-1).cursor;
+  const battleCursor = JSON.parse(raw).board_history.deltas.at(-1).cursor;
   raw = engine.tryMove(raw, JSON.stringify({ Movement: 'Stop' }), 0);
   raw = engine.tryMove(raw, JSON.stringify({ Playing: 'EndTurn' }), 0);
   const game = JSON.parse(engine.stripSecret(raw, 1));
-  const frames = game.board_history.frames;
+  const frames = hydrateBoardFrames(game.board_history);
   const before = { ...frames[0], actor: 1, ended_turn: true, title: 'End turn' };
   const battle = { ...frames.find((f) => f.cursor === battleCursor), actor: 0, title: 'Battle' };
   const end = frames.at(-1);

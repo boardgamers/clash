@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import type { Controller as ControllerType } from './controller';
 import type { Session } from './types';
 import { fingerprint, predictMove, predictUndo } from './prediction.ts';
+import { groupPlaybackFrames } from './replay-actions.ts';
 
 const engine = createRequire(import.meta.url)('../.engine/server.js');
 // Bundle the actual controller with the same engine's Node bridge.
@@ -49,8 +50,8 @@ function fixture(name: string, seed: unknown, seat = 0) {
   for (const npc of npcs)
     if (!game.players.some((p: { civilization: string }) => p.civilization === npc.civilization))
       game.players.push({ ...npc, id: game.players.length });
-  const frames = JSON.parse(move(JSON.stringify(game), seed, seat)).board_history.frames;
-  return JSON.stringify({ ...game, board_history: { id: `prediction-${name}`, frames: frames.slice(0, 1) } });
+  const deltas = JSON.parse(move(JSON.stringify(game), seed, seat)).board_history.deltas;
+  return JSON.stringify({ ...game, board_history: { id: `prediction-${name}`, deltas: deltas.slice(0, 1) } });
 }
 
 const collect = (position: string, pile: Record<string, number>) => ({
@@ -373,8 +374,13 @@ test('end-of-age pirate placements and undo predict and queue without waiting', 
     await c.load(strip(raw));
     c.submit(first);
     assert.equal(app.session().pending, false, 'the next pirate choice opens immediately');
+    const loaded = (state: string) => {
+      const g = JSON.parse(state);
+      if (g.board_history) g.board_history = { id: g.board_history.id, frames: groupPlaybackFrames(g) };
+      return JSON.stringify(g);
+    };
     const afterFirst = move(raw, first);
-    assert.equal(fingerprint(JSON.stringify(app.session().game)), fingerprint(strip(afterFirst)));
+    assert.equal(fingerprint(JSON.stringify(app.session().game)), fingerprint(loaded(strip(afterFirst))));
     c.submit(second);
     assert.equal(app.session().pending, false, 'the second pirate placement also predicts');
     const afterSecond = move(afterFirst, second);
@@ -382,7 +388,7 @@ test('end-of-age pirate placements and undo predict and queue without waiting', 
     c.submit('Undo');
     assert.equal(app.session().pending, false, 'undoing a pirate placement is immediate');
     const undone = move(afterSecond, 'Undo');
-    assert.equal(fingerprint(JSON.stringify(app.session().game)), fingerprint(strip(undone)));
+    assert.equal(fingerprint(JSON.stringify(app.session().game)), fingerprint(loaded(strip(undone))));
     assert.equal(app.sent.length, 1, 'only the first move is sent before acknowledgement');
     const visible = app.session();
     for (const confirmed of [afterFirst, afterSecond, undone]) await c.load(strip(confirmed));
@@ -418,7 +424,7 @@ test('a fresh game exposes a stable public history ID and predicts its first act
   const publicRaw = strip(raw, seat),
     initial = JSON.parse(publicRaw);
   assert.ok(initial.board_history.id);
-  assert.deepEqual(initial.board_history.frames, []);
+  assert.deepEqual(initial.board_history.deltas ?? [], []);
   assert.ok(!initial.seed);
   const app = harness();
   try {
@@ -738,11 +744,16 @@ test('Undo counts empty historic turns as zero actions', () => {
   const current = structuredClone(previous);
   current.log_index = 2;
   current.log[0].rounds[0].turns[1].actions!.push({ action: 'b' });
-  const board_history = { id: 'empty-turn', frames: [{ cursor: 0 }, { cursor: 1 }, { cursor: 2 }] };
+  const board_history = {
+    id: 'empty-turn',
+    deltas: [{ cursor: 0 }, { cursor: 1 }, { cursor: 2 }],
+    frames: [{ cursor: 0 }, { cursor: 1 }, { cursor: 2 }],
+  };
   const undone = JSON.parse(
     predictUndo(JSON.stringify(previous), JSON.stringify({ ...current, board_history }))!,
   );
   assert.equal(undone.log_index, 1);
+  assert.deepEqual(undone.board_history.deltas, [{ cursor: 0 }, { cursor: 1 }]);
   assert.deepEqual(undone.board_history.frames, [{ cursor: 0 }, { cursor: 1 }]);
 });
 

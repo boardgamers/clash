@@ -207,7 +207,7 @@ pub struct CityData {
     #[serde(default)]
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     angry_activation: bool,
-    position: Position,
+    pub position: Position,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(default)]
     port_position: Option<Position>,

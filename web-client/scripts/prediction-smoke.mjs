@@ -25,10 +25,10 @@ const ore = {
   },
 };
 // A live game already has public playback history.
-const frames = JSON.parse(engine.tryMove(JSON.stringify(game), JSON.stringify(ore), 0)).board_history.frames;
+const deltas = JSON.parse(engine.tryMove(JSON.stringify(game), JSON.stringify(ore), 0)).board_history.deltas;
 const initial = JSON.stringify({
   ...game,
-  board_history: { id: 'prediction-smoke', frames: frames.slice(0, 1) },
+  board_history: { id: 'prediction-smoke', deltas: deltas.slice(0, 1) },
 });
 const browser = await chromium.launch({
   headless: true,

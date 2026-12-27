@@ -284,7 +284,12 @@ export function predictUndo(previous: string, current: string): string | null {
     const cursor = logLength(after) - 1;
     before.board_history = {
       ...after.board_history,
-      frames: after.board_history.frames.filter((frame: Json) => frame.cursor <= cursor),
+      ...(after.board_history.frames
+        ? { frames: after.board_history.frames.filter((frame: Json) => frame.cursor <= cursor) }
+        : {}),
+      ...(after.board_history.deltas
+        ? { deltas: after.board_history.deltas.filter((delta: Json) => delta.cursor <= cursor) }
+        : {}),
     };
   } else delete before.board_history;
   return JSON.stringify(before);

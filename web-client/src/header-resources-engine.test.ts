@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { hydrateBoardFrames } from './board-history.ts';
 import { headerResources } from './header-resources.ts';
 import { groupPlaybackFrames, publicActions } from './replay-actions.ts';
 import { resources, type Game, type Player, type View } from './types.ts';
@@ -18,7 +19,7 @@ const normalized = (pile: Player['resources']) =>
 function verify(final: Game, states: Map<number, Game>) {
   const publicGame: Game = JSON.parse(engine.stripSecret(JSON.stringify(final), undefined));
   const serialized = JSON.stringify(publicGame);
-  for (const frames of [publicGame.board_history!.frames, groupPlaybackFrames(publicGame)]) {
+  for (const frames of [hydrateBoardFrames(publicGame.board_history), groupPlaybackFrames(publicGame)]) {
     for (const frame of frames) {
       const expected = states.get(frame.cursor);
       if (!expected) continue; // An engine response may contain multiple automatic substeps.
@@ -189,14 +190,15 @@ test('legacy resource-less frames round-trip without converting unavailable reso
   let game = load('base/collect');
   const action = publicActions(load('base/collect.outcome'))[0];
   game = JSON.parse(engine.tryMove(JSON.stringify(game), JSON.stringify(action.action), action.player));
-  for (const frame of game.board_history!.frames)
-    for (const player of frame.players) {
+  for (const delta of game.board_history!.deltas ?? [])
+    for (const player of delta.players ?? []) {
       delete player.resources;
       delete player.resource_limit;
     }
   const restored: Game = JSON.parse(engine.stripSecret(JSON.stringify(game), undefined));
-  for (const frame of restored.board_history!.frames)
-    for (const player of frame.players) {
+  assert.ok((restored.board_history?.deltas?.length ?? 0) > 0);
+  for (const delta of restored.board_history!.deltas ?? [])
+    for (const player of delta.players ?? []) {
       assert.equal(player.resources, undefined);
       assert.equal(player.resource_limit, undefined);
     }

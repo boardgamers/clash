@@ -27,8 +27,9 @@ const recruitment = JSON.parse(
 state = engine.tryMove(state, JSON.stringify(recruitment.action), opponent);
 state = engine.tryMove(state, JSON.stringify({ Playing: 'EndTurn' }), opponent);
 const publicState = engine.stripSecret(state, seat),
-  history = JSON.parse(publicState).board_history;
-assert.ok(history.frames.some((f) => f.effects?.some((e) => e.kind === 'action')));
+  history = JSON.parse(publicState).board_history,
+  deltas = history.deltas;
+assert.ok(deltas.some((f) => f.effects?.some((e) => e.kind === 'action')));
 const updated = engine.stripSecret(engine.tryMove(state, JSON.stringify({ Playing: 'EndTurn' }), seat), seat);
 const browser = await chromium.launch({
   headless: true,
@@ -195,12 +196,12 @@ try {
     assert.equal(await bar.count(), 0, 'host replay does not render recap controls');
     await page.waitForFunction(
       ({ start, end }) => replayInfo.at(-1)?.start === start && replayInfo.at(-1)?.end === end,
-      { start: history.frames[0].cursor, end: history.frames.at(-1).cursor },
+      { start: deltas[0].cursor, end: deltas.at(-1).cursor },
     );
-    await page.evaluate((cursor) => host.emit('replay:to', cursor), history.frames.at(-1).cursor);
+    await page.evaluate((cursor) => host.emit('replay:to', cursor), deltas.at(-1).cursor);
     await page.waitForFunction(
       (cursor) => replayInfo.at(-1)?.current === cursor,
-      history.frames.at(-1).cursor,
+      deltas.at(-1).cursor,
     );
     assert.equal(await page.locator('.public-effect').count(), 0, 'host replay has no recap notifications');
     await page.evaluate(() => host.emit('replay:end'));

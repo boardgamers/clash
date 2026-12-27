@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { createViewer } from '@boardgamers/protocol/viewer';
 import { ChatController } from '@boardgamers/protocol/chat';
+import { hydrateBoardFrames } from './board-history.ts';
 import { journal, positionXY } from './model.ts';
 import { samePayment } from './payment-options.ts';
 import type { View, Game } from './types.ts';
@@ -294,9 +295,9 @@ test('an eligible status objective can be claimed or kept, with correct points a
   const claimedPlayer = JSON.parse(claimed).players[seat];
   const publicHistory = JSON.parse(engine.stripSecret(claimed, 1 - seat)).board_history;
   assert.ok(
-    publicHistory.frames
-      .at(-1)
-      .effects.some((e: any) => e.kind === 'completed' && e.label === 'Legacy' && e.player === seat),
+    hydrateBoardFrames(publicHistory)
+      .at(-1)!
+      .effects?.some((e) => e.kind === 'completed' && e.label === 'Legacy' && e.player === seat),
   );
   assert.ok(!claimedPlayer.objective_cards?.includes(36));
   assert.ok(claimedPlayer.completed_objectives.some((o: any) => o.card === 36 && o.name === 'Legacy'));
@@ -311,8 +312,8 @@ test('an eligible status objective can be claimed or kept, with correct points a
   const kept = engine.tryMove(state, JSON.stringify(decision.skip), seat);
   assert.ok(JSON.parse(kept).players[seat].objective_cards.includes(36));
   assert.ok(
-    JSON.parse(engine.stripSecret(kept, 1 - seat)).board_history.frames.every(
-      (f: any) => !f.title.includes('Legacy'),
+    hydrateBoardFrames(JSON.parse(engine.stripSecret(kept, 1 - seat)).board_history).every(
+      (f) => !f.title.includes('Legacy'),
     ),
     'Skipping a private objective never names it in public replay',
   );

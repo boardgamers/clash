@@ -851,7 +851,7 @@ fn mark_and_unmark_do_not_lock_native_undo_or_change_gameplay_history() {
         let history = (
             acted.log_index,
             game_api::log_length(&acted),
-            acted.board_history.frames.len(),
+            acted.board_history.deltas.len(),
             server::timing::time_increments(&acted),
             acted.actions_left,
             acted.round,
@@ -879,7 +879,7 @@ fn mark_and_unmark_do_not_lock_native_undo_or_change_gameplay_history() {
             (
                 marked.log_index,
                 game_api::log_length(&marked),
-                marked.board_history.frames.len(),
+                marked.board_history.deltas.len(),
                 server::timing::time_increments(&marked),
                 marked.actions_left,
                 marked.round,
@@ -917,7 +917,7 @@ fn mark_and_unmark_do_not_lock_native_undo_or_change_gameplay_history() {
             (
                 cleared.log_index,
                 game_api::log_length(&cleared),
-                cleared.board_history.frames.len(),
+                cleared.board_history.deltas.len(),
                 server::timing::time_increments(&cleared),
                 cleared.actions_left,
                 cleared.round,
@@ -991,8 +991,8 @@ fn unexecuted_offers_preserve_native_undo_for_every_team_and_response() {
                 assert_eq!(edited.log_index, acted.log_index);
                 assert_eq!(game_api::log_length(&edited), game_api::log_length(&acted));
                 assert_eq!(
-                    edited.board_history.frames.len(),
-                    acted.board_history.frames.len()
+                    edited.board_history.deltas.len(),
+                    acted.board_history.deltas.len()
                 );
                 assert_eq!(
                     server::timing::time_increments(&edited),
@@ -1748,7 +1748,7 @@ fn ask_now_lifecycle_uses_live_updates_keeps_both_seats_and_never_logs_unaccepte
     let mut g = stocked();
     let clocks = server::timing::time_increments(&g);
     let log_before = game_api::log_length(&g);
-    let frames_before = g.board_history.frames.len();
+    let frames_before = g.board_history.deltas.len();
     let offer = resources(R::food(1), R::wood(1), TradeMode::AskNow);
 
     // Post -> Decline: 0 log entries, 0 board frames, 0 clock credits, live update.
@@ -1756,7 +1756,7 @@ fn ask_now_lifecycle_uses_live_updates_keeps_both_seats_and_never_logs_unaccepte
     assert_eq!(asked.active_players(), vec![0, 1]);
     assert!(asked.early_choice_update);
     assert_eq!(game_api::log_length(&asked), log_before);
-    assert_eq!(asked.board_history.frames.len(), frames_before);
+    assert_eq!(asked.board_history.deltas.len(), frames_before);
     assert_eq!(server::timing::time_increments(&asked), clocks);
     let declined = server::board_history::execute(
         asked.clone(),
@@ -1770,7 +1770,7 @@ fn ask_now_lifecycle_uses_live_updates_keeps_both_seats_and_never_logs_unaccepte
     assert_eq!(declined.active_players(), vec![0]);
     assert!(declined.early_choice_update);
     assert_eq!(game_api::log_length(&declined), log_before);
-    assert_eq!(declined.board_history.frames.len(), frames_before);
+    assert_eq!(declined.board_history.deltas.len(), frames_before);
     assert_eq!(server::timing::time_increments(&declined), clocks);
 
     // Post -> Cancel: 0 log entries, 0 board frames, 0 clock credits, live update.
@@ -1785,7 +1785,7 @@ fn ask_now_lifecycle_uses_live_updates_keeps_both_seats_and_never_logs_unaccepte
     assert_eq!(cancelled.active_players(), vec![0]);
     assert!(cancelled.early_choice_update);
     assert_eq!(game_api::log_length(&cancelled), log_before);
-    assert_eq!(cancelled.board_history.frames.len(), frames_before);
+    assert_eq!(cancelled.board_history.deltas.len(), frames_before);
     assert_eq!(server::timing::time_increments(&cancelled), clocks);
 
     // Post -> Accept: +1 log entry, 0 clock credits, live update, single active seat restored.
@@ -2443,7 +2443,7 @@ fn preapproved_card_post_is_one_atomic_commit_without_spending_an_ask() {
         1
     );
     assert_eq!(
-        settled.board_history.frames.last().unwrap().cursor,
+        settled.board_history.deltas.last().unwrap().cursor,
         game_api::log_length(&settled)
     );
     assert_eq!(server::timing::time_increments(&settled), clocks);

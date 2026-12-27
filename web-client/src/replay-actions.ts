@@ -1,5 +1,6 @@
 import { influenceResult } from './influence-recap.ts';
 import { activeHistory } from './active-history.ts';
+import { hydrateBoardFrames } from './board-history.ts';
 import type { BoardFrame, Game, LoggedAction } from './types.ts';
 
 export const publicActions = (game: Game) =>
@@ -97,7 +98,7 @@ export function playbackSteps(game: Game, start: number, end: number): number[] 
 
 /** Payment and same-player decisions resolve their initiating action, not extra turns. */
 export function groupPlaybackFrames(game: Game): BoardFrame[] {
-  const frames = game.board_history?.frames ?? [];
+  const frames = hydrateBoardFrames(game.board_history);
   const actions = publicActions(game);
   const result: BoardFrame[] = [];
   let group: { player: number | null; title: string; exploration: boolean } | null = null;

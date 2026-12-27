@@ -48,6 +48,30 @@ export interface PublicEffect {
   key?: string;
   cursor?: number;
 }
+export interface BoardPlayerDelta {
+  id: number;
+  civilization?: string;
+  resources?: Pile;
+  resource_limit?: Pile;
+  cities?: City[];
+  cities_removed?: string[];
+  units?: Player['units'];
+  units_removed?: number[];
+}
+export interface BoardFrameDelta {
+  combat?: import('./active-combat').ActiveCombat;
+  cursor: number;
+  actor?: number | null;
+  ended_turn?: boolean;
+  title: string;
+  age?: number;
+  round?: number;
+  tiles?: [string, Terrain][];
+  tiles_removed?: string[];
+  players?: BoardPlayerDelta[];
+  players_removed?: number[];
+  effects?: PublicEffect[];
+}
 export interface BoardFrame {
   combat?: import('./active-combat').ActiveCombat;
   cursor: number;
@@ -86,7 +110,7 @@ export interface Game {
   options?: { length?: 'Standard' | 'Epic' | 'Shorter' | 'RollToEnd' | 'WonderfulEnding'; variant?: 'Standard' | 'Builder'; teams?: boolean | 'none' | 'opposite' | 'adjacent'; map?: import('./map-layout').MapLayout };
   variable_end?: 'RollToEnd' | 'WonderfulEnding';
   permanent_effects?: unknown[];
-  board_history?: { id: string; frames: BoardFrame[] };
+  board_history?: { id: string; frames: BoardFrame[]; deltas?: BoardFrameDelta[] };
   state: unknown;
   cancelled?: boolean;
   events?: { event_type: string | Record<string, unknown>; player?: number }[];

@@ -580,7 +580,7 @@ export class Controller {
       if(!info.waiting) raw=info.projected;
     } else this.patch({planning:undefined});
     const game = JSON.parse(raw) as Game;
-    if (game.board_history) game.board_history = { ...game.board_history, frames: groupPlaybackFrames(game) };
+    if (game.board_history) game.board_history = { id: game.board_history.id, frames: groupPlaybackFrames(game) };
     const changed = raw !== this.raw;
     this.raw = raw;
     this.moveCache.clear();
