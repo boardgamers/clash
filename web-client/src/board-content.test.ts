@@ -38,7 +38,6 @@ test('visible map changes invalidate models in both map modes', () => {
     s => { s.game!.players[0].custom_data = { explorer: { Positions: ['A1'] } }; },
     s => { s.game!.players[0].units![0].position = 'B1'; },
     s => { s.game!.players[0].units![0].unit_type = { Leader: 'Ashoka' }; },
-    s => { s.game!.players[0].units![0].carried_units = [{ id: 1, unit_type: 'Infantry' }]; },
     s => { s.game!.players[0].units![0].carrier_id = 2; },
     s => { s.game!.players[0].civilization = 'Rome'; },
     s => { s.view!.players[0].capital = 'B1'; },

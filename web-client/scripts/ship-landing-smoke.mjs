@@ -18,15 +18,9 @@ g.actions_left = 3;
 g.current_player_index = 1;
 for (const p of g.players) p.units = [];
 g.players[1].units = [
-  {
-    id: 1,
-    unit_type: 'Ship',
-    position: 'F6',
-    carried_units: [
-      { id: 2, unit_type: 'Infantry' },
-      { id: 3, unit_type: 'Infantry' },
-    ],
-  },
+  { id: 1, unit_type: 'Ship', position: 'F6' },
+  { id: 2, unit_type: 'Infantry', position: 'F6', carrier_id: 1 },
+  { id: 3, unit_type: 'Infantry', position: 'F6', carrier_id: 1 },
 ];
 g.players[1].advances = [...new Set([...g.players[1].advances, 'Tactics', 'Navigation'])];
 g.players[0].cities = [{ position: 'F7', mood_state: 'Neutral', city_pieces: {} }];

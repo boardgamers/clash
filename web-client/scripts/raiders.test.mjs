@@ -23,9 +23,9 @@ test('Raiders metadata distinguishes two passengers from their trading ship, off
 
 test('own army aboard or outside, own city, and absent Raiders suppress the warning', async () => {
   const game = await raidersFixture(engine), player = game.players[1];
-  player.units[0].carried_units.push({ unit_type: 'Infantry', id: 9 });
+  player.units.push({ position: 'D7', unit_type: 'Infantry', id: 9, carrier_id: 8 });
   assert.deepEqual(guide(game).raidedSettlers, []);
-  player.units[0].carried_units = [];
+  player.units = player.units.filter(u => u.carrier_id !== 8);
   player.units.push({ position: 'C8', unit_type: 'Settler', id: 6 });
   assert.equal(guide(game).raidedSettlers.length, 1);
   player.units.push({ position: 'C8', unit_type: 'Infantry', id: 9 });
@@ -36,7 +36,7 @@ test('own army aboard or outside, own city, and absent Raiders suppress the warn
   player.units.push({ position: 'D8', unit_type: 'Settler', id: 6 });
   assert.deepEqual(guide(game).raidedSettlers, []);
   player.units.pop();
-  player.units[0].carried_units = [{ unit_type: 'Settler', id: 6 }];
+  player.units.push({ position: 'D7', unit_type: 'Settler', id: 6, carrier_id: 8 });
   game.players[0].special_advances = [];
   game.players[0].advances = game.players[0].advances.filter(a => a !== 'Tactics');
   assert.deepEqual(guide(game).raidedSettlers, []);

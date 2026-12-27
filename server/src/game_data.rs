@@ -662,7 +662,7 @@ fn player_from_data(data: PlayerData, game: &Game) -> Player {
     let units = data
         .units
         .into_iter()
-        .flat_map(|u| Unit::from_data(data.id, u))
+        .map(|u| Unit::from_data(data.id, u))
         .collect_vec();
     units
         .iter()
@@ -735,13 +735,8 @@ pub fn player_data(player: Player) -> PlayerData {
     let units = player
         .units
         .iter()
-        // Surviving ships contain their passengers; stranded passengers must also persist.
-        .filter(|unit| {
-            unit.carrier_id
-                .is_none_or(|id| player.try_get_unit(id).is_none())
-        })
         .sorted_by_key(|unit| unit.id)
-        .map(|u| u.data(&player))
+        .map(Unit::data)
         .collect();
     PlayerData {
         name: player.name,
@@ -781,13 +776,8 @@ pub fn cloned_player_data(player: &Player) -> PlayerData {
     let units = player
         .units
         .iter()
-        // Surviving ships contain their passengers; stranded passengers must also persist.
-        .filter(|unit| {
-            unit.carrier_id
-                .is_none_or(|id| player.try_get_unit(id).is_none())
-        })
         .sorted_by_key(|unit| unit.id)
-        .map(|u| u.data(player))
+        .map(Unit::data)
         .collect();
     PlayerData {
         name: player.name.clone(),

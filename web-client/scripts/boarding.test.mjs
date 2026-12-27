@@ -27,7 +27,10 @@ for (const pirates of [false,true]) {
     const after = JSON.parse(expected);
     assert.equal(after.actions_left,2);
     assert.equal(after.state.Movement.movement_actions_left,2);
-    assert.deepEqual(after.players[0].units.filter(u=>u.unit_type==='Ship').map(u=>u.carried_units.length),[2,2]);
+    assert.deepEqual(
+      after.players[0].units.filter(u=>u.unit_type==='Ship').map(s=>after.players[0].units.filter(u=>u.carrier_id===s.id).length),
+      [2,2],
+    );
     assert.equal(engine.logLength(expected),engine.logLength(raw)+1);
     const undone = move(expected,'Undo');
     assert.deepEqual(JSON.parse(undone).players,JSON.parse(engine.setPlayerSettings(raw,0,state.players[0].settings ?? {})).players);
@@ -56,7 +59,10 @@ test('Viking Longships retain three-passenger capacity in a compound assignment'
   action.Movement.Move.boarding[0].units = [0];
   action.Movement.Move.boarding[1].units = [1,2,3];
   const after = JSON.parse(move(JSON.stringify(state),action));
-  assert.deepEqual(after.players[0].units.filter(u=>u.unit_type==='Ship').map(u=>u.carried_units.length),[1,3]);
+  assert.deepEqual(
+    after.players[0].units.filter(u=>u.unit_type==='Ship').map(s=>after.players[0].units.filter(u=>u.carrier_id===s.id).length),
+    [1,3],
+  );
 });
 
 for (const pirates of [false,true]) test(`compound boarding projects as one undoable queue entry (${pirates})`, async () => {
@@ -93,7 +99,7 @@ test('pirate boarding claims the whole space, maps IDs separately, and enforces 
   assert.equal(after.players[0].units.filter(u=>u.unit_type==='Ship').length,8);
   assert.equal(after.players.find(p=>p.civilization==='Pirates').units?.length??0,0);
   assert.equal(after.players[0].units.find(u=>u.id===2).position,'G7');
-  assert.deepEqual(after.players[0].units.filter(u=>u.position==='F6').map(u=>u.id),[40,41,42,43]);
+  assert.deepEqual(after.players[0].units.filter(u=>u.position==='F6'&&u.unit_type==='Ship').map(u=>u.id),[40,41,42,43]);
   const ninth = structuredClone(state);
   ninth.players[0].units.push({id:34,position:'G7',unit_type:'Ship'});
   assert.throws(()=>move(JSON.stringify(ninth),action));
@@ -118,25 +124,14 @@ test('sea-space transport pool relays cargo via WASM webQuery and tryMove with U
   state.players[0].civilization = 'Phoenicia';
   state.players[0].units = [
     { id: 1, position: 'E7', unit_type: 'Ship' },
-    { id: 2, position: 'E7', unit_type: 'Ship', carried_units: [{ id: 7, unit_type: 'Settler' }] },
-    {
-      id: 10,
-      position: 'E7',
-      unit_type: 'Ship',
-      carried_units: [
-        { id: 3, unit_type: 'Infantry' },
-        { id: 5, unit_type: 'Infantry' },
-      ],
-    },
-    {
-      id: 14,
-      position: 'E7',
-      unit_type: 'Ship',
-      carried_units: [
-        { id: 12, unit_type: 'Infantry' },
-        { id: 13, unit_type: { Leader: 'Pygmalion' } },
-      ],
-    },
+    { id: 2, position: 'E7', unit_type: 'Ship' },
+    { id: 7, position: 'E7', unit_type: 'Settler', carrier_id: 2 },
+    { id: 10, position: 'E7', unit_type: 'Ship' },
+    { id: 3, position: 'E7', unit_type: 'Infantry', carrier_id: 10 },
+    { id: 5, position: 'E7', unit_type: 'Infantry', carrier_id: 10 },
+    { id: 14, position: 'E7', unit_type: 'Ship' },
+    { id: 12, position: 'E7', unit_type: 'Infantry', carrier_id: 14 },
+    { id: 13, position: 'E7', unit_type: { Leader: 'Pygmalion' }, carrier_id: 14 },
   ];
   state.map.tiles = state.map.tiles.map(([p]) => [
     p,
@@ -156,17 +151,19 @@ test('sea-space transport pool relays cargo via WASM webQuery and tryMove with U
   const afterRaw = move(raw, g8Offer.action);
   const after = JSON.parse(afterRaw);
   assert.deepEqual(after.state.Movement.moved_units, [10, 14, 1, 2]);
+  const g8ShipIds = new Set(after.players[0].units.filter(u => u.position === 'G8' && u.unit_type === 'Ship').map(u => u.id));
   assert.deepEqual(
     after.players[0].units
-      .filter(u => u.position === 'G8')
-      .flatMap(u => (u.carried_units ?? []).map(c => c.id))
+      .filter(u => u.position === 'G8' && g8ShipIds.has(u.carrier_id))
+      .map(c => c.id)
       .sort((a, b) => a - b),
     [3, 5, 12, 13],
   );
+  const e7ShipIds = new Set(after.players[0].units.filter(u => u.position === 'E7' && u.unit_type === 'Ship').map(u => u.id));
   assert.deepEqual(
     after.players[0].units
-      .filter(u => u.position === 'E7')
-      .flatMap(u => (u.carried_units ?? []).map(c => c.id)),
+      .filter(u => u.position === 'E7' && e7ShipIds.has(u.carrier_id))
+      .map(c => c.id),
     [7],
   );
   // Undo / Redo roundtrip preserves exact carrier_ids.

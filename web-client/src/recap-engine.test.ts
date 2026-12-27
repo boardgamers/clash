@@ -161,10 +161,10 @@ test('Navigation deep-sea routes bypass edge enemies but stop at sole exits and 
 });
 test('loaded ship offers legal passenger landings; attacking leaves its carrier at sea', () => {
   const g = seaFixture();
-  g.players[1].units[0].carried_units = [
-    { id: 2, unit_type: 'Infantry' },
-    { id: 3, unit_type: 'Infantry' },
-  ];
+  g.players[1].units.push(
+    { id: 2, unit_type: 'Infantry', position: 'F6', carrier_id: 1 },
+    { id: 3, unit_type: 'Infantry', position: 'F6', carrier_id: 1 },
+  );
   g.players[1].advances.push('Tactics');
   g.players[1].advances = [...new Set(g.players[1].advances)];
   g.players[0].cities = [{ position: 'F7', mood_state: 'Neutral', city_pieces: {} }];
@@ -222,7 +222,7 @@ test('ship exploration offers both revealed seas as the same move, with cargo, r
     g.state.Movement.movement_actions_left = remaining;
     g.players[1].advances = [...new Set([...g.players[1].advances, 'Cartography'])];
     g.players[1].resources = {};
-    g.players[1].units[0].carried_units = [{ id: 9, unit_type: 'Infantry' }];
+    g.players[1].units.push({ id: 9, unit_type: 'Infantry', position: 'D5', carrier_id: 1 });
     let raw = engine.tryMove(
       JSON.stringify(g),
       JSON.stringify({ Movement: { Move: { units: [1], destination: 'C5', payment: {} } } }),
@@ -247,7 +247,10 @@ test('ship exploration offers both revealed seas as the same move, with cargo, r
       const grouped = groupPlaybackFrames(JSON.parse(engine.stripSecret(resolved, 0)));
       assert.equal(grouped.length, 2, 'exploration and ship landing are a single replay action');
       assert.equal(grouped[1].title, 'Explore');
-      assert.deepEqual(after.players[1].units[0].carried_units, [{ unit_type: 'Infantry', id: 9 }]);
+      assert.deepEqual(
+        after.players[1].units.filter((u: any) => u.carrier_id === 1),
+        [{ unit_type: 'Infantry', id: 9, position, carrier_id: 1 }],
+      );
       assert.equal(after.players[1].resources.ideas, 1, 'Cartography is awarded only once');
       assert.deepEqual({ state: after.state, actions: after.actions_left }, before);
       assert.ok(!view(resolved, 1).decision);

@@ -979,7 +979,7 @@ async function carthageSea(leader?: string) {
   p.units = [{ id: 0, position: 'D3', unit_type: 'Ship' }];
   p.next_unit_id = 1;
   if (leader) {
-    p.units[0].carried_units = [{ id: 1, unit_type: { Leader: leader } }];
+    p.units.push({ id: 1, position: 'D3', unit_type: { Leader: leader }, carrier_id: 0 });
     p.next_unit_id = 2;
   }
   const pirates = g.players.find((p: any) => p.civilization === 'Pirates');
@@ -993,27 +993,16 @@ async function piratePassengers(ownPassengers = false) {
     p = g.players[index];
   p.action_cards = [];
   p.units = [
-    {
-      id: 0,
-      position: 'D3',
-      unit_type: 'Ship',
-      carried_units: ownPassengers
-        ? [
-            { id: 1, unit_type: 'Settler' },
-            { id: 2, unit_type: 'Infantry' },
-          ]
-        : [],
-    },
-    {
-      id: 3,
-      position: 'D3',
-      unit_type: 'Ship',
-      pirate: true,
-      carried_units: [
-        { id: 4, unit_type: 'Infantry' },
-        { id: 5, unit_type: 'Cavalry' },
-      ],
-    },
+    { id: 0, position: 'D3', unit_type: 'Ship' },
+    ...(ownPassengers
+      ? [
+          { id: 1, position: 'D3', unit_type: 'Settler', carrier_id: 0 },
+          { id: 2, position: 'D3', unit_type: 'Infantry', carrier_id: 0 },
+        ]
+      : []),
+    { id: 3, position: 'D3', unit_type: 'Ship', pirate: true },
+    { id: 4, position: 'D3', unit_type: 'Infantry', carrier_id: 3 },
+    { id: 5, position: 'D3', unit_type: 'Cavalry', carrier_id: 3 },
   ];
   p.next_unit_id = 6;
   const pirates = g.players.find((p: any) => p.civilization === 'Pirates');
@@ -1041,12 +1030,12 @@ test('Pirate passengers survive an attack on their carrier from the same sea spa
   assert.equal(after.actions_left, g.actions_left - 1);
   assert.deepEqual(
     after.players[index].units
-      .find((u: any) => u.id === 0)
-      .carried_units.map((u: any) => u.id)
+      .filter((u: any) => u.carrier_id === 0)
+      .map((u: any) => u.id)
       .sort(),
     [4, 5],
   );
-  assert.ok(!after.players[index].units.some((u: any) => u.pirate || u.carrier_id != null));
+  assert.ok(!after.players[index].units.some((u: any) => u.pirate));
   assert.equal(after.players.find((p: any) => p.civilization === 'Pirates').units?.length ?? 0, 0);
 });
 test('Pirate passenger overflow lets the player choose losses and survives save/reload', async () => {
@@ -1072,12 +1061,12 @@ test('Pirate passenger overflow lets the player choose losses and survives save/
   after = move(after, action);
   assert.deepEqual(
     after.players[index].units
-      .find((u: any) => u.id === 0)
-      .carried_units.map((u: any) => u.id)
+      .filter((u: any) => u.carrier_id === 0)
+      .map((u: any) => u.id)
       .sort(),
     [4, 5],
   );
-  assert.ok(!after.players[index].units.some((u: any) => u.carrier_id != null));
+  assert.equal(after.players[index].units.length, 3);
 });
 test('Pirate passengers survive a winning fleet arriving from another sea space', async () => {
   const g = await piratePassengers(),
@@ -1090,7 +1079,7 @@ test('Pirate passengers survive a winning fleet arriving from another sea space'
   const after = settlePirateRewards(move(g, attack.action));
   const ship = after.players[index].units.find((u: any) => u.id === 0);
   assert.equal(ship.position, 'D3');
-  assert.equal(ship.carried_units.length, 2);
+  assert.equal(after.players[index].units.filter((u: any) => u.carrier_id === ship.id).length, 2);
 });
 test('Pirate passengers remain owned and visible across an interrupted naval battle', async () => {
   const g = await piratePassengers(),
@@ -1103,7 +1092,13 @@ test('Pirate passengers remain owned and visible across an interrupted naval bat
   assert.equal(pending.events[0].event_type.CombatRoundEnd.combat.retreat, 'CannotRetreat');
   assert.equal(view(pending).units.filter((u: any) => [4, 5].includes(u.id)).length, 2);
   const after = settlePirateRewards(structuredClone(pending));
-  assert.deepEqual(after.players[index].units[0].carried_units.map((u: any) => u.id).sort(), [4, 5]);
+  assert.deepEqual(
+    after.players[index].units
+      .filter((u: any) => u.carrier_id === 0)
+      .map((u: any) => u.id)
+      .sort(),
+    [4, 5],
+  );
 });
 test('Pirate passengers are lost if the attacking fleet has no surviving transport', async () => {
   const g = await piratePassengers(),
@@ -1125,7 +1120,7 @@ test('Pirate passengers are rescued after recruiting a ship to attack at a Port'
   const g = await piratePassengers(),
     index = seat(g),
     p = g.players[index];
-  p.units = p.units.filter((u: any) => u.pirate);
+  p.units = p.units.filter((u: any) => u.pirate || u.carrier_id === 3);
   const offer = query(g, {
     kind: 'recruit',
     city: 'D2',
@@ -1135,14 +1130,15 @@ test('Pirate passengers are rescued after recruiting a ship to attack at a Port'
   });
   assert.ok(offer.action);
   const after = settlePirateRewards(move(g, offer.action));
-  assert.equal(after.players[index].units.length, 1);
-  assert.equal(after.players[index].units[0].carried_units.length, 2);
+  const ships = after.players[index].units.filter((u: any) => u.unit_type === 'Ship');
+  assert.equal(ships.length, 1);
+  assert.equal(after.players[index].units.filter((u: any) => u.carrier_id === ships[0].id).length, 2);
 });
 test('Pirate passengers are removed after a Port attack loses every ship', async () => {
   const g = await piratePassengers(),
     index = seat(g),
     p = g.players[index];
-  p.units = p.units.filter((u: any) => u.pirate);
+  p.units = p.units.filter((u: any) => u.pirate || u.carrier_id === 3);
   g.dice_roll_outcomes = [11, 2];
   const offer = query(g, {
     kind: 'recruit',
@@ -1270,7 +1266,10 @@ test('Carthage land units may board a neutral pirate and move it with them', asy
   assert.ok(boarding);
   let after = move(g, boarding.action);
   const ship = after.players[index].units.find((u: any) => u.pirate);
-  assert.equal(ship.carried_units[0].id, 0);
+  assert.deepEqual(
+    after.players[index].units.filter((u: any) => u.carrier_id === ship.id).map((u: any) => u.id),
+    [0],
+  );
   after = move(after, { Movement: 'Stop' });
   const routes = query(after, { kind: 'movement', units: [ship.id] }).destinations;
   assert.ok(routes.some((d: any) => d.position === 'D4'));
@@ -1279,7 +1278,7 @@ test('Hegemony uses a ship to found a city and lets its passengers disembark', a
   const g = await carthageSea(),
     index = seat(g),
     p = g.players[index];
-  p.units[0].carried_units = [{ id: 1, unit_type: 'Settler' }];
+  p.units.push({ id: 1, position: 'D3', unit_type: 'Settler', carrier_id: 0 });
   p.next_unit_id = 2;
   g.map.tiles.find(([pos]: string[]) => pos === 'E3')[1] = 'Fertile';
   let after = move(
@@ -1450,10 +1449,10 @@ test('Hegemony rejects landing more than four armies on the new city', async () 
   const g = await carthageSea(),
     p = g.players[seat(g)];
   g.map.tiles.find(([pos]: string[]) => pos === 'E3')[1] = 'Fertile';
-  p.units[0].carried_units = [
-    { id: 1, unit_type: 'Infantry' },
-    { id: 2, unit_type: 'Infantry' },
-  ];
+  p.units.push(
+    { id: 1, position: 'D3', unit_type: 'Infantry', carrier_id: 0 },
+    { id: 2, position: 'D3', unit_type: 'Infantry', carrier_id: 0 },
+  );
   p.units.push(...[3, 4, 5].map((id) => ({ id, unit_type: 'Infantry', position: 'E3' })));
   p.next_unit_id = 6;
   let after = move(g, view(g).specialActions.find((a: any) => a.name === 'Hegemony').action);
@@ -1622,9 +1621,11 @@ test('Navigator allows Hanno to have moved and uses any unmoved ships in his sea
   g.players.find((p: any) => p.civilization === 'Pirates').units = [];
   // Hanno is internally stored on a ship that already moved. Another full ship
   // in the same sea space has not moved: the fleet can redistribute passengers.
-  p.units.push({id:2,position:'D3',unit_type:'Ship',carried_units:[
-    {id:3,unit_type:'Infantry'}, {id:4,unit_type:'Infantry'},
-  ]});
+  p.units.push(
+    { id: 2, position: 'D3', unit_type: 'Ship' },
+    { id: 3, position: 'D3', unit_type: 'Infantry', carrier_id: 2 },
+    { id: 4, position: 'D3', unit_type: 'Infantry', carrier_id: 2 },
+  );
   p.next_unit_id = 5;
   p.event_info = {...p.event_info, 'Carthage moved units': JSON.stringify([0,1])};
   g.actions_left = 0;
@@ -1635,10 +1636,10 @@ test('Navigator allows Hanno to have moved and uses any unmoved ships in his sea
   const route = query(after,{kind:'movement',units:[2]}).destinations.find((d: any)=>d.position==='D4');
   assert(route);
   after=move(after,route.action);
-  const ships=after.players[index].units;
-  assert(ships.find((u:any)=>u.id===2).carried_units.some((u:any)=>u.id===1),'Hanno travels with the selected eligible ship');
-  assert.equal(ships.find((u:any)=>u.id===0).position,'D3');
-  assert.equal(ships.flatMap((u:any)=>u.carried_units??[]).length,3);
+  const units=after.players[index].units;
+  assert.equal(units.find((u:any)=>u.id===1)?.carrier_id,2,'Hanno travels with the selected eligible ship');
+  assert.equal(units.find((u:any)=>u.id===0).position,'D3');
+  assert.equal(units.filter((u:any)=>u.carrier_id!=null).length,3);
   if (after.state?.Movement) after=move(after,{Movement:'Stop'});
   assert.equal(after.actions_left??0,0);
   assert(!view(after).specialActions.some((a:any)=>a.name==='Navigator'));
@@ -1700,9 +1701,11 @@ for (const terrain of ['Mountain', 'Fertile', 'Mixed']) {
       if (tile[1] === 'Unexplored') continue;
       const oldTerrain = tile[1];
       tile[1] = 'Water';
-      p.units = [{id: 0, position: tile[0], unit_type: 'Ship', carried_units: [
-        {id: 1, unit_type: {Leader: 'Erik'}}, {id: 2, unit_type: 'Infantry'},
-      ]}];
+      p.units = [
+        { id: 0, position: tile[0], unit_type: 'Ship' },
+        { id: 1, position: tile[0], unit_type: { Leader: 'Erik' }, carrier_id: 0 },
+        { id: 2, position: tile[0], unit_type: 'Infantry', carrier_id: 0 },
+      ];
       p.next_unit_id = 3;
       const action = view(g).specialActions.find((a: any) => a.id === 'NewColonies' || a.name === 'New Colonies')?.action;
       if (action) {

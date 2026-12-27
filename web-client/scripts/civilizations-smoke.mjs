@@ -168,25 +168,12 @@ try {
     cp.action_cards = [];
     for (const tile of car.map.tiles) tile[1] = 'Water';
     cp.units = [
-      {
-        id: 0,
-        position: 'D3',
-        unit_type: 'Ship',
-        carried_units: [
-          { id: 1, unit_type: 'Settler' },
-          { id: 2, unit_type: 'Infantry' },
-        ],
-      },
-      {
-        id: 3,
-        position: 'D3',
-        unit_type: 'Ship',
-        pirate: true,
-        carried_units: [
-          { id: 4, unit_type: 'Infantry' },
-          { id: 5, unit_type: 'Cavalry' },
-        ],
-      },
+      { id: 0, position: 'D3', unit_type: 'Ship' },
+      { id: 1, position: 'D3', unit_type: 'Settler', carrier_id: 0 },
+      { id: 2, position: 'D3', unit_type: 'Infantry', carrier_id: 0 },
+      { id: 3, position: 'D3', unit_type: 'Ship', pirate: true },
+      { id: 4, position: 'D3', unit_type: 'Infantry', carrier_id: 3 },
+      { id: 5, position: 'D3', unit_type: 'Cavalry', carrier_id: 3 },
     ];
     cp.next_unit_id = 6;
     const pirates = car.players.find((p) => p.civilization === 'Pirates');
@@ -221,7 +208,8 @@ try {
     assert.deepEqual(
       app
         .state()
-        .players[cp.id].units[0].carried_units.map((u) => u.id)
+        .players[cp.id].units.filter((u) => u.carrier_id === 0)
+        .map((u) => u.id)
         .sort(),
       [4, 5],
     );

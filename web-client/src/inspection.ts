@@ -56,10 +56,9 @@ export function inspectionSession(session: Session): Session {
       name: r.name, description: r.description ?? '', cost: r.payment, free: r.free,
       position: r.position ?? null, reason: r.reason ?? null, action: null,
     })), unavailableSpecialActions: [],
-    units: (session.game?.players.find(p => p.id === context.subject)?.units ?? []).flatMap(u => [
-      { id: u.id, position: u.position, type: u.unit_type, carrier: u.carrier_id ?? null, movementNotes: rows.move.find(r => r.id === u.id)?.description?.split(' · ') ?? [] },
-      ...(u.carried_units ?? []).map(c => ({ id: c.id, position: u.position, type: c.unit_type, carrier: u.id })),
-    ]),
+    units: (session.game?.players.find(p => p.id === context.subject)?.units ?? []).map(u => ({
+      id: u.id, position: u.position, type: u.unit_type, carrier: u.carrier_id ?? null, movementNotes: rows.move.find(r => r.id === u.id)?.description?.split(' · ') ?? [],
+    })),
     settlers: [], influence: [],
   };
   view.settlers = (view.units ?? []).filter(u => u.type === 'Settler').map(u => ({

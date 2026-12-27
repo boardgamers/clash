@@ -175,7 +175,10 @@ test('Steel Weapons remains available when troops disembark into a land battle',
   g.players[0].advances = g.players[0].advances.filter((a: string) => a !== 'Metallurgy');
   g.map.tiles.find((t: any) => t[0] === 'C2')[1] = 'Water';
   g.players[0].cities = g.players[0].cities.filter((c: any) => c.position !== 'C2');
-  g.players[0].units = [{ id: 99, unit_type: 'Ship', position: 'C2', carried_units: [{ id: 0, unit_type: 'Infantry' }] }];
+  g.players[0].units = [
+    { id: 99, unit_type: 'Ship', position: 'C2' },
+    { id: 0, unit_type: 'Infantry', position: 'C2', carrier_id: 99 },
+  ];
   const after = attack(g, [0]);
   assert.equal(after.events.at(-1).handler.origin.Advance, 'SteelWeapons');
   assert.deepEqual(after.events.at(-1).handler.request.Payment[0].cost.default, { ore: 1 });

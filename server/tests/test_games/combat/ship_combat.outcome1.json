@@ -69,6 +69,12 @@
           "id": 0
         },
         {
+          "position": "D2",
+          "carrier_id": 8,
+          "unit_type": "Elephant",
+          "id": 2
+        },
+        {
           "position": "B3",
           "unit_type": "Settler",
           "id": 3
@@ -94,17 +100,13 @@
           "movement_restrictions": [
             "Battle"
           ],
-          "id": 8,
-          "carried_units": [
-            {
-              "unit_type": "Elephant",
-              "id": 2
-            },
-            {
-              "unit_type": "Settler",
-              "id": 22
-            }
-          ]
+          "id": 8
+        },
+        {
+          "position": "D2",
+          "carrier_id": 8,
+          "unit_type": "Settler",
+          "id": 22
         }
       ],
       "civilization": "Greece",

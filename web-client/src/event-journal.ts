@@ -13,7 +13,7 @@ function publicHistory(game: Game): Map<string, RecordAtAction> {
     game.players.map((p) => [
       p.id,
       {
-        units: (p.units ?? []).reduce((n, u) => n + 1 + (u.carried_units?.length ?? 0), 0),
+        units: (p.units ?? []).length,
         cities: p.cities?.length ?? 0,
         advances: new Set(p.advances ?? []),
       },

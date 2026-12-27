@@ -9,16 +9,10 @@ const player: Player = {
     { id: 0, position: 'B2', unit_type: 'Infantry' },
     { id: 1, position: 'B2', unit_type: { Leader: 'Pakal' } },
     { id: 2, position: 'B2', unit_type: 'Settler' },
-    {
-      id: 3,
-      position: 'C2',
-      unit_type: 'Ship',
-      carried_units: [
-        { id: 4, unit_type: 'Elephant' },
-        { id: 5, unit_type: 'Cavalry' },
-        { id: 6, unit_type: 'Settler' },
-      ],
-    },
+    { id: 3, position: 'C2', unit_type: 'Ship' },
+    { id: 4, position: 'C2', unit_type: 'Elephant', carrier_id: 3 },
+    { id: 5, position: 'C2', unit_type: 'Cavalry', carrier_id: 3 },
+    { id: 6, position: 'C2', unit_type: 'Settler', carrier_id: 3 },
   ],
 };
 test('army totals include leaders and passengers exactly once and exclude ships and settlers', () => {

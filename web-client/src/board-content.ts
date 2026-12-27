@@ -17,7 +17,7 @@ export function boardContentSignature(s: Session, tiles: [string, Terrain][]): s
         c.influence_marker,
         cityBelovedProtection(p, c.position),
       ]),
-      p.units?.map(u => [u.id, u.position, u.unit_type, u.pirate, u.carrier_id, u.carried_units]),
+      p.units?.map(u => [u.id, u.position, u.unit_type, u.pirate, u.carrier_id]),
       p.custom_data?.explorer?.Positions,
     ]),
     s.view?.players.map(p => [p.index, p.capital]),

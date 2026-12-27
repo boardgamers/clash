@@ -97,11 +97,11 @@ test('no available Infantry pieces auto-convert to Settler and finish the landin
 test('ordinary sea travel leaves cargo aboard and does not mark its ID as moved', () => {
   const raw = travel(JSON.stringify(fixture()), [3], 'C3');
   assert.equal(unit(raw, 3).unit_type, 'Ship');
-  const passengers = unit(raw, 3).carried_units;
+  const passengers = JSON.parse(raw).players[0].units.filter((u: { carrier_id?: number }) => u.carrier_id === 3);
   assert.deepEqual(passengers.map((u: { id: number }) => u.id), [4, 5]);
   assert.deepEqual(passengers.map((u: { unit_type: unknown }) => u.unit_type), [{ Leader: 'Ragnar' }, 'Infantry']);
-  assert.ok(passengers.every((u: { movement_restrictions?: string[] }) => !u.movement_restrictions?.includes('Forest')));
-  assert.deepEqual(JSON.parse(raw).players[0].units.map((u: { id: number }) => u.id), [3, 6]);
+  assert.ok(passengers.every((u: { position: string; movement_restrictions?: string[] }) => u.position === 'C3' && !u.movement_restrictions?.includes('Forest')));
+  assert.deepEqual(JSON.parse(raw).players[0].units.map((u: { id: number }) => u.id), [3, 4, 5, 6]);
   assert.deepEqual(JSON.parse(raw).state.Movement.moved_units, [3]);
 });
 

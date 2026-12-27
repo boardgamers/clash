@@ -86,6 +86,18 @@
           "id": 2
         },
         {
+          "position": "C3",
+          "carrier_id": 8,
+          "unit_type": "Settler",
+          "id": 3
+        },
+        {
+          "position": "C3",
+          "carrier_id": 8,
+          "unit_type": "Settler",
+          "id": 4
+        },
+        {
           "position": "B3",
           "unit_type": "Settler",
           "id": 5
@@ -103,17 +115,7 @@
         {
           "position": "C3",
           "unit_type": "Ship",
-          "id": 8,
-          "carried_units": [
-            {
-              "unit_type": "Settler",
-              "id": 3
-            },
-            {
-              "unit_type": "Settler",
-              "id": 4
-            }
-          ]
+          "id": 8
         },
         {
           "position": "C3",

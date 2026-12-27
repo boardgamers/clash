@@ -241,7 +241,8 @@ test('movement group defaults exclude blocked units and keep ship passengers abo
     g.players[0].advances.push('Tactics');
     g.state.Movement.moved_units = [0];
     g.players[0].units.push(
-      { id: 8, position: 'C3', unit_type: 'Ship', carried_units: [{ id: 9, unit_type: 'Infantry' }] },
+      { id: 8, position: 'C3', unit_type: 'Ship' },
+      { id: 9, position: 'C3', unit_type: 'Infantry', carrier_id: 8 },
       { id: 10, position: 'C3', unit_type: 'Ship' },
     );
     g.players[0].next_unit_id = 11;
@@ -2980,7 +2981,8 @@ for (const predictions of [true, false]) test(`boarding across two ships spends 
     assert.equal(app.sent.length,1,'No queued follow-up with stale carrier IDs');
     const after = JSON.parse(raw);
     assert.equal(after.state.Movement.movement_actions_left,g.state.Movement.movement_actions_left-1);
-    assert.equal(after.players[0].units.filter((u:any) => u.unit_type==='Ship').flatMap((u:any)=>u.carried_units??[]).length,3);
+    const shipIds = new Set(after.players[0].units.filter((u:any) => u.unit_type==='Ship').map((u:any) => u.id));
+    assert.equal(after.players[0].units.filter((u:any) => shipIds.has(u.carrier_id)).length, 3);
   } finally {app.close();}
 });
 
@@ -3002,26 +3004,15 @@ test('sea-space transport pool relays cargo onto unmoved ships and submits trans
     g.players[0].civilization = 'Phoenicia';
     g.players[0].advances = ['Tactics', 'Navigation'];
     g.players[0].units = [
-      { id: 1, position: 'E7', unit_type: 'Ship', carried_units: [] },
-      { id: 2, position: 'E7', unit_type: 'Ship', carried_units: [{ id: 7, unit_type: 'Settler' }] },
-      {
-        id: 10,
-        position: 'E7',
-        unit_type: 'Ship',
-        carried_units: [
-          { id: 3, unit_type: 'Infantry' },
-          { id: 5, unit_type: 'Infantry' },
-        ],
-      },
-      {
-        id: 14,
-        position: 'E7',
-        unit_type: 'Ship',
-        carried_units: [
-          { id: 12, unit_type: 'Infantry' },
-          { id: 13, unit_type: { Leader: 'Pygmalion' } },
-        ],
-      },
+      { id: 1, position: 'E7', unit_type: 'Ship' },
+      { id: 2, position: 'E7', unit_type: 'Ship' },
+      { id: 7, position: 'E7', unit_type: 'Settler', carrier_id: 2 },
+      { id: 10, position: 'E7', unit_type: 'Ship' },
+      { id: 3, position: 'E7', unit_type: 'Infantry', carrier_id: 10 },
+      { id: 5, position: 'E7', unit_type: 'Infantry', carrier_id: 10 },
+      { id: 14, position: 'E7', unit_type: 'Ship' },
+      { id: 12, position: 'E7', unit_type: 'Infantry', carrier_id: 14 },
+      { id: 13, position: 'E7', unit_type: { Leader: 'Pygmalion' }, carrier_id: 14 },
     ];
     c.setPlayer(0);
     let raw = JSON.stringify(g);
@@ -3056,15 +3047,22 @@ test('sea-space transport pool relays cargo onto unmoved ships and submits trans
 
     raw = engine.tryMove(raw, app.sent[0], 0);
     const after = JSON.parse(raw);
-    const g8Ships = after.players[0].units.filter((u: any) => u.position === 'G8');
+    const g8Ships = after.players[0].units.filter((u: any) => u.position === 'G8' && u.unit_type === 'Ship');
     assert.deepEqual(g8Ships.map((u: any) => u.id).sort((a: number, b: number) => a - b), [1, 2]);
+    const g8ShipIds = new Set(g8Ships.map((u: any) => u.id));
     assert.deepEqual(
-      g8Ships.flatMap((u: any) => (u.carried_units ?? []).map((p: any) => p.id)).sort((a: number, b: number) => a - b),
+      after.players[0].units
+        .filter((u: any) => u.position === 'G8' && g8ShipIds.has(u.carrier_id))
+        .map((p: any) => p.id)
+        .sort((a: number, b: number) => a - b),
       [3, 5, 12, 13],
     );
+    const e7ShipIds = new Set(
+      after.players[0].units.filter((u: any) => u.position === 'E7' && u.unit_type === 'Ship').map((u: any) => u.id),
+    );
     const e7Carried = after.players[0].units
-      .filter((u: any) => u.position === 'E7')
-      .flatMap((u: any) => (u.carried_units ?? []).map((p: any) => p.id));
+      .filter((u: any) => u.position === 'E7' && e7ShipIds.has(u.carrier_id))
+      .map((p: any) => p.id);
     assert.deepEqual(e7Carried, [7]);
     assert.deepEqual(after.state.Movement.moved_units, [10, 14, 1, 2]);
   } finally { app.close(); }

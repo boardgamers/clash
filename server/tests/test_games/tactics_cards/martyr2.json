@@ -134,47 +134,51 @@
       "units": [
         {
           "position": "D4",
-          "unit_type": "Ship",
-          "id": 8,
-          "carried_units": [
-            {
-              "unit_type": "Infantry",
-              "movement_restrictions": [
-                "Battle"
-              ],
-              "id": 7
-            },
-            {
-              "unit_type": {
-                "Leader": "Alexander"
-              },
-              "movement_restrictions": [
-                "Battle"
-              ],
-              "id": 10
-            }
-          ]
+          "carrier_id": 9,
+          "unit_type": "Infantry",
+          "movement_restrictions": [
+            "Battle"
+          ],
+          "id": 3
+        },
+        {
+          "position": "D4",
+          "carrier_id": 9,
+          "unit_type": "Infantry",
+          "movement_restrictions": [
+            "Battle"
+          ],
+          "id": 4
+        },
+        {
+          "position": "D4",
+          "carrier_id": 8,
+          "unit_type": "Infantry",
+          "movement_restrictions": [
+            "Battle"
+          ],
+          "id": 7
         },
         {
           "position": "D4",
           "unit_type": "Ship",
-          "id": 9,
-          "carried_units": [
-            {
-              "unit_type": "Infantry",
-              "movement_restrictions": [
-                "Battle"
-              ],
-              "id": 3
-            },
-            {
-              "unit_type": "Infantry",
-              "movement_restrictions": [
-                "Battle"
-              ],
-              "id": 4
-            }
-          ]
+          "id": 8
+        },
+        {
+          "position": "D4",
+          "unit_type": "Ship",
+          "id": 9
+        },
+        {
+          "position": "D4",
+          "carrier_id": 8,
+          "unit_type": {
+            "Leader": "Alexander"
+          },
+          "movement_restrictions": [
+            "Battle"
+          ],
+          "id": 10
         }
       ],
       "civilization": "Greece",

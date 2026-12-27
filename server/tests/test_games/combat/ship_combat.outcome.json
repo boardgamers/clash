@@ -147,6 +147,12 @@
         },
         {
           "position": "C3",
+          "carrier_id": 8,
+          "unit_type": "Cavalry",
+          "id": 1
+        },
+        {
+          "position": "C3",
           "carrier_id": 7,
           "unit_type": "Elephant",
           "id": 2
@@ -177,13 +183,7 @@
           "movement_restrictions": [
             "Battle"
           ],
-          "id": 8,
-          "carried_units": [
-            {
-              "unit_type": "Cavalry",
-              "id": 1
-            }
-          ]
+          "id": 8
         },
         {
           "position": "C3",

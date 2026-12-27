@@ -57,7 +57,7 @@ try {
     await page.evaluate(state=>host.emit('state',state),engine.stripSecret(raw,0));
   }
   const after=JSON.parse(raw);
-  const passengers=after.players[0].units.flatMap(u=>u.carried_units??[]);
+  const passengers=after.players[0].units.filter(u=>u.carrier_id!=null);
   assert.deepEqual(passengers.map(u=>u.id).sort(),[0,3,4]);
   assert.equal(after.state.Movement.movement_actions_left,state.state.Movement.movement_actions_left-1);
   await page.screenshot({path:`/tmp/clash-embark-after-${width}.png`});

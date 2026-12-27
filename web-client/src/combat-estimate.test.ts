@@ -44,10 +44,11 @@ test('Siegecraft alternatives run full combat on filtered hands and account for 
 });
 test('naval estimates handle passengers and do not use them as fighting dice', () => {
   const loaded = JSON.parse(engine.stripSecret(fixture('ship_combat'), 0));
-  loaded.players[1].units[0].carried_units = [
-    { id: 2, unit_type: 'Infantry' },
-    { id: 3, unit_type: 'Infantry' },
-  ];
+  const enemyShip = loaded.players[1].units[0];
+  loaded.players[1].units.push(
+    { id: 2, unit_type: 'Infantry', position: enemyShip.position, carrier_id: enemyShip.id },
+    { id: 3, unit_type: 'Infantry', position: enemyShip.position, carrier_id: enemyShip.id },
+  );
   const raw = JSON.stringify(loaded);
   const action = attack(raw, [7, 8], 'D2');
   const result = estimate(raw, action);
@@ -55,7 +56,6 @@ test('naval estimates handle passengers and do not use them as fighting dice', (
   const bare = JSON.parse(raw);
   for (const p of bare.players) {
     p.units = (p.units ?? []).filter((u: any) => u.carrier_id == null);
-    for (const u of p.units) delete u.carried_units;
   }
   const without = estimate(JSON.stringify(bare), action);
   assert.deepEqual([result.wins, result.draws, result.losses], [without.wins, without.draws, without.losses]);

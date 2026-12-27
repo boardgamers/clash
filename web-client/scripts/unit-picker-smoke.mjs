@@ -231,7 +231,7 @@ try {
       'Selected passenger reaches land',
     );
     assert.ok(
-      disembarked.players[0].units.find((u) => u.id === 7).carried_units.some((u) => u.id === 2),
+      disembarked.players[0].units.some((u) => u.id === 2 && u.carrier_id === 7),
       'Other passenger stays aboard',
     );
     // Tile-only decisions also stay on the board and preserve keyboard selection.

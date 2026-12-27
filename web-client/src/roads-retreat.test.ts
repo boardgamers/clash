@@ -59,7 +59,10 @@ test('multi-space ship attacks retreat all the way with their cargo, despite own
   assert.equal(pending.events.at(-1).event_type.CombatRoundEnd.combat.roads_retreat_position, undefined);
   const ended = retreat(pending);
   assert(ended.players[0].units.every((u: { position: string }) => u.position === 'A1'));
-  assert.deepEqual(ended.players[0].units.find((u: { id: number }) => u.id === 0).carried_units, [{ id: 1, unit_type: 'Infantry' }]);
+  assert.deepEqual(
+    ended.players[0].units.filter((u: { carrier_id?: number }) => u.carrier_id === 0),
+    [{ id: 1, position: 'A1', unit_type: 'Infantry', carrier_id: 0 }],
+  );
 });
 
 test('an already-pending legacy Roads battle retains its saved origin on retreat', () => {

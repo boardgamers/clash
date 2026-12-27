@@ -56,16 +56,16 @@
       "units": [
         {
           "position": "D2",
+          "carrier_id": 3,
+          "unit_type": {
+            "Leader": "Erik"
+          },
+          "id": 0
+        },
+        {
+          "position": "D2",
           "unit_type": "Ship",
-          "id": 3,
-          "carried_units": [
-            {
-              "unit_type": {
-                "Leader": "Erik"
-              },
-              "id": 0
-            }
-          ]
+          "id": 3
         },
         {
           "position": "D2",

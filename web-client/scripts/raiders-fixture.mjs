@@ -15,9 +15,11 @@ export async function raidersFixture(engine) {
     { position: 'B7', mood_state: 'Happy' },
   ];
   game.players[0].next_unit_id = 19;
-  game.players[1].units = [{ position: 'D7', unit_type: 'Ship', id: 8, carried_units: [
-    { unit_type: 'Settler', id: 6 }, { unit_type: 'Settler', id: 7 },
-  ] }];
+  game.players[1].units = [
+    { position: 'D7', unit_type: 'Ship', id: 8 },
+    { position: 'D7', unit_type: 'Settler', id: 6, carrier_id: 8 },
+    { position: 'D7', unit_type: 'Settler', id: 7, carrier_id: 8 },
+  ];
   game.players[1].next_unit_id = 9;
   const tiles = new Map(game.map.tiles);
   for (const [position, terrain] of [['D7', 'Water'], ['D8', 'Fertile'], ['D9', 'Fertile'], ['B7', 'Fertile'], ['C7', 'Fertile']]) tiles.set(position, terrain);

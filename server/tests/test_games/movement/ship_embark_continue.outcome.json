@@ -99,6 +99,18 @@
         },
         {
           "position": "C3",
+          "carrier_id": 9,
+          "unit_type": "Settler",
+          "id": 5
+        },
+        {
+          "position": "C3",
+          "carrier_id": 9,
+          "unit_type": "Settler",
+          "id": 6
+        },
+        {
+          "position": "C3",
           "unit_type": "Ship",
           "id": 7
         },
@@ -110,17 +122,7 @@
         {
           "position": "C3",
           "unit_type": "Ship",
-          "id": 9,
-          "carried_units": [
-            {
-              "unit_type": "Settler",
-              "id": 5
-            },
-            {
-              "unit_type": "Settler",
-              "id": 6
-            }
-          ]
+          "id": 9
         }
       ],
       "civilization": "Greece",

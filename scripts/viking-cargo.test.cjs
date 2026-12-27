@@ -43,7 +43,7 @@ for (const mixed of [false, true])
       });
       assert.equal(engine.currentPlayer(JSON.stringify(g)), 1);
       assert.deepEqual(
-        g.players[1].units[0].carried_units.map((u) => u.id),
+        g.players[1].units.filter((u) => u.carrier_id === 3).map((u) => u.id),
         mixed ? [4, 5] : [4],
       );
       const pending = JSON.stringify(g);

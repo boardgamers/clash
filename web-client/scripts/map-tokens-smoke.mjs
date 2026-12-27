@@ -57,12 +57,8 @@ async function tokenFixture(engine) {
     'Beloved:F4': { Number: 1 },
   };
   vikings.units = [
-    {
-      id: 201,
-      position: 'G3',
-      unit_type: 'Ship',
-      carried_units: [{ id: 202, unit_type: { Leader: 'Erik' } }],
-    },
+    { id: 201, position: 'G3', unit_type: 'Ship' },
+    { id: 202, position: 'G3', unit_type: { Leader: 'Erik' }, carrier_id: 201 },
   ];
   vikings.custom_data = {
     explorer: { Positions: ['G3', 'G5'] },

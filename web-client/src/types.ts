@@ -31,7 +31,6 @@ export interface Player {
     carrier_id?: number;
     unit_type: string | { Leader: string };
     id: number;
-    carried_units?: { unit_type: string | { Leader: string }; id: number }[];
   }[];
   advances?: string[];
   special_advances?: string[];

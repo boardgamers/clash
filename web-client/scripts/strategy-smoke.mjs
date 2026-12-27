@@ -23,8 +23,9 @@ game.players[0].units = [
   ...units('C2', ['Infantry', 'Settler']),
   ...units('E4', ['Ship']),
 ];
-game.players[0].units.at(-1).carried_units = units('E4', ['Infantry', 'Cavalry']).map(
-  ({ id, unit_type }) => ({ id, unit_type }),
+const shipId = game.players[0].units.at(-1).id;
+game.players[0].units.push(
+  ...units('E4', ['Infantry', 'Cavalry']).map((u) => ({ ...u, carrier_id: shipId })),
 );
 game.players[1].units = [
   ...units('D7', ['Infantry', 'Infantry', 'Cavalry']),

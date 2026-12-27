@@ -129,6 +129,18 @@
           "id": 0
         },
         {
+          "position": "C3",
+          "carrier_id": 8,
+          "unit_type": "Cavalry",
+          "id": 1
+        },
+        {
+          "position": "C3",
+          "carrier_id": 8,
+          "unit_type": "Elephant",
+          "id": 2
+        },
+        {
           "position": "B3",
           "unit_type": "Settler",
           "id": 3
@@ -154,17 +166,7 @@
           "movement_restrictions": [
             "Battle"
           ],
-          "id": 8,
-          "carried_units": [
-            {
-              "unit_type": "Elephant",
-              "id": 2
-            },
-            {
-              "unit_type": "Cavalry",
-              "id": 1
-            }
-          ]
+          "id": 8
         }
       ],
       "civilization": "Greece",

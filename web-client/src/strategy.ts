@@ -28,7 +28,6 @@ export function militarySummary(player: Player, position?: string) {
   for (const unit of player.units ?? []) {
     if (position && unit.position !== position) continue;
     count(unit, unit.carrier_id != null);
-    for (const passenger of unit.carried_units ?? []) count(passenger, true);
   }
   return result;
 }

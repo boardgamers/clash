@@ -128,11 +128,7 @@ export function frameDetails(
   const units = (f: BoardFrame | undefined) =>
     new Map(
       (f?.players ?? []).flatMap((p) =>
-        (p.units ?? []).flatMap((u) =>
-          [u, ...(u.carried_units ?? []).map((c) => ({ ...c, position: u.position }))].map(
-            (unit) => [`${p.id}:${unit.id}`, unit] as const,
-          ),
-        ),
+        (p.units ?? []).map((unit) => [`${p.id}:${unit.id}`, unit] as const),
       ),
     );
   const oldUnits = units(before),

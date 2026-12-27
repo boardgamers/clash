@@ -129,8 +129,8 @@ fn snapshot(game: &Game, actor: Option<usize>, title: String, ended_turn: bool) 
                 units: p
                     .units
                     .iter()
-                    .filter(|u| !u.is_transported())
-                    .map(|u| u.data(p))
+                    .sorted_by_key(|u| u.id)
+                    .map(crate::unit::Unit::data)
                     .collect(),
             })
             .collect(),

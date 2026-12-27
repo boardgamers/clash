@@ -33,7 +33,10 @@ pub struct Unit {
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
-pub struct UnitBaseData {
+pub struct UnitData {
+    pub position: Position,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carrier_id: Option<u32>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pirate: bool,
     pub unit_type: UnitType,
@@ -41,20 +44,6 @@ pub struct UnitBaseData {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub movement_restrictions: Vec<MovementRestriction>,
     pub id: u32,
-}
-
-#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
-pub struct UnitData {
-    pub position: Position,
-    // Keep passengers whose carrier was lost while a battle or casualty choice is pending.
-    // Passengers with a surviving carrier are still nested under that ship as usual.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub carrier_id: Option<u32>,
-    #[serde(flatten)]
-    pub data: UnitBaseData,
-    #[serde(default)]
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub carried_units: Vec<UnitBaseData>,
 }
 
 pub enum UnitPrintArg {
@@ -129,57 +118,28 @@ impl Unit {
     }
 
     #[must_use]
-    pub(crate) fn data(&self, player: &Player) -> UnitData {
+    pub(crate) fn data(&self) -> UnitData {
         UnitData {
             position: self.position,
-            carrier_id: self
-                .carrier_id
-                .filter(|id| player.try_get_unit(*id).is_none()),
-            data: UnitBaseData {
-                pirate: self.pirate,
-                unit_type: self.unit_type,
-                movement_restrictions: self.movement_restrictions.clone(),
-                id: self.id,
-            },
-            carried_units: carried_units(self.id, player)
-                .iter()
-                .map(|id| {
-                    let unit = player.get_unit(*id);
-                    UnitBaseData {
-                        pirate: unit.pirate,
-                        unit_type: unit.unit_type,
-                        movement_restrictions: unit.movement_restrictions.clone(),
-                        id: unit.id,
-                    }
-                })
-                .collect(),
+            carrier_id: self.carrier_id,
+            pirate: self.pirate,
+            unit_type: self.unit_type,
+            movement_restrictions: self.movement_restrictions.clone(),
+            id: self.id,
         }
     }
 
     #[must_use]
-    pub fn from_data(player_index: usize, data: UnitData) -> Vec<Self> {
-        let base_data = data.data;
-        let unit_id = base_data.id;
-        vec![Self {
+    pub fn from_data(player_index: usize, data: UnitData) -> Self {
+        Self {
             player_index,
             position: data.position,
-            unit_type: base_data.unit_type,
-            pirate: base_data.pirate,
-            movement_restrictions: base_data.movement_restrictions,
-            id: unit_id,
+            unit_type: data.unit_type,
+            pirate: data.pirate,
+            movement_restrictions: data.movement_restrictions,
+            id: data.id,
             carrier_id: data.carrier_id,
-        }]
-        .into_iter()
-        .chain(data.carried_units.into_iter().map(|c| Self {
-            player_index,
-            position: data.position,
-            unit_type: c.unit_type,
-            pirate: c.pirate,
-            movement_restrictions: c.movement_restrictions,
-            id: c.id,
-            carrier_id: Some(unit_id),
-        }))
-        .collect()
+        }
     }
 
     #[must_use]

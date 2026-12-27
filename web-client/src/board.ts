@@ -1690,11 +1690,7 @@ export class World {
         for (const player of s.game.players) {
           for (const position of new Set(player.units?.map((unit) => unit.position))) {
             if (!this.tiles.has(position)) continue;
-            const surfaceUnits = player.units!.filter((unit) => unit.position === position);
-            const units = surfaceUnits.flatMap((unit) => [
-              unit,
-              ...(unit.carried_units ?? []).map((carried) => ({ ...carried, position })),
-            ]);
+            const units = player.units!.filter((unit) => unit.position === position);
             const counts = new Map<string, { type: (typeof units)[number]['unit_type']; count: number }>();
             for (const unit of units) {
               const name = typeof unit.unit_type === 'string' ? unit.unit_type : unit.unit_type.Leader;
@@ -1702,7 +1698,7 @@ export class World {
               group.count++;
               counts.set(name, group);
             }
-            const carried = surfaceUnits.reduce((sum, unit) => sum + (unit.carried_units?.length ?? 0), 0);
+            const carried = units.filter((unit) => unit.carrier_id != null).length;
             const description = `${player.civilization} · ${position}: ${[...counts].map(([name, group]) => `${group.count} ${name}`).join(', ')}${carried ? ` · ${carried} aboard ships` : ''}`;
             const label = document.createElement('button');
             label.className = 'unit-map-label';
@@ -1718,7 +1714,7 @@ export class World {
                       ? playerSymbol(player.id, s.playerSymbols)
                       : '',
                   barbarian: s.colorBlind && player.civilization === 'Barbarians',
-                  pirate: player.civilization === 'Pirates' || surfaceUnits.some((unit) => unit.pirate),
+                  pirate: player.civilization === 'Pirates' || units.some((unit) => unit.pirate),
                 },
               }),
             );

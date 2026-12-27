@@ -128,8 +128,7 @@
       if (target?.kind !== 'unit' || !option.position) return [];
       const units = $session.game?.players.find((p) => p.id === target.player)?.units;
       const unit = units?.find((u) => u.id === target.unit);
-      const carrier =
-        unit?.carrier_id ?? units?.find((u) => u.carried_units?.some((p) => p.id === target.unit))?.id;
+      const carrier = unit?.carrier_id;
       const name =
         typeof target.unitType === 'string'
           ? target.unitType

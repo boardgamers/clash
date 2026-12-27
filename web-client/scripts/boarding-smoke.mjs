@@ -6,7 +6,7 @@ import { engine, fixture } from './boarding-fixture.mjs';
 // Existing cargo must count, even when the client forges an oversized load.
 {
   const state = fixture(false, 3);
-  state.players[0].units.find(u => u.id === 10).carried_units = [{ id: 9, unit_type: 'Infantry' }];
+  state.players[0].units.push({ id: 9, position: 'F6', unit_type: 'Infantry', carrier_id: 10 });
   const action = {
     Movement: {
       Move: {
@@ -21,13 +21,13 @@ import { engine, fixture } from './boarding-fixture.mjs';
   };
   const after = JSON.parse(engine.tryMove(JSON.stringify(state), JSON.stringify(action), 0));
   assert.deepEqual(
-    after.players[0].units.filter(u => u.unit_type === 'Ship').map(u => u.carried_units.length),
+    after.players[0].units.filter(u => u.unit_type === 'Ship').map(s => after.players[0].units.filter(u => u.carrier_id === s.id).length),
     [2, 2],
   );
   action.Movement.Move.boarding[0].units = [0, 1];
   action.Movement.Move.boarding[1].units = [2];
   assert.throws(() => engine.tryMove(JSON.stringify(state), JSON.stringify(action), 0));
-  state.players[0].units.find(u => u.id === 10).carried_units.push({ id: 8, unit_type: 'Infantry' });
+  state.players[0].units.push({ id: 8, position: 'F6', unit_type: 'Infantry', carrier_id: 10 });
   assert.throws(() => engine.tryMove(JSON.stringify(state), JSON.stringify(action), 0));
 }
 
@@ -101,7 +101,8 @@ try {
 
         let after = JSON.parse(engine.tryMove(JSON.stringify(state), JSON.stringify(sent[0]), 0));
         const ships = after.players[0].units.filter(u => u.unit_type === 'Ship');
-        const totalBoarded = ships.reduce((sum, s) => sum + (s.carried_units?.length ?? 0), 0);
+        const shipIds = new Set(ships.map(s => s.id));
+        const totalBoarded = after.players[0].units.filter(u => shipIds.has(u.carrier_id)).length;
         assert.equal(totalBoarded, count);
         assert.equal(after.actions_left, 2);
         assert.equal(after.state.Movement.movement_actions_left, 2);
@@ -145,7 +146,7 @@ try {
     assert.equal(sent.length, 1);
     const after = JSON.parse(engine.tryMove(JSON.stringify(state), JSON.stringify(sent[0]), 0));
     assert.deepEqual(
-      after.players[0].units.filter(u => u.unit_type === 'Ship').map(u => u.carried_units.length),
+      after.players[0].units.filter(u => u.unit_type === 'Ship').map(s => after.players[0].units.filter(u => u.carrier_id === s.id).length),
       [2, 2],
     );
     assert.deepEqual(errors, []);
@@ -163,26 +164,15 @@ try {
     state.actions_left = 2;
     state.players[0].civilization = 'Phoenicia';
     state.players[0].units = [
-      { id: 1, position: 'E7', unit_type: 'Ship', carried_units: [] },
-      { id: 2, position: 'E7', unit_type: 'Ship', carried_units: [{ id: 7, unit_type: 'Settler' }] },
-      {
-        id: 10,
-        position: 'E7',
-        unit_type: 'Ship',
-        carried_units: [
-          { id: 3, unit_type: 'Infantry' },
-          { id: 5, unit_type: 'Infantry' },
-        ],
-      },
-      {
-        id: 14,
-        position: 'E7',
-        unit_type: 'Ship',
-        carried_units: [
-          { id: 12, unit_type: 'Infantry' },
-          { id: 13, unit_type: { Leader: 'Pygmalion' } },
-        ],
-      },
+      { id: 1, position: 'E7', unit_type: 'Ship' },
+      { id: 2, position: 'E7', unit_type: 'Ship' },
+      { id: 7, position: 'E7', unit_type: 'Settler', carrier_id: 2 },
+      { id: 10, position: 'E7', unit_type: 'Ship' },
+      { id: 3, position: 'E7', unit_type: 'Infantry', carrier_id: 10 },
+      { id: 5, position: 'E7', unit_type: 'Infantry', carrier_id: 10 },
+      { id: 14, position: 'E7', unit_type: 'Ship' },
+      { id: 12, position: 'E7', unit_type: 'Infantry', carrier_id: 14 },
+      { id: 13, position: 'E7', unit_type: { Leader: 'Pygmalion' }, carrier_id: 14 },
     ];
     state.map.tiles = state.map.tiles.map(([p]) => [
       p,
@@ -227,17 +217,19 @@ try {
 
     const after = JSON.parse(engine.tryMove(JSON.stringify(state), JSON.stringify(sent[0]), 0));
     assert.deepEqual(after.state.Movement.moved_units, [10, 14, 1, 2]);
+    const g8ShipIds = new Set(after.players[0].units.filter(u => u.position === 'G8' && u.unit_type === 'Ship').map(u => u.id));
     assert.deepEqual(
       after.players[0].units
-        .filter(u => u.position === 'G8')
-        .flatMap(u => (u.carried_units ?? []).map(c => c.id))
+        .filter(u => u.position === 'G8' && g8ShipIds.has(u.carrier_id))
+        .map(c => c.id)
         .sort((a, b) => a - b),
       [3, 5, 12, 13],
     );
+    const e7ShipIds = new Set(after.players[0].units.filter(u => u.position === 'E7' && u.unit_type === 'Ship').map(u => u.id));
     assert.deepEqual(
       after.players[0].units
-        .filter(u => u.position === 'E7')
-        .flatMap(u => (u.carried_units ?? []).map(c => c.id)),
+        .filter(u => u.position === 'E7' && e7ShipIds.has(u.carrier_id))
+        .map(c => c.id),
       [7],
     );
     // 3rd move: relayed army units can still disembark onto adjacent land H8.
