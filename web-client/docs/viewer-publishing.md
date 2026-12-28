@@ -3768,6 +3768,43 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.1.333 — WASM loading resilience and pre-ready error reporting
+
+The Clash v1 viewer (`clash/1`) now routes `server_bg.wasm` loading through
+BGS's `window.__bgsFetchAsset(url, { progress: true })` helper when available,
+reporting download progress, detecting idle stream stalls, and automatically
+falling back to `/viewer-assets/` if direct S3 delivery fails or stalls. When
+`__bgsFetchAsset` is absent (local dev, tests, or older hosts), `bridge.ts`
+checks `Content-Type` for `application/wasm`, attempts streaming instantiation
+on a cloned `Response`, and falls back to `response.arrayBuffer()` if streaming
+fails or a proxy strips the WASM MIME type. Rejected `loadBridge()` attempts
+now clear the cached `ready` promise so retries are not permanently poisoned.
+
+`viewer.ts` also tracks initial render completion (`rendered = true` after the
+first `onState` `tick()`). Any `onError` occurring before initial render is
+logged via `console.error` and reported immediately to the host via
+`window.__bgsReportViewerError?.(error)` (or a `viewerError` `postMessage` to
+`window.parent` if absent), preventing silent hangs behind BGS's loading screen.
+
+### Publication receipt
+
+Published to BGS `clash/1` (viewer-only; engine 0.4.241 unchanged) from branch
+`v1`. Bridge rebuild, Svelte checks (`0 errors, 0 warnings`), 14 Vitest tests,
+6 new `src/bridge.test.ts` unit tests, the full web test suite (including
+localization and achievement-asset integrity checks), and the production Vite
+build passed locally. The package-version bump also refreshes the achievement
+asset input's lockfile digest; no artwork or Rust engine code was changed.
+
+- Viewer: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/1/viewer/assets-eb882ee8b447dd6e4ee3/viewer.js`
+  — 1,974,696 bytes; SHA-256 `b48b0801b93d4e77bc659912884a57c77780f017aaf886bd884477cb8ede67b7`.
+- Matching sibling `server_bg.wasm`: 10,084,547 bytes; SHA-256
+  `211375c39ee5f8e2bd7c3babd123d0bb3647af7e46dad0ab8e91822489756293`.
+
+An independent post-publication download verified both `viewer.js` and
+`server_bg.wasm` byte-for-byte against the tested local `dist/` files. Live
+`clash/1` metadata confirms engine 0.4.241 is unchanged, along with players,
+options, preferences, settings, and tutorial. No live game states were modified.
+
 # Viewer 0.1.332 — Immortals culture-payment estimates
 
 The Immortals payment window compares estimated battle win percentages for every

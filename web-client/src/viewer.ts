@@ -7,12 +7,39 @@ import { Controller } from './controller';
 import { installChatStateCompatibility } from './chat-state-compat';
 import { listenPlatformUndoMessages } from './platform-undo';
 import css from './style.css?inline';
+declare global {
+  interface Window {
+    __bgsReportViewerError?: (error: unknown, asset?: string) => void;
+  }
+}
+
+function reportPreReadyError(error: unknown) {
+  console.error(error);
+  if (typeof window.__bgsReportViewerError === 'function') {
+    window.__bgsReportViewerError(error);
+    return;
+  }
+  if (window.parent !== window) {
+    const err = error instanceof Error ? error : undefined;
+    window.parent.postMessage(
+      {
+        type: 'viewerError',
+        name: err?.name ?? 'Error',
+        message: err?.message ?? String(error),
+        stack: err?.stack,
+      },
+      '*',
+    );
+  }
+}
+
 const source = document.currentScript?.getAttribute('src');
 const assetBase = new URL(source ? '.' : '/', source ? new URL(source, location.href) : location.href);
 installChatStateCompatibility();
 export const viewer = registerViewer<string, string>(
   'clash3d',
   ({ target, ...commands }) => {
+    let rendered = false;
     const style = document.createElement('style');
     style.textContent = css;
     document.head.append(style);
@@ -68,6 +95,7 @@ export const viewer = registerViewer<string, string>(
         // Public thumbnail hosts decode the snapshot JSON; regular game hosts send the serialized string.
         await controller.load(typeof state === 'string' ? state : JSON.stringify(state));
         await tick();
+        rendered = true;
       },
       async onThumbnail({ width, height }) {
         await tick();
@@ -112,6 +140,7 @@ export const viewer = registerViewer<string, string>(
       },
       onError(error) {
         controller.handleError(error);
+        if (!rendered) reportPreReadyError(error);
       },
       destroy() {
         thumbnail?.remove();
