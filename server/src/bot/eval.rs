@@ -65,6 +65,18 @@ pub fn evaluate_state_with_context(
             }
         }
 
+        // Capture each city's free mood-preserving 1st activation during our turn!
+        // Leaving a productive city unactivated wastes its free per-turn activation slot
+        // and forces mood-dropping double activations on later turns.
+        if city.activations >= 1 {
+            let early_boost = if ctx.phase == GamePhaseIR::Early {
+                1.25
+            } else {
+                0.85
+            };
+            score += params.city_first_activation_value * early_boost * (0.7 + 0.2 * raw_size);
+        }
+
         // Buildings & Wonders in this city.
         for b in city.pieces.buildings(Some(player_index)) {
             total_buildings += 1;
@@ -207,13 +219,16 @@ pub fn evaluate_state_with_context(
     //    garrisoning them or clearing nearby enemy/Barbarian threats raises state value!).
     score -= (ctx.threatened_cities.len() as f64) * (params.defend_threatened_city_bonus * 0.65);
 
-    // 6. Resources on hand (discounted by `resource_spend_factor` so converting resources
-    //    into cities, buildings, advances, and happy mood yields net positive state value)
+    // 6. Resources on hand (valued strongly enough that Collecting is rewarding, while
+    //    converting resources into cities/buildings/advances/settlers remains net positive)
     //    minus wasted resources.
-    score += value_resources(&player.resources, ctx, params) * params.resource_spend_factor;
+    let res_eval_factor = (params.resource_spend_factor + 0.3).min(0.9);
+    score += value_resources(&player.resources, ctx, params) * res_eval_factor;
     score -= f64::from(player.wasted_resources.amount()) * params.waste_penalty;
 
-    // 7. Revealed map & founding-site optionality (drives fair expected-value exploration!).
+    // 7. Revealed map & founding-site optionality with diminishing returns:
+    //    the first exploration adds meaningful info, but chaining 3 explores in a single
+    //    Move action shouldn't outvalue activating your capital or founding near home!
     let revealed_land = game
         .map
         .tiles
@@ -221,23 +236,23 @@ pub fn evaluate_state_with_context(
         .filter(|t| !matches!(t, Terrain::Unexplored))
         .count();
     let explore_scale = if ctx.phase == GamePhaseIR::Early {
-        0.55
+        1.6
     } else {
-        0.2
+        0.6
     };
-    score += (revealed_land as f64) * explore_scale;
+    score += (revealed_land as f64).sqrt() * explore_scale;
 
-    // Value of top revealed founding sites when still looking to expand (and extra value
-    // for revealed Fertile tiles on food-poor starts so EarlyScout naturally competes with Irrigation!).
-    let sites_wanted = ctx.target_cities.saturating_sub(ctx.cities_count).min(3);
+    // Value of top revealed founding sites when still looking to expand (capped to avoid
+    // over-exploring once 1-2 solid nearby founding sites are already revealed).
+    let sites_wanted = ctx.target_cities.saturating_sub(ctx.cities_count).min(2);
     if sites_wanted > 0 {
         let top_sites: f64 = ctx
             .city_sites
             .iter()
             .take(sites_wanted)
-            .map(|(_, q)| *q)
+            .map(|(_, q)| q.min(7.0))
             .sum();
-        score += top_sites * (params.city_site_quality_weight * 0.45);
+        score += top_sites * (params.city_site_quality_weight * 0.18);
     }
 
     // 8. Hand cards & pending objective opportunities.
@@ -247,13 +262,11 @@ pub fn evaluate_state_with_context(
     score +=
         (player.objective_opportunities.len() as f64) * (params.complete_objective_bonus * 0.6);
 
-    // 9. Remaining turn action points & movement steps (rewards free actions like Aqueduct /
-    //    FreeEconomy / Founder AND parallel multi-unit Move actions!).
+    // 9. Remaining turn action points (rewards free actions like Aqueduct / FreeEconomy /
+    //    Founder AND parallel multi-unit Move actions without penalizing cleanly stopping
+    //    a Move once units have reached good destinations!).
     if game.current_player_index == player_index && !matches!(game.state, GameState::Finished) {
         score += f64::from(game.actions_left) * params.action_point_value;
-        if let GameState::Movement(ms) = &game.state {
-            score += f64::from(ms.movement_actions_left) * params.movement_step_value;
-        }
     }
 
     score

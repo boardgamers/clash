@@ -286,9 +286,22 @@ pub fn score_city_site(game: &Game, player: &Player, pos: Position) -> f64 {
     if min_own_dist <= 1 {
         score -= 2.4;
     } else if min_own_dist == 2 {
-        score += 0.6;
-    } else if min_own_dist == 3 {
         score += 0.9;
+    } else if min_own_dist == 3 {
+        score += 0.8;
+    } else if min_own_dist >= 4 {
+        // Prefer compact, defensible expansion over marching a Settler across the map.
+        score -= f64::from(min_own_dist - 3) * 0.75;
+    }
+
+    // Avoid founding right next to an enemy army stack or enemy capital.
+    let close_enemy_city = game.players.iter().any(|other| {
+        other.index != player.index
+            && !are_teammates(game, player.index, other.index)
+            && other.cities.iter().any(|c| c.position.distance(pos) <= 2)
+    });
+    if close_enemy_city {
+        score -= 1.8;
     }
 
     // Avoid founding right next to an enemy army stack.
@@ -912,15 +925,27 @@ fn extract_movement_ir(
                 _ => {}
             }
 
-            // 1. Exploring an unexplored tile.
+            // 1. Exploring an unexplored tile (with diminishing returns when chaining extra
+            //    explores on the same unit that is already standing on a valid founding site).
             if matches!(game.map.get(dest), Some(Terrain::Unexplored)) {
-                ir.exploration_value += params.explore_base;
+                let mut exp = params.explore_base;
                 if ctx.phase == GamePhaseIR::Early {
-                    ir.exploration_value += params.explore_early_bonus;
+                    exp += params.explore_early_bonus;
                 }
                 if has_ship || (moving_units.len() == 1 && !is_solo_leader) {
-                    ir.exploration_value += 1.5;
+                    exp += 1.5;
                 }
+                let settler_already_at_site = has_settler
+                    && continuing_same_group
+                    && moving_units
+                        .iter()
+                        .any(|u| u.is_settler() && u.can_found_city(game));
+                if settler_already_at_site {
+                    exp *= 0.3;
+                } else if continuing_same_group {
+                    exp *= 0.65;
+                }
+                ir.exploration_value += exp;
                 ir.tag(StrategicTag::Exploration);
             }
 

@@ -730,3 +730,61 @@ fn lookahead_exploration_is_fair_and_deduces_free_actions_and_sanitation_settler
         "lookahead should strongly value Aqueduct/Sanitation opening ({sanitation_or_aqueduct_score} vs EndTurn {end_turn_score})"
     );
 }
+
+#[test]
+fn bot_uses_capital_free_first_activation_on_opening_turn_and_avoids_triple_settler_explore() {
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-turn1-activation".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    game = server::board_history::execute(
+        game,
+        server::action::Action::ChooseCivilization("Phoenicia".into()),
+        0,
+    )
+    .unwrap();
+    game = server::board_history::execute(
+        game,
+        server::action::Action::ChooseCivilization("Vikings".into()),
+        1,
+    )
+    .unwrap();
+
+    let params = BotParams::balanced();
+    let capital = game.player(0).cities[0].position;
+    let mut capital_activated = false;
+    let mut settler_steps_in_turn = 0usize;
+
+    // Play Phoenicia's entire Turn 1 until control passes to seat 1.
+    while game.active_player() == 0 && !matches!(game.state, GameState::Finished) {
+        let action = choose_action(&game, 0, &params).unwrap();
+        if matches!(
+            &action,
+            server::action::Action::Movement(server::movement::MovementAction::Move(_))
+        ) {
+            settler_steps_in_turn += 1;
+        }
+        game = server::board_history::execute(game, action, 0).unwrap();
+        if game
+            .player(0)
+            .try_get_city(capital)
+            .is_some_and(|c| c.activations >= 1)
+        {
+            capital_activated = true;
+        }
+    }
+
+    assert!(
+        capital_activated,
+        "bot should use its capital's free mood-preserving 1st activation on Turn 1"
+    );
+    assert!(
+        settler_steps_in_turn <= 2,
+        "opening settler should not burn 3 consecutive steps exploring far from home (took {settler_steps_in_turn})"
+    );
+}

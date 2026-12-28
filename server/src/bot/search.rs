@@ -175,18 +175,24 @@ fn select_diverse_beam(ranked: &[EvaluatedAction], width: usize) -> Vec<Evaluate
         }
     }
 
-    // Pass 2b: include `EndTurn` / `StopMovement` as a baseline option if room remains.
+    // Pass 2b: ALWAYS include `StopMovement` inside an active Move (so lookahead can stop
+    // cleanly and follow up with FoundCity / Collect on the next ply!), and include `EndTurn`
+    // as a baseline if room remains.
+    for (idx, item) in ranked.iter().enumerate() {
+        if item.ir.kind == ActionKindIR::StopMovement && !picked.contains(&idx) {
+            if picked.len() >= width && !picked.is_empty() {
+                picked.pop();
+            }
+            picked.push(idx);
+            break;
+        }
+    }
     if picked.len() < width {
         for (idx, item) in ranked.iter().enumerate() {
             if picked.len() >= width {
                 break;
             }
-            if !picked.contains(&idx)
-                && matches!(
-                    item.ir.kind,
-                    ActionKindIR::EndTurn | ActionKindIR::StopMovement
-                )
-            {
+            if !picked.contains(&idx) && item.ir.kind == ActionKindIR::EndTurn {
                 picked.push(idx);
             }
         }

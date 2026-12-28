@@ -66,6 +66,9 @@ pub struct BotParams {
     pub second_activation_angry_penalty: f64,
     /// Bonus for clean 1st-activation of a Happy city (move economy: extra yield with no mood drop).
     pub happy_city_action_bonus: f64,
+    /// Value of utilizing a city's free mood-preserving 1st activation during the current turn
+    /// (prevents wasting free per-turn city activations and avoids double-activating next turn).
+    pub city_first_activation_value: f64,
     /// Value per mood step restored via Increase Happiness (weighted by city size).
     pub happiness_per_step: f64,
     /// Extra bonus for lifting an Angry city back to Neutral/Happy (restores full city output).
@@ -246,6 +249,7 @@ impl BotParams {
             second_activation_happy_drop_penalty: 2.4,
             second_activation_angry_penalty: 7.5,
             happy_city_action_bonus: 0.9,
+            city_first_activation_value: 4.5,
             happiness_per_step: 2.6,
             happiness_angry_cure_bonus: 6.0,
             happiness_action_economy_bonus: 1.4,
