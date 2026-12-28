@@ -130,13 +130,14 @@ pub fn evaluate_state_with_context(
     if player.has_advance(Advance::Sanitation) && ctx.cities_count < ctx.target_cities {
         score += 3.5;
     }
-    // Coastal `Fishing` (always useful for 2-food Water) & `Navigation` (useful with Ports/Ships).
+    // Coastal `Fishing` (2-food Water) & `Navigation` (Ports/Ships, or Vikings ShipConstruction).
     if ctx.coastal_cities > 0 {
         let scale = (ctx.coastal_cities.min(3) as f64) * 0.5 + 0.5;
         if player.has_advance(Advance::Fishing) {
             score += params.advance_coastal_fishing_bonus * scale;
         }
-        if has_naval_infra && player.has_advance(Advance::Navigation) {
+        if (has_naval_infra || ctx.has_ship_construction) && player.has_advance(Advance::Navigation)
+        {
             score += params.advance_coastal_fishing_bonus * scale * 0.6;
         }
     }

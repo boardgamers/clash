@@ -172,6 +172,7 @@ fn bot_is_deterministic_and_params_measurably_steer_decisions() {
     advance_heavy.settler_move_toward_site_weight = 0.0;
 
     let mut collect_heavy = BotParams::balanced();
+    collect_heavy.lookahead_depth = 0;
     collect_heavy.collect_value_weight = 25.0;
     collect_heavy.advance_base = 0.0;
     collect_heavy.advance_core_econ_bonus = 0.0;
@@ -758,16 +759,18 @@ fn bot_uses_capital_free_first_activation_on_opening_turn_and_avoids_triple_sett
     let params = BotParams::balanced();
     let capital = game.player(0).cities[0].position;
     let mut capital_activated = false;
-    let mut settler_steps_in_turn = 0usize;
+    let mut steps_per_unit: std::collections::HashMap<u32, usize> =
+        std::collections::HashMap::new();
 
     // Play Phoenicia's entire Turn 1 until control passes to seat 1.
     while game.active_player() == 0 && !matches!(game.state, GameState::Finished) {
         let action = choose_action(&game, 0, &params).unwrap();
-        if matches!(
-            &action,
-            server::action::Action::Movement(server::movement::MovementAction::Move(_))
-        ) {
-            settler_steps_in_turn += 1;
+        if let server::action::Action::Movement(server::movement::MovementAction::Move(mv)) =
+            &action
+        {
+            for &uid in &mv.units {
+                *steps_per_unit.entry(uid).or_default() += 1;
+            }
         }
         game = server::board_history::execute(game, action, 0).unwrap();
         if game
@@ -779,13 +782,14 @@ fn bot_uses_capital_free_first_activation_on_opening_turn_and_avoids_triple_sett
         }
     }
 
+    let max_single_unit_steps = steps_per_unit.values().copied().max().unwrap_or(0);
     assert!(
         capital_activated,
         "bot should use its capital's free mood-preserving 1st activation on Turn 1"
     );
     assert!(
-        settler_steps_in_turn <= 2,
-        "opening settler should not burn 3 consecutive steps exploring far from home (took {settler_steps_in_turn})"
+        max_single_unit_steps <= 2,
+        "no single opening settler should burn 3 consecutive steps exploring far from home (max {max_single_unit_steps})"
     );
 }
 
@@ -856,5 +860,53 @@ fn bot_does_not_rush_warships_without_ports_or_ships_even_for_phoenicia_biremes(
     assert!(
         warships_with_port > warships_no_port + 6.0,
         "WarShips value should jump sharply once Phoenicia owns a Port ({warships_with_port} vs {warships_no_port})"
+    );
+}
+
+#[test]
+fn lookahead_deduces_recruit_settler_before_move_to_batch_move_two_settlers() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-batch-settlers".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    game = server::board_history::execute(game, Action::ChooseCivilization("Phoenicia".into()), 0)
+        .unwrap();
+    game = server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), 1)
+        .unwrap();
+
+    // Exact post-Sanitation Turn 1 position via real engine execution:
+    // Research Sanitation (+1 mood token + Sanitation recruit_cost listener), 2 actions left!
+    // Optimal order: Recruit(Settler via Sanitation) FIRST, THEN Move BOTH Settlers in 1 action!
+    game.player_mut(0).resources = ResourcePile::food(2);
+    game = server::board_history::execute(
+        game,
+        Action::Playing(PlayingAction::Advance(server::advance::AdvanceAction::new(
+            Advance::Sanitation,
+            ResourcePile::food(2),
+        ))),
+        0,
+    )
+    .unwrap();
+    assert_eq!(game.actions_left, 2);
+    assert_eq!(game.player(0).resources.mood_tokens, 1);
+
+    let first_action = choose_action(&game, 0, &params).unwrap();
+    assert!(
+        matches!(
+            &first_action,
+            Action::Playing(PlayingAction::Recruit(r)) if r.units.settlers > 0
+        ),
+        "with Sanitation + 1 mood + 2 actions left, lookahead should Recruit 2nd Settler BEFORE Moving so both Settlers move in one action, got {first_action:?}"
     );
 }

@@ -81,6 +81,7 @@ pub struct GameContextIR {
     pub target_army: f64,
     pub ships_count: usize,
     pub ports_count: usize,
+    pub has_ship_construction: bool,
     pub has_leader: bool,
     pub has_government: bool,
     pub has_tactics: bool,
@@ -352,6 +353,7 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         .iter()
         .filter(|c| c.pieces.port.is_some())
         .count();
+    let has_ship_construction = player.has_special_advance(SpecialAdvance::ShipConstruction);
     let has_leader = player.units.iter().any(|u| u.is_leader());
     let has_government = game
         .cache
@@ -558,6 +560,7 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         target_army,
         ships_count,
         ports_count,
+        has_ship_construction,
         has_leader,
         has_government,
         has_tactics,
@@ -1409,9 +1412,11 @@ fn score_advance_context(
     }
 
     // 1. Civilization-specific special advance unlocks & prerequisite chains
-    //    (skip boosting unusable naval specials when we have no Ports or Ships yet!).
+    //    (skip boosting unusable naval specials when we have no Ports or Ships yet;
+    //    Vikings with ShipConstruction can build Ships from Settlers without a Port!).
+    let can_field_ships = has_naval_infra || ctx.has_ship_construction;
     if !unusable_naval && ctx.civ_special_unlocks.contains(&advance) {
-        let special_mult = if advance == Advance::Navigation && !has_naval_infra {
+        let special_mult = if advance == Advance::Navigation && !can_field_ships {
             0.35
         } else {
             1.0
@@ -1458,7 +1463,7 @@ fn score_advance_context(
         if ctx.phase == GamePhaseIR::Early {
             tag = Some(StrategicTag::CoreEconomy);
         }
-    } else if advance == Advance::Navigation && has_naval_infra {
+    } else if advance == Advance::Navigation && can_field_ships {
         let coast_scale = (ctx.coastal_cities.max(1).min(3) as f64) * 0.5 + 0.5;
         econ += params.advance_coastal_fishing_bonus * coast_scale * 0.7;
     }

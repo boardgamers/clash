@@ -62,8 +62,13 @@ pub fn generate_candidates(
                 .flat_map(|(_, group)| group)
                 .collect();
 
-            // Add single-unit & leader recruit candidates (AiActions only generates max-stack recruits).
-            actions.extend(focused_recruit_candidates(&mut ai, game, player_index));
+            // Add single-unit & leader recruit candidates (AiActions only generates max-stack recruits),
+            // skipping duplicates already produced by AiActions so beam slots aren't wasted.
+            for recruit in focused_recruit_candidates(&mut ai, game, player_index) {
+                if !actions.contains(&recruit) {
+                    actions.push(recruit);
+                }
+            }
 
             // Add smart movement candidates (individual Settlers, Ships, and Army stacks).
             actions.extend(movement_candidates(&mut ai, game, player_index));
@@ -149,11 +154,24 @@ fn focused_recruit_candidates(ai: &mut AiActions, game: &Game, player_index: usi
 /// - Full army stacks per tile (for cohesive attacks & city defense)
 /// - Single infantry scout from multi-unit stacks when an adjacent tile is unexplored
 fn movement_candidates(ai: &mut AiActions, game: &Game, player_index: usize) -> Vec<Action> {
-    if PlayingActionType::MoveUnits
-        .is_available(game, player_index)
-        .is_err()
-    {
-        return Vec::new();
+    // Inside `GameState::Movement`, the Move action point was already paid (so `actions_left`
+    // may legitimately be 0!). Only check `PlayingActionType::MoveUnits.is_available` when
+    // starting a brand-new Move action from `GameState::Playing`.
+    match &game.state {
+        GameState::Movement(ms) => {
+            if ms.movement_actions_left == 0 {
+                return Vec::new();
+            }
+        }
+        GameState::Playing => {
+            if PlayingActionType::MoveUnits
+                .is_available(game, player_index)
+                .is_err()
+            {
+                return Vec::new();
+            }
+        }
+        _ => return Vec::new(),
     }
     let player = game.player(player_index);
 

@@ -92,18 +92,22 @@ pub fn rank_with_lookahead(
     }
 
     let root_beam = select_diverse_beam(&base_ranked, params.lookahead_beam_width);
-    let mut budget = SearchBudget::new(params.lookahead_max_nodes);
+    // Give every root candidate its own fair node budget so an early root branch
+    // (e.g. an exploration move with 3 archetypes) can never starve later branches
+    // like `Recruit(Settler)` or `Advance(Sanitation)` out of deeper lookahead!
+    let per_branch_nodes = (params.lookahead_max_nodes / root_beam.len().max(1)).max(9);
     let base_val = evaluate_state(game, player_index, params);
 
     let mut scored: Vec<EvaluatedAction> = Vec::with_capacity(root_beam.len());
     for cand in root_beam {
+        let mut branch_budget = SearchBudget::new(per_branch_nodes);
         if let Some(ev) = evaluate_action_branch(
             game,
             player_index,
             &cand,
             params.lookahead_depth,
             params,
-            &mut budget,
+            &mut branch_budget,
             base_val,
         ) {
             let blended = ev + cand.score * params.lookahead_ir_blend;
@@ -351,10 +355,11 @@ fn simulate_and_recurse(
         return Some(state_val);
     }
 
-    // Expand inner ply with bounded width.
+    // Expand inner ply with bounded width (preserving unmoved-unit diversity inside Movement
+    // so multi-Settler batch moves are always explored!).
     let ctx = analyze_game(&probe, player_index, params);
     let inner_cands = rank_inner_candidates(&probe, player_index, &ctx, params);
-    let inner_beam = select_diverse_beam(&inner_cands, params.lookahead_inner_width);
+    let inner_beam = select_inner_beam(&probe, &inner_cands, params.lookahead_inner_width);
     if inner_beam.is_empty() {
         return Some(state_val);
     }
@@ -381,6 +386,52 @@ fn simulate_and_recurse(
     }
 
     Some(best_future)
+}
+
+fn select_inner_beam(
+    game: &Game,
+    ranked: &[EvaluatedAction],
+    width: usize,
+) -> Vec<EvaluatedAction> {
+    if let GameState::Movement(ms) = &game.state {
+        if ranked.len() <= width {
+            return ranked.to_vec();
+        }
+        let mut picked: Vec<usize> = Vec::with_capacity(width);
+        // 1. Prioritize at least one move from an UNMOVED unit group (enables batch-moving 2+ Settlers!).
+        for (idx, item) in ranked.iter().enumerate() {
+            if picked.len() >= width {
+                break;
+            }
+            if let Action::Movement(MovementAction::Move(mv)) = &item.action {
+                if mv.units.iter().all(|id| !ms.moved_units.contains(id)) {
+                    picked.push(idx);
+                    break;
+                }
+            }
+        }
+        // 2. Always include StopMovement so lookahead can stop cleanly and continue with Playing actions.
+        for (idx, item) in ranked.iter().enumerate() {
+            if picked.len() >= width {
+                break;
+            }
+            if item.ir.kind == ActionKindIR::StopMovement && !picked.contains(&idx) {
+                picked.push(idx);
+                break;
+            }
+        }
+        // 3. Fill remaining slots with top IR-ranked moves.
+        for idx in 0..ranked.len() {
+            if picked.len() >= width {
+                break;
+            }
+            if !picked.contains(&idx) {
+                picked.push(idx);
+            }
+        }
+        return picked.into_iter().map(|i| ranked[i].clone()).collect();
+    }
+    select_diverse_beam(ranked, width)
 }
 
 fn rank_inner_candidates(
