@@ -1362,4 +1362,69 @@ fn bot_does_not_recruit_surplus_settler_and_protects_exposed_settler_near_barbar
         ),
         "with 2 cities + 1 Settler already on board and a Barbarian adjacent to the Settler, bot must NOT recruit a surplus Settler, got {choice:?}"
     );
+
+    // Also verify Barbarian immediacy scales with `min_incident_tokens`:
+    // with 3 tokens left on every player, Barbarian threat is much lower urgency than at 1 token!
+    let mut calm = game.clone();
+    for p in &mut calm.players {
+        p.incident_tokens = 3;
+    }
+    let mut imminent = game;
+    imminent.player_mut(seat).incident_tokens = 1;
+    let calm_val = server::bot::eval::evaluate_state(&calm, seat, &params);
+    let imminent_val = server::bot::eval::evaluate_state(&imminent, seat, &params);
+    assert!(
+        calm_val > imminent_val + 4.0,
+        "Barbarian threat should be much less urgent when 3 event tokens remain vs 1 token ({calm_val:.2} vs {imminent_val:.2})"
+    );
+}
+
+#[test]
+fn bot_places_barbarian_city_far_on_mountain_instead_of_adjacent_fertile_tile() {
+    use server::action::Action;
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::content::persistent_events::EventResponse;
+    use server::game::GameContext;
+    use server::game_data::GameData;
+    use server::map::Terrain;
+
+    // Trigger the real Barbarian spawn incident from the repository fixture.
+    let raw: GameData =
+        serde_json::from_str(include_str!("test_games/incidents/barbarians_spawn.json")).unwrap();
+    let cache = server::cache::Cache::new(&raw.options);
+    let game = server::game::Game::from_data(raw, cache, GameContext::Play);
+    let mut game = server::board_history::execute(
+        game,
+        Action::Response(EventResponse::SelectAdvance(
+            server::advance::Advance::Storage,
+        )),
+        0,
+    )
+    .unwrap();
+
+    let seat = game.active_player();
+    let cap = game.player(seat).cities[0].position;
+    let close_fertile = cap.neighbors()[0];
+    let far_mountain = cap.neighbors()[0].neighbors()[0];
+    game.map.tiles.insert(close_fertile, Terrain::Fertile);
+    game.map.tiles.insert(far_mountain, Terrain::Mountain);
+
+    let params = BotParams::balanced();
+    let ctx = analyze_game(&game, seat, &params);
+    let pick_close = Action::Response(EventResponse::SelectPositions(vec![close_fertile]));
+    let pick_far = Action::Response(EventResponse::SelectPositions(vec![far_mountain]));
+    let close_score = score_action(
+        &extract_ir(&game, seat, &pick_close, &ctx, &params),
+        &ctx,
+        &params,
+    );
+    let far_score = score_action(
+        &extract_ir(&game, seat, &pick_far, &ctx, &params),
+        &ctx,
+        &params,
+    );
+    assert!(
+        far_score > close_score + 10.0,
+        "bot must place Barbarian city on distant Mountain instead of adjacent Fertile tile ({far_score:.2} vs {close_score:.2})"
+    );
 }

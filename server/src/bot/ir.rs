@@ -85,6 +85,10 @@ pub struct GameContextIR {
     pub has_ship_construction: bool,
     pub next_advance_triggers_event: bool,
     pub undefended_adjacent_barbarians: bool,
+    /// Minimum `incident_tokens` remaining across all human players (Barbarians only move
+    /// when an Event triggers, so high `min_incident_tokens` means Barbarians aren't urgent yet!).
+    pub min_incident_tokens: u8,
+    pub barbarian_immediacy: f64,
     pub has_leader: bool,
     pub has_government: bool,
     pub has_tactics: bool,
@@ -368,6 +372,25 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         .count();
     let has_ship_construction = player.has_special_advance(SpecialAdvance::ShipConstruction);
     let next_advance_triggers_event = player.incident_tokens == 1;
+    let min_incident_tokens = game
+        .players
+        .iter()
+        .filter(|p| p.is_human())
+        .map(|p| p.incident_tokens)
+        .min()
+        .unwrap_or(3);
+    // In Round 3 (end of Age), Status Phase grants a free Advance that consumes 1 event token,
+    // so vulnerable units/cities next to Barbarians need protection before the Age ends!
+    let effective_min_tokens = if game.round >= 3 {
+        min_incident_tokens.saturating_sub(1)
+    } else {
+        min_incident_tokens
+    };
+    let barbarian_immediacy = match effective_min_tokens {
+        0 | 1 => 1.0,
+        2 => 0.4,
+        _ => 0.15,
+    };
     let has_leader = player.units.iter().any(|u| u.is_leader());
     let has_government = game
         .cache
@@ -587,6 +610,8 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         has_ship_construction,
         next_advance_triggers_event,
         undefended_adjacent_barbarians,
+        min_incident_tokens,
+        barbarian_immediacy,
         has_leader,
         has_government,
         has_tactics,
@@ -1296,13 +1321,95 @@ fn extract_response_ir(
         }
         EventResponse::SelectPositions(positions) => {
             let is_raze = matches!(origin, Some(EventOrigin::Ability(n)) if n == "Raze city");
+            let desc_lower = match request {
+                Some(PersistentEventRequest::SelectPositions(r)) => r.description.to_lowercase(),
+                _ => String::new(),
+            };
+            let is_hostile_placement = matches!(
+                &event.event_type,
+                PersistentEventType::Incident(inc)
+                    if inc.barbarians.is_some()
+                        || desc_lower.contains("barbarian")
+                        || desc_lower.contains("pirate")
+                        || desc_lower.contains("new city and infantry")
+            );
+            let is_negative_target = matches!(&event.event_type, PersistentEventType::Incident(_))
+                && (desc_lower.contains("destroy")
+                    || desc_lower.contains("exhaust")
+                    || desc_lower.contains("reduce mood")
+                    || desc_lower.contains("angry")
+                    || desc_lower.contains("volcano")
+                    || desc_lower.contains("earthquake")
+                    || desc_lower.contains("flood")
+                    || desc_lower.contains("fire"));
+
             if is_raze {
                 if !positions.is_empty() {
                     ir.control_delta = -params.self_harm_penalty * (positions.len() as f64);
                     ir.tag(StrategicTag::SelfHarm);
                 }
+            } else if is_hostile_placement {
+                // Placing/moving a Barbarian city/army or Pirate ship: put it as FAR from our
+                // own cities & Settlers as possible, on poorer terrain (Mountain/Barren), and
+                // closer to opponents!
+                let mut val = 0.0;
+                for &pos in positions {
+                    let min_own_city_dist = player
+                        .cities
+                        .iter()
+                        .map(|c| c.position.distance(pos))
+                        .min()
+                        .unwrap_or(4);
+                    let min_own_unit_dist = player
+                        .units
+                        .iter()
+                        .map(|u| u.position.distance(pos))
+                        .min()
+                        .unwrap_or(4);
+                    val += f64::from(min_own_city_dist.min(5)) * 3.2;
+                    if min_own_city_dist <= 1 {
+                        val -= 10.0;
+                    }
+                    if min_own_unit_dist <= 1 {
+                        val -= 8.0;
+                    }
+                    // Prefer dumping Barbarian cities on Mountain/Barren rather than eating our Fertile/Forest!
+                    match game.map.get(pos) {
+                        Some(Terrain::Barren | Terrain::Mountain) => val += 2.2,
+                        Some(Terrain::Fertile) => val -= 1.8,
+                        Some(Terrain::Forest) => val -= 1.0,
+                        _ => {}
+                    }
+                    // Prefer placing closer to rival human cities!
+                    let min_rival_dist = game
+                        .players
+                        .iter()
+                        .filter(|o| {
+                            o.is_human()
+                                && o.index != player.index
+                                && !are_teammates(game, player.index, o.index)
+                        })
+                        .flat_map(|o| o.cities.iter())
+                        .map(|c| c.position.distance(pos))
+                        .min();
+                    if let Some(d) = min_rival_dist {
+                        val -= f64::from(d.min(6)) * 1.1;
+                    }
+                }
+                ir.military_delta = val;
+            } else if is_negative_target {
+                // Disaster/negative target on own empire: pick smallest/least valuable city or tile!
+                let mut val = 0.0;
+                for &pos in positions {
+                    if let Some(city) = player.try_get_city(pos) {
+                        val -= 2.0 + (city.size() as f64) * 1.5;
+                    } else {
+                        val -= score_city_site(game, player, pos).max(0.0);
+                    }
+                }
+                ir.economic_value = val;
             } else {
-                // Reward/placement positions: prefer larger cities or better founding/threatened tiles.
+                // Beneficial reward/placement positions: prefer larger cities or better founding/threatened tiles.
                 let mut val = 0.0;
                 for &pos in positions {
                     if let Some(city) = player.try_get_city(pos) {

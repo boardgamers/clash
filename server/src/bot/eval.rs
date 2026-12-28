@@ -228,19 +228,38 @@ pub fn evaluate_state_with_context(
                         && other.unit_type.is_army_unit()
                 });
                 if !on_own_city && !escorted {
-                    let adjacent_hostile = ctx
+                    // Human enemy armies can attack immediately on their next turn (1.0x);
+                    // Barbarians ONLY move when an Event triggers (scaled by `barbarian_immediacy`
+                    // from `min_incident_tokens`, so we don't panic-move 1 lone Settler when 3
+                    // event tokens still remain!).
+                    let adj_danger: f64 = ctx
                         .enemy_stacks
                         .iter()
-                        .any(|(pos, _, _)| pos.distance(unit.position) <= 1);
-                    let nearby_hostile = !adjacent_hostile
-                        && ctx
-                            .enemy_stacks
-                            .iter()
-                            .any(|(pos, _, _)| pos.distance(unit.position) == 2);
-                    if adjacent_hostile {
-                        score -= 8.5;
-                    } else if nearby_hostile {
-                        score -= 2.0;
+                        .filter(|(pos, _, _)| pos.distance(unit.position) <= 1)
+                        .map(|(_, is_npc, _)| {
+                            if *is_npc {
+                                ctx.barbarian_immediacy
+                            } else {
+                                1.0
+                            }
+                        })
+                        .fold(0.0, f64::max);
+                    let near_danger: f64 = ctx
+                        .enemy_stacks
+                        .iter()
+                        .filter(|(pos, _, _)| pos.distance(unit.position) == 2)
+                        .map(|(_, is_npc, _)| {
+                            if *is_npc {
+                                ctx.barbarian_immediacy
+                            } else {
+                                1.0
+                            }
+                        })
+                        .fold(0.0, f64::max);
+                    if adj_danger > 0.0 {
+                        score -= 8.5 * adj_danger;
+                    } else if near_danger > 0.0 {
+                        score -= 2.0 * near_danger;
                     }
                 }
 
@@ -331,12 +350,18 @@ pub fn evaluate_state_with_context(
             .enemy_stacks
             .iter()
             .filter(|(pos, _, _)| pos.distance(city.position) <= 2)
-            .map(|(pos, _, s)| {
-                if pos.distance(city.position) <= 1 {
-                    *s * 1.35
+            .map(|(pos, is_npc, s)| {
+                let dist_factor = if pos.distance(city.position) <= 1 {
+                    1.35
                 } else {
-                    *s * 0.75
-                }
+                    0.75
+                };
+                let urgency = if *is_npc {
+                    ctx.barbarian_immediacy.max(0.25)
+                } else {
+                    1.0
+                };
+                *s * dist_factor * urgency
             })
             .sum();
         let barb_city_threat = if ctx
@@ -344,7 +369,7 @@ pub fn evaluate_state_with_context(
             .iter()
             .any(|pos| pos.distance(city.position) <= params.barbarian_city_threat_distance)
         {
-            1.2
+            1.2 * ctx.barbarian_immediacy.max(0.25)
         } else {
             0.0
         };
