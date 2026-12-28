@@ -229,7 +229,7 @@ pub(super) fn estimate(game: &Game, seat: usize, input: &Value) -> Result<Value,
         match stats.result {
             Some(CombatResult::Draw) => draws += 1,
             Some(CombatResult::AttackerWins) if own_attacks => wins += 1,
-            Some(CombatResult::DefenderWins) if !own_attacks => wins += 1,
+            Some(CombatResult::DefenderWins | CombatResult::Retreat) if !own_attacks => wins += 1,
             Some(_) => losses += 1,
             None => return Err("Battle did not finish".into()),
         }

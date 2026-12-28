@@ -449,3 +449,27 @@ fn warmonger_actual_moves_claim_only_turn_owner_for_both_cards_and_civilizations
         }
     }
 }
+
+#[test]
+fn warmonger_counts_retreated_battle_with_a_second_win_but_not_two_retreats() {
+    for card in CARDS {
+        let initial = game(card, "Rome");
+        let after_retreat = finish(initial.clone(), battle(0, 1, "C1", CombatResult::Retreat));
+        assert!(!offered(&after_retreat));
+        assert!(!offered(&finish(
+            after_retreat.clone(),
+            battle(0, 2, "B1", CombatResult::Retreat)
+        )));
+        let qualified = finish(
+            after_retreat,
+            battle(0, 2, "B1", CombatResult::AttackerWins),
+        );
+        assert!(offered(&qualified));
+        let claimed = claim(qualified, 0, card);
+        assert_eq!(claimed.player(0).completed_objectives[0].name, "Warmonger");
+
+        let after_win = finish(initial, battle(0, 1, "C1", CombatResult::AttackerWins));
+        let retreat_second = finish(after_win, battle(0, 2, "B1", CombatResult::Retreat));
+        assert!(offered(&retreat_second));
+    }
+}

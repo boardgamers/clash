@@ -427,10 +427,10 @@ fn without_city_metadata(game: Game) -> Game {
 fn legacy_active_battles_recover_known_city_facts_before_retreat_loss_draw_or_razing() {
     for (size_five, wonder) in [(true, false), (false, true)] {
         for outcome in [
-            None,
-            Some(CombatResult::AttackerWins),
-            Some(CombatResult::DefenderWins),
-            Some(CombatResult::Draw),
+            CombatResult::Retreat,
+            CombatResult::AttackerWins,
+            CombatResult::DefenderWins,
+            CombatResult::Draw,
         ] {
             let mut game = game(size_five, wonder);
             game.player_mut(0).destroyed_structures.cities = 5;
@@ -445,17 +445,17 @@ fn legacy_active_battles_recover_known_city_facts_before_retreat_loss_draw_or_ra
             assert!(!round.combat.stats.city_had_wonder);
             // One survivor each: sixes kill the opponent, ones miss.
             game.dice_roll_outcomes = match outcome {
-                Some(CombatResult::AttackerWins) => vec![0, 11],
-                Some(CombatResult::DefenderWins) => vec![11, 0],
-                Some(CombatResult::Draw) => vec![11, 11],
-                None => vec![],
+                CombatResult::AttackerWins => vec![0, 11],
+                CombatResult::DefenderWins => vec![11, 0],
+                CombatResult::Draw => vec![11, 11],
+                CombatResult::Retreat => vec![],
             };
             let game = execute(
                 game,
-                Action::Response(EventResponse::Bool(outcome.is_none())),
+                Action::Response(EventResponse::Bool(outcome == CombatResult::Retreat)),
                 0,
             );
-            if outcome == Some(CombatResult::AttackerWins) {
+            if outcome == CombatResult::AttackerWins {
                 assert!(game.try_get_any_city(target()).is_none());
             }
             claim(game);

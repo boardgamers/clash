@@ -4,7 +4,7 @@ use crate::ability_initializer::AbilityInitializerSetup;
 use crate::advance::Advance;
 use crate::city_pieces::Building;
 use crate::civilization::Civilization;
-use crate::combat_listeners::is_final_retreat;
+
 use crate::combat_stats::CombatStats;
 use crate::content::custom_actions::CustomActionType;
 use crate::content::persistent_events::ResourceRewardRequest;
@@ -88,15 +88,7 @@ fn embalming() -> SpecialAdvanceInfo {
     .add_simple_persistent_event_listener(|e| &mut e.combat_end, 23, |game, p, s| {
         check_embalming(game, p, s);
     })
-    .add_simple_persistent_event_listener(
-        |e| &mut e.combat_retreat,
-        -21,
-        |game, p, r| {
-            if is_final_retreat(r) {
-                check_embalming(game, p, &r.combat.stats);
-            }
-        },
-    ).build()
+    .build()
 }
 
 fn check_embalming(game: &mut Game, p: &EventPlayer, s: &CombatStats) {

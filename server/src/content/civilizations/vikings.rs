@@ -4,7 +4,7 @@ use crate::city::MoodState;
 use crate::city_pieces::Building;
 use crate::civilization::Civilization;
 use crate::combat::move_with_possible_combat;
-use crate::combat_listeners::is_final_retreat;
+
 use crate::combat_stats::CombatStats;
 use crate::consts::STACK_LIMIT;
 use crate::content::ability::{Ability, AbilityBuilder};
@@ -294,18 +294,6 @@ fn runes() -> SpecialAdvanceInfo {
         |event| &mut event.combat_end,
         24,
         |game, p, s| rune_stone_request(game, p.index, s),
-        convert_rune_stone,
-    )
-    .add_bool_request(
-        |event| &mut event.combat_retreat,
-        -22,
-        |game, p, r| {
-            if is_final_retreat(r) {
-                rune_stone_request(game, p.index, &r.combat.stats)
-            } else {
-                None
-            }
-        },
         convert_rune_stone,
     )
     .build()

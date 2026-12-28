@@ -152,6 +152,7 @@ pub enum CombatResult {
     AttackerWins,
     DefenderWins,
     Draw,
+    Retreat,
 }
 
 impl CombatResult {
@@ -160,7 +161,7 @@ impl CombatResult {
         match self {
             CombatResult::AttackerWins => Some(CombatRole::Attacker),
             CombatResult::DefenderWins => Some(CombatRole::Defender),
-            CombatResult::Draw => None,
+            CombatResult::Draw | CombatResult::Retreat => None,
         }
     }
 }
@@ -429,28 +430,6 @@ const ROUTING_ROUND_END_TYPES: &[CombatEventPhase] = &[
     CombatEventPhase::Retreat,
 ];
 
-/// Whether this listener invocation is the final retreat phase of a battle.
-/// `combat_retreat` runs every round, so callers must not treat it as a
-/// once-per-battle event. Forced retreats set the state without a Bool prompt.
-pub(crate) fn is_final_retreat(round: &CombatRoundEnd) -> bool {
-    round.phase == CombatEventPhase::Retreat
-        && round.final_result.is_none()
-        && round.combat.retreat == CombatRetreatState::EndAfterCurrentRound
-}
-
-/// Evaluate a retreat listener immediately before its callback. The mandatory
-/// Retreat decision always runs first; later effects see the updated round.
-pub(crate) fn retreat_listener_enabled(
-    game: &Game,
-    round: &CombatRoundEnd,
-    origin: &EventOrigin,
-) -> bool {
-    if matches!(origin, EventOrigin::Ability(name) if name == "Retreat") {
-        return true;
-    }
-    is_final_retreat(round) && game.context != crate::game::GameContext::CombatPreview
-}
-
 pub(crate) fn combat_round_end(game: &mut Game, r: CombatRoundEnd) -> Option<Combat> {
     for player in r.combat.players() {
         let events = &mut game.player_mut(player).events.persistent;
@@ -494,17 +473,15 @@ pub(crate) fn combat_round_end(game: &mut Game, r: CombatRoundEnd) -> Option<Com
             CombatResult::AttackerWins => attacker_wins(game, c),
             CombatResult::DefenderWins => defender_wins(game, c),
             CombatResult::Draw => draw(game, c),
+            CombatResult::Retreat => {
+                retreat_road_attackers(game, &c);
+                end_combat_and_store_stats(game, CombatEnd::new(CombatResult::Retreat, c));
+            }
         }
         None
     } else if matches!(e.combat.retreat, CombatRetreatState::EndAfterCurrentRound) {
         retreat_road_attackers(game, &e.combat);
-        if game.context == crate::game::GameContext::CombatPreview {
-            // A forced retreat (notably Solar Eclipse) finishes a real battle
-            // without a victory event in live play. Record the defender holding
-            // for the estimator only; do not grant live combat-win rewards or
-            // change historical logs/replay semantics.
-            end_combat_and_store_stats(game, CombatEnd::new(CombatResult::DefenderWins, e.combat));
-        }
+        end_combat_and_store_stats(game, CombatEnd::new(CombatResult::Retreat, e.combat));
         None
     } else {
         let mut c = e.combat;

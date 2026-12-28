@@ -215,11 +215,7 @@ impl CombatStats {
 
     #[must_use]
     pub fn winner(&self) -> Option<CombatRole> {
-        self.result.as_ref().and_then(|result| match result {
-            CombatResult::AttackerWins => Some(CombatRole::Attacker),
-            CombatResult::DefenderWins => Some(CombatRole::Defender),
-            CombatResult::Draw => None,
-        })
+        self.result.as_ref().and_then(CombatResult::winner)
     }
 
     #[must_use]

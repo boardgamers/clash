@@ -1,5 +1,5 @@
 use crate::ability_initializer::AbilityInitializerSetup;
-use crate::combat_listeners::is_final_retreat;
+
 use crate::combat_stats::{Battleground, CombatStats};
 use crate::content::advances::AdvanceGroup;
 use crate::content::advances::trade_routes::find_trade_route_for_unit;
@@ -127,15 +127,6 @@ pub(crate) fn general() -> Objective {
         3,
         |game, player, s| check_general(game, player.index, s),
     )
-    .add_simple_persistent_event_listener(
-        |event| &mut event.combat_retreat,
-        -11,
-        |game, player, r| {
-            if is_final_retreat(r) {
-                check_general(game, player.index, &r.combat.stats);
-            }
-        },
-    )
     .build()
 }
 
@@ -165,17 +156,6 @@ pub(crate) fn great_battle() -> Objective {
         |event| &mut event.combat_end,
         4,
         |game, player, s| check_great_battle(game, player.index, s),
-    )
-    .add_simple_persistent_event_listener(
-        |event| &mut event.combat_retreat,
-        -2, // after the retreat decision (priority 0), including forced retreats
-        |game, player, r| {
-            if is_final_retreat(r) {
-                // Retreats do not fire combat_end. Participation still counts,
-                // without firing unrelated combat/victory rewards.
-                check_great_battle(game, player.index, &r.combat.stats);
-            }
-        },
     )
     .build()
 }
@@ -295,18 +275,6 @@ pub(crate) fn legendary_battle() -> Objective {
         8,
         |game, p, s| check_legendary_battle(game, p.index, s),
     )
-    .add_simple_persistent_event_listener(
-        |event| &mut event.combat_retreat,
-        -3, // after the retreat decision (priority 0), including forced retreats
-        |game, p, r| {
-            if game.context != crate::game::GameContext::CombatPreview && is_final_retreat(r) {
-                // Retreats do not fire combat_end. Check this outcome-independent
-                // objective without firing unrelated combat/victory rewards.
-                r.combat.stats.record_defender_city(game);
-                check_legendary_battle(game, p.index, &r.combat.stats);
-            }
-        },
-    )
     .build()
 }
 
@@ -360,15 +328,6 @@ pub(crate) fn aggressor() -> Objective {
         10,
         |game, player, s| check_aggressor(game, player.index, s),
     )
-    .add_simple_persistent_event_listener(
-        |event| &mut event.combat_retreat,
-        -13,
-        |game, player, r| {
-            if is_final_retreat(r) {
-                check_aggressor(game, player.index, &r.combat.stats);
-            }
-        },
-    )
     .build()
 }
 
@@ -420,15 +379,6 @@ pub(crate) fn resistance() -> Objective {
         |event| &mut event.combat_end,
         12,
         |game, player, s| check_resistance(game, player.index, s),
-    )
-    .add_simple_persistent_event_listener(
-        |event| &mut event.combat_retreat,
-        -14,
-        |game, player, r| {
-            if is_final_retreat(r) {
-                check_resistance(game, player.index, &r.combat.stats);
-            }
-        },
     )
     .build()
 }

@@ -266,6 +266,18 @@
                       }
                     },
                     {
+                      "player": 0,
+                      "CombatHitReport": {
+                        "combat_value": 1,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 0
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
                       "player": 1,
                       "CombatRoll": {
                         "rolls": [
@@ -292,6 +304,42 @@
                       }
                     },
                     {
+                      "player": 1,
+                      "CombatHitReport": {
+                        "combat_value": 2,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 0
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 0,
+                      "CombatHitReport": {
+                        "combat_value": 1,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 0
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 1,
+                      "CombatHitReport": {
+                        "combat_value": 2,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 0
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
                       "player": 0,
                       "Text": "Player1 can retreat",
                       "origin": {
@@ -307,6 +355,26 @@
                     }
                   },
                   "player": 0,
+                  "combat_stats": {
+                    "round": 1,
+                    "battleground": "City",
+                    "attacker": {
+                      "position": "C2",
+                      "player": 0,
+                      "present": {
+                        "infantry": 1
+                      }
+                    },
+                    "defender": {
+                      "position": "C1",
+                      "player": 1,
+                      "present": {
+                        "infantry": 2
+                      }
+                    },
+                    "result": "Retreat",
+                    "city_mood": "Angry"
+                  },
                   "items": [
                     {
                       "player": 0,
