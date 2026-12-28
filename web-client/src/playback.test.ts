@@ -223,7 +223,7 @@ test('responses after your attack replay from your last choice, not the defender
   const frames = [
     { cursor: 175, actor: 0, ended_turn: true },
     { cursor: 178, actor: 1, title: 'Taxes' },
-    { cursor: 179, actor: 1, title: 'Build' },
+    { cursor: 179, actor: 1, title: 'Construct' },
     { cursor: 181, actor: 1, ended_turn: true },
     { cursor: 182, actor: 0, title: 'Collect' },
     { cursor: 187, actor: 0, title: 'Move' },
@@ -308,11 +308,11 @@ test('recap captions and highlights describe public recruitment and movement wit
   moved.players[0].units![0].position = 'A2';
   assert.deepEqual(frameDetails(after, moved), { caption: 'Greece · Move', positions: ['A2', 'A1'] });
   const unchanged = structuredClone(moved);
-  unchanged.title = 'Research';
+  unchanged.title = 'Advance';
   assert.deepEqual(frameDetails(moved, unchanged), { caption: 'Greece · Advance', positions: [] });
 });
 
-test('recap names researched advances from its public log interval, including old recordings', () => {
+test('recap names researched advances from its public log interval', () => {
   const before = {
     cursor: 1,
     actor: 0,
@@ -320,7 +320,7 @@ test('recap names researched advances from its public log interval, including ol
     tiles: [],
     players: [{ id: 1, civilization: 'Greece', units: [], cities: [] }],
   } as unknown as BoardFrame;
-  const after = { ...before, cursor: 2, actor: 1, title: 'Research' };
+  const after = { ...before, cursor: 2, actor: 1, title: 'Advance' };
   const history = {
     log_index: 3,
     log: [
@@ -349,8 +349,7 @@ test('recap names researched advances from its public log interval, including ol
       },
     ],
   } as Game;
-  for (const title of ['Advance', 'Research'])
-    assert.equal(frameDetails(before, { ...after, title }, history).caption, 'Greece · researched Steel Weapons');
+  assert.equal(frameDetails(before, after, history).caption, 'Greece · researched Steel Weapons');
   assert.equal(
     frameDetails(before, after, { ...history, log_index: 1 }).caption,
     'Greece · Advance',
@@ -396,8 +395,8 @@ test('recap details name construction and collected amounts without exposing coo
       },
     ],
   } as Game;
-  const after = { ...before, cursor: 1, actor: 1, title: 'Build' };
-  for (const title of ['Construct', 'Construct wonder', 'Build', 'Build wonder'])
+  const after = { ...before, cursor: 1, actor: 1, title: 'Construct' };
+  for (const title of ['Construct', 'Construct wonder'])
     assert.equal(frameDetails(before, { ...after, title }, game).caption, 'Greece · built Academy · gained 2 food, 1 wood');
   assert.equal(
     frameDetails(before, { ...after, title: 'Collect' }, game).caption,
@@ -405,7 +404,7 @@ test('recap details name construction and collected amounts without exposing coo
   );
 });
 
-test('older recaps name the public civilization ability, including free leader actions', () => {
+test('structured ability recaps name the public civilization ability, including free leader actions', () => {
   const before = {
     cursor: 1,
     actor: 0,
@@ -414,14 +413,14 @@ test('older recaps name the public civilization ability, including free leader a
     players: [{ id: 1, civilization: 'Carthage', units: [], cities: [] }],
   } as unknown as BoardFrame;
   const after = { ...before, cursor: 2, actor: 1, title: 'Civilization ability' };
-  for (const [id, name, start] of [
-    ['Hegemony', 'Hegemony', 'Pay 1 action, Start action, Choose a Ship'],
-    ['Founder', 'Founder', 'Start action'],
-    ['HegemonyFounder', 'Founder', 'Start action in city D2'],
-  ]) {
+  for (const [id, origin, name] of [
+    ['Hegemony', { SpecialAdvance: 'Hegemony' }, 'Hegemony'],
+    ['Founder', { LeaderAbility: 'Founder' }, 'Founder'],
+    ['TheArtOfWar', { LeaderAbility: 'TheArtOfWar' }, 'The Art Of War'],
+  ] as const) {
     const action: LoggedAction = {
       action: { Playing: { Custom: { action: id, city: 'D2' } } },
-      log: [`Player2: ${name}: ${start}`],
+      items: [{ player: 1, origin, Text: 'Start action' }],
     };
     const game = {
       log_index: 3,
@@ -435,9 +434,9 @@ test('older recaps name the public civilization ability, including free leader a
                 {
                   turn_type: { Player: 1 },
                   actions: [
-                    { ...action, log: ['Player2: Previous ability: Start action'] },
+                    { ...action, items: [{ player: 1, origin: { Ability: 'Previous' }, Text: 'Start action' }] },
                     action,
-                    { ...action, log: ['Player2: Later ability: Start action'] },
+                    { ...action, items: [{ player: 1, origin: { Ability: 'Later' }, Text: 'Start action' }] },
                   ],
                 },
               ],
@@ -460,7 +459,7 @@ test('older recaps name the public civilization ability, including free leader a
   }
 });
 
-test('legacy ability captions fall back safely when the start entry is unavailable', () => {
+test('ability captions fall back safely when no matching structured origin is recorded', () => {
   const before = { cursor: 0, tiles: [], players: [] } as unknown as BoardFrame;
   const after = { ...before, cursor: 1, title: 'Civilization ability' };
   const game = {
@@ -477,7 +476,7 @@ test('legacy ability captions fall back safely when the start entry is unavailab
                 actions: [
                   {
                     action: { Playing: { Custom: { action: 'Hegemony' } } },
-                    log: ['Player1: Secret card title: Drew a card'],
+                    items: [{ player: 0, origin: { Ability: 'Other' }, Text: 'Drew a card' }],
                   },
                 ],
               },
@@ -695,20 +694,17 @@ test('recap keeps a declined influence boost even when the board does not change
   assert.match(frameDetails(pending, failed, game).caption, /failed against Rome’s Fortress/);
 });
 
-test('legacy and current action frame titles share display labels without mutating recordings', () => {
-  for (const [legacy, current] of [['Research', 'Advance'], ['Build', 'Construct'], ['Build wonder', 'Construct wonder']]) {
-    for (const title of [legacy, current]) {
-      const frame = { cursor: 1, actor: 0, title, tiles: [], players: [{ id: 0, civilization: 'Rome', cities: [], units: [] }] } as unknown as BoardFrame;
-      assert.equal(frameDetails(undefined, frame).caption, `Rome · ${current}`);
-      assert.equal(frame.title, title);
-      assert.equal(frameHasContent({ log: [], log_index: 0 } as unknown as Game, undefined, frame), true);
-    }
+test('canonical action frame titles display cleanly without mutating recordings', () => {
+  for (const title of ['Advance', 'Construct', 'Construct wonder']) {
+    const frame = { cursor: 1, actor: 0, title, tiles: [], players: [{ id: 0, civilization: 'Rome', cities: [], units: [] }] } as unknown as BoardFrame;
+    assert.equal(frameDetails(undefined, frame).caption, `Rome · ${title}`);
+    assert.equal(frame.title, title);
+    assert.equal(frameHasContent({ log: [], log_index: 0 } as unknown as Game, undefined, frame), true);
   }
 });
 
-test('recap keeps Roll to End frames across turn boundaries and normalizes legacy 6–6 captions', () => {
+test('recap keeps Roll to End frames across turn boundaries', () => {
   for (const [raw, expected] of [
-    ['Roll to End: 2 (end on 6–6)', 'Roll to End: 2 (end on 6)'],
     ['Roll to End: 6 (end on 6)', 'Roll to End: 6 (end on 6)'],
     ['Roll to End: 3 (end on 5–6)', 'Roll to End: 3 (end on 5–6)'],
   ]) {

@@ -5,16 +5,11 @@ use crate::movement::execute_movement_action;
 use json_patch::{PatchOperation, patch};
 use serde_json::Value;
 
-const LIVE_TRADE_PATHS: [&str; 4] = [
+const IGNORE_PATHS: [&str; 13] = [
     "/trade_offers",
     "/trade_marks",
     "/next_trade_id",
     "/trade_asks_this_turn",
-];
-
-const IGNORE_PATHS: [&str; 10] = [
-    // Immutable setup geometry must not be changed by retained undo patches.
-    "/six_player_layout",
     "/board_history",
     "/calendar_knowledge",
     "/log/",
@@ -30,7 +25,6 @@ pub(crate) fn clean_patch(mut patch: Vec<PatchOperation>) -> Vec<PatchOperation>
     patch.retain(|op| {
         IGNORE_PATHS
             .iter()
-            .chain(&LIVE_TRADE_PATHS)
             .all(|ignore| !op.path().as_str().starts_with(ignore))
     });
     patch
@@ -45,17 +39,8 @@ pub(crate) fn undo(mut game: Game) -> Result<Game, String> {
 
     let item = l.get_mut(i).expect("should have undoable action");
     item.items.clear();
-    item.log.clear();
     item.combat_stats = None;
-    let mut p = std::mem::take(&mut item.undo);
-    // Older persisted patches may predate the metadata exclusions. Filter them
-    // before applying: an obsolete nested offer path can fail even if we were
-    // to restore the current metadata afterwards.
-    p.retain(|op| {
-        LIVE_TRADE_PATHS
-            .iter()
-            .all(|path| !op.path().as_str().starts_with(path))
-    });
+    let p = std::mem::take(&mut item.undo);
 
     match &item.action {
         Action::Undo => return Err("undo action can't be undone".to_string()),
@@ -174,12 +159,10 @@ mod tests {
     }
 
     #[test]
-    fn clean_patch_ignores_messages_and_immutable_layout() {
+    fn clean_patch_ignores_messages() {
         let patch: Vec<json_patch::PatchOperation> = serde_json::from_value(serde_json::json!([
             {"op": "remove", "path": "/messages/0"},
             {"op": "replace", "path": "/messages", "value": []},
-            {"op": "remove", "path": "/six_player_layout"},
-            {"op": "replace", "path": "/six_player_layout", "value": "Legacy"},
             {"op": "replace", "path": "/actions_left", "value": 3}
         ]))
         .expect("valid json patch");

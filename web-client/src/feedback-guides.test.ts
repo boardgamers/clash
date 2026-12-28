@@ -45,7 +45,7 @@ test('barbarian guide is public, targets the incident player, and never changes 
   assert.equal(JSON.stringify(g), before);
 });
 
-test('saved single-city Myths payments describe one city and still offer zero or one token', () => {
+test('single-city Myths payments describe one city and offer zero or one token', () => {
   const g = fixture('incidents/earthquake/flood');
   g.players[0].advances.push('Myths');
   const after = JSON.parse(
@@ -55,17 +55,9 @@ test('saved single-city Myths payments describe one city and still offer zero or
       0,
     ),
   );
-  const request = after.events.at(-1).handler.request.Payment[0];
-  for (const name of [
-    request.name,
-    'You may pay 1 mood token for each city to avoid reducing the mood',
-    'Pay 1 mood token to protect the one affected city from mood loss, or pay nothing',
-  ]) {
-    request.name = name;
-    const field = view(after, 0).decision.fields[0];
-    assert.match(field.name, /your affected city/);
-    assert.deepEqual(field.choices, [{}, { mood_tokens: 1 }]);
-  }
+  const field = view(after, 0).decision.fields[0];
+  assert.match(field.name, /your affected city/);
+  assert.deepEqual(field.choices, [{}, { mood_tokens: 1 }]);
 });
 
 test('Free Education quote requires a remaining idea and accounts for Philosophy reward', () => {

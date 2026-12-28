@@ -1686,7 +1686,7 @@ test('BGS full-game replay clears recap notifications and stays silent while see
     const effect = { player: 1, kind: 'action' as const, label: 'Drew an action card' };
     const frames = [
       { cursor: 100, actor: 0, title: 'End turn', ended_turn: true },
-      { cursor: 101, actor: 1, title: 'Research', effects: [effect] },
+      { cursor: 101, actor: 1, title: 'Advance', effects: [effect] },
       { cursor: 102, actor: 1, title: 'Collect' },
     ].map((f) => ({ players: [], tiles: [], age: 1, round: 1, ended_turn: false, ...f }));
     c.patch({
@@ -1839,7 +1839,7 @@ test('finished games open on the final state and stop an automatic recap already
         ...snapshot,
         cursor: 101,
         actor: 1,
-        title: 'Research',
+        title: 'Advance',
         effects: [{ player: 1, kind: 'action', label: 'Drew an action card' }],
       },
     ],
@@ -2716,7 +2716,7 @@ test('recap navigation skips empty phases across multiple opponents while keepin
       { cursor: 1, actor: 1, title: 'Move' },
       { cursor: 2, actor: 1, title: 'End turn', ended_turn: true },
       { cursor: 3, actor: 2, title: 'Raze city' },
-      { cursor: 4, actor: 2, title: 'Research' },
+      { cursor: 4, actor: 2, title: 'Advance' },
       { cursor: 5, actor: 2, title: 'End turn', ended_turn: true },
     ].map((frame) => ({ players: [], tiles: [], age: 1, round: 1, ended_turn: false, ...frame }));
     c.patch({

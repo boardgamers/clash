@@ -74,23 +74,6 @@ fn withdrawal_banking_starts_successor_once_and_preserves_seats() {
 }
 
 #[test]
-fn withdrawal_banking_legacy_advanced_pointer_recovers_once() {
-    let mut old = banking();
-    old.dropped_players.push(2);
-    old.current_player_index = 3;
-    let mut game = reload(&old);
-    assert_eq!(game.current_player_index, 3);
-    assert!(game.events.is_empty());
-    assert_eq!(game.actions_left, 2);
-    assert_eq!(game.player(2).resources, ResourcePile::gold(2));
-    let saved = snapshot(&game);
-    assert_eq!(snapshot(&reload(&game)), saved);
-    game.drop_player(2);
-    assert_eq!(snapshot(&game), saved);
-    assert_eq!(snapshot(&reload(&old)), saved);
-}
-
-#[test]
 fn withdrawal_opponent_leaves_current_banking_intact() {
     let mut game = banking();
     let events = game.events.clone();
@@ -132,17 +115,6 @@ fn withdrawal_last_survivor_still_finishes_pending_banking() {
     assert!(matches!(game.state, GameState::Finished));
     assert!(game.events.is_empty());
     assert_eq!(game.current_player_index, 3);
-}
-
-#[test]
-fn withdrawal_legacy_does_not_restart_an_already_started_successor() {
-    let mut old = banking();
-    old.dropped_players.push(2);
-    old.current_player_index = 3;
-    crate::log::add_turn_log(&mut old, crate::log::TurnType::Player(3));
-    let restored = reload(&old);
-    assert_eq!(restored.events, old.events);
-    assert_eq!(snapshot(&restored), snapshot(&old));
 }
 
 #[test]

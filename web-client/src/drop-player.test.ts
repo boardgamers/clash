@@ -37,22 +37,6 @@ test('four-seat Banking withdrawal resolves the mandatory reward and starts Rome
   assert.equal(next.round, 3);
 });
 
-test('legacy advanced-pointer Banking save normalizes consistently at every engine read', async () => {
-  const g = await bankingFixture();
-  g.dropped_players = [2];
-  g.current_player_index = 3;
-  const raw = JSON.stringify(g);
-  assert.equal(engine.currentPlayer(raw), 3);
-  assert.equal(engine.currentPlayer(raw), 3);
-  const normalized = await engine.dropPlayer(raw, 2);
-  assert.equal(JSON.parse(normalized).actions_left, 2);
-  assert.deepEqual(JSON.parse(normalized).players[2].resources, { gold: 2 });
-  assert.deepEqual(engine.timeIncrements(normalized), engine.timeIncrements(raw));
-  assert.equal(await engine.dropPlayer(normalized, 2), normalized);
-  const move = JSON.stringify({ Playing: 'EndTurn' });
-  assert.equal(engine.tryMove(raw, move, 3), engine.tryMove(normalized, move, 3));
-});
-
 test('opponent withdrawal does not cancel Persia Banking', async () => {
   const g = await bankingFixture();
   const result = JSON.parse(await engine.dropPlayer(JSON.stringify(g), 1));
@@ -180,18 +164,4 @@ test('setup drops cancel both civilization selection modes and preserve their re
       if (cursor === 0) assert.throws(() => engine.replay(JSON.stringify(legacy), {}), /empty action history/);
     }
   }
-});
-
-test('full replay repairs an old unfinished dropped game without replaying an extra move', async () => {
-  const start = await engine.init(2, [], {}, 'drop-replay', {});
-  const next = engine.tryMove(start, JSON.stringify({ Playing: 'EndTurn' }), engine.currentPlayer(start));
-  const g = JSON.parse(next);
-  g.dropped_players = [1];
-  const saved = JSON.stringify(g);
-  const result = engine.replay(saved, {});
-  assert.equal(engine.ended(result), true);
-  assert.equal(engine.cancelled(result), false, 'legacy unflagged saves keep their historical outcome');
-  assert.deepEqual(Array.from(engine.rankings(result)), [1, 2]);
-  assert.equal(engine.logLength(result), engine.logLength(saved));
-  assert.equal(engine.ended(engine.replay(saved, { to: engine.logLength(start) })), false);
 });

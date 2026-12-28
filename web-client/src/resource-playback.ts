@@ -47,9 +47,9 @@ export function frameResources(
       (typeof action.action === 'object' && action.action && !('Response' in action.action))
     )
       root = null;
-    const interrupted =
-      action.items?.some((item) => item.CombatRound || item.Text?.startsWith('triggers the event ')) ||
-      action.log?.some((line) => line.startsWith('A new game event has been triggered:'));
+    const interrupted = !!action.items?.some(
+      (item) => item.CombatRound || item.Text?.startsWith('triggers the event '),
+    );
     if (index < after) {
       if (interrupted) root = null;
       continue;

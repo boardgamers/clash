@@ -8,7 +8,7 @@ use server::city::City;
 use server::content::persistent_events::{EventResponse, PersistentEventRequest};
 use server::game::Game;
 use server::game_setup::{GameSetupBuilder, setup_game};
-use server::map::{Block, BlockPosition, HomeLayout, Terrain};
+use server::map::{Block, BlockPosition, Terrain};
 use server::playing_actions::PlayingAction;
 use server::position::Position;
 use server::resource_pile::ResourcePile;
@@ -209,7 +209,6 @@ fn withdrawals_preserve_four_player_exploration_regions_for_all_three_cards() {
         let mut game = setup_game(
             &GameSetupBuilder::new(4)
                 .seed("explorer-withdrawal-regression".into())
-                .home_layout(HomeLayout::ClockwiseV1)
                 .assigned_civilizations(vec![
                     "Greece".into(),
                     "China".into(),

@@ -8,8 +8,7 @@ describe('team option compatibility', () => {
   it('does not treat the truthy string none as enabled', () => {
     expect(hasTeams(undefined)).toBe(false);
     expect(hasTeams({ teams: 'none' })).toBe(false);
-    expect(hasTeams({ teams: false })).toBe(false);
-    for (const teams of [true, 'opposite', 'adjacent'] as const) expect(hasTeams({ teams })).toBe(true);
+    for (const teams of ['opposite', 'adjacent'] as const) expect(hasTeams({ teams })).toBe(true);
   });
   it('uses the team roster and never exposes a teammate for a spectator', () => {
     const view = { teams: [{ players: [0, 1] }, { players: [2, 3] }] } as View;

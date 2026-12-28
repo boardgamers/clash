@@ -1151,15 +1151,3 @@ test('known local Calendar stays local across an optimistic move acknowledgement
     assert.equal(app.session().view!.canUndo, true);
   } finally { app.close(); }
 });
-
-test('predicted undo preserves persisted six_player_layout metadata', () => {
-  const previous = { log_index: 0, log: [{ rounds: [{ turns: [{ actions: [] }] }] }] };
-  const current = {
-    ...previous,
-    six_player_layout: 'SymmetricV1',
-    log_index: 1,
-    log: [{ rounds: [{ turns: [{ actions: [{ action: ore }] }] }] }],
-  };
-  const undone = JSON.parse(predictUndo(JSON.stringify(previous), JSON.stringify(current))!);
-  assert.equal(undone.six_player_layout, 'SymmetricV1');
-});

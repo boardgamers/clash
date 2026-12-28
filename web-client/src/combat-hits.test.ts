@@ -26,20 +26,37 @@ function gameWith(actions: LoggedAction[]): Game {
 function battle(game: Game) {
   return combatJournal(journal(game)).find((e) => e.combat)!.combat!;
 }
-function legacy(fighters: number, modifiers: string, hits: number, value = 29): LoggedAction {
+function synthetic(fighters: number, modifiers: string, hits: number, value = 29): LoggedAction {
   return {
-    log: [
-      'Combat round 1',
-      'Player1: Combat: Attacking with 2 infantry and Vercingetorix',
-      `Player2: Combat: Defending with ${fighters} infantry and 2 settlers`,
-      `Player1: Combat: Roll 6 for combined combat value of ${value} and gets ${hits} hits against defending units`,
-      ...(modifiers ? [`Player2: Combat: Combat modifiers: ${modifiers}`] : []),
+    items: [
+      {
+        player: 0,
+        origin: { Ability: 'Combat' },
+        CombatRound: {
+          round: 1,
+          attackers: { infantry: 2, leader: 'Vercingetorix' },
+          defenders: { infantry: fighters, settlers: 2 },
+          defending_player: 1,
+        },
+      },
+      {
+        player: 0,
+        origin: { Ability: 'Combat' },
+        CombatRoll: {
+          rolls: [{ value: 6, unit_type: 'Infantry', bonus: false }],
+          combat_value: value,
+          hits,
+        },
+      },
+      ...(modifiers
+        ? [{ player: 1, origin: { Ability: 'Combat' }, Text: `Combat modifiers: ${modifiers}` }]
+        : []),
     ],
   };
 }
 for (const fighters of [3, 4])
   test(`29 value vs ${fighters} fighters: fortress cancels a hit before the unit cap`, () => {
-    const game = gameWith([legacy(fighters, 'fortress cancelled one hit', Math.min(4, fighters))]);
+    const game = gameWith([synthetic(fighters, 'fortress cancelled one hit', Math.min(4, fighters))]);
     const side = battle(game).attacker;
     assert.equal(side.cancelledHits?.before, 5);
     assert.equal(side.nominalHits, 4);
@@ -49,16 +66,48 @@ for (const fighters of [3, 4])
 
 test('China/Celts 29 value: Elephant + disembark WarShips cancel 5 to 3, paid Tactician makes 2', () => {
   const roll: LoggedAction = {
-    log: [
-      'Combat round 1',
-      'Player1: Combat: Attacking with 1 infantry and 1 cavalry and 1 elephant and Qin Shi Huang',
-      'Player2: Combat: Defending with 2 infantry and Vercingetorix and 2 settlers',
-      'Player1: Combat: Roll 4 (elephant, -1 hits, no combat value) for combined combat value of 0 and gets 0 hits against defending units',
-      'Player1: Combat: Combat modifiers: WarShips ignore the first hit in the first round of combat',
-      'Player2: Combat: Roll 6 for combined combat value of 29 and gets 3 hits against attacking units',
+    items: [
+      {
+        player: 0,
+        origin: { Ability: 'Combat' },
+        CombatRound: {
+          round: 1,
+          attackers: { infantry: 1, cavalry: 1, elephant: 1, leader: 'Qin Shi Huang' },
+          defenders: { infantry: 2, leader: 'Vercingetorix', settlers: 2 },
+          defending_player: 1,
+        },
+      },
+      {
+        player: 0,
+        origin: { Ability: 'Combat' },
+        CombatRoll: {
+          rolls: [{ value: 4, unit_type: 'Elephant', bonus: true }],
+          combat_value: 0,
+          hits: 0,
+          combat_modifiers: ['WarShips ignore the first hit in the first round of combat'],
+        },
+      },
+      {
+        player: 1,
+        origin: { Ability: 'Combat' },
+        CombatRoll: {
+          rolls: [{ value: 6, unit_type: 'Infantry', bonus: false }],
+          combat_value: 29,
+          hits: 3,
+        },
+      },
     ],
   };
-  const pay: LoggedAction = { log: ['Player1: Tactician: Pay 2 culture tokens, Ignore the first hit'] };
+  const pay: LoggedAction = {
+    items: [
+      {
+        player: 0,
+        origin: { Ability: 'Tactician' },
+        Resources: { balance: 'Pay', resources: { culture_tokens: 2 } },
+      },
+      { player: 0, origin: { Ability: 'Tactician' }, Text: 'Ignore the first hit' },
+    ],
+  };
   const game = gameWith([roll, pay]);
   const before = battleCues(game, 0, 1)[0].combat.defender;
   assert.equal(before.cancelledHits?.before, 5);
@@ -70,7 +119,7 @@ test('China/Celts 29 value: Elephant + disembark WarShips cancel 5 to 3, paid Ta
   assert.equal(cue.combat.defender.nominalHits, 2);
   assert.equal(cue.combat.defender.hits, 2);
   assert.deepEqual(cue.combat, battle(game));
-  assert.equal(roll.log!.at(-1)?.includes('gets 3 hits'), true, 'history is not rewritten');
+  assert.equal(roll.items![2].CombatRoll!.hits, 3, 'history is not rewritten');
 });
 
 test('overkill without cancellation and zero hits never acquire a false strike-through', () => {
@@ -78,18 +127,18 @@ test('overkill without cancellation and zero hits never acquire a false strike-t
     [29, 3, 5],
     [0, 0, 0],
   ]) {
-    const side = battle(gameWith([legacy(3, '', hits, value)])).attacker;
+    const side = battle(gameWith([synthetic(3, '', hits, value)])).attacker;
     assert.equal(side.nominalHits, nominal);
     assert.equal(side.hits, hits);
     assert.equal(side.cancelledHits, undefined);
   }
 });
 
-test('explicit multi-hit cancellation quantities, unknown legacy modifiers, and failed payments', () => {
-  const side = battle(gameWith([legacy(4, 'Shield cancels 2 hits', 3)])).attacker;
+test('explicit multi-hit cancellation quantities, unknown modifiers, and failed payments', () => {
+  const side = battle(gameWith([synthetic(4, 'Shield cancels 2 hits', 3)])).attacker;
   assert.equal(side.nominalHits, 3);
   assert.equal(side.cancelledHits?.before, 5);
-  const unknown = battle(gameWith([legacy(4, 'Unknown cancels hits', 2)])).attacker;
+  const unknown = battle(gameWith([synthetic(4, 'Unknown cancels hits', 2)])).attacker;
   assert.equal(unknown.nominalHits, undefined);
   assert.equal(unknown.cancelledHits, undefined);
   for (const note of [
@@ -97,7 +146,9 @@ test('explicit multi-hit cancellation quantities, unknown legacy modifiers, and 
     'Not enough resources, no payment made.',
     'Pay 2 culture tokens',
   ]) {
-    const side = battle(gameWith([legacy(4, '', 4), { log: [`Player2: Tactician: ${note}`] }])).attacker;
+    const side = battle(
+      gameWith([synthetic(4, '', 4), { items: [{ player: 1, origin: { Ability: 'Tactician' }, Text: note }] }]),
+    ).attacker;
     assert.equal(side.nominalHits, 5);
     assert.equal(side.hits, 4);
   }
@@ -146,20 +197,26 @@ test('structured hit reports retain uncancellable extras and later authoritative
 });
 
 test('Fortress, WarShips and Elephant combine explicitly; ambiguous prose never becomes arithmetic', () => {
-  const roll = legacy(
+  const roll = synthetic(
     4,
     'fortress cancelled one hit, WarShips ignore the first hit in the first round of combat',
     2,
   );
-  roll.log!.push(
-    'Player2: Combat: Roll 4 (elephant, -1 hits, no combat value) for combined combat value of 0 and gets 0 hits against attacking units',
-  );
+  roll.items!.push({
+    player: 1,
+    origin: { Ability: 'Combat' },
+    CombatRoll: {
+      rolls: [{ value: 4, unit_type: 'Elephant', bonus: true }],
+      combat_value: 0,
+      hits: 0,
+    },
+  });
   const side = battle(gameWith([roll])).attacker;
   assert.equal(side.cancelledHits?.before, 5);
   assert.equal(side.nominalHits, 2);
   assert.equal(side.hits, 2);
   for (const reason of ['Unknown cancels hits', 'Shield cancels 1 hit and another shield cancels 1 hit']) {
-    const unknown = battle(gameWith([legacy(3, reason, 3)])).attacker;
+    const unknown = battle(gameWith([synthetic(3, reason, 3)])).attacker;
     assert.equal(unknown.nominalHits, undefined);
     assert.equal(unknown.cancelledHits, undefined);
     assert.equal(unknown.hits, 3);

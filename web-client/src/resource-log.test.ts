@@ -33,8 +33,6 @@ for (const [resource, label] of Object.entries({ food: 'food', wood: 'wood', ore
       const tokenCount = (actions: LoggedAction[]) => journal(history(actions)).flatMap(e => e.event ? e.event.outcomes.flatMap(o => o.tokens) : e.tokens).filter(t => t.icon === resource).length;
       assert.equal(tokenCount([{ items: [structured, structured] }]), 2);
       assert.equal(tokenCount([{ items: [text] }]), 1);
-      assert.equal(tokenCount([{ log: [`Player1: Pandemics: ${text.Text}`] }]), 1);
-      assert.equal(lines([{ log: [`Player1: Pandemics: ${text.Text}`] }]).length, 1);
       assert.equal(lines([{ items: [structured] }, { items: [text] }]).length, 2);
     });
   }
@@ -70,12 +68,11 @@ test('correlation does not cross origin, player, item, action or transaction sem
   assert.equal(lines([{ items: [actual, prose('A separate effect'), text] }]).length, 3);
   assert.equal(lines([{ items: [actual, record({ wood: 1 }), text] }]).length, 3);
   assert.equal(lines([{ items: [actual, text, text] }]).length, 2);
-  assert.equal(lines([{ log: ['Player1: Event: Pay 1 gold', 'Player1: Event: Pay 1 gold'] }]).length, 2);
   assert.equal(resourceExplanation(prose('Added 1 gold'), record({ gold: 1 }, 'Gain')), 'Added 1 gold');
 });
 
 test('real checked-in Pandemics and Raids logs normalize without changing state or structured records', () => {
-  for (const name of ['incidents/pandemics/pandemics.outcome3', 'civilizations/vikings/raids.outcome2']) {
+  for (const name of ['incidents/pandemics/pandemics.outcome3', 'civilizations/vikings/raids.outcome3']) {
     const game: Game = JSON.parse(readFileSync(new URL(`../../server/tests/test_games/${name}.json`, import.meta.url), 'utf8'));
     const before = JSON.stringify(game);
     let echoes = 0;

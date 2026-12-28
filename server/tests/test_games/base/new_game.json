@@ -3,7 +3,6 @@
     "civilization": "ChooseCivilization"
   },
   "version": 2,
-  "home_layout": "ClockwiseV1",
   "state": "ChooseCivilization",
   "players": [
     {

@@ -327,20 +327,6 @@ test('an invalid pre-status research choice asks again instead of granting anoth
   assert.equal(JSON.parse(after).players[1].advances.filter((a: string) => a === 'Storage').length, 1);
 });
 
-test('previously saved status-phase research keys still resolve', () => {
-  const raw = research(), game = JSON.parse(raw);
-  game.early_choices = [{
-    player: 0, key: `${game.age}:${game.round}:0:status:FreeAdvance/advance`,
-    response: { SelectAdvance: 'Philosophy' },
-  }];
-  const restored = JSON.stringify(game);
-  assert.deepEqual(view(restored, 0).earlyChoices.find((o: any) => o.key.endsWith('/advance')).selected,
-    { SelectAdvance: 'Philosophy' });
-  const after = apply(restored, { Response: { SelectAdvance: 'Storage' } }, 1);
-  assert.ok(JSON.parse(after).players[0].advances.includes('Philosophy'));
-  assert.equal(JSON.parse(after).early_choices, undefined);
-});
-
 function shorter() {
   const game = JSON.parse(fixture('status_phase/free_advance'));
   game.options = { ...game.options, length: 'Shorter' };
@@ -430,12 +416,10 @@ test('second-slot actual request revalidation discards an invalid plan and leave
   assert.ok(!JSON.parse(raw).events.at(-1).handler.request.SelectAdvance.choices.includes('Medicine'));
 });
 
-test('second-only queue views never warn of an event and legacy first aliases do not replace second slots', () => {
-  let raw = shorter();
-  const g = JSON.parse(raw);
-  g.early_choices = [{ player: 1, key: '2:3:0:status:FreeAdvance/advance', response: { SelectAdvance: 'Math' } }];
-  raw = pickAdvance(JSON.stringify(g), 1, true, 'Medicine');
-  raw = queue(raw, 1, '2:3:0:status:FreeAdvance/advance', { SelectAdvance: 'Math' });
+test('second-only queue views never warn of an event and first slot edits do not replace second slots', () => {
+  let raw = pickAdvance(shorter(), 1, false, 'Math');
+  raw = pickAdvance(raw, 1, true, 'Medicine');
+  raw = pickAdvance(raw, 1, false, 'Math');
   assert.deepEqual(JSON.parse(raw).early_choices.map((c: any) => c.key).sort(), ['2:status/advance', '2:status/second/advance']);
   raw = apply(raw, { Playing: 'EndTurn' }, 0);
   const pending = JSON.parse(raw);

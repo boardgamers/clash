@@ -46,10 +46,7 @@ export function influenceRecap(
   const index = attempts.length - 1 - backwards;
   const attempt = attempts[index]!;
   const current = history.slice(Math.max(start, index));
-  const messages = current.flatMap((a) => [
-    ...(a.items ?? []).flatMap((i) => (i.Text ? [i.Text] : [])),
-    ...(a.log ?? []),
-  ]);
+  const messages = current.flatMap((a) => (a.items ?? []).flatMap((i) => (i.Text ? [i.Text] : [])));
   const success = messages.some((t) => influenceResult(t) === 'succeeded');
   const failure = messages.some((t) => influenceResult(t) === 'failed');
   const pending = messages.some((t) => /now has the option to pay .*increase the dice roll/.test(t));

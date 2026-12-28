@@ -35,7 +35,6 @@ fn new_game() {
         &GameSetupBuilder::new(2)
             .options(GameOptions {
                 civilization: CivSetupOption::ChooseCivilization,
-                legacy_undo: None,
                 patch: PatchOption::Standard,
                 ..GameOptions::default()
             })

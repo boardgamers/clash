@@ -15,9 +15,7 @@ use crate::log::{
     ActionLogAge, ActionLogRound, SetupTurnType, TurnType, add_start_turn_action_if_needed,
     add_turn_log,
 };
-use crate::map::{
-    HomeLayout, Map, MapSetup, SixPlayerLayout, game_map_setup, get_map_setup_for_options,
-};
+use crate::map::{Map, MapSetup, game_map_setup, get_map_setup_for_options};
 use crate::objective_card::gain_objective_card_from_pile;
 use crate::player::{Player, gain_unit};
 use crate::resource_pile::ResourcePile;
@@ -46,8 +44,6 @@ pub struct GameSetup {
     random_map: bool,
     options: GameOptions,
     assigned_civilizations: Vec<String>,
-    home_layout: HomeLayout,
-    six_player_layout: SixPlayerLayout,
 }
 
 #[must_use]
@@ -57,8 +53,6 @@ pub struct GameSetupBuilder {
     random_map: bool,
     options: GameOptions,
     assigned_civilizations: Vec<String>,
-    home_layout: HomeLayout,
-    six_player_layout: SixPlayerLayout,
 }
 
 impl GameSetupBuilder {
@@ -69,25 +63,7 @@ impl GameSetupBuilder {
             random_map: true,
             options: GameOptions::default(),
             assigned_civilizations: Vec::new(),
-            home_layout: HomeLayout::ClockwiseV1,
-            six_player_layout: if player_amount == 6 {
-                SixPlayerLayout::SymmetricV1
-            } else {
-                SixPlayerLayout::Legacy
-            },
         }
-    }
-
-    /// Explicit compatibility override for replaying historical setups.
-    pub fn home_layout(mut self, layout: HomeLayout) -> Self {
-        self.home_layout = layout;
-        self
-    }
-
-    /// Preserve the original region partition when reconstructing a saved game.
-    pub fn six_player_layout(mut self, layout: SixPlayerLayout) -> Self {
-        self.six_player_layout = layout;
-        self
     }
 
     pub fn seed(mut self, seed: String) -> Self {
@@ -117,8 +93,6 @@ impl GameSetupBuilder {
             random_map: self.random_map,
             options: self.options,
             assigned_civilizations: self.assigned_civilizations,
-            home_layout: self.home_layout,
-            six_player_layout: self.six_player_layout,
         }
     }
 }
@@ -167,8 +141,6 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         random_map: setup.random_map,
         options: normalized_options,
         assigned_civilizations: setup.assigned_civilizations.clone(),
-        home_layout: setup.home_layout,
-        six_player_layout: setup.six_player_layout,
     };
     let setup = &effective_setup;
 
@@ -207,12 +179,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
     players.push(Player::new(cache.get_civilization(PIRATES), players.len()));
 
     let (map_setup, map) = if setup.random_map && civilization_draft.is_none() {
-        let setup = get_map_setup_for_options(
-            setup.player_amount,
-            setup.home_layout,
-            setup.six_player_layout,
-            &setup.options,
-        );
+        let setup = get_map_setup_for_options(setup.player_amount, &setup.options);
         let map = Map::random_map(&mut rng, &setup);
         (Some(setup), map)
     } else {
@@ -249,8 +216,6 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         trade_marks: Vec::new(),
         next_trade_id: 0,
         trade_asks_this_turn: 0,
-        home_layout: setup.home_layout,
-        six_player_layout: setup.six_player_layout,
         action_plan: None,
         early_choices: vec![],
         early_choice_update: false,
@@ -262,10 +227,7 @@ pub fn setup_game_with_cache(setup: &GameSetup, cache: Cache) -> Game {
         historical_actions: false,
         version: JSON_SCHEMA_VERSION,
         cancelled: false,
-        options: GameOptions {
-            legacy_undo: None,
-            ..setup.options.clone()
-        },
+        options: setup.options.clone(),
         cache,
         state: if setup.options.civilization != CivSetupOption::Random {
             GameState::ChooseCivilization

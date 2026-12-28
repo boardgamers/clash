@@ -5,7 +5,6 @@ import { positionXY } from './model.ts';
 export function strategyHome(game: Game, seat?: number): string | undefined {
   const player = game.players.find((p) => p.id === seat);
   if (!player) return;
-  const names = [player.name, player.civilization, `Player${player.id + 1}`, `Player ${player.id + 1}`];
   for (const age of game.log ?? []) {
     if (age.age !== 0) continue;
     for (const round of age.rounds)
@@ -19,10 +18,6 @@ export function strategyHome(game: Game, seat?: number): string | undefined {
               i.Structure.balance === 'Gain',
           )?.Structure?.position;
           if (city) return city;
-          for (const line of action.log ?? []) {
-            const match = line.match(/^(.+?): Setup: .*\bGain city ([A-Z]+\d+)\b/);
-            if (match && names.includes(match[1])) return match[2];
-          }
         }
   }
   return (

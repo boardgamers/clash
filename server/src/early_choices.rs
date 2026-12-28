@@ -130,16 +130,8 @@ fn advance_key(game: &Game, second: bool) -> String {
     if second {
         format!("{}:status/second/advance", game.age)
     } else {
-        // Keep the original first-pass key and accept older event-scoped saves.
         format!("{}:status/advance", game.age)
     }
-}
-
-fn matches_advance_key(game: &Game, key: &str, second: bool) -> bool {
-    key == advance_key(game, second)
-        || (!second
-            && key.starts_with(&format!("{}:", game.age))
-            && key.ends_with(":FreeAdvance/advance"))
 }
 
 fn advance_offer(game: &Game, player: usize, second: bool) -> Option<Offer> {
@@ -183,10 +175,11 @@ fn advance_offer(game: &Game, player: usize, second: bool) -> Option<Offer> {
     if second {
         // Preview prerequisites only: never run listeners, bonuses, incidents or
         // random choices while saving a plan. The real request is authoritative.
+        let first_key = advance_key(game, false);
         if let Some(EventResponse::SelectAdvance(first)) = game
             .early_choices
             .iter()
-            .find(|c| c.player == player && matches_advance_key(game, &c.key, false))
+            .find(|c| c.player == player && c.key == first_key)
             .map(|c| &c.response)
             && p.can_advance_free(*first, game)
         {
@@ -219,7 +212,7 @@ fn advance_offer(game: &Game, player: usize, second: bool) -> Option<Offer> {
     let selected = game
         .early_choices
         .iter()
-        .find(|c| c.player == player && matches_advance_key(game, &c.key, second))
+        .find(|c| c.player == player && c.key == key)
         .map(|c| c.response.clone());
     Some(Offer {
         key,
@@ -408,11 +401,9 @@ fn current_offers(game: &Game, player: usize) -> Vec<Offer> {
 }
 
 fn saved_choice<'a>(game: &'a Game, player: usize, key: &str) -> Option<&'a SavedChoice> {
-    let first = matches_advance_key(game, key, false);
-    game.early_choices.iter().find(|choice| {
-        choice.player == player
-            && (choice.key == key || first && matches_advance_key(game, &choice.key, false))
-    })
+    game.early_choices
+        .iter()
+        .find(|choice| choice.player == player && choice.key == key)
 }
 
 pub fn is_saved_offer(game: &Game, player: usize, key: &str) -> bool {
@@ -428,8 +419,7 @@ pub fn can_save(game: &Game, player: usize, key: &str, response: Option<&EventRe
     }
     (player != game.active_player() || (game.events.is_empty() && key.contains(":objective:")))
         && offers(game, player).iter().any(|offer| {
-            (offer.key == key
-                || matches_advance_key(game, key, false) && offer.key == advance_key(game, false))
+            offer.key == key
                 && response.is_none_or(|r| offer.options.iter().any(|o| &o.response == r))
         })
 }
@@ -443,28 +433,13 @@ pub fn save(
     if !can_save(game, player, key, response.as_ref()) {
         return Err("This early choice is no longer available".into());
     }
-    let first = matches_advance_key(game, key, false);
-    let key = if first {
-        advance_key(game, false)
-    } else {
-        key.to_owned()
-    };
-    if first {
-        let aliases: Vec<_> = game
-            .early_choices
-            .iter()
-            .filter(|c| c.player == player && matches_advance_key(game, &c.key, false))
-            .map(|c| c.key.clone())
-            .collect();
-        game.early_choices
-            .retain(|c| c.player != player || !aliases.contains(&c.key));
-    }
+    let first = key == advance_key(game, false);
     game.early_choices.retain(|c| c.player != player || (c.key != key && !matches!((&c.response, &response),
         (EventResponse::SelectHandCards(a), Some(EventResponse::SelectHandCards(b))) if !a.is_empty() && a == b && key.contains(":objective:"))));
     if let Some(response) = response {
         game.early_choices.push(SavedChoice {
             player,
-            key: key.clone(),
+            key: key.to_owned(),
             response,
         });
     }
@@ -563,10 +538,10 @@ pub fn take_ready(game: &mut Game) -> Option<EventResponse> {
     } else {
         format!("{}{suffix}", scope(game, index)?)
     };
-    let legacy_key = format!("{}{suffix}", scope(game, index)?);
-    let at = game.early_choices.iter().position(|c| {
-        c.player == player && (c.key == key || suffix == "advance" && c.key == legacy_key)
-    })?;
+    let at = game
+        .early_choices
+        .iter()
+        .position(|c| c.player == player && c.key == key)?;
     let response = &game.early_choices[at].response;
     let valid = match (&handler.request, response) {
         (PersistentEventRequest::SelectPlayer(r), EventResponse::SelectPlayer(p)) => {

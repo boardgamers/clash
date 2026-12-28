@@ -2,10 +2,9 @@ import { publicActions } from './replay-actions.ts';
 import type { Game, View, LoggedAction } from './types.ts';
 export interface EventNotice { key: string; cursor: number; name: string; rules: string[] }
 function triggered(action: LoggedAction): string[] {
-  return [...new Set([
-    ...(action.log ?? []).flatMap(line => line.match(/^A new game event has been triggered: (.+)$/)?.[1] ?? []),
-    ...(action.items ?? []).flatMap(item => item.Text?.match(/^triggers the event (.+)$/)?.[1] ?? []),
-  ])];
+  return [
+    ...new Set((action.items ?? []).flatMap((item) => item.Text?.match(/^triggers the event (.+)$/)?.[1] ?? [])),
+  ];
 }
 /** Read public trigger records, never the event deck or current private hand. */
 export function eventNotices(game: Game, view: Pick<View,'eventCatalog' | 'pendingEvent'>, after: number, through = Infinity): EventNotice[] {

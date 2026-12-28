@@ -8,7 +8,6 @@ use server::{
     game_api,
     game_data::GameData,
     game_setup::{GameSetupBuilder, setup_game},
-    map::SixPlayerLayout,
     playing_actions::PlayingAction,
     web_view,
 };
@@ -114,14 +113,6 @@ fn every_capacity_valid_draft_is_private_disjoint_and_replayable() {
                 let mut game = setup(count, option.clone(), teams);
                 assert!(game.options.civilization == option);
                 assert_eq!(game.state, GameState::ChooseCivilization);
-                assert_eq!(
-                    game.six_player_layout,
-                    if count == 6 {
-                        SixPlayerLayout::SymmetricV1
-                    } else {
-                        SixPlayerLayout::Legacy
-                    }
-                );
                 assert!(game.map.tiles.is_empty());
                 let offers = game.civilization_draft.as_ref().unwrap().offers.clone();
                 assert_eq!(offers.len(), count);
@@ -196,14 +187,6 @@ fn every_capacity_valid_draft_is_private_disjoint_and_replayable() {
                 }
                 assert_eq!(game.state, GameState::Playing);
                 assert!(game.civilization_draft.is_none());
-                assert_eq!(
-                    game.six_player_layout,
-                    if count == 6 {
-                        SixPlayerLayout::SymmetricV1
-                    } else {
-                        SixPlayerLayout::Legacy
-                    }
-                );
                 assert!(!game.map.tiles.is_empty());
                 assert_same_setup(&load(save(&game)), &game, count);
                 let boundary = game_api::log_length(&game);

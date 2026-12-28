@@ -96,10 +96,7 @@ function excluded(raw: string, move: unknown, seat: number) {
     const humanIds = game.players
       .filter((p: Json) => !['Barbarians', 'Pirates'].includes(p.civilization))
       .map((p: Json) => p.id as number);
-    const teamsActive =
-      game.options?.teams === true ||
-      game.options?.teams === 'opposite' ||
-      game.options?.teams === 'adjacent';
+    const teamsActive = game.options?.teams === 'opposite' || game.options?.teams === 'adjacent';
     const ring =
       teamsActive && humanIds.length === 4
         ? [0, 2, 1, 3]
@@ -229,12 +226,9 @@ export function predictUndo(previous: string, current: string): string | null {
   const undone = actions?.[after.log_index - 1];
   if (!undone) return null;
   delete undone.items;
-  delete undone.log;
   delete undone.combat_stats;
   delete undone.undo;
   before.log = log;
-  if (after.six_player_layout !== undefined) before.six_player_layout = after.six_player_layout;
-  else delete before.six_player_layout;
   delete before.early_choice_update;
   // Calendar may let the triggering action be undone while sealing everything
   // before it, as if the owner had peeked first. Knowledge is not rewound.

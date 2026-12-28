@@ -1,5 +1,5 @@
 use super::*;
-use crate::map::{HomeLayout, MapPreset, Terrain, UNEXPLORED_BLOCK, block_tiles, get_map_setup};
+use crate::map::{MapPreset, Terrain, UNEXPLORED_BLOCK, block_tiles, get_map_setup};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashSet};
 
@@ -7,7 +7,7 @@ fn preview_geometry() -> Value {
     let mut layouts = vec![];
     for preset in [MapPreset::Standard, MapPreset::CommunityV1] {
         for players in 2..=4 {
-            let setup = get_map_setup(players, HomeLayout::ClockwiseV1, preset);
+            let setup = get_map_setup(players, preset);
             let mut regions = vec![];
             for (seat, home) in setup.home_positions.iter().enumerate() {
                 let mut region = preview_region(&home.position, &home.block);
@@ -132,7 +132,7 @@ fn diagram_regions(players: usize) -> Vec<Vec<Position>> {
     }
 }
 
-// Cells ordered Fertile (capital), Forest, Mountain, Barren; Legacy home order.
+// Cells ordered Fertile (capital), Forest, Mountain, Barren; clockwise home order.
 fn diagram_homes(players: usize) -> Vec<[(i32, i32); 4]> {
     match players {
         2 => vec![
@@ -141,14 +141,14 @@ fn diagram_homes(players: usize) -> Vec<[(i32, i32); 4]> {
         ],
         3 => vec![
             [(5, 3), (4, 2), (6, 2), (5, 1)],
-            [(2, 10), (2, 12), (1, 9), (1, 11)],
             [(7, 11), (8, 10), (7, 13), (8, 12)],
+            [(2, 10), (2, 12), (1, 9), (1, 11)],
         ],
         4 => vec![
             [(3, 3), (2, 2), (4, 2), (3, 1)],
             [(8, 6), (8, 4), (9, 7), (9, 5)],
-            [(1, 11), (1, 13), (0, 10), (0, 12)],
             [(6, 14), (7, 15), (5, 15), (6, 16)],
+            [(1, 11), (1, 13), (0, 10), (0, 12)],
         ],
         _ => unreachable!(),
     }
@@ -185,38 +185,36 @@ fn every_region_and_home_terrain_matches_the_post7_diagram() {
 fn all_presets_are_connected_disjoint_and_fit_the_original_tile_pool() {
     for preset in [MapPreset::Standard, MapPreset::CommunityV1] {
         for count in 2..=4 {
-            for layout in [HomeLayout::Legacy, HomeLayout::ClockwiseV1] {
-                let setup = get_map_setup(count, layout, preset);
-                assert_eq!(setup.home_positions.len(), count);
-                assert!(setup.free_positions.len() <= super::super::BLOCKS.len());
-                let mut all = HashSet::new();
-                for region in setup
-                    .home_positions
-                    .iter()
-                    .map(|h| &h.position)
-                    .chain(&setup.free_positions)
-                {
-                    let cells = sorted(block_tiles(region));
-                    assert_eq!(cells.len(), 4);
-                    // Exploration may reverse a region, never move its occupied hexes.
-                    let reversed = UNEXPLORED_BLOCK.tiles(region, (region.rotation + 3) % 6);
-                    assert_eq!(cells, sorted(reversed.into_iter().map(|(p, _)| p)));
-                    for p in cells {
-                        assert!(all.insert(p), "overlap at {p}");
-                    }
+            let setup = get_map_setup(count, preset);
+            assert_eq!(setup.home_positions.len(), count);
+            assert!(setup.free_positions.len() <= super::super::BLOCKS.len());
+            let mut all = HashSet::new();
+            for region in setup
+                .home_positions
+                .iter()
+                .map(|h| &h.position)
+                .chain(&setup.free_positions)
+            {
+                let cells = sorted(block_tiles(region));
+                assert_eq!(cells.len(), 4);
+                // Exploration may reverse a region, never move its occupied hexes.
+                let reversed = UNEXPLORED_BLOCK.tiles(region, (region.rotation + 3) % 6);
+                assert_eq!(cells, sorted(reversed.into_iter().map(|(p, _)| p)));
+                for p in cells {
+                    assert!(all.insert(p), "overlap at {p}");
                 }
-                let start = *all.iter().next().expect("nonempty map");
-                let mut seen = HashSet::from([start]);
-                let mut todo = vec![start];
-                while let Some(p) = todo.pop() {
-                    for next in p.neighbors() {
-                        if all.contains(&next) && seen.insert(next) {
-                            todo.push(next);
-                        }
-                    }
-                }
-                assert_eq!(all, seen);
             }
+            let start = *all.iter().next().expect("nonempty map");
+            let mut seen = HashSet::from([start]);
+            let mut todo = vec![start];
+            while let Some(p) = todo.pop() {
+                for next in p.neighbors() {
+                    if all.contains(&next) && seen.insert(next) {
+                        todo.push(next);
+                    }
+                }
+            }
+            assert_eq!(all, seen);
         }
     }
 }

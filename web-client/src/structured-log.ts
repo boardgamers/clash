@@ -51,13 +51,19 @@ function source(item: Item, context?: Context): string {
   return words(Object.values(origin)[0]);
 }
 
+export interface ReadableLoggedAction extends LoggedAction {
+  log: string[];
+}
+export type ReadableGame = Omit<Game, 'log'> & {
+  log?: {
+    age: number;
+    rounds: { round: number; turns: { turn_type: unknown; actions?: ReadableLoggedAction[] }[] }[];
+  }[];
+};
+
 // Keep the journal's presentation parsers at a single boundary. Engine records
-// remain structured and immutable; legacy saved logs already contain prose.
+// remain structured and immutable.
 function lines(game: Game, action: LoggedAction, context?: Context): string[] {
-  // Older saves logged optional cost conversions merely for owning the advance.
-  // Their payment records remain authoritative; do not present those offers as uses.
-  const offeredDiscount = (text: string) => /(?:^|: )(?:Reduce the cost of 1 (?:Infantry|Settler) to 1 mood token|Can pay the Draft cost as culture tokens|Mercenaries: Draft 1 Infantry or Ship with mood or gold)$/.test(text);
-  if (action.log) return action.log.filter(line => !offeredDiscount(line) && !/: Pay\s*$/.test(line));
   const result: string[] = [];
   const stats = action.combat_stats as { attacker?: { player?: number } } | undefined;
   let attacker = stats?.attacker?.player;
@@ -78,7 +84,7 @@ function lines(game: Game, action: LoggedAction, context?: Context): string[] {
       : source(item, context);
     const write = (text: string) => add(item.player, origin, text);
     const text = resourceExplanation(item, items[index - 1]);
-    if (text !== undefined && !offeredDiscount(text)) {
+    if (text !== undefined) {
       const event = text.match(/^triggers the event (.+)$/);
       if (event) result.push(`A new game event has been triggered: ${event[1]}`);
       else if (text === 'wins the battle')
@@ -181,7 +187,7 @@ function lines(game: Game, action: LoggedAction, context?: Context): string[] {
       add(
         item.player,
         'Combat',
-        `Roll ${dice} → combat value ${roll.combat_value} → ${roll.hits} hits against ${item.player === attacker ? 'defending' : 'attacking'} units`,
+        `Roll ${dice} → combat value ${roll.combat_value} → ${roll.hits} ${roll.hits === 1 ? 'hit' : 'hits'} against ${item.player === attacker ? 'defending' : 'attacking'} units`,
       );
       if (roll.combat_modifiers?.length)
         add(item.player, 'Combat', `Combat modifiers: ${roll.combat_modifiers.join(', ')}`);
@@ -200,7 +206,7 @@ function lines(game: Game, action: LoggedAction, context?: Context): string[] {
   return result;
 }
 
-export function readableHistory(game: Game, context?: Context): Game {
+export function readableHistory(game: Game, context?: Context): ReadableGame {
   const inferred: Record<string, string> = {};
   let eventName: string | undefined;
   const playedCards = new Map<number, number>();

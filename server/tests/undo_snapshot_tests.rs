@@ -132,7 +132,6 @@ fn full_diff_equivalence_and_retained_history_survive_reload_undo_redo_and_branc
     let tail = actions.last().unwrap();
     assert_eq!(tail.action, fixture_collect());
     assert!(tail.items.is_empty());
-    assert!(tail.log.is_empty());
     assert!(tail.undo.is_empty());
     assert!(tail.combat_stats.is_none());
     assert!(undone.can_redo());

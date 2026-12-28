@@ -1,5 +1,5 @@
 use super::*;
-use crate::map::{Block, HomeLayout, Map, MapPreset, Terrain, get_map_setup};
+use crate::map::{Block, Map, MapPreset, Terrain, get_map_setup};
 use crate::utils::Rng;
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -115,24 +115,10 @@ const PHOTOGRAPH_REGIONS: [[&str; 4]; 4] = [
 #[test]
 fn symmetric_regions_match_photograph_and_rotate_six_times_without_gaps() {
     let center = Position::from_offset("G7");
-    let setup = symmetric_map_setup();
-    let legacy = map_setup();
+    let setup = map_setup();
     assert_eq!(setup.home_positions.len(), 6);
     assert_eq!(setup.revealed_seas, vec![center]);
     assert_eq!(setup.free_positions.len(), 24);
-    assert_eq!(
-        setup
-            .home_positions
-            .iter()
-            .map(|home| positions(&home.block, &home.position))
-            .collect::<Vec<_>>(),
-        legacy
-            .home_positions
-            .iter()
-            .map(|home| positions(&home.block, &home.position))
-            .collect::<Vec<_>>()
-    );
-    assert_ne!(setup.free_positions, legacy.free_positions);
 
     let region_cells = |block: &BlockPosition| -> HashSet<Position> {
         positions(&super::super::UNEXPLORED_BLOCK, block)
@@ -188,34 +174,21 @@ fn symmetric_regions_match_photograph_and_rotate_six_times_without_gaps() {
             assert!(occupied.insert(point), "overlapping region at {point}");
         }
     }
-    let mut old_footprint = HashSet::from([center]);
-    for home in &legacy.home_positions {
-        old_footprint.extend(positions(&home.block, &home.position));
-    }
-    for block in &legacy.free_positions {
-        old_footprint.extend(region_cells(block));
-    }
     assert_eq!(occupied.len(), 121);
-    assert_eq!(
-        occupied, old_footprint,
-        "preserve the six notches and outline"
-    );
 }
 
 #[test]
 fn homes_follow_a_b_c_a_b_c_clockwise_with_unmoved_start_cities() {
     let expected = ["G2", "L4", "L9", "G12", "B9", "B4"];
     for preset in [MapPreset::Standard, MapPreset::CommunityV1] {
-        for layout in [HomeLayout::Legacy, HomeLayout::ClockwiseV1] {
-            let setup = get_map_setup(6, layout, preset);
-            let capitals: Vec<_> = setup
-                .home_positions
-                .iter()
-                .map(|h| positions(&h.block, &h.position)[0].to_string())
-                .collect();
-            assert_eq!(capitals, expected, "six seats are always clockwise");
-            assert_eq!(setup.free_positions, map_setup().free_positions);
-        }
+        let setup = get_map_setup(6, preset);
+        let capitals: Vec<_> = setup
+            .home_positions
+            .iter()
+            .map(|h| positions(&h.block, &h.position)[0].to_string())
+            .collect();
+        assert_eq!(capitals, expected, "six seats are always clockwise");
+        assert_eq!(setup.free_positions, map_setup().free_positions);
     }
 }
 

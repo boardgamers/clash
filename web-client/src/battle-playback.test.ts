@@ -49,13 +49,16 @@ test('multiple completed rounds queue in order, and unrelated later actions do n
     [1, 2],
   );
   const actions = game.log![0].rounds[0].turns[0].actions!;
-  actions.push({ action: { Playing: 'EndTurn' }, log: ['Player1: Turn: Ends turn'] });
+  actions.push({
+    action: { Playing: 'EndTurn' },
+    items: [{ player: 0, origin: { Ability: 'End Turn' }, Text: 'Ends turn' }],
+  });
   game.log_index = actions.length;
   assert.deepEqual(battleCues(game, 2), []);
   assert.equal(historyThrough(game, 1).log![0].rounds[0].turns[0].actions!.length, 1);
 });
 
-test('recorded pending locations and legacy prose work without live event data', () => {
+test('recorded pending locations work without live event data', () => {
   const game = fixture('retreat_no.outcome1');
   game.events = [];
   game.board_history = {
@@ -72,18 +75,6 @@ test('recorded pending locations and legacy prose work without live event data',
     ],
   };
   assert.equal(battleCues(game, 0, 1)[0].location?.defender.position, 'C1');
-  game.log![0].rounds[0].turns[0].actions = [
-    {
-      log: [
-        'Combat round 1',
-        'Player1: Combat: Attacking with 1 infantry, Roll 6 (infantry, +1 combat value) for combined combat value of 7 and gets 1 hits against defending units',
-        'Player2: Combat: Defending with 1 infantry, Roll 1 (leader, no bonus) for combined combat value of 1 and gets 0 hits against attacking units',
-        'Attacker wins',
-      ],
-    },
-  ];
-  game.log_index = 1;
-  assert.equal(battleCues(game, 0)[0].combat.attacker.hits, 1);
 });
 
 test('rolls arriving after a tactics prompt stay assigned to their public battle participants', () => {

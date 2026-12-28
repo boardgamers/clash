@@ -27,7 +27,7 @@ use crate::victory_points::compare_score;
 use crate::wonder::Wonder;
 use crate::{city::City, game_data, map::Map, player::Player, position::Position};
 use itertools::Itertools;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 #[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Default)]
@@ -151,9 +151,6 @@ impl From<&str> for GameMessage {
 pub struct GameOptions {
     #[serde(default, skip_serializing_if = "crate::map::MapPreset::is_default")]
     pub map: crate::map::MapPreset,
-    // Read old saves only. Cleared on load; unrestricted undo is no longer a rule.
-    #[serde(default, rename = "undo", skip_serializing)]
-    pub legacy_undo: Option<String>,
     #[serde(default)]
     #[serde(skip_serializing_if = "CivSetupOption::is_default")]
     pub civilization: CivSetupOption,
@@ -169,7 +166,7 @@ pub struct GameOptions {
 }
 
 /// Team seating choice. Lobby seats remain AABB; only home positions differ.
-#[derive(Serialize, PartialEq, Eq, Clone, Copy, Debug, Default)]
+#[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Debug, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum TeamMode {
     #[default]
@@ -187,39 +184,6 @@ impl TeamMode {
     #[must_use]
     pub fn is_enabled(self) -> bool {
         self != Self::None
-    }
-}
-
-impl<'de> Deserialize<'de> for TeamMode {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct ModeVisitor;
-
-        impl serde::de::Visitor<'_> for ModeVisitor {
-            type Value = TeamMode;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-                formatter.write_str("a team mode (none, opposite, adjacent) or legacy boolean")
-            }
-
-            fn visit_bool<E: serde::de::Error>(self, value: bool) -> Result<Self::Value, E> {
-                Ok(if value {
-                    TeamMode::Opposite
-                } else {
-                    TeamMode::None
-                })
-            }
-
-            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
-                match value {
-                    "none" | "None" => Ok(TeamMode::None),
-                    "opposite" | "Opposite" => Ok(TeamMode::Opposite),
-                    "adjacent" | "Adjacent" => Ok(TeamMode::Adjacent),
-                    _ => Err(E::unknown_variant(value, &["none", "opposite", "adjacent"])),
-                }
-            }
-        }
-
-        deserializer.deserialize_any(ModeVisitor)
     }
 }
 
@@ -308,8 +272,6 @@ pub struct Game {
     pub options: GameOptions,
     /// Executing retained history, never supplied by a serialized live save.
     pub(crate) historical_actions: bool,
-    pub home_layout: crate::map::HomeLayout,
-    pub six_player_layout: crate::map::SixPlayerLayout,
     pub version: u16, // JSON schema version
     pub state: GameState,
     /// Set only when an explicit platform drop cancels the game during setup or Age I.
@@ -1069,55 +1031,6 @@ impl Game {
         }
         self.state = GameState::Finished;
         true
-    }
-
-    /// Recognize only the legacy standalone Banking shape. Other turn-start
-    /// handlers and nested continuations do not qualify for load-time repair.
-    fn dropped_banking_player(&self) -> Option<usize> {
-        use crate::content::persistent_events::PersistentEventRequest;
-        use crate::special_advance::SpecialAdvance;
-        let [event] = self.events.as_slice() else {
-            return None;
-        };
-        let handler = event.player.handler.as_ref()?;
-        (matches!(self.state, GameState::Playing)
-            && matches!(event.event_type, PersistentEventType::TurnStart)
-            && event.origin_override.is_none()
-            && event.players_used.is_empty()
-            && handler.priority == 5
-            && self.dropped_players.contains(&event.player.index)
-            && handler.origin == EventOrigin::SpecialAdvance(SpecialAdvance::Banking)
-            && matches!(handler.request, PersistentEventRequest::ResourceReward(_))
-            && handler.response.is_none())
-        .then_some(event.player.index)
-    }
-
-    /// Repair the old withdrawal shape: the seat pointer advanced, but Banking
-    /// still belongs to the departed seat and the successor has not started.
-    /// Restore the proven owner before completing the mandatory reward through
-    /// the recorded boundary. Equal owner pointers do not re-enter this repair.
-    pub(crate) fn reconcile_dropped_banking(&mut self) {
-        let Some(player) = self.dropped_banking_player() else {
-            return;
-        };
-        if self.human_players_count() <= 1 || self.current_player_index == player {
-            return;
-        }
-        let next = self.next_active_seat_in_ring(player);
-        // The old code entered next_round at the boundary. Do not guess whether
-        // that round's effects have already run; only repair the confirmed shape.
-        if next != Some(self.current_player_index)
-            || self.current_player_index == self.starting_player_index
-            || self.log.is_empty()
-            || current_turn_log(self).turn_type != TurnType::Player(player)
-        {
-            return;
-        }
-        self.current_player_index = player;
-        let clocks = self.time_increments.clone();
-        *self = crate::board_history::settle(self.clone())
-            .expect("could not complete legacy withdrawn Banking reward");
-        self.time_increments = clocks;
     }
 
     /// Remove a player while keeping surviving seat indices and round order stable.

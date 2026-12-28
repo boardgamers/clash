@@ -253,8 +253,7 @@ test('Vermin explains why an opponent without Storage is unaffected', () => {
     actions: [
       {
         action: { Playing: { Advance: {} } },
-        log: ['Player2: Advance: Gain Storage without taking an event token'],
-        items: [{ player: 1, Advance: { advance: 'Storage', balance: 'Gain' } }],
+        items: [{ player: 1, origin: { Ability: 'Advance' }, Advance: { advance: 'Storage', balance: 'Gain' } }],
       },
     ],
   });
@@ -312,16 +311,14 @@ const publicView = (eventCatalog = [info]) => ({
 
 test('later recruitment and research do not rewrite the explanation of earlier events', () => {
   const game = history([
-    { log: ['A new game event has been triggered: Epidemics'] },
+    { items: [{ player: 0, Text: 'triggers the event Epidemics' }] },
     {
       action: { Playing: { Recruit: {} } },
-      log: ['Player1: Recruit: Gain 1 settler at D2'],
-      items: [{ player: 0, Units: { units: { settlers: 1 }, balance: 'Gain' } }],
+      items: [{ player: 0, origin: { Ability: 'Recruit' }, Units: { units: { settlers: 1 }, balance: 'Gain', position: 'D2' } }],
     },
     {
       action: { Playing: { Advance: {} } },
-      log: ['Player1: Advance: Gain Sanitation without taking an event token'],
-      items: [{ player: 0, Advance: { advance: 'Sanitation', balance: 'Gain' } }],
+      items: [{ player: 0, origin: { Ability: 'Advance' }, Advance: { advance: 'Sanitation', balance: 'Gain' } }],
     },
   ]);
   game.players[0].units!.push({ id: 1, unit_type: 'Settler', position: 'D2' });
@@ -334,11 +331,10 @@ test('later recruitment and research do not rewrite the explanation of earlier e
 
 test('later loss of an advance does not erase historical protection', () => {
   const game = history([
-    { log: ['A new game event has been triggered: Epidemics'] },
+    { items: [{ player: 0, Text: 'triggers the event Epidemics' }] },
     {
       action: { Playing: 'EndTurn' },
-      log: ['Player1: Anarchy: Lost Sanitation'],
-      items: [{ player: 0, Advance: { advance: 'Sanitation', balance: 'Loss' } }],
+      items: [{ player: 0, origin: { Ability: 'Anarchy' }, Advance: { advance: 'Sanitation', balance: 'Loss' } }],
     },
   ]);
   assert.equal(journal(game, publicView())[0].event!.explanations[0].text, 'Protected by Sanitation');
@@ -348,23 +344,31 @@ test('events with the same name use their recorded card ID rather than arbitrary
   const catalog = [9, 10].map((id) => ({ ...info, id, name: 'A good year', rules: [`Variant ${id}`] }));
   const game = history([
     {
-      log: ['A new game event has been triggered: A good year', 'Player1: A good year: Gain 1 food'],
-      items: [{ player: 0, origin: { Incident: 10 } }],
+      items: [
+        { player: 0, Text: 'triggers the event A good year' },
+        { player: 0, origin: { Incident: 10 }, Resources: { balance: 'Gain', resources: { food: 1 } } },
+      ],
     },
   ]);
   assert.equal(journal(game, publicView(catalog))[0].event!.info?.id, 10);
-  game.log![0].rounds[0].turns[0].actions![0].items = [];
+  game.log![0].rounds[0].turns[0].actions![0].items = [
+    { player: 0, Text: 'triggers the event A good year' },
+  ];
   assert.equal(journal(game, publicView(catalog))[0].event!.info, undefined);
 });
 
 test('later activations of lasting effects remain at their own place in the journal', () => {
   const game = history([
-    { log: ['A new game event has been triggered: Trojan Horse'] },
+    { items: [{ player: 0, Text: 'triggers the event Trojan Horse' }] },
     {
       action: { Playing: { MoveUnits: {} } },
-      log: [
-        'Player1: Move: Pay 1 action',
-        'Player1: Trojan Horse: Activated the Trojan Horse and gained 1 victory point',
+      items: [
+        { player: 0, origin: { Ability: 'Move' }, Action: { balance: 'Pay', amount: 1 } },
+        {
+          player: 0,
+          origin: { Ability: 'Trojan Horse' },
+          Text: 'Activated the Trojan Horse and gained 1 victory point',
+        },
       ],
     },
   ]);
@@ -374,12 +378,14 @@ test('later activations of lasting effects remain at their own place in the jour
   assert.match(log[2].text, /gained 1 victory point/);
 });
 
-test('named famine variants retain their full name and food loss, even after an actor rename', () => {
+test('named famine variants retain their full name and food loss', () => {
   const famine = { ...info, id: 52, name: 'Famine: Draught', protectionAdvance: 'Irrigation' };
   const game = history([
     {
-      log: ['A new game event has been triggered: Famine: Draught', 'Old name: Famine: Draught: Lost 1 food'],
-      items: [{ player: 0, origin: { Incident: 52 } }],
+      items: [
+        { player: 0, Text: 'triggers the event Famine: Draught' },
+        { player: 0, origin: { Incident: 52 }, Resources: { balance: 'Loss', resources: { food: 1 } } },
+      ],
     },
   ]);
   const event = journal(game, publicView([famine]))[0];
@@ -393,8 +399,8 @@ test('named famine variants retain their full name and food loss, even after an 
 
 test('temporary Great Library protection is taken from that turn, not the current turn', () => {
   const game = history([
-    { log: ['Player1: Great Library: Use Sanitation for the turn'] },
-    { log: ['A new game event has been triggered: Epidemics'] },
+    { items: [{ player: 0, origin: { Ability: 'Great Library' }, Text: 'Use Sanitation for the turn' }] },
+    { items: [{ player: 0, Text: 'triggers the event Epidemics' }] },
   ]);
   assert.equal(journal(game, publicView())[1].event!.explanations[0].text, 'Protected by Sanitation');
   game.log![0].rounds[0].turns[0].actions!.reverse();
@@ -409,7 +415,7 @@ test('Aqueduct protection uses its historical civilization prerequisite', () => 
     protectionAdvance: 'Irrigation',
     protectionSpecialAdvance: 'Aqueduct',
   };
-  const game = history([{ log: ['A new game event has been triggered: Famine'] }]);
+  const game = history([{ items: [{ player: 0, Text: 'triggers the event Famine' }] }]);
   const v = publicView([famine]);
   v.players[0].civilizationAdvances = [
     { id: 'Aqueduct', name: 'Aqueduct', prerequisites: [{ id: 'Engineering', name: 'Engineering' }] },
@@ -425,7 +431,7 @@ test('Aqueduct protection uses its historical civilization prerequisite', () => 
 
 test('city thresholds explain an ineligible civilization without mislabelling pending disasters', () => {
   const disaster = { ...info, name: 'Vulcan', protectionAdvance: null, minimumCities: 4 };
-  const game = history([{ log: ['A new game event has been triggered: Vulcan'] }]);
+  const game = history([{ items: [{ player: 0, Text: 'triggers the event Vulcan' }] }]);
   game.players[0].cities = [{ position: 'D2', mood_state: 'Happy' }];
   assert.equal(journal(game, publicView([disaster]))[0].event!.explanations[0].text, '1 city · requires 4+');
 });
@@ -462,7 +468,7 @@ test('Major Earthquake does not mislabel a participant who destroyed cities as b
 test('Earthquake never labels a non-target player as below its city threshold', () => {
   const catalog = view(fixture('earthquake/earthquake')).eventCatalog!;
   const earthquake = catalog.find(e => e.id === 30)!;
-  const game = history([{ log: ['A new game event has been triggered: Earthquake'] }]);
+  const game = history([{ items: [{ player: 0, Text: 'triggers the event Earthquake' }] }]);
   game.players[0].cities = [{ position: 'D2', mood_state: 'Happy' }];
   game.players.push({ id: 1, civilization: 'Carthage', advances: [], cities: [{ position: 'E2', mood_state: 'Happy' }] } as Game['players'][number]);
   const v = publicView([earthquake]);
@@ -503,7 +509,6 @@ test('food explanations are suppressed only beside their matching incident resou
   };
   assert.equal(count([{ items: [loss] }]), 1);
   assert.equal(count([{ items: [text] }]), 1);
-  assert.equal(count([{ log: ['Player1: Famine: Draught: Lost 1 food'] }]), 1);
   assert.equal(count([{ items: [loss, text] }]), 1);
   assert.equal(count([{ items: [loss, loss] }]), 2);
   assert.equal(count([{ items: [loss, text, loss, text] }]), 2);

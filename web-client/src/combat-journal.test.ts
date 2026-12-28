@@ -48,13 +48,37 @@ test('Sun Shield shows the original enemy hit beside the already-cancelled resul
   const game = fixture('remove_casualties_attacker.outcome');
   game.log![0].rounds[0].turns[0].actions = [
     {
-      log: [
-        'Combat round 1',
-        'Player1: Combat: Attacking with 1 infantry',
-        'Player2: Combat: Defending with Pakal',
-        'Player1: Combat: Roll 5 (infantry, +1 combat value) for combined combat value of 6 and gets 0 hits against defending units',
-        'Player2: Combat: Roll 6 (infantry, no bonus) for combined combat value of 6 and gets 1 hits against attacking units, Combat modifiers: Sun Shield cancels 1 hit',
-        'Defender wins',
+      items: [
+        {
+          player: 0,
+          origin: { Ability: 'Combat' },
+          CombatRound: {
+            round: 1,
+            attackers: { infantry: 1 },
+            defenders: { leader: 'Pakal' },
+            defending_player: 1,
+          },
+        },
+        {
+          player: 0,
+          origin: { Ability: 'Combat' },
+          CombatRoll: {
+            rolls: [{ value: 5, unit_type: 'Infantry', bonus: true }],
+            combat_value: 6,
+            hits: 0,
+          },
+        },
+        {
+          player: 1,
+          origin: { Ability: 'Combat' },
+          CombatRoll: {
+            rolls: [{ value: 6, unit_type: 'Infantry', bonus: false }],
+            combat_value: 6,
+            hits: 1,
+            combat_modifiers: ['Sun Shield cancels 1 hit'],
+          },
+        },
+        { player: 1, origin: { Ability: 'Combat' }, Text: 'wins the battle' },
       ],
     },
   ];
@@ -69,11 +93,9 @@ test('Sun Shield shows the original enemy hit beside the already-cancelled resul
   assert.deepEqual(combat.defender.modifiers, ['Sun Shield cancels 1 hit']);
   assert.equal(JSON.stringify(entries), original);
 
-  game.log![0].rounds[0].turns[0].actions[0].log = game.log![0].rounds[0].turns[0].actions[0].log!.filter(
-    (line) => !line.includes('Defending with'),
-  );
+  const withoutRoster = entries.filter((e) => !e.notes.some((n) => n.includes('Defending with')));
   assert.equal(
-    rounds(journal(game))[0].attacker.cancelledHits,
+    rounds(withoutRoster)[0].attacker.cancelledHits,
     undefined,
     'Unknown unit caps are not guessed',
   );
@@ -226,8 +248,21 @@ test('identical numbers preserve different faces and distinguish used abilities 
   const game = fixture('remove_casualties_attacker.outcome');
   game.log![0].rounds[0].turns[0].actions = [
     {
-      log: [
-        'Player1: Combat: Roll 4 (cavalry, +2 combat value), 4 (elephant, -1 hits, no combat value), 4 (cavalry, no bonus) for combined combat value of 10 and gets 1 hits against defending units',
+      combat_stats: { attacker: { player: 0 } },
+      items: [
+        {
+          player: 0,
+          origin: { Ability: 'Combat' },
+          CombatRoll: {
+            rolls: [
+              { value: 4, unit_type: 'Cavalry', bonus: true },
+              { value: 4, unit_type: 'Elephant', bonus: true },
+              { value: 4, unit_type: 'Cavalry', bonus: false },
+            ],
+            combat_value: 10,
+            hits: 1,
+          },
+        },
       ],
     },
   ];
@@ -320,7 +355,7 @@ test('a failed Peltasts check is explained next to tactics, independently of com
   assert.ok(combat.outcomes.every((e) => e.notes.every((n) => !n.includes('Pelts'))));
 });
 
-test('blocked tactics name the ability, preserving new army counts and legacy explanations', () => {
+test('blocked tactics name the ability, preserving army counts and explanations', () => {
   for (const [reason, ability] of [
     ['Sparta blocks tactics cards: fighting units — Greece 1; opponent 2', 'Sparta'],
     ['Sparta denies playing tactics cards', 'Sparta'],
@@ -331,11 +366,22 @@ test('blocked tactics name the ability, preserving new army counts and legacy ex
     const game = fixture('remove_casualties_attacker.outcome');
     game.log![0].rounds[0].turns[0].actions = [
       {
-        log: [
-          'Combat round 1',
-          'Player1: Combat: Attacking with 1 infantry',
-          'Player2: Combat: Defending with 2 infantry',
-          `Player2: Combat: Combat modifiers: ${reason}`,
+        items: [
+          {
+            player: 0,
+            origin: { Ability: 'Combat' },
+            CombatRound: {
+              round: 1,
+              attackers: { infantry: 1 },
+              defenders: { infantry: 2 },
+              defending_player: 1,
+            },
+          },
+          {
+            player: 1,
+            origin: { Ability: 'Combat' },
+            Text: `Combat modifiers: ${reason}`,
+          },
         ],
       },
     ];
@@ -352,13 +398,39 @@ test('blocked tactics name the ability, preserving new army counts and legacy ex
 
 for (const source of ['High Ground', 'Mighty Army']) test(`${source} marks only dice with an eligible unused unit`, () => {
   const game = fixture('remove_casualties_attacker.outcome');
-  game.log![0].rounds[0].turns[0].actions = [{ log: [
-    'Combat round 1',
-    'Player1: Combat: Attacking with 1 infantry and Caesar',
-    'Player2: Combat: Defending with 1 infantry',
-    'Player1: Combat: Roll 6 (infantry, no bonus), 6 (infantry, no bonus), 5 (cavalry, no bonus), 1 (leader, no bonus) for combined combat value of 18 and gets 1 hits against defending units',
-    `Player1: Combat: Combat modifiers: ${source === 'High Ground' ? 'High Ground prevents opponent from using dice-symbol abilities' : 'Mighty Army: five units, no tactics or dice-symbol abilities'}`,
-  ] }];
+  game.log![0].rounds[0].turns[0].actions = [{
+    items: [
+      {
+        player: 0,
+        origin: { Ability: 'Combat' },
+        CombatRound: {
+          round: 1,
+          attackers: { infantry: 1, leader: 'Caesar' },
+          defenders: { infantry: 1 },
+          defending_player: 1,
+        },
+      },
+      {
+        player: 0,
+        origin: { Ability: 'Combat' },
+        CombatRoll: {
+          rolls: [
+            { value: 6, unit_type: 'Infantry', bonus: false },
+            { value: 6, unit_type: 'Infantry', bonus: false },
+            { value: 5, unit_type: 'Cavalry', bonus: false },
+            { value: 1, unit_type: 'Leader', bonus: false },
+          ],
+          combat_value: 18,
+          hits: 1,
+          combat_modifiers: [
+            source === 'High Ground'
+              ? 'High Ground prevents opponent from using dice-symbol abilities'
+              : 'Mighty Army: five units, no tactics or dice-symbol abilities',
+          ],
+        },
+      },
+    ],
+  }];
   game.log_index = 1;
   const [combat] = rounds(journal(game));
   assert.equal(combat.attacker.diceBlockedBy, source);

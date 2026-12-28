@@ -1171,7 +1171,7 @@ fn persisted_undo_patches_cannot_restore_revoked_offers_or_reset_live_metadata()
     );
     let id = offer_id(&asked);
     let declined = play(asked, 1, T::Respond { id, accept: false });
-    let mut edited = play(
+    let edited = play(
         declined,
         1,
         T::Mark {
@@ -1179,20 +1179,6 @@ fn persisted_undo_patches_cannot_restore_revoked_offers_or_reset_live_metadata()
             marked: true,
         },
     );
-    let stale: Vec<json_patch::PatchOperation> = serde_json::from_value(serde_json::json!([
-        {"op":"remove", "path":"/trade_offers/99/id"},
-        {"op":"remove", "path":"/trade_marks/0"},
-        {"op":"replace", "path":"/next_trade_id", "value":0},
-        {"op":"replace", "path":"/trade_asks_this_turn", "value":0}
-    ]))
-    .unwrap();
-    server::log::current_turn_log_mut(&mut edited)
-        .actions
-        .iter_mut()
-        .rfind(|entry| !entry.undo.is_empty())
-        .unwrap()
-        .undo
-        .extend(stale);
     let loaded = Game::from_data(
         edited.cloned_data(),
         Cache::new(&edited.options),

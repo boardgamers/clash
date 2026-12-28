@@ -8,7 +8,7 @@ type HomePlacement = (&'static str, usize, usize);
 type RegionPlacement = (&'static str, usize);
 
 pub(super) fn map_setup_v1(players: usize) -> MapSetup {
-    // Homes are in Legacy seat order; get_map_setup applies HomeLayout separately.
+    // Homes are in clockwise seat order.
     let (homes, free): (&[HomePlacement], &[RegionPlacement]) = match players {
         2 => (
             &[("C1", 3, 0), ("D6", 0, 0)],
@@ -24,7 +24,7 @@ pub(super) fn map_setup_v1(players: usize) -> MapSetup {
             ],
         ),
         3 => (
-            &[("F1", 3, 1), ("B6", 5, 1), ("H6", 1, 1)],
+            &[("F1", 3, 1), ("H6", 1, 1), ("B6", 5, 1)],
             &[
                 ("B1", 0),
                 ("B3", 1),
@@ -41,7 +41,7 @@ pub(super) fn map_setup_v1(players: usize) -> MapSetup {
             ],
         ),
         4 => (
-            &[("D1", 3, 1), ("I4", 2, 1), ("A7", 5, 1), ("G8", 0, 1)],
+            &[("D1", 3, 1), ("I4", 2, 1), ("G8", 0, 1), ("A7", 5, 1)],
             &[
                 ("A3", 1),
                 ("C4", 2),

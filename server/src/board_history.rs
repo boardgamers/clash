@@ -640,27 +640,6 @@ pub fn execute(mut game: Game, action: Action, player: usize) -> Result<Game, St
 /// Queries do not call this: generated actions must be saved with responder metadata.
 pub(crate) fn settle(mut game: Game) -> Result<Game, String> {
     crate::withdrawal::discard_plans(&mut game);
-    // Old withdrawal code advanced the pointer before resolving the suspended
-    // turn. A still-current player turn log proves its owner; do not infer this
-    // from the responder (who can be a defender or another living participant).
-    if !game.events.is_empty()
-        && !game.log.is_empty()
-        && let crate::log::TurnType::Player(owner) = crate::log::current_turn_log(&game).turn_type
-        && game.dropped_players.contains(&owner)
-        && game.current_player_index != owner
-    {
-        game.current_player_index = owner;
-    }
-    if let Some(event) = game.events.first()
-        && matches!(
-            event.event_type,
-            crate::content::persistent_events::PersistentEventType::TurnStart
-        )
-        && game.dropped_players.contains(&event.player.index)
-        && game.current_player_index != event.player.index
-    {
-        return Err(crate::withdrawal::AMBIGUOUS_OWNER.into());
-    }
     // Save automatic responses as ordinary actions. Replay then reproduces them
     // without needing past settings; undo never immediately replays a skipped choice.
     let mut steps = 0;

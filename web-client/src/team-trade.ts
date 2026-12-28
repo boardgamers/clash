@@ -34,7 +34,7 @@ export function isMarkedCardTrade(view: View | null, give: TeamTradeSide, take: 
 
 /** An explicit mode check is essential: the string "none" is truthy. */
 export function hasTeams(options: Game['options'] | undefined): boolean {
-  return options?.teams === true || options?.teams === 'opposite' || options?.teams === 'adjacent';
+  return options?.teams === 'opposite' || options?.teams === 'adjacent';
 }
 
 export type TradeCardKind = 'action' | 'objective' | 'wonder';

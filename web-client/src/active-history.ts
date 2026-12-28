@@ -1,7 +1,12 @@
-import type { Game } from './types.ts';
+import type { LoggedAction } from './types.ts';
+
+type LogAge<A> = {
+  age: number;
+  rounds: { round: number; turns: { turn_type: unknown; actions?: A[] }[] }[];
+};
 
 // The last turn can also contain undone commands retained for Redo.
-export function activeHistory(game: Game): NonNullable<Game['log']> {
+export function activeHistory<A = LoggedAction>(game: { log?: LogAge<A>[]; log_index: number }): LogAge<A>[] {
   const ages = game.log ?? [];
   return ages.map((age, a) =>
     a + 1 !== ages.length

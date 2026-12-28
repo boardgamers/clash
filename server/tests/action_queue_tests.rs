@@ -1413,8 +1413,6 @@ fn dual_objective_postcombat_queue_works_in_both_seat_orders() {
     }
 }
 
-
-
 fn incident_trigger_base(incident_id: u8) -> Game {
     let mut value: serde_json::Value =
         serde_json::from_str(include_str!("test_games/base/construct_port.json")).unwrap();

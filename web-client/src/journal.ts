@@ -244,17 +244,17 @@ export function journal(
   game: Game,
   view?: Pick<View, 'eventCatalog' | 'pendingEvent' | 'players' | 'logOriginNames' | 'cardCatalog' | 'objectiveCatalog' | 'wonderCatalog'>,
 ): JournalEntry[] {
-  game = readableHistory(game, view);
-  const historicalCities = collectionCities(game);
+  const readable = readableHistory(game, view);
+  const historicalCities = collectionCities(readable);
   const eventNames = [
     ...new Set([
       ...(view?.eventCatalog?.map((e) => e.name) ?? []),
-      ...activeHistory(game).flatMap((a) =>
+      ...activeHistory(readable).flatMap((a) =>
         a.rounds.flatMap((r) =>
           r.turns.flatMap((t) =>
             (t.actions ?? []).flatMap((action) =>
-              (action.log ?? []).flatMap(
-                (line) => line.match(/^A new game event has been triggered: (.+)$/)?.[1] ?? [],
+              (action.items ?? []).flatMap(
+                (item) => item.Text?.match(/^triggers the event (.+)$/)?.[1] ?? [],
               ),
             ),
           ),
@@ -262,7 +262,7 @@ export function journal(
       ),
     ]),
   ].sort((a, b) => b.length - a.length);
-  const entries = activeHistory(game).flatMap((age, a) =>
+  const entries = activeHistory(readable).flatMap((age, a) =>
     age.rounds.flatMap((round, r) =>
       round.turns.flatMap((turn, t) =>
         (turn.actions ?? []).flatMap((action, c) => {
@@ -270,30 +270,17 @@ export function journal(
           const id = `${a}-${r}-${t}-${c}`;
           if (turn.turn_type === 'Setup' || action.action === 'Setup') {
             const players = [...new Set((action.items ?? []).map((item) => item.player))];
-            const setups = players.length
-              ? players.flatMap((id) => {
-                  const player = game.players.find((p) => p.id === id);
-                  if (!player) return [];
-                  const position = action.items?.find(
-                    (item) =>
-                      item.player === id &&
-                      item.Structure?.structure === 'CityCenter' &&
-                      item.Structure.balance === 'Gain',
-                  )?.Structure?.position;
-                  return [{ player: id, civilization: player.civilization, position }];
-                })
-              : (action.log ?? []).flatMap((text) => {
-                  const match = text.match(/^(.+?): Setup: Play as ([^,]+)/);
-                  return match
-                    ? [
-                        {
-                          player: factionPlayer(game, match[1])?.id,
-                          civilization: match[2],
-                          position: text.match(/\bGain city ([A-Z]+\d+)\b/)?.[1],
-                        },
-                      ]
-                    : [];
-                });
+            const setups = players.flatMap((id) => {
+              const player = readable.players.find((p) => p.id === id);
+              if (!player) return [];
+              const position = action.items?.find(
+                (item) =>
+                  item.player === id &&
+                  item.Structure?.structure === 'CityCenter' &&
+                  item.Structure.balance === 'Gain',
+              )?.Structure?.position;
+              return [{ player: id, civilization: player.civilization, position }];
+            });
             return setups.map((setup, i): JournalEntry => ({
               ...base,
               id: `${id}-${i}`,
@@ -363,18 +350,16 @@ export function journal(
               entry &&
               (entry.title.toLowerCase() === origin?.toLowerCase() ||
                 entry.title.split(' · ')[0].toLowerCase() === origin?.toLowerCase() ||
-                (['Advance', 'Research'].includes(entry.title) &&
-                  (['Advance', 'Research'].includes(origin ?? '') ||
+                (entry.title === 'Advance' &&
+                  (origin === 'Advance' ||
                     entry.tokens.some((token) => token.icon === 'research' && token.label === origin))));
             if (!player || !entry || entry.player !== player.id || !sameSource) {
               const title =
-                origin === 'Advance' || origin === 'Research'
-                  ? 'Advance'
-                  : origin === 'End Turn'
-                    ? 'End turn'
-                    : origin === 'Found City'
-                      ? 'Found city'
-                      : (origin ?? '');
+                origin === 'End Turn'
+                  ? 'End turn'
+                  : origin === 'Found City'
+                    ? 'Found city'
+                    : (origin ?? '');
               entry = {
                 ...base,
                 id: `${id}-${entries.length}`,
@@ -423,7 +408,7 @@ export function journal(
           // Payment and results can interleave with bonuses. Consolidate only
           // within this action and actor; preserve separate events and combat.
           if (!action.combat_stats && !entries.some(entry => entry.event)) {
-            const primaryTitles = new Set(['Recruit', 'Construct', 'Advance', 'Research', 'Found city', 'Increase Happiness', 'Move']);
+            const primaryTitles = new Set(['Recruit', 'Construct', 'Advance', 'Found city', 'Increase Happiness', 'Move']);
             for (const primary of [...entries]) {
               if (!primaryTitles.has(primary.title) || !entries.includes(primary)) continue;
               for (const duplicate of [...entries]) {

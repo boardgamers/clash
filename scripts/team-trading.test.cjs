@@ -49,13 +49,13 @@ function assertNativeHistory(initial, acted, raw, actor, first = 'Undo') {
   assert.equal(read(secondResult).actions_left, read(other).actions_left);
 }
 
-test('BGS lowercase select modes and legacy booleans survive the WASM boundary', async () => {
-  for (const mode of [true, false, 'none', 'opposite', 'adjacent']) {
+test('BGS lowercase select modes survive the WASM boundary', async () => {
+  for (const mode of ['none', 'opposite', 'adjacent']) {
     const raw = await init(mode);
-    const enabled = mode === true || mode === 'opposite' || mode === 'adjacent';
+    const enabled = mode === 'opposite' || mode === 'adjacent';
     assert.deepEqual(engine.teams(raw), enabled ? ['A', 'A', 'B', 'B'] : undefined);
     assert.deepEqual(view(raw, 0).turnOrder, enabled ? [0, 2, 1, 3] : [0, 1, 2, 3]);
-    assert.equal(read(raw).options?.teams, mode === true ? 'opposite' : enabled ? mode : undefined);
+    assert.equal(read(raw).options?.teams, enabled ? mode : undefined);
   }
 });
 

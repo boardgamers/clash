@@ -24,8 +24,7 @@ function boundary(action: LoggedAction, frame: BoardFrame): boolean {
         (item.HandCard?.to &&
           typeof item.HandCard.to === 'object' &&
           'CompleteObjective' in item.HandCard.to),
-    ) ||
-    !!action.log?.some((line) => /^A new game event has been triggered:|^Combat round/.test(line))
+    )
   );
 }
 
@@ -51,8 +50,7 @@ export function frameHasContent(game: Game, before: BoardFrame | undefined, fram
     actions.some(
       (action) =>
         action.combat_stats ||
-        action.items?.some((item) => influenceResult(item.Text ?? '') !== null) ||
-        action.log?.some((line) => influenceResult(line) !== null),
+        action.items?.some((item) => influenceResult(item.Text ?? '') !== null),
     )
   )
     return true;

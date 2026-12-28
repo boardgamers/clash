@@ -9,7 +9,7 @@ function state(count: number): Game {
     player: 1, action: { Playing: { Advance: { advance } } },
     items: [{ player: 1, Advance: { advance, balance: 'Gain' } }],
   }));
-  const base = { actor: 1, age: 1, round: 1, tiles: [], players, ended_turn: false, title: 'Research' };
+  const base = { actor: 1, age: 1, round: 1, tiles: [], players, ended_turn: false, title: 'Advance' };
   return {
     players, log_index: count,
     log: [{ age: 1, rounds: [{ round: 1, turns: [{ turn_type: { Player: 1 }, actions }] }] }],

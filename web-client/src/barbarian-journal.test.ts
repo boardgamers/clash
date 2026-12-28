@@ -65,12 +65,24 @@ for (const name of ['barbarians_attack.outcome', 'barbarians_attack.outcome1'])
 test('a movement fallback creates a city without claiming post-movement reinforcement', () => {
   const game = history([
     {
-      log: [
-        'A new game event has been triggered: Population Boom',
-        'Player1: Population Boom: Base effect: Barbarians move',
-        'Player1: Population Boom: Barbarians cannot move - will try to spawn a new city instead',
-        'Barbarians: Population Boom: Gain city A3',
-        'Barbarians: Population Boom: Gain 1 infantry at A3',
+      items: [
+        { player: 0, Text: 'triggers the event Population Boom' },
+        { player: 0, origin: { Incident: 1 }, Text: 'Base effect: Barbarians move' },
+        {
+          player: 0,
+          origin: { Incident: 1 },
+          Text: 'Barbarians cannot move - will try to spawn a new city instead',
+        },
+        {
+          player: 2,
+          origin: { Incident: 1 },
+          Structure: { structure: 'CityCenter', balance: 'Gain', position: 'A3' },
+        },
+        {
+          player: 2,
+          origin: { Incident: 1 },
+          Units: { units: { infantry: 1 }, balance: 'Gain', position: 'A3' },
+        },
       ],
     },
   ]);
@@ -82,17 +94,38 @@ test('a movement fallback creates a city without claiming post-movement reinforc
 test('unrecorded, later card and undone gains never inherit a previous event explanation', () => {
   const game = history([
     {
-      log: [
-        'A new game event has been triggered: Population Boom',
-        'Player1: Population Boom: Base effect: Barbarians move',
+      items: [
+        { player: 0, Text: 'triggers the event Population Boom' },
+        { player: 0, origin: { Incident: 1 }, Text: 'Base effect: Barbarians move' },
       ],
     },
-    { log: ['Barbarians: Population Boom: Gain 1 infantry at B3'] },
-    { action: { Playing: { ActionCard: {} } }, log: ['Barbarians: Mercenaries: Gain 1 infantry at A3'] },
     {
-      log: [
-        'A new game event has been triggered: Population Boom',
-        'Barbarians: Population Boom: Gain 1 infantry at A3',
+      items: [
+        {
+          player: 2,
+          origin: { Incident: 1 },
+          Units: { units: { infantry: 1 }, balance: 'Gain', position: 'B3' },
+        },
+      ],
+    },
+    {
+      action: { Playing: { ActionCard: {} } },
+      items: [
+        {
+          player: 2,
+          origin: { Ability: 'Mercenaries' },
+          Units: { units: { infantry: 1 }, balance: 'Gain', position: 'A3' },
+        },
+      ],
+    },
+    {
+      items: [
+        { player: 0, Text: 'triggers the event Population Boom' },
+        {
+          player: 2,
+          origin: { Incident: 1 },
+          Units: { units: { infantry: 1 }, balance: 'Gain', position: 'A3' },
+        },
       ],
     },
   ]);
@@ -108,11 +141,19 @@ test('unrecorded, later card and undone gains never inherit a previous event exp
 test('a single log entry can explain both the initial infantry and an extra spawn unit', () => {
   const game = history([
     {
-      log: [
-        'A new game event has been triggered: A good year',
-        'Player1: A good year: Base effect: Barbarians spawn',
-        'Barbarians: A good year: Gain city A3',
-        'Barbarians: A good year: Gain 2 infantry at A3',
+      items: [
+        { player: 0, Text: 'triggers the event A good year' },
+        { player: 0, origin: { Incident: 2 }, Text: 'Base effect: Barbarians spawn' },
+        {
+          player: 2,
+          origin: { Incident: 2 },
+          Structure: { structure: 'CityCenter', balance: 'Gain', position: 'A3' },
+        },
+        {
+          player: 2,
+          origin: { Incident: 2 },
+          Units: { units: { infantry: 2 }, balance: 'Gain', position: 'A3' },
+        },
       ],
     },
   ]);

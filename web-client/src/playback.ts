@@ -5,7 +5,6 @@ import { influenceRecap } from './influence-recap.ts';
 import { activeHistory } from './active-history.ts';
 import { officialWonderText, wonderName } from './wonder-names.ts';
 import { printedCardName, printedCardText } from './card-names.ts';
-import { normalizeRollToEndText } from './game-length.ts';
 
 export function recapStart(game: Game, seat: number | undefined, seen = 0): number | null {
   if (game.state === 'Finished') return null;
@@ -157,16 +156,9 @@ export function frameDetails(
     for (const [position, terrain] of frame.tiles)
       if (JSON.stringify(tiles.get(position)) !== JSON.stringify(terrain)) positions.add(position);
   }
-  // Old recordings retain their original titles; normalize only the displayed caption.
   let description = ['Explore Resolution', 'Finish ship exploration'].includes(frame.title)
     ? 'Explore'
-    : frame.title === 'Research'
-      ? 'Advance'
-      : frame.title === 'Build'
-        ? 'Construct'
-        : frame.title === 'Build wonder'
-          ? 'Construct wonder'
-          : frame.title;
+    : frame.title;
   let generic = [
     'Resolve choice',
     'Pay for action',
@@ -257,13 +249,10 @@ export function frameDetails(
             ),
           )?.origin;
         const name =
-          (structuredName &&
-            Object.values(structuredName)
-              .find((name): name is string => typeof name === 'string')
-              ?.replace(/([a-z])([A-Z])/g, '$1 $2')) ??
-          action.log
-            ?.map((line) => line.match(/: ([^:]+): (?:.*?, )?Start action(?: in city [A-Z]\d+)?(?:,|$)/)?.[1])
-            .find(Boolean);
+          structuredName &&
+          Object.values(structuredName)
+            .find((name): name is string => typeof name === 'string')
+            ?.replace(/([a-z])([A-Z])/g, '$1 $2');
         if (name) {
           description = name;
           break;
@@ -303,7 +292,7 @@ export function frameDetails(
             .join(', ')}`,
         );
       if (player.id !== frame.actor) continue;
-      if (generic || ['Construct', 'Construct wonder', 'Build', 'Build wonder'].includes(frame.title)) {
+      if (generic || ['Construct', 'Construct wonder'].includes(frame.title)) {
         const built = own.flatMap((item) => {
           const structure = item.Structure;
           if (
@@ -366,8 +355,7 @@ export function frameDetails(
     }
     for (const item of items) {
       if (item.origin?.Ability === 'Roll to End' && typeof item.Text === 'string') {
-        const text = normalizeRollToEndText(item.Text);
-        if (!details.includes(text)) details.push(text);
+        if (!details.includes(item.Text)) details.push(item.Text);
       }
     }
     if (generic && !details.length) {
@@ -385,7 +373,7 @@ export function frameDetails(
     if (details.length)
       description =
         (generic && description === frame.title) ||
-        ['Advance', 'Construct', 'Construct wonder', 'Research', 'Build', 'Build wonder', 'Collect'].includes(frame.title)
+        ['Advance', 'Construct', 'Construct wonder', 'Collect'].includes(frame.title)
           ? details.join(' · ')
           : [description, ...details].join(' · ');
   }

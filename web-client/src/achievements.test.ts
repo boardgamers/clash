@@ -180,7 +180,7 @@ test('actual completed fixture produces valid, deterministic, immutable seat ach
 });
 
 test('WASM Win Teams awards both winning teammates, not losers, draws, nonteams or early withdrawals', async () => {
-  const initial = await engine.init(4, [], { teams: true }, 'achievement-team-fixture', {});
+  const initial = await engine.init(4, [], { teams: 'opposite' }, 'achievement-team-fixture', {});
   const data = JSON.parse(initial);
   data.age = 6;
   data.state = 'Finished';
@@ -196,11 +196,11 @@ test('WASM Win Teams awards both winning teammates, not losers, draws, nonteams 
   assert.deepEqual(results.filter((r) => r.earned.includes('win-teams')).map((r) => r.seat), [0, 1]);
   assert.deepEqual(hooks.achievements(JSON.stringify(JSON.parse(raw))), results);
 
-  data.options.teams = false;
+  data.options.teams = 'none';
   const nonteam = hooks.achievements(JSON.stringify(data));
   assert.equal(nonteam[0].outcome, 'win');
   assert.ok(nonteam.every((r) => !r.earned.includes('win-teams')));
-  data.options.teams = true;
+  data.options.teams = 'opposite';
   for (const player of data.players.slice(0, 4)) player.special_victory_points = [];
   const draws = hooks.achievements(JSON.stringify(data));
   assert.ok(draws.every((r) => r.outcome === 'draw' && !r.earned.includes('win-teams')));

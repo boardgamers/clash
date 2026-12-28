@@ -393,7 +393,7 @@ test('external rewind into active movementBonus suppresses spurious toast and so
                     {
                       action: { Playing: { Recruit: { units: { settlers: 1 }, city_position: 'A1', payment: { food: 2 } } } },
                       player: 0,
-                      log: ['Rome: Expansion: Expansion allows free settler moves'],
+                      items: [{ player: 0, origin: { SpecialAdvance: 'Expansion' }, Text: 'Expansion allows to move the settlers at A1' }],
                     },
                   ],
                 },

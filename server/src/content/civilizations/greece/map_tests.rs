@@ -5,16 +5,13 @@ use crate::combat_stats::{Battleground, CombatPlayerStats, CombatStats};
 use crate::game::{Game, GameContext, GameOptions};
 use crate::game_setup::{GameSetupBuilder, setup_game};
 use crate::leader::Leader;
-use crate::map::{
-    HomeLayout, MapPreset, Terrain, block_tiles, capital_city_position, game_map_setup,
-};
+use crate::map::{MapPreset, Terrain, block_tiles, capital_city_position, game_map_setup};
 use crate::unit::{Unit, UnitType, Units};
 
-fn setup(count: usize, layout: HomeLayout, preset: MapPreset) -> Game {
+fn setup(count: usize, preset: MapPreset) -> Game {
     setup_game(
         &GameSetupBuilder::new(count)
             .seed("alexander-map-regions".into())
-            .home_layout(layout)
             .options(GameOptions {
                 map: preset,
                 ..Default::default()
@@ -73,56 +70,54 @@ fn add_alexander(game: &mut Game, player: usize) {
 #[test]
 fn alexander_counts_selected_regions_once_excludes_own_home_and_keeps_withdrawn_geometry() {
     for count in 2..=4 {
-        for layout in [HomeLayout::Legacy, HomeLayout::ClockwiseV1] {
-            for preset in [MapPreset::Standard, MapPreset::CommunityV1] {
-                let mut game = setup(count, layout, preset);
-                let player = count - 1;
-                let setup = game_map_setup(&game);
-                let capitals: Vec<_> = (0..count)
-                    .map(|i| capital_city_position(&game, game.player(i)))
-                    .collect();
-                add_alexander(&mut game, player);
-                // Two cities in the starting region are both excluded.
-                let home = block_tiles(&setup.home_positions[player].position);
+        for preset in [MapPreset::Standard, MapPreset::CommunityV1] {
+            let mut game = setup(count, preset);
+            let player = count - 1;
+            let setup = game_map_setup(&game);
+            let capitals: Vec<_> = (0..count)
+                .map(|i| capital_city_position(&game, game.player(i)))
+                .collect();
+            add_alexander(&mut game, player);
+            // Two cities in the starting region are both excluded.
+            let home = block_tiles(&setup.home_positions[player].position);
+            game.player_mut(player)
+                .cities
+                .push(City::new(player, home[1]));
+            // Two cities in one ordinary region count once; another region counts once.
+            for (i, region) in setup.free_positions[..2].iter().enumerate() {
+                let cells = block_tiles(region);
+                for p in &cells {
+                    game.map.tiles.insert(*p, Terrain::Fertile);
+                }
                 game.player_mut(player)
                     .cities
-                    .push(City::new(player, home[1]));
-                // Two cities in one ordinary region count once; another region counts once.
-                for (i, region) in setup.free_positions[..2].iter().enumerate() {
-                    let cells = block_tiles(region);
-                    for p in &cells {
-                        game.map.tiles.insert(*p, Terrain::Fertile);
-                    }
+                    .push(City::new(player, cells[0]));
+                if i == 0 {
                     game.player_mut(player)
                         .cities
-                        .push(City::new(player, cells[0]));
-                    if i == 0 {
-                        game.player_mut(player)
-                            .cities
-                            .push(City::new(player, cells[1]));
-                    }
+                        .push(City::new(player, cells[1]));
                 }
-                // A captured rival starting region counts (not all homes are excluded).
-                game.player_mut(0).cities.clear();
-                game.player_mut(player)
-                    .cities
-                    .push(City::new(player, capitals[0]));
-                for defending in [false, true] {
-                    assert_eq!(strength(&game, player, defending), 3);
-                }
-                game.dropped_players = (0..count - 1).collect();
-                for (i, capital) in capitals.iter().enumerate() {
-                    assert_eq!(capital_city_position(&game, game.player(i)), *capital);
-                }
-                for defending in [false, true] {
-                    assert_eq!(strength(&game, player, defending), 3);
-                }
-                // Restored leader listeners use the same selected geometry.
-                let restored =
-                    Game::from_data(game.cloned_data(), game.cache.clone(), GameContext::Play);
-                for defending in [false, true] {
-                    assert_eq!(strength(&restored, player, defending), 3);
-                }
+            }
+            // A captured rival starting region counts (not all homes are excluded).
+            game.player_mut(0).cities.clear();
+            game.player_mut(player)
+                .cities
+                .push(City::new(player, capitals[0]));
+            for defending in [false, true] {
+                assert_eq!(strength(&game, player, defending), 3);
+            }
+            game.dropped_players = (0..count - 1).collect();
+            for (i, capital) in capitals.iter().enumerate() {
+                assert_eq!(capital_city_position(&game, game.player(i)), *capital);
+            }
+            for defending in [false, true] {
+                assert_eq!(strength(&game, player, defending), 3);
+            }
+            // Restored leader listeners use the same selected geometry.
+            let restored =
+                Game::from_data(game.cloned_data(), game.cache.clone(), GameContext::Play);
+            for defending in [false, true] {
+                assert_eq!(strength(&restored, player, defending), 3);
             }
         }
     }
@@ -153,7 +148,7 @@ fn combat_fixture(preset: MapPreset) -> Game {
         playing_actions::PlayingAction,
         position::Position,
     };
-    let mut game = setup(4, HomeLayout::ClockwiseV1, preset);
+    let mut game = setup(4, preset);
     while game.active_player() != 3 {
         let active = game.active_player();
         game = try_execute_action(game, Action::Playing(PlayingAction::EndTurn), active)

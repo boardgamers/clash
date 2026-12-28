@@ -12,7 +12,6 @@ mod community;
 mod six_player;
 
 /// Immutable map geometry versions. Missing saved options always mean Standard.
-/// Seating compatibility is independently controlled by `HomeLayout`.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MapPreset {
     #[default]
@@ -539,69 +538,22 @@ impl MapSetup {
     }
 }
 
-/// Home assignment format, independent of turn order and schema migrations.
-/// Missing persisted values must always retain the pre-clockwise assignment.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum HomeLayout {
-    #[default]
-    Legacy,
-    ClockwiseV1,
-}
-
-impl HomeLayout {
-    #[must_use]
-    pub fn is_legacy(&self) -> bool {
-        *self == Self::Legacy
-    }
-}
-
-/// Six-player region partition. Missing values retain the first published map;
-/// only newly initialized six-player games opt into the symmetric partition.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum SixPlayerLayout {
-    #[default]
-    Legacy,
-    SymmetricV1,
-}
-
-impl SixPlayerLayout {
-    #[must_use]
-    pub fn is_legacy(&self) -> bool {
-        *self == Self::Legacy
-    }
-}
-
 /// All runtime geometry consumers must use the original human seats, including
 /// withdrawals. NPC seats and current turn participation never change the map.
 pub(crate) fn game_map_setup(game: &Game) -> MapSetup {
-    get_map_setup_for_options(
-        game.total_human_players(),
-        game.home_layout,
-        game.six_player_layout,
-        &game.options,
-    )
+    get_map_setup_for_options(game.total_human_players(), &game.options)
 }
 
-/// Returns the map setup with `home_positions` indexed by BGS seat (`0..player_count`),
+/// Returns the map setup with `home_positions` indexed by BGS seat (`0..player_count`).
 /// Opposite mode assigns clockwise map slots along `turn_order_ring_for`.
 /// Adjacent mode leaves the original neighboring lobby seats in their map slots;
 /// both modes retain the same alternating turn ring.
 #[must_use]
 pub(crate) fn get_map_setup_for_options(
     player_count: usize,
-    layout: HomeLayout,
-    six_player_layout: SixPlayerLayout,
     options: &crate::game::GameOptions,
 ) -> MapSetup {
-    let mut setup = if player_count == 6 && six_player_layout == SixPlayerLayout::SymmetricV1 {
-        six_player::symmetric_map_setup()
-    } else {
-        get_map_setup(player_count, layout, options.map)
-    };
-    // Keep the exact legacy `teams: true` permutation for Opposite saves.
-    // In particular, do not normalize Legacy homes to ClockwiseV1 here:
-    // doing so would move saved capitals and break historical replay.
-    // Natural slots put Adjacent teammates on neighboring corners in both layouts.
+    let mut setup = get_map_setup(player_count, options.map);
     if options.teams != crate::game::TeamMode::Opposite {
         return setup;
     }
@@ -622,29 +574,17 @@ pub(crate) fn get_map_setup_for_options(
 }
 
 #[must_use]
-pub(crate) fn get_map_setup(
-    player_count: usize,
-    layout: HomeLayout,
-    preset: MapPreset,
-) -> MapSetup {
+pub(crate) fn get_map_setup(player_count: usize, preset: MapPreset) -> MapSetup {
     // The six-player option has exactly one fixed board, independently of the
-    // historical 2–4-player map selector.
-    let mut setup = if player_count == 6 {
+    // 2–4-player map selector.
+    if player_count == 6 {
         six_player::map_setup()
     } else {
         match preset {
             MapPreset::Standard => standard_map_setup(player_count),
             MapPreset::CommunityV1 => community::map_setup_v1(player_count),
         }
-    };
-    if layout == HomeLayout::ClockwiseV1 {
-        match player_count {
-            3 => setup.home_positions.swap(1, 2),
-            4 => setup.home_positions.swap(2, 3),
-            _ => {}
-        }
     }
-    setup
 }
 
 fn standard_map_setup(player_count: usize) -> MapSetup {
@@ -670,8 +610,8 @@ fn standard_map_setup(player_count: usize) -> MapSetup {
         MapSetup::new(
             vec![
                 MapHomePosition::new(Position::from_offset("E3"), 3, STARTING_BLOCKS[1].clone()),
-                MapHomePosition::new(Position::from_offset("A8"), 5, STARTING_BLOCKS[1].clone()),
                 MapHomePosition::new(Position::from_offset("G8"), 1, STARTING_BLOCKS[1].clone()),
+                MapHomePosition::new(Position::from_offset("A8"), 5, STARTING_BLOCKS[1].clone()),
             ],
             vec![
                 BlockPosition::new(Position::from_offset("C2"), 0),
@@ -693,8 +633,8 @@ fn standard_map_setup(player_count: usize) -> MapSetup {
             vec![
                 MapHomePosition::new(Position::from_offset("C1"), 3, STARTING_BLOCKS[1].clone()),
                 MapHomePosition::new(Position::from_offset("I1"), 3, STARTING_BLOCKS[0].clone()),
-                MapHomePosition::new(Position::from_offset("C8"), 0, STARTING_BLOCKS[0].clone()),
                 MapHomePosition::new(Position::from_offset("I8"), 0, STARTING_BLOCKS[1].clone()),
+                MapHomePosition::new(Position::from_offset("C8"), 0, STARTING_BLOCKS[0].clone()),
             ],
             vec![
                 BlockPosition::new(Position::from_offset("B3"), 0),
@@ -826,33 +766,23 @@ mod home_layout_tests {
     #[test]
     fn clockwise_homes_follow_screen_angles_and_keep_complete_blocks() {
         for count in 2..=4 {
-            let old = get_map_setup(count, HomeLayout::Legacy, MapPreset::Standard);
-            let new = get_map_setup(count, HomeLayout::ClockwiseV1, MapPreset::Standard);
-            let legacy_anchors: &[&str] = match count {
+            let setup = get_map_setup(count, MapPreset::Standard);
+            let clockwise_anchors: &[&str] = match count {
                 2 => &["D1", "D7"],
-                3 => &["E3", "A8", "G8"],
-                _ => &["C1", "I1", "C8", "I8"],
+                3 => &["E3", "G8", "A8"],
+                _ => &["C1", "I1", "I8", "C8"],
             };
             assert_eq!(
-                old.home_positions
+                setup
+                    .home_positions
                     .iter()
                     .map(|h| h.position.top_tile.to_string())
                     .collect::<Vec<_>>(),
-                legacy_anchors,
+                clockwise_anchors,
             );
-            let permutation: &[usize] = match count {
-                2 => &[0, 1],
-                3 => &[0, 2, 1],
-                _ => &[0, 1, 3, 2],
-            };
-            assert_eq!(new.free_positions, old.free_positions);
-            for (home, &index) in new.home_positions.iter().zip(permutation) {
-                assert_eq!(home.position, old.home_positions[index].position);
-                assert_eq!(home.block, old.home_positions[index].block);
-            }
             // Native hex_ui::center flips hex2d's y; the web positionXY uses
             // x=1.5*q, screen-y=sqrt(3)*(r+q/2). Verify both independently.
-            let points: Vec<_> = new
+            let points: Vec<_> = setup
                 .home_positions
                 .iter()
                 .map(|h| {

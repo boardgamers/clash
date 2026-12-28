@@ -54,7 +54,14 @@ test('map references preserve surrounding text and avoid matching names or resou
 test('display names matching game terms do not overwrite research or resources', () => {
   const state = game([
     {
-      log: ['Player1: Advance: Pay 2 food, Gain Engineering and take an event token (2 left)'],
+      items: [
+        { player: 0, origin: { Ability: 'Advance' }, Resources: { balance: 'Pay', resources: { food: 2 } } },
+        {
+          player: 0,
+          origin: { Ability: 'Advance' },
+          Advance: { advance: 'Engineering', balance: 'Gain', incident_token: { Take: 2 } },
+        },
+      ],
     },
   ]);
   state.players[0].name = 'Engineering';
@@ -83,12 +90,29 @@ function game(actions: LoggedAction[]): Game {
 
 test('undo shortens the journal without showing retained redo outcomes or changing earlier turns', () => {
   const state = game([
-    { log: ['Leif: Advance: Pay 1 action, Gain Storage'] },
-    { log: ['Leif: Collect: Pay 1 action, Gain 2 food'] },
+    {
+      items: [
+        { player: 0, origin: { Ability: 'Advance' }, Action: { balance: 'Pay', amount: 1 } },
+        { player: 0, origin: { Ability: 'Advance' }, Advance: { advance: 'Storage', balance: 'Gain' } },
+      ],
+    },
+    {
+      items: [
+        { player: 0, origin: { Ability: 'Collect' }, Action: { balance: 'Pay', amount: 1 } },
+        { player: 0, origin: { Ability: 'Collect' }, Resources: { balance: 'Gain', resources: { food: 2 } } },
+      ],
+    },
   ]);
   state.log![0].rounds[0].turns.unshift({
     turn_type: { Player: 1 },
-    actions: [{ log: ['Aurelia: Advance: Pay 1 action, Gain Fishing'] }],
+    actions: [
+      {
+        items: [
+          { player: 1, origin: { Ability: 'Advance' }, Action: { balance: 'Pay', amount: 1 } },
+          { player: 1, origin: { Ability: 'Advance' }, Advance: { advance: 'Fishing', balance: 'Gain' } },
+        ],
+      },
+    ],
   });
   const savedLog = JSON.stringify(state.log);
   const before = journal(state);
@@ -105,10 +129,32 @@ test('undo shortens the journal without showing retained redo outcomes or changi
 test('naval rolls identify die faces separately from tactics, hits and ship losses', () => {
   const state = game([
     {
-      combat_stats: { battleground: 'Sea' },
-      log: [
-        'Leif: Combat: Roll 3 (infantry, no bonus) for combined combat value of 5 and gets 1 hits against defending units, Combat modifiers: High Morale added 2 combat value',
-        'Pirates: Combat: Roll 4 (elephant, no bonus) for combined combat value of 4 and gets 0 hits against attacking units, Lost 1 ship at D3',
+      combat_stats: { battleground: 'Sea', attacker: { player: 0 } },
+      items: [
+        {
+          player: 0,
+          origin: { Ability: 'Combat' },
+          CombatRoll: {
+            rolls: [{ value: 3, unit_type: 'Infantry', bonus: false }],
+            combat_value: 5,
+            hits: 1,
+            combat_modifiers: ['High Morale added 2 combat value'],
+          },
+        },
+        {
+          player: 3,
+          origin: { Ability: 'Combat' },
+          CombatRoll: {
+            rolls: [{ value: 4, unit_type: 'Elephant', bonus: false }],
+            combat_value: 4,
+            hits: 0,
+          },
+        },
+        {
+          player: 3,
+          origin: { Ability: 'Combat' },
+          Units: { units: { ships: 1 }, balance: 'Loss', position: 'D3' },
+        },
       ],
     },
   ]);
@@ -129,34 +175,69 @@ test('naval rolls identify die faces separately from tactics, hits and ship loss
 
 test('unfinished naval battles retain inactive faces on each die', () => {
   // Combat stats are only stored when the entire battle ends.
-  const [entry] = journal(
+  const entries = journal(
     game([
       {
-        log: [
-          'Leif: Combat: Attacking with 2 ships, Roll 4 (elephant, no bonus), 1 (leader, no bonus) for combined combat value of 5 and gets 1 hits against defending units',
+        items: [
+          {
+            player: 0,
+            origin: { Ability: 'Combat' },
+            CombatRound: {
+              round: 1,
+              attackers: { ships: 2 },
+              defenders: { ships: 1 },
+              defending_player: 1,
+            },
+          },
+          {
+            player: 0,
+            origin: { Ability: 'Combat' },
+            CombatRoll: {
+              rolls: [
+                { value: 4, unit_type: 'Elephant', bonus: false },
+                { value: 1, unit_type: 'Leader', bonus: false },
+              ],
+              combat_value: 5,
+              hits: 1,
+            },
+          },
         ],
       },
     ]),
   );
-  assert.deepEqual(entry.notes, [
-    'Attacking with 2 ships',
+  const attackerRoll = entries.find((e) => e.player === 0 && e.notes.some((n) => n.startsWith('Roll ')))!;
+  assert.deepEqual(attackerRoll.notes, [
     'Roll 4 (elephant face: no bonus), 1 (leader face: no bonus) → combat value 5 → 1 hit against defending units',
   ]);
 });
 
 test('land rolls identify activated die symbols and preserve rerolls, bonuses and cancellations', () => {
-  const [entry] = journal(
+  const entries = journal(
     game([
       {
-        log: [
-          'Leif: Combat: Attacking with 1 infantry, 1 elephant and 1 leader, Roll 1 (leader, re-roll), 6 (infantry, +1 combat value), 4 (elephant, -1 hits, no combat value), 5 (cavalry, no bonus) for combined combat value of 12 and gets 2 hits against defending units',
+        combat_stats: { attacker: { player: 0 } },
+        items: [
+          {
+            player: 0,
+            origin: { Ability: 'Combat' },
+            CombatRoll: {
+              rolls: [
+                { value: 1, unit_type: 'Leader', bonus: true },
+                { value: 6, unit_type: 'Infantry', bonus: true },
+                { value: 4, unit_type: 'Elephant', bonus: true },
+                { value: 5, unit_type: 'Cavalry', bonus: false },
+              ],
+              combat_value: 12,
+              hits: 2,
+            },
+          },
         ],
       },
     ]),
   );
   assert.equal(
-    entry.notes.join(', '),
-    'Attacking with 1 infantry, 1 elephant and 1 leader, Roll 1 (leader face: re-roll), 6 (infantry face: +1 combat value), 4 (elephant face: -1 hits, no combat value), 5 (cavalry face: no bonus) → combat value 12 → 2 hits against defending units',
+    entries[0].notes.join(', '),
+    'Roll 1 (leader face: re-roll), 6 (infantry face: +1 combat value), 4 (elephant face: -1 hits, no combat value), 5 (cavalry face: no bonus) → combat value 12 → 2 hits against defending units',
   );
 });
 
@@ -164,8 +245,14 @@ test('combat wording preserves no-dice rolls and unknown rule details', () => {
   const [entry] = journal(
     game([
       {
-        log: [
-          'Leif: Combat: Roll no dice for combined combat value of 0 and gets 0 hits against defending units, Custom combat effect',
+        combat_stats: { attacker: { player: 0 } },
+        items: [
+          {
+            player: 0,
+            origin: { Ability: 'Combat' },
+            CombatRoll: { rolls: [], combat_value: 0, hits: 0 },
+          },
+          { player: 0, origin: { Ability: 'Combat' }, Text: 'Custom combat effect' },
         ],
       },
     ]),
@@ -181,11 +268,20 @@ test('journal combines research and its card draw without revealing hidden card 
     game([
       {
         action: { Playing: { Advance: { advance: 'Engineering' } } },
-        log: [
-          'Leif: Advance: Pay 1 action, Pay 2 food, Gain Engineering and take an event token (2 left)',
-          'Leif: Engineering: Draw a wonder card',
+        items: [
+          { player: 0, origin: { Ability: 'Advance' }, Action: { balance: 'Pay', amount: 1 } },
+          { player: 0, origin: { Ability: 'Advance' }, Resources: { balance: 'Pay', resources: { food: 2 } } },
+          {
+            player: 0,
+            origin: { Ability: 'Advance' },
+            Advance: { advance: 'Engineering', balance: 'Gain', incident_token: { Take: 2 } },
+          },
+          {
+            player: 0,
+            origin: { Advance: 'Engineering' },
+            HandCard: { card: { Wonder: 'Hidden' }, to: { Hand: 0 } },
+          },
         ],
-        items: [{ player: 0, HandCard: { to: { Hand: 0 } }, origin: { Advance: 'Engineering' } }],
       },
     ]),
   );
@@ -202,7 +298,7 @@ test('journal combines research and its card draw without revealing hidden card 
       ['wonder', '+1'],
     ],
   );
-  assert.ok(entries[0].text.includes('2 left'));
+  assert.ok(entries[0].text.includes('Take an event token · 2'));
   assert.ok(!entries[0].text.includes('Leif'));
   assert.ok(!entries[0].text.includes('Hidden'));
 });
@@ -211,9 +307,21 @@ test('journal preserves signs for three-resource piles, separate payments, and c
   const [entry] = journal(
     game([
       {
-        action: { Playing: { Collect: {} } },
-        log: [
-          'Leif: Collect: Pay 1 action, Use city D2, Gain 1 food, 2 ore and 3 wood, Pay 1 culture token, City D2 became Neutral',
+        player: 0,
+        action: { Playing: { Collect: { city_position: 'D2', collections: [] } } },
+        items: [
+          { player: 0, origin: { Ability: 'Collect' }, Action: { balance: 'Pay', amount: 1 } },
+          {
+            player: 0,
+            origin: { Ability: 'Collect' },
+            Resources: { balance: 'Gain', resources: { food: 1, ore: 2, wood: 3 } },
+          },
+          {
+            player: 0,
+            origin: { Ability: 'Collect' },
+            Resources: { balance: 'Pay', resources: { culture_tokens: 1 } },
+          },
+          { player: 0, origin: { Ability: 'Collect' }, MoodChange: { city: 'D2', mood: 'Neutral' } },
         ],
       },
     ]),
@@ -233,49 +341,26 @@ test('journal preserves signs for three-resource piles, separate payments, and c
   assert.deepEqual(entry.notes, []);
 });
 
-test('journal keeps chronology and unknown rule details, distinguishes factions and old names', () => {
+test('journal keeps chronology and unknown rule details, and distinguishes factions', () => {
   const entries = journal(
     game([
       {
         action: { Playing: { ActionCard: {} } },
-        log: [
-          'Player1: Trade: Gain 1 food from Aurelia',
-          'Aurelia: Trade: Lose 1 food',
-          'Leif: Trade: Complete Legacy using an objective card',
-          'A sudden storm ends movement.',
+        items: [
+          { player: 0, origin: { Ability: 'Trade' }, Text: 'Gain 1 food from Aurelia' },
+          { player: 1, origin: { Ability: 'Trade' }, Resources: { balance: 'Loss', resources: { food: 1 } } },
+          { player: 0, origin: { Ability: 'Trade' }, Text: 'Complete Legacy using an objective card' },
         ],
       },
     ]),
   );
   assert.deepEqual(
     entries.map((e) => e.civilization),
-    ['Vikings', 'Rome', 'Vikings', undefined],
+    ['Vikings', 'Rome', 'Vikings'],
   );
   assert.ok(entries[0].text.includes('Gain 1 food from Rome'));
   assert.ok(entries[2].text.includes('Complete Legacy using an objective card'));
-  assert.equal(entries[3].text, 'A sudden storm ends movement.');
   assert.equal(new Set(entries.map((e) => e.id)).size, entries.length);
-});
-
-test('origin metadata resolves renamed players while unrelated effects retain their source', () => {
-  const entries = journal(
-    game([
-      {
-        log: ['Old name: Engineering: Draw a wonder card', 'Old name: Storage: Gain 1 food'],
-        items: [
-          { player: 0, origin: { Advance: 'Engineering' } },
-          { player: 0, origin: { Advance: 'Storage' } },
-        ],
-      },
-    ]),
-  );
-  assert.deepEqual(
-    entries.map((e) => [e.civilization, e.title]),
-    [
-      ['Vikings', 'Engineering'],
-      ['Vikings', 'Storage'],
-    ],
-  );
 });
 
 test('objective resource formatting preserves condition text and amounts', () => {
@@ -290,9 +375,12 @@ test('objective resource formatting preserves condition text and amounts', () =>
 
 test('card payment announcements, including repeated starts, never count as culture spent', () => {
   const announcement: LoggedAction = {
+    player: 0,
     action: { Playing: { ActionCard: 27 } },
-    items: [{ player: 0, HandCard: { to: 'PlayToDiscard' }, origin: { Ability: 'Action Card' } }],
-    log: ['Leif: Action Card: Play Assassination/High Ground', 'Leif: Assassination: Pay 1 culture token'],
+    items: [
+      { player: 0, HandCard: { to: 'PlayToDiscard' }, origin: { Ability: 'Action Card' } },
+      { player: 0, origin: { Ability: 'Assassination' }, Text: 'Pay 1 culture token' },
+    ],
   };
   const payment: LoggedAction = {
     action: { Response: { Payment: [{ culture_tokens: 1 }] } },
@@ -300,10 +388,10 @@ test('card payment announcements, including repeated starts, never count as cult
       {
         player: 0,
         Resources: { resources: { culture_tokens: 1 }, balance: 'Loss' },
-        origin: { CivilCard: 27 },
+        origin: { Ability: 'Assassination' },
       },
+      { player: 0, origin: { Ability: 'Assassination' }, Text: 'Assassinated Aurelia' },
     ],
-    log: ['Leif: Assassination: Pay 1 culture token, Assassinated Aurelia'],
   };
   assert.equal(journal(game([announcement])).flatMap((e) => e.tokens).length, 0);
   const entries = journal(game([announcement, structuredClone(announcement), payment]));
@@ -319,17 +407,26 @@ test('shared happiness fees and substituted custom-action payments use actual re
   const state = game([
     {
       action: { Playing: { IncreaseHappiness: { action_type: { Custom: 'VotingIncreaseHappiness' } } } },
-      items: [{ player: 0, Resources: { resources: { mood_tokens: 5 }, balance: 'Loss' } }],
-      log: ['Leif: Voting: Pay 1 mood token, Pay 5 mood tokens, City D2 became Happy, City E4 became Happy'],
+      items: [
+        { player: 0, origin: { Advance: 'Voting' }, Text: 'Pay 1 mood token' },
+        { player: 0, origin: { Advance: 'Voting' }, Resources: { resources: { mood_tokens: 5 }, balance: 'Pay' } },
+        { player: 0, origin: { Advance: 'Voting' }, MoodChange: { city: 'D2', mood: 'Happy' } },
+        { player: 0, origin: { Advance: 'Voting' }, MoodChange: { city: 'E4', mood: 'Happy' } },
+      ],
     },
     {
       action: { Playing: { Custom: { action: 'TheArtOfWar' } } },
-      log: ['Leif: The Art of War: Pay 1 mood token'],
+      items: [{ player: 0, origin: { Ability: 'The Art of War' }, Text: 'Pay 1 mood token' }],
     },
     {
       action: { Response: { Payment: [{ culture_tokens: 1 }] } },
-      items: [{ player: 0, Resources: { resources: { culture_tokens: 1 }, balance: 'Loss' } }],
-      log: ['Leif: The Art of War: Pay 1 culture token'],
+      items: [
+        {
+          player: 0,
+          origin: { Ability: 'The Art of War' },
+          Resources: { resources: { culture_tokens: 1 }, balance: 'Pay' },
+        },
+      ],
     },
   ]);
   const entries = journal(state);
@@ -356,15 +453,16 @@ test('compact replay resource names retain typed icons for ideas, tokens and cap
   );
 });
 
-
 test('Nomads city movement collapses duplicate origins but keeps rewards, units and separate moves', () => {
-  const action = { log: [
-    'Leif: Nomads: Moved city D2 to D1',
-    'Leif: Nomads: Gain 1 food',
-    'Leif: Move: Move city D2 to D1',
-    'Leif: Move: Move 1 infantry from D2 to D1',
-    'Leif: Move: Pay 1 action',
-  ] };
+  const action: LoggedAction = {
+    items: [
+      { player: 0, origin: { SpecialAdvance: 'Nomads' }, Text: 'Moved city D2 to D1' },
+      { player: 0, origin: { SpecialAdvance: 'Nomads' }, Resources: { balance: 'Gain', resources: { food: 1 } } },
+      { player: 0, origin: { Ability: 'Move' }, Text: 'Move city D2 to D1' },
+      { player: 0, origin: { Ability: 'Move' }, Move: { units: { infantry: 1 }, start: 'D2', destination: 'D1' } },
+      { player: 0, origin: { Ability: 'Move' }, Action: { balance: 'Pay', amount: 1 } },
+    ],
+  };
   const state = game([action, action]);
   const before = JSON.stringify(state);
   const entries = journal(state);
@@ -376,64 +474,44 @@ test('Nomads city movement collapses duplicate origins but keeps rewards, units 
     assert.ok(entry.tokens.some((token) => token.icon === 'action' && token.value === '−1'));
   }
   assert.equal(JSON.stringify(state), before);
-  const other = journal(game([{ log: [
-    'Leif: Nomads: Moved city D2 to D1',
-    'Aurelia: Move: Move city D2 to D1',
-    'Leif: Move: Move city C2 to C1',
-  ] }]));
+  const other = journal(
+    game([
+      {
+        items: [
+          { player: 0, origin: { SpecialAdvance: 'Nomads' }, Text: 'Moved city D2 to D1' },
+          { player: 1, origin: { Ability: 'Move' }, Text: 'Move city D2 to D1' },
+          { player: 0, origin: { Ability: 'Move' }, Text: 'Move city C2 to C1' },
+        ],
+      },
+    ]),
+  );
   assert.equal(other.length, 3, 'different actors and routes are not duplicates');
 });
 
 test('split action rows collapse without merging different actions or actors', () => {
-  const action = { action: { Playing: { Recruit: {} } }, log: [
-    'Leif: Recruit: Gain 1 infantry at A1',
-    'Leif: Draft: Used Draft for 1 Infantry',
-    'Leif: Recruit: Pay 1 action, Pay 1 mood token',
-    'Leif: Medicine: Gain 1 food',
-    'Aurelia: Recruit: Gain 1 infantry at B2',
-  ] };
+  const action: LoggedAction = {
+    action: { Playing: { Recruit: {} } },
+    items: [
+      { player: 0, origin: { Ability: 'Recruit' }, Units: { units: { infantry: 1 }, balance: 'Gain', position: 'A1' } },
+      { player: 0, origin: { Advance: 'Draft' }, Text: 'Used Draft for 1 Infantry' },
+      { player: 0, origin: { Ability: 'Recruit' }, Action: { balance: 'Pay', amount: 1 } },
+      { player: 0, origin: { Ability: 'Recruit' }, Resources: { balance: 'Pay', resources: { mood_tokens: 1 } } },
+      { player: 0, origin: { Advance: 'Medicine' }, Resources: { balance: 'Gain', resources: { food: 1 } } },
+      { player: 1, origin: { Ability: 'Recruit' }, Units: { units: { infantry: 1 }, balance: 'Gain', position: 'B2' } },
+    ],
+  };
   const rows = journal(game([action, action]));
-  const own = rows.filter(row => row.title === 'Recruit' && row.player === 0);
+  const own = rows.filter((row) => row.title === 'Recruit' && row.player === 0);
   assert.equal(own.length, 2);
-  assert(own.every(row => row.notes.includes('Used Draft for 1 Infantry')));
-  assert(own.every(row => row.tokens.some(t => t.icon === 'mood_tokens' && t.value === '−1')));
-  assert.equal(rows.filter(row => row.title === 'Medicine').length, 2);
-  assert.equal(rows.filter(row => row.title === 'Recruit' && row.player === 1).length, 2);
+  assert(own.every((row) => row.notes.includes('Used Draft for 1 Infantry')));
+  assert(own.every((row) => row.tokens.some((t) => t.icon === 'mood_tokens' && t.value === '−1')));
+  assert.equal(rows.filter((row) => row.title === 'Medicine').length, 2);
+  assert.equal(rows.filter((row) => row.title === 'Recruit' && row.player === 1).length, 2);
 });
 
-test('old prose-only recruitment discount offers are not reported as uses', () => {
-  const rows = journal(game([{ log: [
-    'Leif: Recruit: Gain 1 infantry at A1',
-    'Leif: Draft: Reduce the cost of 1 Infantry to 1 mood token',
-    'Leif: Sanitation: Reduce the cost of 1 Settler to 1 mood token',
-    'Leif: Sparta: Can pay the Draft cost as culture tokens',
-    'Leif: Recruit: Pay 1 food, Pay 1 ore',
-  ] }]));
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].title, 'Recruit');
-  assert(rows[0].tokens.some(t => t.icon === 'food' && t.value === '−1'));
-  assert(!rows[0].text.includes('mood'));
-});
-
-test('legacy research log origins and current advance origins group the same card draw', () => {
-  for (const origin of ['Advance', 'Research']) {
-    const entries = journal(game([{
-      action: { Playing: { Advance: { advance: 'Engineering' } } },
-      log: [`Leif: ${origin}: Pay 1 action, Pay 2 food, Gain Engineering and take an event token (2 left)`, 'Leif: Engineering: Draw a wonder card'],
-      items: [{ player: 0, HandCard: { to: { Hand: 0 } }, origin: { Advance: 'Engineering' } }],
-    }]));
-    assert.equal(entries.length, 1);
-    assert.equal(entries[0].title, 'Advance');
-  }
-});
-
-test('Roll to End journal entries avoid duplicating the prefix and normalize legacy 6–6', () => {
+test('Roll to End journal entries avoid duplicating the prefix', () => {
   const entries = journal(
     game([
-      {
-        action: 'StartTurn',
-        items: [{ player: 0, origin: { Ability: 'Roll to End' }, Text: 'Roll to End: 2 (end on 6–6)' }],
-      },
       {
         action: 'StartTurn',
         items: [{ player: 0, origin: { Ability: 'Roll to End' }, Text: 'Roll to End: 6 (end on 6)' }],
@@ -444,10 +522,9 @@ test('Roll to End journal entries avoid duplicating the prefix and normalize leg
       },
     ]),
   );
-  assert.equal(entries.length, 3);
+  assert.equal(entries.length, 2);
   assert.equal(entries[0].title, 'Roll to End');
-  assert.deepEqual(entries[0].notes, ['2 (end on 6)']);
-  assert.equal(entries[0].text, 'Vikings · Roll to End · 2 (end on 6)');
-  assert.deepEqual(entries[1].notes, ['6 (end on 6)']);
-  assert.deepEqual(entries[2].notes, ['3 (end on 5–6)']);
+  assert.deepEqual(entries[0].notes, ['6 (end on 6)']);
+  assert.equal(entries[0].text, 'Vikings · Roll to End · 6 (end on 6)');
+  assert.deepEqual(entries[1].notes, ['3 (end on 5–6)']);
 });

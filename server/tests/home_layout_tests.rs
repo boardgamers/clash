@@ -5,7 +5,6 @@ use server::{
     game::{CivSetupOption, Game, GameContext, GameOptions},
     game_data::GameData,
     game_setup::{GameSetupBuilder, setup_game},
-    map::HomeLayout,
     playing_actions::PlayingAction,
 };
 
@@ -30,11 +29,10 @@ fn homes(game: &Game) -> Vec<String> {
 fn regions(game: &Game) -> Value {
     server::web_view::view(game, None)["regions"].clone()
 }
-fn setup(count: usize, layout: HomeLayout, civilization: CivSetupOption) -> Game {
+fn setup(count: usize, civilization: CivSetupOption) -> Game {
     setup_game(
         &GameSetupBuilder::new(count)
             .seed("clockwise-layout".into())
-            .home_layout(layout)
             .options(GameOptions {
                 civilization,
                 ..GameOptions::default()
@@ -44,101 +42,70 @@ fn setup(count: usize, layout: HomeLayout, civilization: CivSetupOption) -> Game
 }
 
 #[test]
-fn new_and_legacy_layout_survive_save_replay_and_playable_branch() {
+fn clockwise_layout_survives_save_replay_and_playable_branch() {
     for count in 2..=4 {
-        for layout in [HomeLayout::Legacy, HomeLayout::ClockwiseV1] {
-            let mut game = setup(count, layout, CivSetupOption::Random);
-            let expected_homes = homes(&game);
-            let expected_regions = regions(&game);
-            let initial_length = server::game_api::log_length(&game);
-            let player = game.active_player();
-            game =
-                try_execute_action(game, Action::Playing(PlayingAction::EndTurn), player).unwrap();
-            let data = saved(&game);
-            if layout == HomeLayout::Legacy {
-                assert!(
-                    data.get("home_layout").is_none(),
-                    "legacy format remains absent"
-                );
-            } else {
-                assert_eq!(data["home_layout"], "ClockwiseV1");
-            }
-            for restored in [
-                reload(data.clone()),
-                replay(data.clone(), None),
-                replay(data, Some(initial_length)),
-            ] {
-                assert_eq!(restored.home_layout, layout);
-                assert_eq!(homes(&restored), expected_homes);
-                assert_eq!(regions(&restored), expected_regions);
-                let player = restored.active_player();
-                let branch =
-                    try_execute_action(restored, Action::Playing(PlayingAction::EndTurn), player)
-                        .unwrap();
-                let again = replay(saved(&branch), None);
-                assert_eq!(again.home_layout, layout);
-                assert_eq!(homes(&again), expected_homes);
-            }
+        let mut game = setup(count, CivSetupOption::Random);
+        let expected_homes = homes(&game);
+        let expected_regions = regions(&game);
+        let initial_length = server::game_api::log_length(&game);
+        let player = game.active_player();
+        game = try_execute_action(game, Action::Playing(PlayingAction::EndTurn), player).unwrap();
+        let data = saved(&game);
+        assert!(data.get("home_layout").is_none());
+        for restored in [
+            reload(data.clone()),
+            replay(data.clone(), None),
+            replay(data, Some(initial_length)),
+        ] {
+            assert_eq!(homes(&restored), expected_homes);
+            assert_eq!(regions(&restored), expected_regions);
+            let player = restored.active_player();
+            let branch =
+                try_execute_action(restored, Action::Playing(PlayingAction::EndTurn), player)
+                    .unwrap();
+            let again = replay(saved(&branch), None);
+            assert_eq!(homes(&again), expected_homes);
         }
     }
 }
 
 #[test]
-fn default_new_game_is_clockwise_and_custom_map_reload_is_not_inferred() {
-    let game = setup_game(&GameSetupBuilder::new(4).seed("custom".into()).build());
-    assert_eq!(game.home_layout, HomeLayout::ClockwiseV1);
+fn custom_map_reload_keeps_empty_map() {
     let custom = setup_game(&GameSetupBuilder::new(4).skip_random_map().build());
     assert!(custom.map.tiles.is_empty());
-    let mut data = saved(&custom);
-    data.as_object_mut().unwrap().remove("home_layout");
-    let old_custom = reload(data);
-    assert_eq!(old_custom.home_layout, HomeLayout::Legacy);
-    assert!(old_custom.map.tiles.is_empty());
-    assert_eq!(regions(&old_custom), serde_json::json!([]));
+    let reloaded = reload(saved(&custom));
+    assert!(reloaded.map.tiles.is_empty());
+    assert_eq!(regions(&reloaded), serde_json::json!([]));
 }
 
 #[test]
-fn draft_and_choose_keep_civilization_deal_rng_turns_and_home_metadata() {
+fn draft_and_choose_keep_clockwise_homes_and_metadata() {
     for count in 2..=4 {
         for option in [
             CivSetupOption::Random,
             CivSetupOption::ChooseCivilization,
             CivSetupOption::DraftThree,
         ] {
-            let mut old = setup(count, HomeLayout::Legacy, option.clone());
-            let mut new = setup(count, HomeLayout::ClockwiseV1, option.clone());
-            assert_eq!(old.starting_player_index, new.starting_player_index);
-            assert_eq!(old.current_player_index, new.current_player_index);
-            assert_eq!(old.rng.seed, new.rng.seed);
+            let mut game = setup(count, option.clone());
             if option == CivSetupOption::DraftThree {
-                assert!(new.map.tiles.is_empty());
-                let offers = old.civilization_draft.as_ref().unwrap().offers.clone();
-                assert_eq!(offers, new.civilization_draft.as_ref().unwrap().offers);
-                // Reload while still drafting: final setup must use the saved layout.
-                new = reload(saved(&new));
+                assert!(game.map.tiles.is_empty());
+                let offers = game.civilization_draft.as_ref().unwrap().offers.clone();
+                game = reload(saved(&game));
                 for (player, offer) in offers.iter().enumerate() {
                     let action = Action::ChooseCivilization(offer[0].clone());
-                    old = try_execute_action(old, action.clone(), player).unwrap();
-                    new = try_execute_action(new, action, player).unwrap();
+                    game = try_execute_action(game, action, player).unwrap();
                 }
             } else if option == CivSetupOption::ChooseCivilization {
                 let choices = ["Rome", "Greece", "Egypt", "China"];
                 for _ in 0..count {
-                    let player = old.active_player();
+                    let player = game.active_player();
                     let action = Action::ChooseCivilization(choices[player].into());
-                    old = try_execute_action(old, action.clone(), player).unwrap();
-                    new = try_execute_action(new, action, player).unwrap();
+                    game = try_execute_action(game, action, player).unwrap();
                 }
             }
-            assert_eq!(old.rng.seed, new.rng.seed);
-            assert_eq!(old.current_player_index, new.current_player_index);
             for player in 0..count {
-                assert_eq!(
-                    old.player(player).civilization.name,
-                    new.player(player).civilization.name
-                );
-                let home = new.player(player).cities[0].position;
-                let region = regions(&new)[player].clone();
+                let home = game.player(player).cities[0].position;
+                let region = regions(&game)[player].clone();
                 assert_eq!(region["homePlayer"], player);
                 assert!(
                     region["tiles"]
@@ -147,7 +114,7 @@ fn draft_and_choose_keep_civilization_deal_rng_turns_and_home_metadata() {
                         .contains(&serde_json::json!(home))
                 );
             }
-            assert_eq!(homes(&replay(saved(&new), None)), homes(&new));
+            assert_eq!(homes(&replay(saved(&game), None)), homes(&game));
         }
     }
 }

@@ -41,7 +41,7 @@ test('every seat faces home-down on two-, three-, four- and six-player boards an
   }
 });
 
-test('original home survives conquest or relocation, with legacy setup and missing-history fallbacks', async () => {
+test('original home survives conquest or relocation, with structured setup and missing-history fallbacks', async () => {
   const game: Game = JSON.parse(await engine.init(2, [], {}, 'home-history', {}));
   const home = strategyHome(game, 0);
   game.players[0].cities = [];
@@ -53,7 +53,20 @@ test('original home survives conquest or relocation, with legacy setup and missi
         {
           round: 0,
           turns: [
-            { turn_type: 'Setup', actions: [{ log: ['Player1: Setup: Play as Greece, Gain city C2'] }] },
+            {
+              turn_type: 'Setup',
+              actions: [
+                {
+                  items: [
+                    {
+                      player: 0,
+                      origin: { Ability: 'Setup' },
+                      Structure: { structure: 'CityCenter', balance: 'Gain', position: 'C2' },
+                    },
+                  ],
+                },
+              ],
+            },
           ],
         },
       ],

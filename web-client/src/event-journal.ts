@@ -31,9 +31,13 @@ function publicHistory(game: Game): Map<string, RecordAtAction> {
               : undefined,
           borrowed: (turn.actions ?? [])
             .slice(0, c + 1)
-            .flatMap((a) => a.log ?? [])
-            .map((line) => line.match(/: Great Library: Use (.+) for the turn$/)?.[1])
-            .filter(Boolean)
+            .flatMap((a) => a.items ?? [])
+            .map((item) =>
+              item.origin?.Ability === 'Great Library'
+                ? item.Text?.match(/^Use (.+) for the turn$/)?.[1]
+                : undefined,
+            )
+            .filter((name): name is string => !!name)
             .at(-1),
         })),
       ),
@@ -42,10 +46,10 @@ function publicHistory(game: Game): Map<string, RecordAtAction> {
   const result = new Map<string, RecordAtAction>();
   for (const record of actions.reverse()) {
     // Undone actions have their outcomes cleared; never replay their command as an effect.
-    if (!record.action.log?.length && !record.action.items?.length) continue;
+    if (!record.action.items?.length) continue;
     result.set(record.id, {
       ...record,
-      facts: record.action.log?.some((line) => line.startsWith('A new game event has been triggered: '))
+      facts: record.action.items.some((item) => item.Text?.startsWith('triggers the event '))
         ? new Map([...facts].map(([id, f]) => [id, { ...f, advances: new Set(f.advances) }]))
         : new Map(),
     });

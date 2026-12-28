@@ -36,7 +36,7 @@ export const battleCursor = (game: Game) => flatten(game).length;
 const rounds = (entries: JournalEntry[]): JournalEntry[] =>
   entries.flatMap((entry) => [...(entry.combat ? [entry] : []), ...rounds(entry.event?.outcomes ?? [])]);
 
-/** A cue is emitted only when this interval adds public battle information. Works with legacy and structured logs. */
+/** A cue is emitted only when this interval adds public battle information. */
 export function battleCues(
   game: Game,
   after: number,
@@ -57,10 +57,12 @@ export function battleCues(
             i.CombatRoll ||
             i.CombatHitReport ||
             i.origin?.Ability === 'Combat' ||
+            i.origin?.Ability === 'Tactics' ||
+            i.origin?.TacticsCard !== undefined ||
             i.Text === 'Ignore the first hit' ||
-            i.Text === 'wins the battle',
-        ) ||
-        a.log?.some((l) => /Combat|Tactics|wins|battle|Ignore the first hit/.test(l)),
+            i.Text === 'wins the battle' ||
+            i.Text === 'ends the battle in a draw',
+        ),
     )
   )
     return [];

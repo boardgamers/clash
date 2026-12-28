@@ -9,7 +9,7 @@ export interface RollToEndResult {
   ended: boolean;
 }
 
-const ROLL_TO_END_RE = /^Roll to End:\s*(\d+)\s*\(end on (\d+)(?:–6)?\)$/;
+const ROLL_TO_END_RE = /^Roll to End:\s*(\d+)\s*\(end on (6|[1-5]–6)\)$/;
 
 export function formatRollToEnd(roll: number, threshold: number): string {
   return threshold === 6
@@ -17,18 +17,10 @@ export function formatRollToEnd(roll: number, threshold: number): string {
     : `Roll to End: ${roll} (end on ${threshold}–6)`;
 }
 
-export function normalizeRollToEndText(text: string): string {
-  const match = ROLL_TO_END_RE.exec(text);
-  if (!match) return text;
-  return formatRollToEnd(Number(match[1]), Number(match[2]));
-}
-
 export function formatRollToEndNote(text: string): string {
   const match = ROLL_TO_END_RE.exec(text);
   if (!match) return text;
-  const roll = Number(match[1]);
-  const threshold = Number(match[2]);
-  return threshold === 6 ? `${roll} (end on 6)` : `${roll} (end on ${threshold}–6)`;
+  return `${match[1]} (end on ${match[2]})`;
 }
 
 export function rollToEndRolls(game: Game | null): RollToEndResult[] {
@@ -43,7 +35,7 @@ export function rollToEndRolls(game: Game | null): RollToEndResult[] {
             const match = ROLL_TO_END_RE.exec(item.Text);
             if (!match) continue;
             const roll = Number(match[1]);
-            const threshold = Number(match[2]);
+            const threshold = Number(match[2][0]);
             results.push({
               age: ageEntry.age,
               round: roundEntry.round,

@@ -6,12 +6,11 @@ import { strategyHome, strategyFrame } from './strategy-camera.ts';
 import type { Game } from './types.ts';
 const engine = createRequire(import.meta.url)(process.env.CLASH_TEST_ENGINE ?? '../.engine/server.js');
 
-test('new engine homes make one clockwise circuit in every viewer seat projection', async () => {
+test('engine homes make one clockwise circuit in every viewer seat projection', async () => {
   for (const count of [2, 3, 4]) {
-    const game: Game & { home_layout: string } = JSON.parse(
+    const game: Game = JSON.parse(
       await engine.init(count, [], {}, 'clockwise-viewer', {}),
     );
-    assert.equal(game.home_layout, 'ClockwiseV1');
     const homes = game.players.slice(0, count).map((p) => strategyHome(game, p.id)!);
     if (count === 2) assert.deepEqual(homes, ['D2', 'D7']);
     for (let seat = 0; seat < count; seat++) {

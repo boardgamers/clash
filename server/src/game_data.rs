@@ -7,7 +7,6 @@ use crate::content::ability;
 use crate::content::ability::Ability;
 use crate::content::custom_actions::SpecialAction;
 use crate::content::effects::PermanentEffect;
-use crate::content::incidents::trojan::restore_missing_anarchy_cubes;
 use crate::content::persistent_events::PersistentEventState;
 use crate::game::{Game, GameContext, GameMessage, GameOptions, GameState, UIElement};
 use crate::leader::Leader;
@@ -50,13 +49,6 @@ pub struct GameData {
     version: u16,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cancelled: bool,
-    #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
-    home_layout: crate::map::HomeLayout,
-    #[serde(
-        default,
-        skip_serializing_if = "crate::map::SixPlayerLayout::is_legacy"
-    )]
-    six_player_layout: crate::map::SixPlayerLayout,
     #[serde(default)]
     #[serde(skip_serializing_if = "String::is_empty")]
     seed: String,
@@ -178,8 +170,6 @@ pub fn from_data(data: GameData, cache: Cache, context: GameContext) -> Game {
         options: data.options,
         version: data.version,
         cancelled: data.cancelled,
-        home_layout: data.home_layout,
-        six_player_layout: data.six_player_layout,
         state: data.state,
         players: Vec::new(),
         map: Map::from_data(data.map),
@@ -218,23 +208,13 @@ pub fn from_data(data: GameData, cache: Cache, context: GameContext) -> Game {
         events: data.events,
         custom_ui_elements: data.custom_ui_elements,
     };
-    // Old unrestricted saves have no reliable information-reveal boundary.
-    // Seal that existing history once; subsequent safe actions can be undone.
-    if game.options.legacy_undo.take().as_deref() == Some("SamePlayer") {
-        game.undo_limit = game.log_index;
-        if !game.log.is_empty() {
-            game.lock_undo();
-        }
-    }
     for player_data in data.players {
         game.players.push(player_from_data(player_data, &game));
     }
-    restore_missing_anarchy_cubes(&mut game);
     let all = game.cache.get_abilities().clone();
     for player_index in 0..game.players.len() {
         initialize_player(player_index, &mut game, &all);
     }
-    game.reconcile_dropped_banking();
     game
 }
 
@@ -249,8 +229,6 @@ pub fn data(game: Game) -> GameData {
         options: game.options,
         version: game.version,
         cancelled: game.cancelled,
-        home_layout: game.home_layout,
-        six_player_layout: game.six_player_layout,
         state: game.state,
         events: game.events,
         action_plan: game.action_plan,
@@ -316,8 +294,6 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         options: game.options.clone(),
         version: game.version,
         cancelled: game.cancelled,
-        home_layout: game.home_layout,
-        six_player_layout: game.six_player_layout,
         state: game.state.clone(),
         events: game.events.clone(),
         action_plan: game.action_plan.clone(),

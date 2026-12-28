@@ -54,7 +54,6 @@ pub enum Action {
     Undo,
     Redo,
     Trade(crate::team_trading::TradeAction),
-    #[serde(alias = "Setup")]
     StartTurn, // created for trade routes and status phase
     ChooseCivilization(String),
 }

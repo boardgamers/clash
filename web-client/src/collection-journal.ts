@@ -23,7 +23,7 @@ export function collectionCities(game: Game): Map<string, CityFacts> {
         for (const [c, action] of (turn.actions ?? []).entries()) {
           const collection = collect(action);
           const city = collection && cities.get(collection.city_position);
-          if (city && action.log?.length)
+          if (city && action.items?.length)
             result.set(`${a}-${r}-${t}-${c}`, {
               size: 1 + city.structures.size,
               mood: city.mood,
@@ -66,7 +66,7 @@ function tokenPile(tokens: JournalToken[]): Pile {
 
 export function explainCollection(action: LoggedAction, entries: JournalEntry[], city?: CityFacts): void {
   const collection = collect(action);
-  if (!collection || !action.log?.length) return;
+  if (!collection || !action.items?.length) return;
   const entry = entries.find((e) => e.title.endsWith(` · ${collection.city_position}`));
   if (!entry) return;
   entry.collection = { city, tiles: collection.collections, effects: [] };

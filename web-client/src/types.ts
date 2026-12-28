@@ -106,8 +106,7 @@ export interface Game {
   wonders_discarded?: string[];
   incidents_discarded?: number[];
   successful_cultural_influence?: boolean;
-  // Omitted map preserves Standard geometry in old saves; home-seat ordering is independent.
-  options?: { length?: 'Standard' | 'Epic' | 'Shorter' | 'RollToEnd' | 'WonderfulEnding'; variant?: 'Standard' | 'Builder'; teams?: boolean | 'none' | 'opposite' | 'adjacent'; map?: import('./map-layout').MapLayout };
+  options?: { length?: 'Standard' | 'Epic' | 'Shorter' | 'RollToEnd' | 'WonderfulEnding'; variant?: 'Standard' | 'Builder'; teams?: 'none' | 'opposite' | 'adjacent'; map?: import('./map-layout').MapLayout };
   variable_end?: 'RollToEnd' | 'WonderfulEnding';
   permanent_effects?: unknown[];
   board_history?: { id: string; frames: BoardFrame[]; deltas?: BoardFrameDelta[] };
@@ -134,7 +133,6 @@ export interface Game {
 export interface LoggedAction {
   player?: number;
   action?: Move;
-  log?: string[];
   items?: {
     player: number;
     origin?: Record<string, unknown>;

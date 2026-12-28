@@ -111,8 +111,6 @@ fn defender_chooses_casualties_before_attacker_can_retreat() {
     assert_eq!(game.player(1).units.len(), 2);
 }
 
-
-
 #[test]
 fn test_remove_casualties_attacker() {
     JSON.test(

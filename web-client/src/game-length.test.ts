@@ -10,7 +10,6 @@ import {
   formatRollToEndNote,
   lengthName,
   lengthRule,
-  normalizeRollToEndText,
   rollToEndRolls,
   variableEndThreshold,
 } from './game-length.ts';
@@ -184,7 +183,7 @@ function rollAction(text: string, ability = 'Roll to End') {
   };
 }
 
-test('rollToEndRolls parses 6–6 and 6 formats across ages and marks ending rolls', () => {
+test('rollToEndRolls parses threshold-6 and range formats across ages and marks ending rolls', () => {
   assert.deepEqual(rollToEndRolls(null), []);
   const game = {
     options: { length: 'RollToEnd' },
@@ -199,7 +198,7 @@ test('rollToEndRolls parses 6–6 and 6 formats across ages and marks ending rol
               {
                 turn_type: { Player: 0 },
                 actions: [
-                  rollAction('Roll to End: 2 (end on 6–6)'),
+                  rollAction('Roll to End: 2 (end on 6)'),
                   rollAction('Roll to End: 4 (end on 6)', 'OtherAbility'),
                   rollAction('Unrelated text'),
                 ],
@@ -254,8 +253,8 @@ test('rollToEndRolls ignores undone actions past log_index', () => {
               {
                 turn_type: { Player: 0 },
                 actions: [
-                  rollAction('Roll to End: 2 (end on 6–6)'),
-                  rollAction('Roll to End: 6 (end on 6–6)'),
+                  rollAction('Roll to End: 2 (end on 6)'),
+                  rollAction('Roll to End: 6 (end on 6)'),
                 ],
               },
             ],
@@ -277,7 +276,7 @@ test('currentRollToEnd returns current round roll or falls back to ending roll i
       {
         age: 6,
         rounds: [
-          { round: 2, turns: [{ turn_type: { Player: 0 }, actions: [rollAction('Roll to End: 2 (end on 6–6)')] }] },
+          { round: 2, turns: [{ turn_type: { Player: 0 }, actions: [rollAction('Roll to End: 2 (end on 6)')] }] },
           { round: 3, turns: [{ turn_type: { Player: 0 }, actions: [rollAction('Roll to End: 3 (end on 5–6)')] }] },
         ],
       },
@@ -318,13 +317,9 @@ test('currentRollToEnd returns current round roll or falls back to ending roll i
   assert.equal(currentRollToEnd(activeGame, 7, 2), null);
 });
 
-test('Roll to End formatters use end on 6 and normalize legacy end on 6–6', () => {
+test('Roll to End formatters use end on 6 for threshold 6 and ranges otherwise', () => {
   assert.equal(formatRollToEnd(2, 6), 'Roll to End: 2 (end on 6)');
   assert.equal(formatRollToEnd(5, 4), 'Roll to End: 5 (end on 4–6)');
-  assert.equal(normalizeRollToEndText('Roll to End: 2 (end on 6–6)'), 'Roll to End: 2 (end on 6)');
-  assert.equal(normalizeRollToEndText('Roll to End: 2 (end on 6)'), 'Roll to End: 2 (end on 6)');
-  assert.equal(normalizeRollToEndText('Roll to End: 3 (end on 5–6)'), 'Roll to End: 3 (end on 5–6)');
-  assert.equal(formatRollToEndNote('Roll to End: 2 (end on 6–6)'), '2 (end on 6)');
   assert.equal(formatRollToEndNote('Roll to End: 2 (end on 6)'), '2 (end on 6)');
   assert.equal(formatRollToEndNote('Roll to End: 3 (end on 5–6)'), '3 (end on 5–6)');
 });

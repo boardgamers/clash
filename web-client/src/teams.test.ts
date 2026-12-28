@@ -76,7 +76,7 @@ test('WASM engine exports teams(), team rankings(), and team webView data', asyn
   assert.equal(ffaView.teams, null);
   assert.equal(ffaView.players[0].team, null);
 
-  const teamRaw = await engine.init(4, [], { teams: true }, 'team-seed', null);
+  const teamRaw = await engine.init(4, [], { teams: 'opposite' }, 'team-seed', null);
   assert.deepEqual(engine.teams(teamRaw), ['A', 'A', 'B', 'B']);
   const teamView = JSON.parse(engine.webView(teamRaw, 0));
   assert.deepEqual(
@@ -107,7 +107,7 @@ test('WASM engine exports teams(), team rankings(), and team webView data', asyn
 });
 
 test('Controller routes chat to BGS platform chat only in team games when platformChat is enabled', async () => {
-  const teamRaw = await engine.init(4, [], { teams: true }, 'chat-team', null);
+  const teamRaw = await engine.init(4, [], { teams: 'opposite' }, 'chat-team', null);
   const ffaRaw = await engine.init(4, [], {}, 'chat-ffa', null);
 
   const app = createTestController();

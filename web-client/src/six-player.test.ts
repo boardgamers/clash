@@ -42,7 +42,6 @@ test('WASM engine initializes six-player games with random civilizations, 31 reg
   const raw = await engine.init(6, [], { civilization: 'DraftThree' }, 'six-player-wasm', {});
   const game = JSON.parse(raw);
   assert.equal(game.state, 'Playing');
-  assert.equal(game.six_player_layout, 'SymmetricV1');
   assert.equal(game.civilization_draft, undefined);
   assert.equal(game.players.length, 8);
   assert.equal(game.map.tiles.length, 121);
@@ -62,8 +61,6 @@ test('WASM engine initializes six-player games with random civilizations, 31 reg
     engine.createAnalysisScenario(raw, { player: 0, seed: 'six-player-analysis-wasm' }),
   );
   assert.equal(scenario.map.tiles.length, 121);
-  assert.equal(scenario.six_player_layout, 'SymmetricV1');
-  assert.equal(JSON.parse(stripped).six_player_layout, 'SymmetricV1');
 });
 
 test('new six-player region boundaries have sixfold symmetry in FFA and both team modes', async () => {
@@ -84,7 +81,6 @@ test('new six-player region boundaries have sixfold symmetry in FFA and both tea
     const actor = engine.currentPlayer(raw);
     raw = engine.move(raw, JSON.stringify({ Playing: 'EndTurn' }), actor);
     const replayed = engine.replay(raw, {});
-    assert.equal(JSON.parse(replayed).six_player_layout, 'SymmetricV1');
     assert.deepEqual(JSON.parse(engine.webView(engine.stripSecret(replayed, 0), 0)).regions, regions);
   }
 });

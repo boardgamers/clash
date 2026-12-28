@@ -14,8 +14,6 @@ use std::collections::HashSet;
 
 const SEARCH_LIMIT: usize = 100_000;
 
-pub(crate) const AMBIGUOUS_OWNER: &str =
-    "Cannot prove the owner of the legacy withdrawn turn-start continuation";
 pub(crate) const CASCADE_LIMIT: &str = "Automatic decision cascade exceeded 512 steps";
 pub(crate) const NO_PROGRESS: &str = "Withdrawal response made no progress";
 

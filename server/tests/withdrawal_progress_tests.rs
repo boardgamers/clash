@@ -242,20 +242,6 @@ fn captured_city_still_grants_dropped_loser_mandatory_settler() {
     assert_ne!(g.active_player(), 1);
 }
 #[test]
-fn legacy_advanced_pointer_is_repaired_only_on_authoritative_reconciliation() {
-    let g = defender(battle());
-    let mut v = data(&g);
-    v["dropped_players"] = json!([0]);
-    v["current_player_index"] = json!(1);
-    let g = load(v);
-    assert_eq!(g.current_player_index, 1); // a query/load does not commit a repair
-    let events = g.events.clone();
-    let g = drop(g, 0); // explicit authorized engine reconciliation, not a viewer read
-    assert_eq!(g.current_player_index, 0);
-    assert_eq!(g.active_player(), 1);
-    assert_eq!(g.events, events);
-}
-#[test]
 fn withdrawal_discards_only_departed_private_plans() {
     let mut v = data(&defender(battle()));
     v["action_plan"] =

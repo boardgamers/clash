@@ -12,13 +12,6 @@ pub struct ReplayGameData {
     #[serde(default)]
     options: GameOptions,
     seed: String,
-    #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
-    home_layout: crate::map::HomeLayout,
-    #[serde(
-        default,
-        skip_serializing_if = "crate::map::SixPlayerLayout::is_legacy"
-    )]
-    six_player_layout: crate::map::SixPlayerLayout,
     log: Vec<ActionLogAge>,
     log_index: usize,
     // Look-only information boundaries are intentionally absent from the log.
@@ -128,8 +121,6 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
         return Err("Invalid replay player indices".to_string());
     }
     let mut builder = GameSetupBuilder::new(player_amount)
-        .home_layout(data.home_layout)
-        .six_player_layout(data.six_player_layout)
         .seed(data.seed)
         .options(data.options.clone());
     if data.options.civilization == CivSetupOption::Random {
@@ -264,13 +255,12 @@ pub fn replay(data: ReplayGameData, to: Option<usize>) -> Result<Game, String> {
             }
         }
     }
-    let has_withdrawal_history = !data.withdrawals.is_empty();
     game.withdrawals = data
         .withdrawals
         .into_iter()
         .filter(|(cursor, _)| *cursor <= to)
         .collect();
-    if full_replay || !has_withdrawal_history {
+    if full_replay {
         game.dropped_players = data.dropped_players;
     }
     if full_replay {
@@ -418,9 +408,6 @@ fn early_choice_valid_at(game: &Game, choice: &crate::early_choices::SavedChoice
     {
         return true;
     }
-    let legacy_advance = choice.key.starts_with(&format!("{}:", game.age))
-        && choice.key.ends_with(":FreeAdvance/advance");
-    let advance_key = format!("{}:status/advance", game.age);
     // Being active in pass one (or one of its nested events) prevents saving a
     // new queue choice, but must not discard an already saved pass-two plan.
     let second_advance = choice.key == format!("{}:status/second/advance", game.age);
@@ -428,7 +415,7 @@ fn early_choice_valid_at(game: &Game, choice: &crate::early_choices::SavedChoice
         && crate::early_choices::offers(game, choice.player)
             .iter()
             .any(|offer| {
-                (offer.key == choice.key || (legacy_advance && offer.key == advance_key))
+                offer.key == choice.key
                     && offer
                         .options
                         .iter()
