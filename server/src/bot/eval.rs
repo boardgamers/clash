@@ -298,22 +298,26 @@ pub fn evaluate_state_with_context(
         .collect();
     action_card_values.sort_by(|a, b| b.total_cmp(a));
     for (idx, val) in action_card_values.into_iter().enumerate() {
-        let hand_scale = if idx < 3 {
+        let hand_scale = if idx < 4 {
             1.0
-        } else if idx < 5 {
-            0.5
+        } else if idx < 6 {
+            0.55
         } else {
             0.25
         };
         score += val * hand_scale;
     }
-    score += (player.wonder_cards.len().min(3) as f64) * 2.8;
-    score += (player.objective_cards.len().min(4) as f64) * 2.6;
+    score += (player.wonder_cards.len().min(3) as f64) * 3.6;
+    score += (player.objective_cards.len().min(4) as f64) * 3.8;
     score +=
         (player.objective_opportunities.len() as f64) * (params.complete_objective_bonus * 0.6);
-    // Holding Culture-powered Action Cards (like "Advance" or "City Development") makes
-    // having at least 1 Culture token extra valuable (unlocks a free/discounted play!).
-    if player.resources.culture_tokens > 0 && !player.action_cards.is_empty() {
+    // Holding Culture-powered Action Cards while actions remain gives a small nudge toward
+    // having 1 Culture token, without outweighing the cost of discarding a card via Bartering.
+    if game.current_player_index == player_index
+        && game.actions_left > 0
+        && player.resources.culture_tokens > 0
+        && !player.action_cards.is_empty()
+    {
         let has_culture_card = player.action_cards.iter().any(|id| {
             matches!(
                 &game.cache.get_action_card(*id).civil_card.action_type.cost,
@@ -321,7 +325,7 @@ pub fn evaluate_state_with_context(
             )
         });
         if has_culture_card {
-            score += 2.2;
+            score += 0.6;
         }
     }
 
@@ -342,7 +346,7 @@ fn action_card_hand_value(game: &Game, card_id: u8) -> f64 {
     }
     match game.cache.get_action_card(card_id).civil_card.name.as_str() {
         "Advance" | "City Development" | "Militia" | "Mercenaries" | "Mass Production"
-        | "Explorer" | "Synergies" | "Ideas" | "Great Ideas" | "Production Focus" => 3.6,
-        _ => 3.1,
+        | "Explorer" | "Synergies" | "Ideas" | "Great Ideas" | "Production Focus" => 4.0,
+        _ => 3.4,
     }
 }

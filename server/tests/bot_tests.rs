@@ -1085,4 +1085,30 @@ fn bot_keeps_useful_action_card_instead_of_idle_bartering_but_barters_when_neede
         ),
         "bot SHOULD use Bartering right before spending the Gold to unlock an Advance this turn, got {needed_choice:?}"
     );
+
+    // Case 3: Exact default preview seed (`clash-preview-20260927`): verify Turn 1 never
+    // fires Bartering once `actions_left == 0` (no end-of-turn idle card discarding!).
+    let mut preview = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("clash-preview-20260927".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::Random,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let p0 = preview.active_player();
+    while preview.active_player() == p0 && !matches!(preview.state, GameState::Finished) {
+        let act = choose_action(&preview, p0, &params).unwrap();
+        if preview.actions_left == 0 {
+            assert!(
+                !matches!(
+                    &act,
+                    Action::Playing(PlayingAction::Custom(c)) if c.action == CustomActionType::Bartering
+                ),
+                "default preview seed must not barter away a card at actions_left == 0, got {act:?}"
+            );
+        }
+        preview = server::board_history::execute(preview, act, p0).unwrap();
+    }
 }

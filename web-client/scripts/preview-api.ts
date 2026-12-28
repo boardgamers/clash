@@ -15,11 +15,13 @@ export function previewApi(): Plugin {
       let state: string;
       let revision = 0;
       let activeScenario: string | null = null;
+      let lastBotMove = '';
       let messages: any[] = [];
       let readAt: Record<string, number> = {};
       const persist = () => writeFileSync(save, JSON.stringify({ state, revision, messages, readAt, activeScenario }));
       const reset = async () => {
         activeScenario = null;
+        lastBotMove = '';
         state = await engine.init(2, [], { civilization: 'Random' }, 'clash-preview-20260927', {});
         for (let i = 0; i < 2; i++)
           state = engine.setPlayerMetaData(state, i, { name: ['Leif', 'Aurelia'][i] });
@@ -131,7 +133,13 @@ export function previewApi(): Plugin {
                   ? body.seat
                   : activeSeats[0];
               if (Number.isInteger(target)) {
+                const beforeLen = engine.logLength(state);
                 state = engine.moveAI(state, target);
+                const slice = engine.logSlice(state, { start: beforeLen });
+                const parsed = JSON.parse(state);
+                const civ = parsed.players?.[target]?.civilization ?? `P${target + 1}`;
+                const summary = slice?.entries?.map((e: { text?: string }) => e.text).filter(Boolean).join(' · ') ?? '';
+                lastBotMove = summary ? `${civ}: ${summary}` : '';
                 revision++;
                 persist();
               }
@@ -171,6 +179,7 @@ export function previewApi(): Plugin {
               seat,
               active,
               ended: engine.ended(state),
+              lastBotMove,
               revision,
               activeScenario,
               messages,

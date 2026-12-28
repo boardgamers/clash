@@ -43,6 +43,13 @@
 .resource-gain-badge .culture_tokens {
   color: #92658c;
 }
+.resource-gain-badge .advance-gain {
+  color: #2f5d50;
+  font-size: 13px;
+}
+.dark .resource-gain-badge .advance-gain {
+  color: #a8dccb;
+}
 .dark .resource-gain-badge .food {
   color: #e0c27a;
 }

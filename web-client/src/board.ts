@@ -60,7 +60,7 @@ import { CivilizationFlags } from './civilization-flags';
 import { TileTooltip } from './tile-hover';
 import { strategyHome, strategyFrame } from './strategy-camera';
 import { ResourceOverlay } from './resource-overlay';
-import { frameResources } from './resource-playback';
+import { frameAdvances, frameResources } from './resource-playback';
 import { publicActions } from './replay-actions';
 
 const terrainColor: Record<string, string> = {
@@ -1015,6 +1015,7 @@ export class World {
         show && from !== undefined ? frameResources(s.game, from, resourceFrame).markers : [],
         s,
         !s.reducedMotion && sameHistory && resourceFrame.cursor > this.resourceCursor,
+        show && from !== undefined ? frameAdvances(s.game, from, resourceFrame) : [],
       );
       this.resourceCursor = resourceFrame.cursor;
       this.resourceHistory = historyId;

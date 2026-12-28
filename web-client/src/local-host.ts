@@ -14,6 +14,7 @@ let botTimer: ReturnType<typeof setTimeout> | undefined;
 let journal: string[] = [];
 const botP2 = document.querySelector<HTMLInputElement>('#bot-p2')!;
 const botStepBtn = document.querySelector<HTMLButtonElement>('#bot-step')!;
+const botLast = document.querySelector<HTMLElement>('#bot-last')!;
 botP2.checked = sessionStorage.getItem('clash-preview-bot-p2') === '1';
 const send = (event: string, payload?: unknown) =>
   frame.contentWindow?.postMessage({ source: 'clash-host', event, payload }, location.origin);
@@ -108,6 +109,7 @@ async function refresh(force = false) {
       send('chat:messages', data.messages);
       lastMessages = serialized;
     }
+    botLast.textContent = data.lastBotMove ?? '';
     document.querySelector('#status')!.textContent =
       `Local game · Revision ${revision} · BGS protocol connected`;
     const activeSeats = Array.isArray(data.active) ? data.active : [data.active];

@@ -279,6 +279,14 @@ fn evaluate_action_branch(
         return (total_weight > 0.0).then_some(weighted_sum / total_weight);
     }
 
+    // `EndTurn` is the terminal boundary of our turn: score it as our current end-of-turn
+    // state minus any wasted remaining `actions_left` (without letting `end_turn()` reset
+    // `city.activations` and create a false penalty compared to free actions at `actions_left == 0`).
+    if matches!(cand.action, Action::Playing(PlayingAction::EndTurn)) {
+        let unused_action_loss = f64::from(game.actions_left) * params.action_point_value;
+        return Some(parent_val - unused_action_loss);
+    }
+
     if !budget.take() {
         return Some(parent_val + cand.score * 0.5);
     }

@@ -125,3 +125,27 @@ export function frameResources(
     markers: [...combined.values()],
   };
 }
+
+export interface AdvanceGainMarker {
+  player: number;
+  advances: string[];
+}
+
+/** Public advances researched/gained in `(after, frame.cursor]`, keyed by player. */
+export function frameAdvances(
+  game: Game,
+  after: number,
+  frame: BoardFrame,
+): AdvanceGainMarker[] {
+  const byPlayer = new Map<number, string[]>();
+  for (const [index, action] of publicActions(game).slice(0, frame.cursor).entries()) {
+    if (index < after) continue;
+    for (const item of action.items ?? []) {
+      if (item.Advance?.balance !== 'Gain') continue;
+      const list = byPlayer.get(item.player) ?? [];
+      if (!list.includes(item.Advance.advance)) list.push(item.Advance.advance);
+      byPlayer.set(item.player, list);
+    }
+  }
+  return [...byPlayer.entries()].map(([player, advances]) => ({ player, advances }));
+}
