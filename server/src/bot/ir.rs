@@ -436,6 +436,14 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         }
     }
 
+    let owned_buildings: usize = player
+        .cities
+        .iter()
+        .map(|c| c.pieces.buildings(Some(player_index)).len())
+        .sum();
+    let behind_on_buildings = player.advances.len() >= 4 + owned_buildings * 2;
+    let behind_on_army = (army_count as f64) + 1.0 < target_army && game.age >= 2;
+
     let mut resource_need = HashMap::new();
     let mut base_near_cap_count = 0usize;
     let mut any_at_or_near_cap = false;
@@ -460,7 +468,20 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         };
         let fill_ratio = (have / limit).clamp(0.0, 1.0);
         // Low stock -> 1 + scarcity_bonus; near cap -> drops toward 0.35.
-        let need = 1.0 + params.scarcity_bonus * (1.0 - fill_ratio) - 0.65 * fill_ratio;
+        let mut need = 1.0 + params.scarcity_bonus * (1.0 - fill_ratio) - 0.65 * fill_ratio;
+        // Dynamically pull Wood & Ore when behind on city buildings or military so Collect
+        // actually gathers construction/recruit resources instead of endlessly collecting Ideas!
+        if behind_on_buildings {
+            match r {
+                ResourceType::Wood => need += 0.75,
+                ResourceType::Ore => need += 0.55,
+                ResourceType::Ideas => need -= 0.35,
+                _ => {}
+            }
+        }
+        if behind_on_army && matches!(r, ResourceType::Ore | ResourceType::Food) {
+            need += 0.3;
+        }
         resource_need.insert(r, need.max(0.25));
     }
     let near_resource_cap = any_at_or_near_cap || base_near_cap_count >= 2;
@@ -906,6 +927,21 @@ fn extract_playing_ir(
                 military += params.defend_threatened_city_bonus * 0.7;
                 ir.tag(StrategicTag::Defense);
             }
+            // Multi-unit batch recruitment bonus (move & city-activation economy: recruiting
+            // 2-3 useful units in ONE action saves future actions and mood drops!).
+            let slots_needed = ctx
+                .target_cities
+                .saturating_sub(ctx.cities_count + ctx.settlers_count);
+            let useful_settlers = (r.units.settlers as usize).min(slots_needed);
+            let military_units = usize::from(r.units.infantry)
+                + usize::from(r.units.cavalry)
+                + usize::from(r.units.elephants)
+                + usize::from(r.units.ships)
+                + usize::from(r.units.has_leader());
+            let useful_total = useful_settlers + military_units;
+            if useful_total >= 2 {
+                value += ((useful_total - 1) as f64) * params.recruit_batch_bonus;
+            }
             if military > 0.0 {
                 ir.tag(StrategicTag::MilitaryBuild);
             }
@@ -1094,13 +1130,68 @@ fn extract_movement_ir(
                 ir.tag(StrategicTag::Exploration);
             }
 
-            // 2. Attacking an enemy/barbarian/pirate tile.
-            if let Some((_, is_npc, def_str)) = defender_strength_at(game, player.index, dest) {
+            // 2. Attacking an enemy/barbarian/pirate tile — prioritize DICE ADVANTAGE and
+            //    never throw a solo Leader into a risky 1-on-1 (especially vs humans: +2 VP capture!).
+            if let Some((enemy_idx, is_npc, def_str)) =
+                defender_strength_at(game, player.index, dest)
+            {
+                let on_water = matches!(game.map.get(dest), Some(Terrain::Water));
+                let atk_dice = if on_water {
+                    moving_units.iter().filter(|u| u.is_ship()).count()
+                } else {
+                    army_units.len()
+                };
+                let def_enemy = game.player(enemy_idx);
+                let mut def_dice = def_enemy
+                    .units
+                    .iter()
+                    .filter(|u| {
+                        u.position == dest
+                            && !u.is_transported()
+                            && if on_water {
+                                u.is_ship()
+                            } else {
+                                u.unit_type.is_army_unit()
+                            }
+                    })
+                    .count();
+                if !on_water
+                    && def_enemy
+                        .try_get_city(dest)
+                        .is_some_and(|c| c.pieces.fortress.is_some())
+                {
+                    def_dice += 1;
+                }
+
                 let effective_def = def_str.max(0.45);
                 let ratio = attack_str / effective_def;
                 let enemy_city = ctx.enemy_cities.iter().any(|(p, _, _)| *p == dest);
-                if ratio >= params.attack_min_strength_ratio || def_str == 0.0 {
+                let has_leader = moving_units.iter().any(|u| u.is_leader());
+
+                // Solo Leader attacking any real fighter (1 die vs 1+ die): very risky!
+                // Against a human opponent, losing a Leader hands them +2 VP!
+                if is_solo_leader && def_dice >= 1 {
+                    let risk_pen = if is_npc {
+                        params.attack_leader_risk_npc_penalty
+                    } else {
+                        params.attack_leader_risk_human_penalty
+                    };
+                    ir.military_delta -= risk_pen;
+                    ir.tag(StrategicTag::UnfavorableAttack);
+                } else if def_dice == 0
+                    || (atk_dice > def_dice && ratio >= params.attack_min_strength_ratio)
+                    || (atk_dice == def_dice
+                        && atk_dice >= 2
+                        && ratio >= params.attack_min_strength_ratio + 0.15)
+                {
                     ir.military_delta += params.attack_favorable_bonus * ratio.min(2.2);
+                    if atk_dice > def_dice {
+                        ir.military_delta += params.attack_dice_advantage_bonus
+                            * ((atk_dice - def_dice).min(3) as f64);
+                    } else if atk_dice == def_dice && def_dice >= 1 {
+                        // Equal-dice fights are still risky; extra caution if risking a Leader vs human.
+                        ir.military_delta -= if has_leader && !is_npc { 4.5 } else { 2.0 };
+                    }
                     if enemy_city {
                         ir.military_delta += params.attack_city_bonus;
                         ir.vp_gain += 1.0;
@@ -1110,7 +1201,14 @@ fn extract_movement_ir(
                     }
                     ir.tag(StrategicTag::FavorableAttack);
                 } else {
-                    ir.military_delta -= params.attack_unfavorable_penalty * (1.2 - ratio).max(0.4);
+                    // 1v1 coin flip or out-diced battle: penalize heavily!
+                    let equal_one_pen = if atk_dice == 1 && def_dice >= 1 {
+                        4.5
+                    } else {
+                        0.0
+                    };
+                    ir.military_delta -=
+                        params.attack_unfavorable_penalty * (1.2 - ratio).max(0.4) + equal_one_pen;
                     ir.tag(StrategicTag::UnfavorableAttack);
                 }
                 // Never walk a lone Settler into an enemy stack!

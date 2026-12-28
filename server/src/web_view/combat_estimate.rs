@@ -19,6 +19,155 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+/// Compact Monte Carlo combat summary used by the heuristic bot (`moveAI`)
+/// to evaluate attack risk, dice advantage, expected casualties, and Leader loss risk.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct AttackOdds {
+    pub win_prob: f64,
+    pub draw_prob: f64,
+    pub loss_prob: f64,
+    pub expected_own_losses: f64,
+    pub expected_enemy_losses: f64,
+    pub leader_loss_prob: f64,
+}
+
+/// Run `samples` fast deterministic combat rollouts on a secret-stripped copy.
+/// Returns `None` if the battle requires an unsupported mandatory choice.
+pub(crate) fn quick_attack_odds(
+    game: &Game,
+    seat: usize,
+    action: &Action,
+    samples: u64,
+) -> Option<AttackOdds> {
+    let count = samples.clamp(1, 32);
+    let mut visible = crate::game_api::strip_secret(game.clone(), Some(seat));
+    visible.board_history = Default::default();
+    let had_leader = visible.player(seat).units.iter().any(|u| u.is_leader());
+
+    let mut wins = 0u64;
+    let mut draws = 0u64;
+    let mut losses = 0u64;
+    let mut own_losses = 0u64;
+    let mut enemy_losses = 0u64;
+    let mut leader_losses = 0u64;
+
+    for sample in 0..count {
+        let mut sim = visible.clone();
+        sim.context = GameContext::CombatPreview;
+        sim.rng = Rng::from_seed(0x636c6173685f6f646473_u128.wrapping_mul(u128::from(sample) + 1));
+        for _ in 0..8 {
+            sim.rng.next_seed();
+        }
+        sim.dice_roll_outcomes.clear();
+        sim.dice_roll_log.clear();
+        for player in &mut sim.players {
+            player.action_cards.retain(|id| *id != 0);
+        }
+        let start = sim.log_index;
+        execute_without_undo(&mut sim, action.clone(), seat).ok()?;
+        let mut result = None;
+        for _ in 0..128 {
+            if let Some(stats) = current_turn_log(&sim)
+                .actions
+                .iter()
+                .skip(start)
+                .find_map(|a| a.combat_stats.as_ref())
+            {
+                result = Some(stats.clone());
+                break;
+            }
+            let event = sim.events.last()?;
+            if matches!(event.event_type, PersistentEventType::CombatEnd(_)) {
+                return None;
+            }
+            let who = sim.active_player();
+            let handler = event.player.handler.as_ref()?;
+            let name = handler.origin.name(&sim);
+            let response = match &handler.request {
+                Request::Payment(fields) => {
+                    let mut available = sim.player(who).resources.clone();
+                    let mut payments = vec![];
+                    for field in fields {
+                        let use_it = !field.optional || name == "Steel Weapons";
+                        let payment = if use_it {
+                            field
+                                .cost
+                                .first_valid_payment(&available)
+                                .unwrap_or_else(ResourcePile::empty)
+                        } else {
+                            ResourcePile::empty()
+                        };
+                        available -= payment.clone();
+                        payments.push(payment);
+                    }
+                    EventResponse::Payment(payments)
+                }
+                Request::ResourceReward(r) if name == "Pirate ship destroyed" => {
+                    EventResponse::ResourceReward(r.reward.payment_options.default_payment())
+                }
+                Request::SelectHandCards(r) if *r.needed.start() == 0 => {
+                    EventResponse::SelectHandCards(vec![])
+                }
+                Request::BoolRequest(_) => EventResponse::Bool(false),
+                Request::SelectUnits(r)
+                    if name == "Choose Casualties"
+                        || name == "Choose Casualties (carried units)" =>
+                {
+                    let mut units = r.request.choices.clone();
+                    units.sort_by_key(|id| match sim.player(r.player).get_unit(*id).unit_type {
+                        UnitType::Settler => 0,
+                        UnitType::Infantry | UnitType::Ship => 1,
+                        UnitType::Cavalry => 2,
+                        UnitType::Elephant => 3,
+                        UnitType::Leader(_) => 4,
+                    });
+                    units.truncate(*r.request.needed.start() as usize);
+                    EventResponse::SelectUnits(units)
+                }
+                _ => return None,
+            };
+            execute_without_undo(&mut sim, Action::Response(response), who).ok()?;
+        }
+        let stats = result?;
+        let own_attacks = stats.attacker.player == seat;
+        match stats.result {
+            Some(CombatResult::Draw) => draws += 1,
+            Some(CombatResult::AttackerWins) if own_attacks => wins += 1,
+            Some(CombatResult::DefenderWins | CombatResult::Retreat) if !own_attacks => wins += 1,
+            Some(_) => losses += 1,
+            None => return None,
+        }
+        let enemy = if own_attacks {
+            stats.defender.player
+        } else {
+            stats.attacker.player
+        };
+        let removed = |player: usize| -> u64 {
+            visible
+                .player(player)
+                .units
+                .iter()
+                .filter(|unit| !sim.player(player).units.iter().any(|u| u.id == unit.id))
+                .count() as u64
+        };
+        own_losses += removed(seat);
+        enemy_losses += removed(enemy);
+        if had_leader && !sim.player(seat).units.iter().any(|u| u.is_leader()) {
+            leader_losses += 1;
+        }
+    }
+
+    let n = count as f64;
+    Some(AttackOdds {
+        win_prob: (wins as f64) / n,
+        draw_prob: (draws as f64) / n,
+        loss_prob: (losses as f64) / n,
+        expected_own_losses: (own_losses as f64) / n,
+        expected_enemy_losses: (enemy_losses as f64) / n,
+        leader_loss_prob: (leader_losses as f64) / n,
+    })
+}
+
 pub(super) fn estimate(game: &Game, seat: usize, input: &Value) -> Result<Value, String> {
     let mut visible = crate::game_api::strip_secret(game.clone(), Some(seat));
     // Replay frames have no rules effect and can dominate late-game copy costs.

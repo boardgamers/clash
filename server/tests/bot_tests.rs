@@ -1657,3 +1657,118 @@ fn bot_treats_pirates_as_port_hunting_targets_not_fortress_threats_and_balances_
         "with 6 advances and 0 buildings, constructing an Academy must decisively beat a 7th Advance ({b_val:.2} vs {a_val:.2})"
     );
 }
+
+#[test]
+fn bot_prefers_batch_multi_unit_recruit_and_refuses_solo_leader_1v1_in_favor_of_dice_advantage() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::city::MoodState;
+    use server::map::Terrain;
+    use server::movement::{MoveUnits, MovementAction};
+    use server::playing_actions::PlayingAction;
+    use server::recruit::Recruit;
+    use server::resource_pile::ResourcePile;
+    use server::unit::{Unit, UnitType, Units};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-batch-recruit-and-dice".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game = server::board_history::execute(game, Action::ChooseCivilization("Rome".into()), first)
+        .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Greece".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+    let opp = 1 - seat;
+    let cap = game.player(seat).cities[0].position;
+
+    // 1. Multi-unit batch recruitment beats 1-unit recruit when a Happy city can recruit 2 Infantry!
+    game.player_mut(seat).advances.insert(Advance::Tactics);
+    game.player_mut(seat).cities[0].mood_state = MoodState::Happy;
+    game.player_mut(seat).resources = ResourcePile::food(4) + ResourcePile::ore(4);
+    let ctx = analyze_game(&game, seat, &params);
+
+    let mut one_inf = Units::empty();
+    one_inf += &UnitType::Infantry;
+    let mut two_inf = Units::empty();
+    two_inf += &UnitType::Infantry;
+    two_inf += &UnitType::Infantry;
+
+    let recruit_one = Action::Playing(PlayingAction::Recruit(Recruit::new(
+        &one_inf,
+        cap,
+        ResourcePile::food(1) + ResourcePile::ore(1),
+    )));
+    let recruit_two = Action::Playing(PlayingAction::Recruit(Recruit::new(
+        &two_inf,
+        cap,
+        ResourcePile::food(2) + ResourcePile::ore(2),
+    )));
+    let one_score = score_action(
+        &extract_ir(&game, seat, &recruit_one, &ctx, &params),
+        &ctx,
+        &params,
+    );
+    let two_score = score_action(
+        &extract_ir(&game, seat, &recruit_two, &ctx, &params),
+        &ctx,
+        &params,
+    );
+    assert!(
+        two_score > one_score + 3.0,
+        "batch recruiting 2 Infantry in one action must outscore 1 Infantry ({two_score:.2} vs {one_score:.2})"
+    );
+
+    // 2. Solo Leader 1v1 against 1 enemy Infantry is strongly penalized (especially vs human +2 VP!),
+    //    whereas Leader + 2 Infantry (3 dice vs 1 die!) is strongly favored!
+    let target = cap.neighbors()[0];
+    game.map.tiles.insert(target, Terrain::Fertile);
+    let leader = game.player(seat).available_leaders[0];
+    game.player_mut(seat).units = vec![
+        Unit::new(seat, cap, UnitType::Leader(leader), 10),
+        Unit::new(seat, cap, UnitType::Infantry, 11),
+        Unit::new(seat, cap, UnitType::Infantry, 12),
+    ];
+    game.player_mut(seat).next_unit_id = 13;
+    game.player_mut(opp)
+        .units
+        .push(Unit::new(opp, target, UnitType::Infantry, 99));
+
+    let atk_ctx = analyze_game(&game, seat, &params);
+    let solo_leader_atk = Action::Movement(MovementAction::Move(MoveUnits::new(
+        vec![10],
+        target,
+        None,
+        ResourcePile::empty(),
+    )));
+    let stack_atk = Action::Movement(MovementAction::Move(MoveUnits::new(
+        vec![10, 11, 12],
+        target,
+        None,
+        ResourcePile::empty(),
+    )));
+    let solo_score = score_action(
+        &extract_ir(&game, seat, &solo_leader_atk, &atk_ctx, &params),
+        &atk_ctx,
+        &params,
+    );
+    let stack_score = score_action(
+        &extract_ir(&game, seat, &stack_atk, &atk_ctx, &params),
+        &atk_ctx,
+        &params,
+    );
+    assert!(
+        solo_score < -10.0 && stack_score > 15.0,
+        "solo Leader 1v1 vs human must be heavily rejected ({solo_score:.2}) while 3v1 stack with dice advantage is favored ({stack_score:.2})"
+    );
+}

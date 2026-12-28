@@ -167,30 +167,29 @@ pub fn evaluate_state_with_context(
         .iter()
         .map(|c| c.pieces.buildings(Some(player_index)).len())
         .sum();
-    let desired_buildings = (player.advances.len().saturating_sub(3) / 2).min(ctx.cities_count * 2);
+    let desired_buildings = (player.advances.len().saturating_sub(2) / 2).min(ctx.cities_count * 3);
     let balanced_buildings = owned_buildings.min(desired_buildings);
-    score += (balanced_buildings as f64) * 3.8;
-    // Small saving-momentum bonus when holding 3+ construction resources while behind on buildings
-    // (so the bot doesn't dump Wood+Ore into a marginal Advance instead of building next turn!).
-    let build_res = player.resources.wood
-        + player.resources.ore
-        + player.resources.gold
-        + player.resources.food.min(1);
-    if owned_buildings < desired_buildings && build_res >= 3 {
-        score += 1.6;
+    score += (balanced_buildings as f64) * 5.8;
+    // Saving-momentum bonus when holding Wood/Ore/Gold toward a building while behind on
+    // buildings (prevents dumping Wood+Ore into a 2-cost Advance right before affording a building!).
+    let build_res = player.resources.wood + player.resources.ore + player.resources.gold;
+    if owned_buildings < desired_buildings && build_res >= 2 {
+        score += f64::from(build_res.min(4)) * 1.1;
     }
 
     // 3. Owned Advances & Civilization Special Advances.
+    //    Apply smooth marginal diminishing returns when advances run far ahead of buildings
+    //    (avoiding a retroactive cliff while letting Buildings catch up!).
     let has_naval_infra = ctx.ships_count > 0 || ctx.ports_count > 0;
-    let adv_over_infra = player.advances.len() > 5 + owned_buildings * 2;
-    let adv_scale = if adv_over_infra { 0.72 } else { 1.0 };
-    for adv in player.advances {
+    let infra_cap = 4 + owned_buildings * 2;
+    for (adv_idx, adv) in player.advances.iter().enumerate() {
         if matches!(adv, Advance::WarShips | Advance::Cartography) && !has_naval_infra {
             // Unusable naval tech before any Port or Ship: minimal engine value.
             score += params.advance_base * 0.2;
         } else {
-            score +=
-                (params.advance_base * 0.72 + params.advance_tier_bonus(adv) * 0.8) * adv_scale;
+            let marginal_scale = if adv_idx >= infra_cap { 0.55 } else { 1.0 };
+            score += (params.advance_base * 0.72 + params.advance_tier_bonus(adv) * 0.8)
+                * marginal_scale;
         }
     }
     // Owned civilization special advances add real engine value only when usable

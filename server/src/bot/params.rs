@@ -146,6 +146,8 @@ pub struct BotParams {
     // Units, exploration, movement & combat
     // -------------------------------------------------------------------------
     pub recruit_base: f64,
+    /// Bonus per additional unit recruited in the same Recruit action (move & activation economy).
+    pub recruit_batch_bonus: f64,
     pub settler_unit_value: f64,
     /// Extra value for recruiting a Settler when below target city count and none idle.
     pub settler_early_bonus: f64,
@@ -162,6 +164,14 @@ pub struct BotParams {
     pub settler_move_toward_site_weight: f64,
     /// Minimum attacker/defender strength ratio to treat an attack as favorable.
     pub attack_min_strength_ratio: f64,
+    /// Minimum Monte Carlo win probability (`quick_attack_odds`) to commit to an attack.
+    pub attack_min_win_prob: f64,
+    /// Bonus per extra fighting die over defender (2v1, 3v1, 3v2, etc.).
+    pub attack_dice_advantage_bonus: f64,
+    /// Penalty scaled by `leader_loss_prob` against a human opponent (+2 VP Leader capture swing!).
+    pub attack_leader_risk_human_penalty: f64,
+    /// Penalty scaled by `leader_loss_prob` against Barbarians/Pirates.
+    pub attack_leader_risk_npc_penalty: f64,
     /// Bonus for initiating a favorable battle.
     pub attack_favorable_bonus: f64,
     /// Bonus when the favorable battle targets an enemy or barbarian city.
@@ -298,6 +308,7 @@ impl BotParams {
             wonder_base: 12.0,
 
             recruit_base: 2.5,
+            recruit_batch_bonus: 2.8,
             settler_unit_value: 6.0,
             settler_early_bonus: 9.0,
             infantry_unit_value: 3.2,
@@ -308,7 +319,11 @@ impl BotParams {
             explore_base: 5.5,
             explore_early_bonus: 5.0,
             settler_move_toward_site_weight: 4.2,
-            attack_min_strength_ratio: 1.15,
+            attack_min_strength_ratio: 1.25,
+            attack_min_win_prob: 0.62,
+            attack_dice_advantage_bonus: 3.5,
+            attack_leader_risk_human_penalty: 22.0,
+            attack_leader_risk_npc_penalty: 12.0,
             attack_favorable_bonus: 9.5,
             attack_city_bonus: 7.5,
             attack_barbarian_bonus: 6.5,

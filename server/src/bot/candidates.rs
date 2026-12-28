@@ -110,20 +110,49 @@ fn focused_recruit_candidates(ai: &mut AiActions, game: &Game, player_index: usi
         if !city.can_activate() {
             continue;
         }
-        let mut unit_types = vec![
+        let mut combos: Vec<Units> = Vec::new();
+        for unit_type in [
             UnitType::Settler,
             UnitType::Infantry,
             UnitType::Cavalry,
             UnitType::Elephant,
             UnitType::Ship,
-        ];
+        ] {
+            let mut single = Units::empty();
+            single += &unit_type;
+            combos.push(single);
+        }
+        // Multi-unit batch recruits (2 Infantry, Infantry+Cavalry, Settler+Infantry, Leader+Infantry)
+        // so cities with capacity >= 2 can efficiently recruit multiple units in one action!
+        if city.mood_modified_size(player) >= 2 {
+            let mut two_inf = Units::empty();
+            two_inf += &UnitType::Infantry;
+            two_inf += &UnitType::Infantry;
+            combos.push(two_inf);
+
+            let mut inf_cav = Units::empty();
+            inf_cav += &UnitType::Infantry;
+            inf_cav += &UnitType::Cavalry;
+            combos.push(inf_cav);
+
+            let mut set_inf = Units::empty();
+            set_inf += &UnitType::Settler;
+            set_inf += &UnitType::Infantry;
+            combos.push(set_inf);
+        }
         if let Some(leader) = player.available_leaders.first() {
-            unit_types.push(UnitType::Leader(*leader));
+            let mut single_leader = Units::empty();
+            single_leader += &UnitType::Leader(*leader);
+            combos.push(single_leader);
+            if city.mood_modified_size(player) >= 2 {
+                let mut leader_guard = Units::empty();
+                leader_guard += &UnitType::Leader(*leader);
+                leader_guard += &UnitType::Infantry;
+                combos.push(leader_guard);
+            }
         }
 
-        for unit_type in unit_types {
-            let mut units = Units::empty();
-            units += &unit_type;
+        for units in combos {
             let Ok(cost_info) = recruit_cost(
                 game,
                 player,

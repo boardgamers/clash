@@ -29,7 +29,7 @@ mod collection_potential;
 #[cfg(test)]
 pub(crate) mod combat_estimate;
 #[cfg(not(test))]
-mod combat_estimate;
+pub(crate) mod combat_estimate;
 mod combat_summary;
 mod decisions;
 mod effects;

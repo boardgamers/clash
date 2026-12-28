@@ -198,7 +198,13 @@ fn select_diverse_beam(
                             Some(crate::advance::Bonus::CultureToken)
                         )
                 );
+            let is_multi_recruit = matches!(
+                &item.action,
+                Action::Playing(PlayingAction::Recruit(r))
+                    if r.units.amount() >= 2 && r.units.settlers == 0
+            );
             let is_strategic_opener = is_culture_adv
+                || is_multi_recruit
                 || matches!(
                     &item.action,
                     Action::Playing(PlayingAction::Advance(a))
@@ -306,6 +312,7 @@ fn evaluate_action_branch(
                 hidden.block = Block::new(terrain.clone());
             }
             if let Some(val) = simulate_and_recurse(
+                game,
                 probe,
                 player_index,
                 cand,
@@ -335,6 +342,7 @@ fn evaluate_action_branch(
     }
     let probe = sanitized_probe(game);
     simulate_and_recurse(
+        game,
         probe,
         player_index,
         cand,
@@ -355,6 +363,7 @@ fn sanitized_probe(game: &Game) -> Game {
 
 #[allow(clippy::too_many_arguments)]
 fn simulate_and_recurse(
+    pre_move: &Game,
     mut probe: Game,
     player_index: usize,
     cand: &EvaluatedAction,
@@ -383,10 +392,17 @@ fn simulate_and_recurse(
         return None;
     }
 
-    // If this move started a battle, use analytical expected combat EV rather than
-    // rolling random battle dice inside lookahead.
+    // If this move started a battle, run a fast 12-sample real-engine combat estimate
+    // (`quick_attack_odds`) so the bot accounts for true win%, dice advantage, expected
+    // casualties, and Leader-capture risk (+2 VP to human opponents!).
     if is_combat_event(&probe) {
-        return Some(parent_val + cand.ir.military_delta + cand.ir.vp_gain * params.vp_weight);
+        return Some(evaluate_combat_branch(
+            pre_move,
+            player_index,
+            cand,
+            params,
+            parent_val,
+        ));
     }
 
     // If researching triggered a hidden Event card, do NOT peek at or resolve the hidden
@@ -407,9 +423,15 @@ fn simulate_and_recurse(
     // Aqueduct/Taxes/Sports rewards, optional payments) so we evaluate the real outcome.
     resolve_self_responses(&mut probe, player_index, params);
 
-    // If combat opened during a nested response, return analytical EV.
+    // If combat opened during a nested response, return combat EV.
     if is_combat_event(&probe) {
-        return Some(parent_val + cand.ir.military_delta + cand.ir.vp_gain * params.vp_weight);
+        return Some(evaluate_combat_branch(
+            pre_move,
+            player_index,
+            cand,
+            params,
+            parent_val,
+        ));
     }
 
     let state_val = evaluate_state(&probe, player_index, params);
@@ -480,6 +502,66 @@ fn simulate_and_recurse(
     }
 
     Some(best_future)
+}
+
+/// Score a battle-initiating move using real engine combat odds (`quick_attack_odds`),
+/// accounting for win%, dice advantage, expected unit casualties, and Leader-capture risk!
+fn evaluate_combat_branch(
+    pre_move: &Game,
+    player_index: usize,
+    cand: &EvaluatedAction,
+    params: &BotParams,
+    parent_val: f64,
+) -> f64 {
+    let dest = match &cand.action {
+        Action::Movement(MovementAction::Move(mv)) => Some(mv.destination),
+        _ => None,
+    };
+    let (is_npc, enemy_city) = dest
+        .and_then(|pos| crate::bot::ir::defender_strength_at(pre_move, player_index, pos))
+        .map_or((false, false), |(enemy_idx, is_npc, _)| {
+            let has_city =
+                dest.is_some_and(|p| pre_move.player(enemy_idx).try_get_city(p).is_some());
+            (is_npc, has_city)
+        });
+
+    let Some(odds) = crate::web_view::combat_estimate::quick_attack_odds(
+        pre_move,
+        player_index,
+        &cand.action,
+        12,
+    ) else {
+        return parent_val + cand.ir.military_delta + cand.ir.vp_gain * params.vp_weight;
+    };
+
+    // Expected strategic value of winning the battle vs expected casualty & Leader-loss costs.
+    let mut win_reward = params.attack_favorable_bonus;
+    if enemy_city {
+        win_reward += params.attack_city_bonus + params.found_city_base * 0.5;
+    }
+    if is_npc {
+        win_reward += params.attack_barbarian_bonus;
+    }
+
+    let leader_risk_weight = if is_npc {
+        params.attack_leader_risk_npc_penalty
+    } else {
+        params.attack_leader_risk_human_penalty
+    };
+
+    let mut ev = odds.win_prob * win_reward + odds.expected_enemy_losses * 2.8
+        - odds.loss_prob * params.attack_unfavorable_penalty
+        - odds.draw_prob * 3.5
+        - odds.expected_own_losses * (params.infantry_unit_value * 1.15)
+        - odds.leader_loss_prob * leader_risk_weight;
+
+    // Penalize risky coin-flip attacks below `attack_min_win_prob` so the bot waits
+    // to bring dice advantage (e.g. 2v1 or 3v1) instead of gambling 1v1!
+    if odds.win_prob < params.attack_min_win_prob {
+        ev -= (params.attack_min_win_prob - odds.win_prob) * 24.0;
+    }
+
+    parent_val + ev
 }
 
 fn select_inner_beam(
