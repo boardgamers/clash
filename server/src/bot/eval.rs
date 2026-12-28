@@ -366,6 +366,26 @@ pub fn evaluate_state_with_context(
                     0.7
                 };
                 score += uval * scale * mobility;
+                // Reward positioning mobile armies (2+ units on same tile) closer to nearby
+                // Barbarian cities so the bot actively marches out to clear them for Gold + cities!
+                if ctx.has_tactics && !ctx.nearby_barbarian_cities.is_empty() {
+                    let stack_size = player
+                        .units
+                        .iter()
+                        .filter(|o| o.position == unit.position && o.unit_type.is_army_unit())
+                        .count();
+                    if stack_size >= 2 {
+                        if let Some(min_dist) = ctx
+                            .nearby_barbarian_cities
+                            .iter()
+                            .map(|b| unit.position.distance(*b))
+                            .min()
+                        {
+                            let proximity = (4u32.saturating_sub(min_dist.min(4))) as f64;
+                            score += proximity * 0.9;
+                        }
+                    }
+                }
             }
         }
     }

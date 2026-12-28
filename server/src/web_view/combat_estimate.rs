@@ -42,6 +42,11 @@ pub(crate) fn quick_attack_odds(
     let count = samples.clamp(1, 32);
     let mut visible = crate::game_api::strip_secret(game.clone(), Some(seat));
     visible.board_history = Default::default();
+    if let Some(exact) = super::combat_estimate_exact::try_exact_for_move_or_continue(
+        &visible, seat, action, 0, true,
+    ) {
+        return Some(exact.odds);
+    }
     let had_leader = visible.player(seat).units.iter().any(|u| u.is_leader());
 
     let mut wins = 0u64;
@@ -220,6 +225,46 @@ pub(super) fn estimate(game: &Game, seat: usize, input: &Value) -> Result<Value,
     let offset = input["offset"].as_u64().unwrap_or(0).min(100_000);
     let siege = input["siege"].as_u64().unwrap_or(0).min(3);
     let steel = input["steel"].as_bool().unwrap_or(true);
+
+    #[cfg(test)]
+    let has_observer = SAMPLE_OBSERVER.with(|o| o.borrow().is_some());
+    #[cfg(not(test))]
+    let has_observer = false;
+
+    if !has_observer
+        && let Some(exact) = super::combat_estimate_exact::try_exact_for_move_or_continue(
+            game, seat, &action, siege, steel,
+        )
+    {
+        let [w, d, l] = rounded_counts(
+            [
+                exact.odds.win_prob,
+                exact.odds.draw_prob,
+                exact.odds.loss_prob,
+            ],
+            count,
+        );
+        // Use `+ 0.5` + `floor()` (WASM `f64.floor` opcode) instead of `f64::round()`,
+        // which emits an `extern "C" round` symbol that collides with `wasm_bindgen` `pub fn round`.
+        let own_losses = (exact.odds.expected_own_losses * (count as f64) + 0.5).floor() as u64;
+        let enemy_losses = (exact.odds.expected_enemy_losses * (count as f64) + 0.5).floor() as u64;
+        return Ok(json!({
+            "exact": true,
+            "samples": count,
+            "wins": w,
+            "draws": d,
+            "losses": l,
+            "ownLosses": own_losses,
+            "enemyLosses": enemy_losses,
+            "winProb": exact.odds.win_prob,
+            "drawProb": exact.odds.draw_prob,
+            "lossProb": exact.odds.loss_prob,
+            "ownLossAvg": exact.odds.expected_own_losses,
+            "enemyLossAvg": exact.odds.expected_enemy_losses,
+            "cost": exact.cost,
+        }));
+    }
+
     let mut wins = 0;
     let mut draws = 0;
     let mut losses = 0;
@@ -414,4 +459,19 @@ pub(super) fn estimate(game: &Game, seat: usize, input: &Value) -> Result<Value,
     Ok(
         json!({"samples":count,"wins":wins,"draws":draws,"losses":losses,"ownLosses":own_losses,"enemyLosses":enemy_losses,"cost":cost}),
     )
+}
+
+/// Largest-remainder rounding so integer `wins + draws + losses == count` exactly.
+fn rounded_counts(probs: [f64; 3], count: u64) -> [u64; 3] {
+    let scaled = probs.map(|p| (p.clamp(0.0, 1.0)) * (count as f64));
+    let mut floors = scaled.map(|v| v.floor() as u64);
+    let mut order = [0usize, 1, 2];
+    order.sort_by(|&a, &b| {
+        (scaled[b] - floors[b] as f64).total_cmp(&(scaled[a] - floors[a] as f64))
+    });
+    let rem = count.saturating_sub(floors[0] + floors[1] + floors[2]);
+    for i in 0..(rem as usize).min(3) {
+        floors[order[i]] += 1;
+    }
+    floors
 }

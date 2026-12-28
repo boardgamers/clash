@@ -52,6 +52,7 @@
   );
   const selectedResult = $derived(results[selectedIndex]);
   const selectedError = $derived(errors[selectedIndex]);
+  const isReady = (e?: CombatEstimate) => !!e && (!!e.exact || e.samples >= 256);
   $effect(() => {
     // Subscribe to game replacements as well as selection changes; never show stale odds.
     const game = $session.game;
@@ -115,8 +116,8 @@
 
 <div class="combat-estimate" aria-label="Estimated combat outcome">
   <div class="estimate-overview">
-    {#if selectedResult && selectedResult.samples >= 256}
-      {@const odds = percentages(selectedResult)}
+    {#if isReady(selectedResult)}
+      {@const odds = percentages(selectedResult!)}
       <div class="estimate-summary">
         <strong>Win ≈{odds[0]}%</strong><span>Draw {odds[1]}%</span><span>Loss {odds[2]}%</span>
       </div>
@@ -129,16 +130,18 @@
       onclick={() => (expanded = !expanded)}
       aria-expanded={expanded}
       title="Assumptions & options"
-      >{expanded ? 'Hide' : 'Details'}{!done && (selectedResult?.samples ?? 0) >= 256
+      >{expanded ? 'Hide' : 'Details'}{!done && isReady(selectedResult)
         ? ' · refining…'
         : ''}</button
     >
   </div>
   {#if expanded}
-    {#if selectedResult && selectedResult.samples >= 256}
+    {#if isReady(selectedResult)}
       <div class="estimate-losses">
-        Average losses: you {(selectedResult.ownLosses / selectedResult.samples).toFixed(1)} · enemy {(
-          selectedResult.enemyLosses / selectedResult.samples
+        Average losses: you {(
+          selectedResult!.ownLossAvg ?? selectedResult!.ownLosses / selectedResult!.samples
+        ).toFixed(1)} · enemy {(
+          selectedResult!.enemyLossAvg ?? selectedResult!.enemyLosses / selectedResult!.samples
         ).toFixed(1)}
       </div>
     {/if}
@@ -159,7 +162,7 @@
                 pile={scenario.payment}
               />{:else}<span>Free</span>{/if}
           {/if}
-          {#if results[i] && results[i]!.samples >= 256}<strong>≈{percentages(results[i]!)[0]}% win</strong>
+          {#if isReady(results[i])}<strong>≈{percentages(results[i]!)[0]}% win</strong>
             {#if !scenario.payment}
               {#if Object.values(results[i]!.cost).some(Boolean)}<ResourceAmount
                   pile={results[i]!.cost}

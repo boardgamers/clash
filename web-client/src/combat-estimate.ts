@@ -1,11 +1,17 @@
 import type { Move, Pile } from './types.ts';
 export interface CombatEstimate {
+  exact?: boolean;
   samples: number;
   wins: number;
   draws: number;
   losses: number;
   ownLosses: number;
   enemyLosses: number;
+  winProb?: number;
+  drawProb?: number;
+  lossProb?: number;
+  ownLossAvg?: number;
+  enemyLossAvg?: number;
   cost: Pile;
 }
 export interface CombatScenario {
@@ -27,6 +33,16 @@ export function immortalsScenarios(choices: { payment: Pile; action: Move | null
 export function addEstimate(a: CombatEstimate | undefined, b: CombatEstimate): CombatEstimate {
   if (!a) return b;
   return {
+    ...(b.exact
+      ? {
+          exact: true,
+          winProb: b.winProb,
+          drawProb: b.drawProb,
+          lossProb: b.lossProb,
+          ownLossAvg: b.ownLossAvg,
+          enemyLossAvg: b.enemyLossAvg,
+        }
+      : {}),
     samples: a.samples + b.samples,
     wins: a.wins + b.wins,
     draws: a.draws + b.draws,
@@ -37,7 +53,10 @@ export function addEstimate(a: CombatEstimate | undefined, b: CombatEstimate): C
   };
 }
 export function percentages(e: CombatEstimate): number[] {
-  const values = [e.wins, e.draws, e.losses].map((n) => (n * 100) / e.samples);
+  const values =
+    e.exact && e.winProb !== undefined && e.drawProb !== undefined && e.lossProb !== undefined
+      ? [e.winProb * 100, e.drawProb * 100, e.lossProb * 100]
+      : [e.wins, e.draws, e.losses].map((n) => (n * 100) / e.samples);
   const rounded = values.map(Math.floor);
   const order = values
     .map((n, i) => ({ i, fraction: n - rounded[i] }))
