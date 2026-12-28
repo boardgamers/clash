@@ -93,8 +93,24 @@ pub struct BotParams {
     pub advance_government_bonus: f64,
     /// Bonus for Warfare / military advances.
     pub advance_military_bonus: f64,
-    /// Bonus for Civilization-specific special advances.
+    /// Bonus when an advance directly unlocks one of this civilization's special advances.
     pub advance_special_bonus: f64,
+    /// Bonus for prerequisite advances leading toward a locked civilization special advance.
+    pub advance_special_prereq_bonus: f64,
+    /// Dynamic urgency bonus for `Tactics` (unlocks army movement) when armies/threats need it.
+    pub advance_tactics_urgency_bonus: f64,
+    /// Dynamic bonus for `Fishing`/`Navigation` (and `Port`) when own cities are coastal.
+    pub advance_coastal_fishing_bonus: f64,
+    /// Dynamic bonus for `Storage` when base resources are close to storage limits.
+    pub advance_storage_cap_bonus: f64,
+    /// Dynamic bonus for `Siegecraft`/`SteelWeapons` against nearby fortresses/enemies.
+    pub advance_combat_counter_bonus: f64,
+    /// Extra bonus for constructing a `Fortress` inside a threatened city.
+    pub fortress_threat_bonus: f64,
+    /// Hex distance within which a Barbarian city is treated as a spawn threat to own cities.
+    pub barbarian_city_threat_distance: u32,
+    /// Multiplier damping extra army recruitment in safe, already-garrisoned cities without `Tactics`.
+    pub immobile_army_recruit_damping: f64,
     /// Bonus when an advance completes or advances toward a Wonder prerequisite in hand.
     pub advance_wonder_synergy_bonus: f64,
     /// Base value for building a Wonder card.
@@ -195,8 +211,8 @@ impl BotParams {
             collect_angry_penalty: 5.0,
             happiness_per_step: 2.4,
             happiness_angry_cure_bonus: 4.5,
-            construct_base: 7.5,
-            city_size_growth_bonus: 2.8,
+            construct_base: 9.5,
+            city_size_growth_bonus: 3.2,
             academy_weight: 4.2,
             market_weight: 3.6,
             port_weight: 2.8,
@@ -205,12 +221,20 @@ impl BotParams {
             observatory_weight: 3.2,
             obelisk_weight: 2.9,
 
-            advance_base: 6.5,
+            advance_base: 5.5,
             advance_core_econ_bonus: 4.5,
             advance_utility_bonus: 2.5,
             advance_government_bonus: 4.0,
             advance_military_bonus: 2.2,
-            advance_special_bonus: 3.8,
+            advance_special_bonus: 5.5,
+            advance_special_prereq_bonus: 3.0,
+            advance_tactics_urgency_bonus: 6.5,
+            advance_coastal_fishing_bonus: 4.2,
+            advance_storage_cap_bonus: 4.5,
+            advance_combat_counter_bonus: 3.5,
+            fortress_threat_bonus: 6.0,
+            barbarian_city_threat_distance: 3,
+            immobile_army_recruit_damping: 0.45,
             advance_wonder_synergy_bonus: 3.0,
             wonder_base: 12.0,
 
@@ -273,6 +297,7 @@ impl BotParams {
         p.elephant_unit_value = 6.5;
         p.leader_unit_value = 9.5;
         p.advance_military_bonus = 5.5;
+        p.advance_tactics_urgency_bonus = 9.5;
         p.attack_min_strength_ratio = 0.95;
         p.attack_favorable_bonus = 14.0;
         p.attack_city_bonus = 11.0;

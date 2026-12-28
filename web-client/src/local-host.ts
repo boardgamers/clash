@@ -42,6 +42,12 @@ try {
     if (typeof saved[key] === 'boolean') preferences[key] = saved[key];
   if (['2d', 'strategy'].includes(saved.mapView)) preferences.mapView = 'strategy';
 } catch {}
+let suppressRecapForBot = false;
+function effectivePreferences() {
+  return botP2.checked || suppressRecapForBot
+    ? { ...preferences, replayAutoplay: false }
+    : preferences;
+}
 function savePreference(name: string, value: unknown) {
   if (!(
     ([
@@ -60,7 +66,7 @@ function savePreference(name: string, value: unknown) {
   try {
     localStorage.setItem('clash-preview-preferences', JSON.stringify(preferences));
   } catch {}
-  send('preferences', preferences);
+  send('preferences', effectivePreferences());
 }
 function showError(message: string) {
   document.querySelector('#host-error')!.textContent = message;
@@ -141,7 +147,7 @@ addEventListener('message', async (event) => {
   const { event: kind, payload } = event.data;
   if (kind === 'mounted') {
     ready = true;
-    send('preferences', preferences);
+    send('preferences', effectivePreferences());
     send('theme', { dark });
     await refresh(true);
   }
@@ -208,6 +214,8 @@ document.querySelector('#reset')!.addEventListener('click', async () => {
 async function runBotMove(targetSeat?: number) {
   if (botStepping) return;
   botStepping = true;
+  suppressRecapForBot = true;
+  send('preferences', effectivePreferences());
   botStepBtn.disabled = true;
   try {
     showError('');
@@ -226,6 +234,8 @@ botP2.onchange = () => {
     seatSelect.value = '0';
     sessionStorage.setItem('clash-preview-seat', '0');
   }
+  if (!botP2.checked) suppressRecapForBot = false;
+  send('preferences', effectivePreferences());
   void refresh(true);
 };
 botStepBtn.onclick = () => {

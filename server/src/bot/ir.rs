@@ -1,8 +1,10 @@
 use crate::action::Action;
+use crate::advance::Advance;
 use crate::ai_collect::total_collect;
 use crate::bot::params::BotParams;
 use crate::card::HandCard;
 use crate::city::{MoodState, is_valid_city_terrain_for_player};
+use crate::city_pieces::Building;
 use crate::content::persistent_events::{
     EventResponse, PersistentEventRequest, PersistentEventType,
 };
@@ -15,7 +17,7 @@ use crate::playing_actions::PlayingAction;
 use crate::position::Position;
 use crate::resource::ResourceType;
 use crate::resource_pile::ResourcePile;
-
+use crate::special_advance::{SpecialAdvance, SpecialAdvanceRequirement};
 use crate::unit::{Unit, UnitType};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
@@ -80,20 +82,37 @@ pub struct GameContextIR {
     pub ships_count: usize,
     pub has_leader: bool,
     pub has_government: bool,
+    pub has_tactics: bool,
+    pub coastal_cities: usize,
+    pub fertile_adjacent: usize,
+    pub mountain_forest_adjacent: usize,
+    pub near_resource_cap: bool,
     pub resources: ResourcePile,
     pub resource_limit: ResourcePile,
     /// Dynamic multiplier per resource type based on scarcity & storage headroom.
     pub resource_need: HashMap<ResourceType, f64>,
     /// Valid revealed city founding sites paired with site quality score.
     pub city_sites: Vec<(Position, f64)>,
-    /// Own cities that are undefended or near enemy units.
+    /// Own cities that are undefended or near enemy units / Barbarian spawn cities.
     pub threatened_cities: Vec<Position>,
+    /// Barbarian cities within threat radius of any own city.
+    pub nearby_barbarian_cities: Vec<Position>,
+    /// Enemy/barbarian cities with a Fortress within distance 4 of own empire.
+    pub nearby_enemy_fortresses: usize,
     /// Enemy (human or barbarian) cities: `(position, is_barbarian, defender_strength)`.
     pub enemy_cities: Vec<(Position, bool, f64)>,
     /// Enemy armies on the map: `(position, is_barbarian_or_pirate, strength)`.
     pub enemy_stacks: Vec<(Position, bool, f64)>,
+    /// Advances that directly unlock one of this civilization's locked special advances.
+    pub civ_special_unlocks: Vec<Advance>,
+    /// Early-economy/water/collection special unlocks (extra early-game pull).
+    pub civ_early_econ_unlocks: Vec<Advance>,
+    /// Direct prerequisite advances leading into `civ_special_unlocks`.
+    pub civ_special_prereqs: Vec<Advance>,
+    /// True if a locked special advance requires `AnyGovernment`.
+    pub civ_wants_government: bool,
     /// Advances needed by Wonders currently held in hand.
-    pub wonder_prereq_advances: Vec<crate::advance::Advance>,
+    pub wonder_prereq_advances: Vec<Advance>,
 }
 
 /// Intermediary representation of any candidate `Action` (playing, movement,
@@ -320,20 +339,56 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         .get_governments()
         .iter()
         .any(|g| g.advances.iter().any(|a| player.has_advance(a.advance)));
+    let has_tactics = player.can_use_advance(Advance::Tactics);
     let target_army = (cities_count.max(1) as f64) * params.target_army_per_city;
 
+    // Terrain context around own cities (drives Fishing/Navigation/Ports, Farming/Irrigation, Mining).
+    let mut coastal_cities = 0usize;
+    let mut fertile_adjacent = 0usize;
+    let mut mountain_forest_adjacent = 0usize;
+    for city in &player.cities {
+        let mut is_coastal = false;
+        for tile_pos in std::iter::once(city.position).chain(city.position.neighbors()) {
+            match game.map.get(tile_pos) {
+                Some(Terrain::Water) => is_coastal = true,
+                Some(Terrain::Fertile) => fertile_adjacent += 1,
+                Some(Terrain::Mountain | Terrain::Forest) => mountain_forest_adjacent += 1,
+                _ => {}
+            }
+        }
+        if is_coastal {
+            coastal_cities += 1;
+        }
+    }
+
     let mut resource_need = HashMap::new();
+    let mut base_near_cap_count = 0usize;
+    let mut any_at_or_near_cap = false;
     for r in ResourceType::all() {
-        let have = f64::from(player.resources.get(&r));
+        let have_u8 = player.resources.get(&r);
+        let limit_u8 = player.resource_limit.get(&r);
+        if matches!(
+            r,
+            ResourceType::Food | ResourceType::Wood | ResourceType::Ore | ResourceType::Ideas
+        ) {
+            if have_u8.saturating_add(1) >= limit_u8 {
+                any_at_or_near_cap = true;
+            }
+            if have_u8.saturating_add(2) >= limit_u8 {
+                base_near_cap_count += 1;
+            }
+        }
+        let have = f64::from(have_u8);
         let limit = match r {
             ResourceType::MoodTokens | ResourceType::CultureTokens | ResourceType::Captives => 6.0,
-            _ => f64::from(player.resource_limit.get(&r)).max(1.0),
+            _ => f64::from(limit_u8).max(1.0),
         };
         let fill_ratio = (have / limit).clamp(0.0, 1.0);
         // Low stock -> 1 + scarcity_bonus; near cap -> drops toward 0.35.
         let need = 1.0 + params.scarcity_bonus * (1.0 - fill_ratio) - 0.65 * fill_ratio;
         resource_need.insert(r, need.max(0.25));
     }
+    let near_resource_cap = any_at_or_near_cap || base_near_cap_count >= 2;
 
     // Collect revealed valid founding sites if we still want cities or have settlers.
     let mut city_sites = Vec::new();
@@ -355,15 +410,30 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
     // Scan enemy cities and stacks once (BTreeMap guarantees cross-process determinism).
     let mut enemy_cities = Vec::new();
     let mut enemy_stacks = Vec::new();
+    let mut nearby_enemy_fortresses = 0usize;
+    let mut nearby_barbarian_cities = Vec::new();
     for other in &game.players {
         if other.index == player_index || are_teammates(game, player_index, other.index) {
             continue;
         }
         let is_npc = !other.is_human();
+        let is_barbarian = other.civilization.is_barbarian();
         for city in &other.cities {
             let strength =
                 defender_strength_at(game, player_index, city.position).map_or(0.0, |(_, _, s)| s);
             enemy_cities.push((city.position, is_npc, strength));
+            let min_dist = player
+                .cities
+                .iter()
+                .map(|own| own.position.distance(city.position))
+                .min()
+                .unwrap_or(99);
+            if is_barbarian && min_dist <= params.barbarian_city_threat_distance {
+                nearby_barbarian_cities.push(city.position);
+            }
+            if city.pieces.fortress.is_some() && min_dist <= 4 {
+                nearby_enemy_fortresses += 1;
+            }
         }
         let mut by_pos: BTreeMap<Position, f64> = BTreeMap::new();
         for u in &other.units {
@@ -376,26 +446,77 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         }
     }
 
-    // Identify threatened own cities.
+    // Identify threatened own cities (enemy armies within 2, Barbarian spawn cities within
+    // `barbarian_city_threat_distance`, or adjacent/close rival cities).
     let threatened_cities = player
         .cities
         .iter()
         .filter(|city| {
-            let defenders: f64 = player
+            let mut defenders: f64 = player
                 .units
                 .iter()
                 .filter(|u| u.position == city.position && u.unit_type.is_army_unit())
                 .map(|u| unit_combat_strength(u.unit_type))
                 .sum();
-            let nearby_threat: f64 = enemy_stacks
+            if city.pieces.fortress.is_some() {
+                defenders += 1.2;
+            }
+            let nearby_stack_threat: f64 = enemy_stacks
                 .iter()
                 .filter(|(pos, _, _)| pos.distance(city.position) <= 2)
                 .map(|(_, _, s)| *s)
                 .sum();
-            nearby_threat > defenders || (nearby_threat > 0.0 && defenders < 1.0)
+            let nearby_barb_city_threat = nearby_barbarian_cities
+                .iter()
+                .any(|pos| pos.distance(city.position) <= params.barbarian_city_threat_distance);
+            let nearby_enemy_city_threat = enemy_cities
+                .iter()
+                .any(|(pos, is_npc, _)| !*is_npc && pos.distance(city.position) <= 2);
+
+            nearby_stack_threat > defenders
+                || (nearby_stack_threat > 0.0 && defenders < 1.0)
+                || (nearby_barb_city_threat && defenders < 2.0)
+                || (nearby_enemy_city_threat && defenders < 1.5)
         })
         .map(|c| c.position)
         .collect();
+
+    // Civilization-specific special advance unlock & prerequisite tree (auto-derived from
+    // `player.civilization.special_advances` — works for all 15 playable civilizations!).
+    let mut civ_special_unlocks = Vec::new();
+    let mut civ_early_econ_unlocks = Vec::new();
+    let mut civ_special_prereqs = Vec::new();
+    let mut civ_wants_government = false;
+    for special in &player.civilization.special_advances {
+        if player.has_special_advance(special.advance) {
+            continue;
+        }
+        match special.requirement {
+            SpecialAdvanceRequirement::AnyGovernment => {
+                civ_wants_government = true;
+            }
+            SpecialAdvanceRequirement::Advance(req) => {
+                if !player.has_advance(req) {
+                    if !civ_special_unlocks.contains(&req) {
+                        civ_special_unlocks.push(req);
+                    }
+                    if is_early_econ_special(special.advance)
+                        && !civ_early_econ_unlocks.contains(&req)
+                    {
+                        civ_early_econ_unlocks.push(req);
+                    }
+                    // Walk prerequisite chain (1–2 steps) so the bot climbs toward its civ's unlocks.
+                    let mut cur = game.cache.get_advance(req).required;
+                    while let Some(prereq) = cur {
+                        if !player.has_advance(prereq) && !civ_special_prereqs.contains(&prereq) {
+                            civ_special_prereqs.push(prereq);
+                        }
+                        cur = game.cache.get_advance(prereq).required;
+                    }
+                }
+            }
+        }
+    }
 
     // Wonder prerequisite advances from hand.
     let wonder_prereq_advances = player
@@ -419,13 +540,24 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         ships_count,
         has_leader,
         has_government,
+        has_tactics,
+        coastal_cities,
+        fertile_adjacent,
+        mountain_forest_adjacent,
+        near_resource_cap,
         resources: player.resources.clone(),
         resource_limit: player.resource_limit.clone(),
         resource_need,
         city_sites,
         threatened_cities,
+        nearby_barbarian_cities,
+        nearby_enemy_fortresses,
         enemy_cities,
         enemy_stacks,
+        civ_special_unlocks,
+        civ_early_econ_unlocks,
+        civ_special_prereqs,
+        civ_wants_government,
         wonder_prereq_advances,
     }
 }
@@ -560,21 +692,11 @@ fn extract_playing_ir(
             let mut ir = ActionIR::new(ActionKindIR::Advance);
             ir.resources_spent = adv.payment.clone();
             ir.vp_gain = 0.5;
-            let mut econ = params.advance_base + params.advance_tier_bonus(adv.advance);
-            if !ctx.has_government && is_government_lead(game, adv.advance) {
-                econ += params.advance_government_bonus;
-            }
-            if ctx.wonder_prereq_advances.contains(&adv.advance) {
-                econ += params.advance_wonder_synergy_bonus;
-            }
-            // Extra early value for Food/Storage/Writing/Mining before mid-game.
-            if ctx.phase == GamePhaseIR::Early
-                && params.advance_tier_bonus(adv.advance) >= params.advance_core_econ_bonus
-            {
-                econ += 2.0;
-                ir.tag(StrategicTag::CoreEconomy);
-            }
+            let (econ, tag) = score_advance_context(game, adv.advance, ctx, params);
             ir.economic_value = econ;
+            if let Some(t) = tag {
+                ir.tag(t);
+            }
             ir
         }
         PlayingAction::Construct(c) => {
@@ -582,6 +704,15 @@ fn extract_playing_ir(
             ir.resources_spent = c.payment.clone();
             ir.vp_gain = 1.0;
             let mut econ = params.construct_base + params.building_weight(c.city_piece);
+            if c.city_piece == Building::Fortress
+                && ctx.threatened_cities.contains(&c.city_position)
+            {
+                econ += params.fortress_threat_bonus;
+                ir.tag(StrategicTag::Defense);
+            }
+            if c.city_piece == Building::Port && ctx.coastal_cities > 0 {
+                econ += params.advance_coastal_fishing_bonus * 0.35;
+            }
             if let Some(city) = player.try_get_city(c.city_position) {
                 if city.size() < 4 {
                     econ += params.city_size_growth_bonus;
@@ -613,9 +744,24 @@ fn extract_playing_ir(
             }
             let army_need = ((ctx.target_army - ctx.army_count as f64) / ctx.target_army.max(1.0))
                 .clamp(0.2, 1.5);
-            military += f64::from(r.units.infantry) * params.infantry_unit_value * army_need;
-            military += f64::from(r.units.cavalry) * params.cavalry_unit_value * army_need;
-            military += f64::from(r.units.elephants) * params.elephant_unit_value * army_need;
+            let mut land_military = 0.0;
+            land_military += f64::from(r.units.infantry) * params.infantry_unit_value * army_need;
+            land_military += f64::from(r.units.cavalry) * params.cavalry_unit_value * army_need;
+            land_military += f64::from(r.units.elephants) * params.elephant_unit_value * army_need;
+            let threatened = ctx.threatened_cities.contains(&r.city_position);
+            // Without Tactics, land army units cannot leave their city: damp over-recruiting
+            // in safe, already-garrisoned cities so Tactics gets researched first.
+            if !ctx.has_tactics && !threatened && land_military > 0.0 {
+                let local_army = player
+                    .units
+                    .iter()
+                    .filter(|u| u.position == r.city_position && u.unit_type.is_army_unit())
+                    .count();
+                if local_army >= 2 {
+                    land_military *= params.immobile_army_recruit_damping;
+                }
+            }
+            military += land_military;
             if r.units.ships > 0 {
                 let ship_need = if ctx.ships_count < 2 { 1.1 } else { 0.45 };
                 military += f64::from(r.units.ships) * params.ship_unit_value * ship_need;
@@ -623,7 +769,7 @@ fn extract_playing_ir(
             if r.units.has_leader() {
                 military += params.leader_unit_value;
             }
-            if ctx.threatened_cities.contains(&r.city_position) && military > 0.0 {
+            if threatened && military > 0.0 {
                 military += params.defend_threatened_city_bonus * 0.7;
                 ir.tag(StrategicTag::Defense);
             }
@@ -918,12 +1064,10 @@ fn extract_response_ir(
         }
         EventResponse::SelectAdvance(adv) => {
             ir.vp_gain = 0.5;
-            ir.economic_value = params.advance_base + params.advance_tier_bonus(*adv);
-            if !ctx.has_government && is_government_lead(game, *adv) {
-                ir.economic_value += params.advance_government_bonus;
-            }
-            if ctx.wonder_prereq_advances.contains(adv) {
-                ir.economic_value += params.advance_wonder_synergy_bonus;
+            let (econ, tag) = score_advance_context(game, *adv, ctx, params);
+            ir.economic_value = econ;
+            if let Some(t) = tag {
+                ir.tag(t);
             }
         }
         EventResponse::SelectUnitType(ut) => {
@@ -1139,7 +1283,143 @@ fn extract_response_ir(
     ir
 }
 
-fn is_government_lead(game: &Game, advance: crate::advance::Advance) -> bool {
+/// Score an `Advance` using civilization special-advance unlocks, map terrain,
+/// threat/Tactics urgency, resource-cap pressure, and Wonder synergies.
+fn score_advance_context(
+    game: &Game,
+    advance: Advance,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> (f64, Option<StrategicTag>) {
+    let mut econ = params.advance_base + params.advance_tier_bonus(advance);
+    let mut tag = None;
+
+    // 1. Civilization-specific special advance unlocks & prerequisite chains.
+    if ctx.civ_special_unlocks.contains(&advance) {
+        econ += params.advance_special_bonus;
+        if ctx.phase == GamePhaseIR::Early && ctx.civ_early_econ_unlocks.contains(&advance) {
+            econ += params.advance_special_bonus * 0.45;
+            tag = Some(StrategicTag::CoreEconomy);
+        }
+    } else if ctx.civ_special_prereqs.contains(&advance) {
+        econ += params.advance_special_prereq_bonus;
+    }
+
+    // 2. Government unlock (boosted further if a locked civ special requires AnyGovernment).
+    if !ctx.has_government && is_government_lead(game, advance) {
+        econ += params.advance_government_bonus;
+        if ctx.civ_wants_government {
+            econ += params.advance_special_bonus;
+        }
+    }
+
+    // 3. `Tactics` urgency: army units CANNOT move at all until Tactics is researched!
+    if advance == Advance::Tactics && !ctx.has_tactics {
+        let mut urgency = 0.0;
+        if ctx.army_count >= 1 {
+            urgency += 0.35 + ((ctx.army_count.min(4) as f64) * 0.2);
+        }
+        if !ctx.threatened_cities.is_empty() || !ctx.nearby_barbarian_cities.is_empty() {
+            urgency += 0.65;
+            tag = Some(StrategicTag::Defense);
+        }
+        if ctx.age >= 2 {
+            urgency += 0.45;
+        }
+        econ += params.advance_tactics_urgency_bonus * urgency.min(1.6);
+    }
+
+    // 4. Coastal / water synergy (`Fishing` collects 2 food from Water + unlocks Ports/Ships;
+    //    `Navigation` unlocks sea movement & transport).
+    if matches!(advance, Advance::Fishing | Advance::Navigation) && ctx.coastal_cities > 0 {
+        let coast_scale = (ctx.coastal_cities.min(3) as f64) * 0.55 + 0.45;
+        let factor = if advance == Advance::Fishing {
+            1.0
+        } else {
+            0.65
+        };
+        econ += params.advance_coastal_fishing_bonus * coast_scale * factor;
+        if advance == Advance::Fishing && ctx.phase == GamePhaseIR::Early {
+            tag = Some(StrategicTag::CoreEconomy);
+        }
+    }
+
+    // 5. Land terrain synergy for `Farming`/`Irrigation` (Fertile) and `Mining` (Mountain/Forest).
+    if matches!(advance, Advance::Farming | Advance::Irrigation) && ctx.fertile_adjacent >= 2 {
+        econ += (ctx.fertile_adjacent.min(5) as f64) * 0.55;
+    }
+    if advance == Advance::Mining && ctx.mountain_forest_adjacent >= 2 {
+        econ += (ctx.mountain_forest_adjacent.min(5) as f64) * 0.5;
+    }
+
+    // 6. Resource cap pressure (`Storage`).
+    if advance == Advance::Storage && ctx.near_resource_cap {
+        econ += params.advance_storage_cap_bonus;
+        tag = Some(StrategicTag::CoreEconomy);
+    }
+
+    // 7. Contextual combat/defense counters (`Siegecraft`, `SteelWeapons`, `Engineering`).
+    if advance == Advance::Siegecraft && ctx.nearby_enemy_fortresses > 0 {
+        econ += params.advance_combat_counter_bonus;
+        tag = Some(StrategicTag::MilitaryBuild);
+    }
+    if advance == Advance::SteelWeapons
+        && (!ctx.threatened_cities.is_empty() || !ctx.nearby_barbarian_cities.is_empty())
+        && ctx.resources.ore > 0
+    {
+        econ += params.advance_combat_counter_bonus;
+        tag = Some(StrategicTag::MilitaryBuild);
+    }
+    if advance == Advance::Engineering && !ctx.threatened_cities.is_empty() {
+        econ += params.advance_combat_counter_bonus * 0.7;
+        tag = Some(StrategicTag::Defense);
+    }
+
+    // 8. Wonder prerequisite synergy.
+    if ctx.wonder_prereq_advances.contains(&advance) {
+        econ += params.advance_wonder_synergy_bonus;
+    }
+
+    // 9. Early core-economy pull.
+    if ctx.phase == GamePhaseIR::Early
+        && params.advance_tier_bonus(advance) >= params.advance_core_econ_bonus
+    {
+        econ += 2.0;
+        tag.get_or_insert(StrategicTag::CoreEconomy);
+    }
+
+    (econ, tag)
+}
+
+/// Civilization special advances that act as strong early-game economy,
+/// collection, or water/expansion engines.
+fn is_early_econ_special(special: SpecialAdvance) -> bool {
+    matches!(
+        special,
+        SpecialAdvance::ShipConstruction
+            | SpecialAdvance::Longships
+            | SpecialAdvance::Biremes
+            | SpecialAdvance::FloodPlains
+            | SpecialAdvance::RiceCultivation
+            | SpecialAdvance::Canals
+            | SpecialAdvance::Terracing
+            | SpecialAdvance::CedarsAndDyes
+            | SpecialAdvance::Ballcourts
+            | SpecialAdvance::Pottery
+            | SpecialAdvance::Aqueduct
+            | SpecialAdvance::RomanRoads
+            | SpecialAdvance::Alphabet
+            | SpecialAdvance::Study
+            | SpecialAdvance::Ziggurats
+            | SpecialAdvance::Banking
+            | SpecialAdvance::Prosperity
+            | SpecialAdvance::AztecGold
+            | SpecialAdvance::TribalTrade
+            | SpecialAdvance::CityStates
+    )
+}
+
+fn is_government_lead(game: &Game, advance: Advance) -> bool {
     game.cache
         .get_governments()
         .iter()

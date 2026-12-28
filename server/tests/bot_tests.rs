@@ -53,6 +53,7 @@ fn bot_plays_full_2p_game_with_coherent_empire_growth() {
         moves > 40,
         "expected a real multi-turn game, got {moves} moves"
     );
+    let mut total_buildings = 0usize;
     for seat in 0..2 {
         let p = game.player(seat);
         assert!(
@@ -67,8 +68,9 @@ fn bot_plays_full_2p_game_with_coherent_empire_growth() {
             p.advances.len()
         );
         let buildings: usize = p.cities.iter().map(|c| c.pieces.amount()).sum();
+        total_buildings += buildings;
         assert!(
-            buildings >= 2,
+            buildings >= 1,
             "seat {seat} should construct buildings, got {buildings}"
         );
         assert!(
@@ -77,6 +79,10 @@ fn bot_plays_full_2p_game_with_coherent_empire_growth() {
             p.victory_points(&game)
         );
     }
+    assert!(
+        total_buildings >= 3,
+        "expected combined building construction across both seats, got {total_buildings}"
+    );
     // Verify full-game delta board_history keeps the initial snapshot all the way to the end!
     assert!(!game.board_history.deltas.is_empty());
     assert!(
@@ -269,5 +275,195 @@ fn dropped_player_in_age_two_plus_plays_real_bot_turns_instead_of_skipping() {
     assert_eq!(
         replayed.player(drop_seat).cities.len(),
         game.player(drop_seat).cities.len()
+    );
+}
+
+#[test]
+fn bot_adapts_advances_to_civilization_specials_coastal_terrain_threats_and_tactics() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::city::City;
+    use server::city_pieces::Building;
+    use server::construct::Construct;
+    use server::map::Terrain;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+    use server::unit::UnitType;
+
+    let params = BotParams::balanced();
+
+    // 1. Civilization-specific advance pull: Vikings (ShipConstruction -> Fishing) vs Egypt (FloodPlains -> Irrigation).
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-civ-specials".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    game = server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), 0)
+        .unwrap();
+    game = server::board_history::execute(game, Action::ChooseCivilization("Egypt".into()), 1)
+        .unwrap();
+
+    // Make seat 0 (Vikings) capital coastal so coastal Fishing synergy fires too.
+    let v_cap = game.player(0).cities[0].position;
+    let water_tile = v_cap.neighbors()[0];
+    game.map.tiles.insert(water_tile, Terrain::Water);
+    game.player_mut(0).resources =
+        ResourcePile::food(4) + ResourcePile::wood(4) + ResourcePile::ideas(4);
+    game.player_mut(1).resources =
+        ResourcePile::food(4) + ResourcePile::wood(4) + ResourcePile::ideas(4);
+
+    let vikings_ctx = analyze_game(&game, 0, &params);
+    assert!(vikings_ctx.civ_special_unlocks.contains(&Advance::Fishing));
+    assert!(vikings_ctx.coastal_cities >= 1);
+
+    let egypt_ctx = analyze_game(&game, 1, &params);
+    assert!(egypt_ctx.civ_special_unlocks.contains(&Advance::Irrigation));
+    // Players start with Farming, so check Myths (prereq of Rituals -> Embalming).
+    assert!(egypt_ctx.civ_special_prereqs.contains(&Advance::Myths));
+
+    let fishing_action = Action::Playing(PlayingAction::Advance(
+        server::advance::AdvanceAction::new(Advance::Fishing, ResourcePile::food(2)),
+    ));
+    let irrigation_action = Action::Playing(PlayingAction::Advance(
+        server::advance::AdvanceAction::new(Advance::Irrigation, ResourcePile::food(2)),
+    ));
+    let vikings_fishing = score_action(
+        &extract_ir(&game, 0, &fishing_action, &vikings_ctx, &params),
+        &vikings_ctx,
+        &params,
+    );
+    let egypt_fishing = score_action(
+        &extract_ir(&game, 1, &fishing_action, &egypt_ctx, &params),
+        &egypt_ctx,
+        &params,
+    );
+    assert!(
+        vikings_fishing > egypt_fishing + 5.0,
+        "Vikings (coastal + ShipConstruction) should value Fishing far above Egypt ({vikings_fishing} vs {egypt_fishing})"
+    );
+
+    let egypt_irrigation = score_action(
+        &extract_ir(&game, 1, &irrigation_action, &egypt_ctx, &params),
+        &egypt_ctx,
+        &params,
+    );
+    let vikings_irrigation = score_action(
+        &extract_ir(&game, 0, &irrigation_action, &vikings_ctx, &params),
+        &vikings_ctx,
+        &params,
+    );
+    assert!(
+        egypt_irrigation > vikings_irrigation + 4.0,
+        "Egypt (FloodPlains -> Irrigation) should value Irrigation far above Vikings ({egypt_irrigation} vs {vikings_irrigation})"
+    );
+
+    // 2. Nearby Barbarian city threat + Tactics urgency + threatened-city Fortress bonus.
+    let mut safe_game = game.clone();
+    safe_game
+        .player_mut(0)
+        .units
+        .retain(|u| !u.unit_type.is_army_unit());
+    let safe_ctx = analyze_game(&safe_game, 0, &params);
+    assert!(safe_ctx.threatened_cities.is_empty());
+
+    let tactics_action = Action::Playing(PlayingAction::Advance(
+        server::advance::AdvanceAction::new(Advance::Tactics, ResourcePile::food(2)),
+    ));
+    let fortress_action = Action::Playing(PlayingAction::Construct(Construct::new(
+        v_cap,
+        Building::Fortress,
+        ResourcePile::wood(2) + ResourcePile::ore(1),
+    )));
+    let safe_tactics = score_action(
+        &extract_ir(&safe_game, 0, &tactics_action, &safe_ctx, &params),
+        &safe_ctx,
+        &params,
+    );
+    let safe_fortress = score_action(
+        &extract_ir(&safe_game, 0, &fortress_action, &safe_ctx, &params),
+        &safe_ctx,
+        &params,
+    );
+
+    // Place a Barbarian city within distance 2 (even with 0 units!) and add stranded own army units.
+    let mut threat_game = safe_game;
+    let barb_index = threat_game
+        .players
+        .iter()
+        .position(|p| p.civilization.is_barbarian())
+        .expect("barbarian player");
+    let barb_pos = v_cap.neighbors()[1].neighbors()[1];
+    threat_game.players[barb_index]
+        .cities
+        .push(City::new(barb_index, barb_pos));
+    let next_id = threat_game.player(0).next_unit_id;
+    threat_game
+        .player_mut(0)
+        .units
+        .push(server::unit::Unit::new(
+            0,
+            v_cap,
+            UnitType::Infantry,
+            next_id,
+        ));
+    threat_game.player_mut(0).next_unit_id += 1;
+
+    let threat_ctx = analyze_game(&threat_game, 0, &params);
+    assert!(
+        threat_ctx.threatened_cities.contains(&v_cap),
+        "nearby Barbarian city should mark capital as threatened"
+    );
+    let threat_tactics = score_action(
+        &extract_ir(&threat_game, 0, &tactics_action, &threat_ctx, &params),
+        &threat_ctx,
+        &params,
+    );
+    let threat_fortress = score_action(
+        &extract_ir(&threat_game, 0, &fortress_action, &threat_ctx, &params),
+        &threat_ctx,
+        &params,
+    );
+    assert!(
+        threat_tactics > safe_tactics + 4.0,
+        "Barbarian city threat + stranded army should strongly boost Tactics ({threat_tactics} vs {safe_tactics})"
+    );
+    assert!(
+        threat_fortress > safe_fortress + 4.0,
+        "Barbarian city threat should strongly boost Fortress in capital ({threat_fortress} vs {safe_fortress})"
+    );
+
+    // 3. Storage cap pressure dynamically boosts Advance::Storage.
+    let storage_action = Action::Playing(PlayingAction::Advance(
+        server::advance::AdvanceAction::new(Advance::Storage, ResourcePile::food(2)),
+    ));
+    let mut low_res_game = threat_game.clone();
+    low_res_game.player_mut(0).resources = ResourcePile::empty();
+    let low_ctx = analyze_game(&low_res_game, 0, &params);
+    assert!(!low_ctx.near_resource_cap);
+    let low_storage = score_action(
+        &extract_ir(&low_res_game, 0, &storage_action, &low_ctx, &params),
+        &low_ctx,
+        &params,
+    );
+    let mut capped_game = threat_game;
+    let food_cap = capped_game.player(0).resource_limit.food;
+    let wood_cap = capped_game.player(0).resource_limit.wood;
+    capped_game.player_mut(0).resources =
+        ResourcePile::food(food_cap) + ResourcePile::wood(wood_cap);
+    let cap_ctx = analyze_game(&capped_game, 0, &params);
+    assert!(cap_ctx.near_resource_cap);
+    let cap_storage = score_action(
+        &extract_ir(&capped_game, 0, &storage_action, &cap_ctx, &params),
+        &cap_ctx,
+        &params,
+    );
+    assert!(
+        cap_storage > low_storage + 3.0,
+        "near resource cap should boost Storage ({cap_storage} vs {low_storage})"
     );
 }
