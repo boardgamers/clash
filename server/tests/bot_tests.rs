@@ -1496,3 +1496,54 @@ fn bot_chains_writing_into_advance_action_card_when_holding_advance_card() {
         "bot should play its Quick Advance card during Turn 1 after gaining Culture from Writing"
     );
 }
+
+#[test]
+fn bot_prefers_constructing_in_happy_city_over_neutral_city() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::bot::eval::evaluate_state;
+    use server::city::{City, MoodState};
+    use server::map::Terrain;
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-happy-construct".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Phoenicia".into()), first)
+            .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+    game.player_mut(seat).advances.insert(Advance::Writing);
+
+    let cap = game.player(seat).cities[0].position;
+    let city2_pos = cap.neighbors()[0].neighbors()[0];
+    game.map.tiles.insert(city2_pos, Terrain::Fertile);
+    game.player_mut(seat).cities[0].mood_state = MoodState::Happy;
+    let mut c2 = City::new(seat, city2_pos);
+    c2.mood_state = MoodState::Neutral;
+    game.player_mut(seat).cities.push(c2);
+
+    // Compare building the Academy in the Happy capital vs the Neutral 2nd city.
+    let mut built_happy = game.clone();
+    built_happy.player_mut(seat).cities[0].pieces.academy = Some(seat);
+    let mut built_neutral = game;
+    built_neutral.player_mut(seat).cities[1].pieces.academy = Some(seat);
+
+    let happy_val = evaluate_state(&built_happy, seat, &params);
+    let neutral_val = evaluate_state(&built_neutral, seat, &params);
+    assert!(
+        happy_val > neutral_val + 3.0,
+        "constructing in Happy city must beat constructing in Neutral city to avoid raising future happiness cost ({happy_val:.2} vs {neutral_val:.2})"
+    );
+}

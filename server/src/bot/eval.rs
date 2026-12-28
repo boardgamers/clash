@@ -98,9 +98,17 @@ pub fn evaluate_state_with_context(
         // Angry cripples multi-size cities down to 1 until cured.
         match city.mood_state {
             MoodState::Happy => {
-                score += params.happiness_action_economy_bonus * raw_size;
+                // Growing an already-Happy city gives free extra Collect/Recruit capacity
+                // without increasing future happiness costs (and progresses toward size-4 Wonders).
+                score += params.happiness_action_economy_bonus * raw_size * 1.35;
             }
-            MoodState::Neutral => {}
+            MoodState::Neutral => {
+                // Every building in a Neutral city raises the Mood cost of making it Happy
+                // later (+1 Mood token per building!): prefer building in Happy cities or
+                // making a size-1 city Happy BEFORE growing it.
+                let extra_buildings = city.size().saturating_sub(1) as f64;
+                score -= extra_buildings * 1.85;
+            }
             MoodState::Angry => {
                 score -= params.second_activation_angry_penalty * (0.85 + 0.45 * raw_size);
             }

@@ -802,6 +802,13 @@ fn extract_playing_ir(
                     econ += params.city_size_growth_bonus;
                     ir.tag(StrategicTag::CityGrowth);
                 }
+                // Prefer constructing in already-Happy cities (avoids raising the Mood token
+                // cost of making a Neutral city Happy later!).
+                match city.mood_state {
+                    MoodState::Happy => econ += 2.2,
+                    MoodState::Neutral => econ -= 1.4,
+                    MoodState::Angry => econ -= 2.5,
+                }
                 ir.mood_delta = city_activation_mood_delta(city, params);
             }
             ir.economic_value = econ;
