@@ -94,6 +94,12 @@ pub struct GameContextIR {
     pub has_leader: bool,
     pub has_government: bool,
     pub has_tactics: bool,
+    /// Count of distinct economic building trees unlocked (Writing/Academy, Bartering/Market,
+    /// Myths/Temple, Fishing/Port on coast, Astronomy/Observatory). Drives tree diversity!
+    pub econ_building_techs_count: usize,
+    pub has_econ_building_tech: bool,
+    /// Cities facing an immediate human enemy or adjacent Barbarian army (warrants Fortress).
+    pub fortress_needed_cities: Vec<Position>,
     pub coastal_cities: usize,
     pub fertile_adjacent: usize,
     pub barren_adjacent: usize,
@@ -416,6 +422,12 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         .iter()
         .any(|g| g.advances.iter().any(|a| player.has_advance(a.advance)));
     let has_tactics = player.can_use_advance(Advance::Tactics);
+    let econ_building_techs_count = usize::from(player.has_advance(Advance::Writing))
+        + usize::from(player.has_advance(Advance::Bartering))
+        + usize::from(player.has_advance(Advance::Myths))
+        + usize::from(player.has_advance(Advance::Fishing))
+        + usize::from(player.has_advance(Advance::Astronomy));
+    let has_econ_building_tech = econ_building_techs_count > 0;
     let target_army = (cities_count.max(1) as f64) * params.target_army_per_city;
 
     // Terrain context around own cities (drives Fishing/Navigation/Ports, Farming, Irrigation, Mining).
@@ -439,12 +451,14 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         }
     }
 
-    let owned_buildings: usize = player
+    let owned_econ_buildings: usize = player
         .cities
         .iter()
-        .map(|c| c.pieces.buildings(Some(player_index)).len())
-        .sum();
-    let behind_on_buildings = player.advances.len() >= 4 + owned_buildings * 2;
+        .flat_map(|c| c.pieces.buildings(Some(player_index)))
+        .filter(|b| *b != Building::Fortress)
+        .count();
+    let behind_on_buildings =
+        has_econ_building_tech && player.advances.len() >= 4 + owned_econ_buildings * 2;
     let behind_on_army = (army_count as f64) + 1.0 < target_army && game.age >= 2;
 
     let mut resource_need = HashMap::new();
@@ -605,6 +619,29 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         .map(|c| c.position)
         .collect();
 
+    // Fortresses are only genuinely needed when a human enemy is within 2 tiles or an
+    // active Barbarian army is adjacent / imminent — never in peaceful back-line cities!
+    let fortress_needed_cities: Vec<Position> = player
+        .cities
+        .iter()
+        .filter(|city| {
+            let human_near = enemy_stacks
+                .iter()
+                .any(|(pos, is_npc, _)| !*is_npc && pos.distance(city.position) <= 2)
+                || enemy_cities
+                    .iter()
+                    .any(|(pos, is_npc, _)| !*is_npc && pos.distance(city.position) <= 2);
+            let imminent_barb = enemy_stacks
+                .iter()
+                .any(|(pos, is_npc, _)| *is_npc && pos.distance(city.position) <= 1)
+                || nearby_barbarian_cities
+                    .iter()
+                    .any(|pos| pos.distance(city.position) <= 2);
+            human_near || imminent_barb
+        })
+        .map(|c| c.position)
+        .collect();
+
     // Civilization-specific special advance unlock & prerequisite tree (auto-derived from
     // `player.civilization.special_advances` — works for all 15 playable civilizations!).
     let mut civ_special_unlocks = Vec::new();
@@ -674,6 +711,9 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         has_leader,
         has_government,
         has_tactics,
+        econ_building_techs_count,
+        has_econ_building_tech,
+        fortress_needed_cities,
         coastal_cities,
         fertile_adjacent,
         barren_adjacent,
@@ -826,11 +866,14 @@ fn extract_playing_ir(
             ir.resources_spent = c.payment.clone();
             ir.vp_gain = 1.0;
             let mut econ = params.construct_base + params.building_weight(c.city_piece);
-            if c.city_piece == Building::Fortress
-                && ctx.threatened_cities.contains(&c.city_position)
-            {
-                econ += params.fortress_threat_bonus;
-                ir.tag(StrategicTag::Defense);
+            if c.city_piece == Building::Fortress {
+                if ctx.fortress_needed_cities.contains(&c.city_position) {
+                    econ += params.fortress_threat_bonus * ctx.barbarian_immediacy.max(0.45);
+                    ir.tag(StrategicTag::Defense);
+                } else {
+                    // Don't waste 3 resources + a city activation spamming Fortresses in safe cities!
+                    econ -= 7.0;
+                }
             }
             if c.city_piece == Building::Port {
                 if ctx.ports_count == 0 && ctx.coastal_cities > 0 {
@@ -848,7 +891,9 @@ fn extract_playing_ir(
                 econ += 2.8;
             }
             if let Some(city) = player.try_get_city(c.city_position) {
-                if city.size() < 4 {
+                let is_unneeded_fortress = c.city_piece == Building::Fortress
+                    && !ctx.fortress_needed_cities.contains(&c.city_position);
+                if city.size() < 4 && !is_unneeded_fortress {
                     econ += params.city_size_growth_bonus;
                     ir.tag(StrategicTag::CityGrowth);
                 }
@@ -1842,6 +1887,34 @@ fn score_advance_context(
         econ += params.advance_government_bonus;
         if ctx.civ_wants_government {
             econ += params.advance_special_bonus;
+        }
+    }
+
+    // 2b. Early-game engine & building-tree diversity:
+    //     Each city can only build ONE copy of each building type, so opening new building
+    //     trees (`Writing` -> Academy, `Bartering` -> Market, `Myths` -> Temple, `Fishing` ->
+    //     Port on coast, `Astronomy` -> Observatory) is essential to grow cities to size 3-4!
+    if advance == Advance::Writing && ctx.age <= 3 {
+        econ += if !ctx.has_econ_building_tech {
+            6.8
+        } else {
+            3.8
+        };
+        tag = Some(StrategicTag::CoreEconomy);
+    } else if matches!(
+        advance,
+        Advance::Bartering | Advance::Myths | Advance::Astronomy
+    ) || (advance == Advance::Fishing && ctx.coastal_cities > 0)
+    {
+        let diversity_bonus = match ctx.econ_building_techs_count {
+            0 => 2.6,
+            1 => 2.2,
+            2 => 1.2,
+            _ => 0.0,
+        };
+        if diversity_bonus > 0.0 {
+            econ += diversity_bonus;
+            tag = Some(StrategicTag::CoreEconomy);
         }
     }
 

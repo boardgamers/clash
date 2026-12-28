@@ -140,11 +140,17 @@ pub fn evaluate_state_with_context(
                 } else {
                     score += params.construct_base * 0.2 + params.building_weight(b) * 0.4;
                 }
+            } else if b == Building::Fortress {
+                if ctx.fortress_needed_cities.contains(&city.position) {
+                    score += params.construct_base * 0.55
+                        + params.building_weight(b)
+                        + params.fortress_threat_bonus;
+                } else {
+                    // Unthreatened Fortress: minor city-size bump only, never an economic priority!
+                    score += params.building_weight(b) * 0.4;
+                }
             } else {
                 score += params.construct_base * 0.55 + params.building_weight(b);
-                if b == Building::Fortress && ctx.threatened_cities.contains(&city.position) {
-                    score += params.fortress_threat_bonus;
-                }
                 if b == Building::Academy && has_public_ed {
                     score += 3.0;
                 }
@@ -159,21 +165,33 @@ pub fn evaluate_state_with_context(
         score += (city.pieces.wonders.len() as f64) * (params.wonder_base * 0.7);
     }
 
-    // Break the `Collect 2 -> Research 2` loop: reward keeping city infrastructure (buildings)
-    // in pace with researched advances so the bot accumulates 3 resources (via multi-city
-    // Collect, IncreaseHappiness, Bartering, or saving across a turn) to grow real cities!
-    let owned_buildings: usize = player
+    // Break the `Collect 2 -> Research 2` loop: reward keeping REAL economic city infrastructure
+    // (Academy, Market, Temple, Observatory, Port — plus genuinely needed Fortresses) in pace
+    // with researched advances. Unthreatened Fortresses never count as economic infrastructure!
+    let owned_useful_buildings: usize = player
         .cities
         .iter()
-        .map(|c| c.pieces.buildings(Some(player_index)).len())
+        .map(|c| {
+            c.pieces
+                .buildings(Some(player_index))
+                .into_iter()
+                .filter(|b| {
+                    *b != Building::Fortress || ctx.fortress_needed_cities.contains(&c.position)
+                })
+                .count()
+        })
         .sum();
-    let desired_buildings = (player.advances.len().saturating_sub(2) / 2).min(ctx.cities_count * 3);
-    let balanced_buildings = owned_buildings.min(desired_buildings);
+    let desired_buildings = if ctx.has_econ_building_tech {
+        (player.advances.len().saturating_sub(2) / 2).min(ctx.cities_count * 3)
+    } else {
+        0
+    };
+    let balanced_buildings = owned_useful_buildings.min(desired_buildings);
     score += (balanced_buildings as f64) * 5.8;
-    // Saving-momentum bonus when holding Wood/Ore/Gold toward a building while behind on
-    // buildings (prevents dumping Wood+Ore into a 2-cost Advance right before affording a building!).
+    // Saving-momentum bonus only once we have an economic building tech unlocked (otherwise
+    // prioritize researching Writing / Bartering / Myths instead of saving to spam Fortresses!).
     let build_res = player.resources.wood + player.resources.ore + player.resources.gold;
-    if owned_buildings < desired_buildings && build_res >= 2 {
+    if ctx.has_econ_building_tech && owned_useful_buildings < desired_buildings && build_res >= 2 {
         score += f64::from(build_res.min(4)) * 1.1;
     }
 
@@ -181,7 +199,7 @@ pub fn evaluate_state_with_context(
     //    Apply smooth marginal diminishing returns when advances run far ahead of buildings
     //    (avoiding a retroactive cliff while letting Buildings catch up!).
     let has_naval_infra = ctx.ships_count > 0 || ctx.ports_count > 0;
-    let infra_cap = 4 + owned_buildings * 2;
+    let infra_cap = 4 + owned_useful_buildings * 2;
     for (adv_idx, adv) in player.advances.iter().enumerate() {
         let unusable_irrigation = adv == Advance::Irrigation
             && ctx.barren_adjacent == 0
@@ -210,6 +228,12 @@ pub fn evaluate_state_with_context(
         }
     }
 
+    if player.has_advance(Advance::Writing) {
+        score += 3.5;
+    }
+    // Reward unlocking diverse economic building trees (up to 3 distinct building types
+    // so cities can actually grow to size 3-4 instead of stalling on one building type!).
+    score += (ctx.econ_building_techs_count.min(3) as f64) * 1.6;
     if ctx.has_government {
         score += params.advance_government_bonus * 0.85;
     }

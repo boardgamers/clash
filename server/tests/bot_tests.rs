@@ -1920,3 +1920,92 @@ fn bot_skips_irrigation_without_barren_tiles_and_prefers_two_ships_over_redundan
         "2 Ships onto a Pirate-blocked Port ({s_two_ships:.2}) must decisively beat a redundant 2nd lone Settler ({s_settler:.2}) and 1 lone Ship ({s_one_ship:.2})"
     );
 }
+
+#[test]
+fn bot_prioritizes_writing_over_unnecessary_fortress_spam_in_safe_cities() {
+    use server::action::Action;
+    use server::advance::{Advance, AdvanceAction};
+    use server::bot::eval::evaluate_state;
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::city_pieces::Building;
+    use server::construct::Construct;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-writing-over-fortress".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game = server::board_history::execute(game, Action::ChooseCivilization("Egypt".into()), first)
+        .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Greece".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+    let cap = game.player(seat).cities[0].position;
+
+    // Egypt has 2 cities, Tactics (can build Fortress), NO Writing/Bartering/Myths/Fishing,
+    // and enough resources to either Research(Writing) OR Construct(Fortress) in its safe capital.
+    let second_pos = cap.neighbors()[0];
+    game.map
+        .tiles
+        .insert(second_pos, server::map::Terrain::Fertile);
+    game.player_mut(seat)
+        .cities
+        .push(server::city::City::new(seat, second_pos));
+    game.player_mut(seat).advances.insert(Advance::Tactics);
+    game.player_mut(seat).advances.insert(Advance::Storage);
+    game.player_mut(seat).advances.insert(Advance::Irrigation);
+    game.player_mut(seat).advances.insert(Advance::Husbandry);
+    game.player_mut(seat).resources = ResourcePile::food(2)
+        + ResourcePile::wood(2)
+        + ResourcePile::ore(2)
+        + ResourcePile::ideas(2);
+
+    let ctx = analyze_game(&game, seat, &params);
+    assert!(!ctx.has_econ_building_tech);
+    assert!(ctx.fortress_needed_cities.is_empty());
+
+    let research_writing = Action::Playing(PlayingAction::Advance(AdvanceAction::new(
+        Advance::Writing,
+        ResourcePile::ideas(2),
+    )));
+    let build_fortress = Action::Playing(PlayingAction::Construct(Construct::new(
+        cap,
+        Building::Fortress,
+        ResourcePile::food(1) + ResourcePile::wood(1) + ResourcePile::ore(1),
+    )));
+
+    let ir_writing = score_action(
+        &extract_ir(&game, seat, &research_writing, &ctx, &params),
+        &ctx,
+        &params,
+    );
+    let ir_fortress = score_action(
+        &extract_ir(&game, seat, &build_fortress, &ctx, &params),
+        &ctx,
+        &params,
+    );
+    assert!(
+        ir_writing > ir_fortress + 8.0,
+        "IR must strongly prefer Writing ({ir_writing:.2}) over an unnecessary safe-city Fortress ({ir_fortress:.2})"
+    );
+
+    let after_writing =
+        server::board_history::execute(game.clone(), research_writing, seat).unwrap();
+    let after_fortress = server::board_history::execute(game, build_fortress, seat).unwrap();
+    let v_writing = evaluate_state(&after_writing, seat, &params);
+    let v_fortress = evaluate_state(&after_fortress, seat, &params);
+    assert!(
+        v_writing > v_fortress + 4.0,
+        "state eval must decisively prefer researching Writing ({v_writing:.2}) over building a useless safe-city Fortress ({v_fortress:.2})"
+    );
+}
