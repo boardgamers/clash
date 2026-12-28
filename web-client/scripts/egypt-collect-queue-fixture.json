@@ -33,9 +33,9 @@
         0
       ],
       "player": 1,
-      "last_priority_used": 102,
+      "last_priority_used": -10000,
       "handler": {
-        "priority": 102,
+        "priority": -10000,
         "request": {
           "SelectPositions": {
             "choices": [

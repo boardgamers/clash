@@ -8,7 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const version = process.argv.find((a) => a.startsWith('--version='))?.split('=')[1] ?? '1';
+const version = process.argv.find((a) => a.startsWith('--version='))?.split('=')[1] ?? '2';
 if (!/^\d+$/.test(version)) throw new Error('Use --version=<integer>');
 const mapOption = JSON.parse(await fs.readFile(path.join(root, 'bgs-map-option.json'), 'utf8'));
 assertMapOptionReady(mapOption);

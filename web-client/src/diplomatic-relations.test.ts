@@ -73,18 +73,13 @@ test('attacking barbarians preserves diplomatic relations with another player an
   assert.ok(!after.incidents_discarded?.includes(57));
 });
 
-for (const missingCard of [false, true]) test(`ending diplomacy is a regular action, immune to Subterfuge (legacy missing card ${missingCard})`, () => {
+test('ending diplomacy is a regular action, immune to Subterfuge', () => {
   const game = fixture();
   game.state = 'Playing';
   game.actions_left = 2;
   game.players[1].civilization = 'Japan';
   game.players[1].advances.push('Tactics');
   game.players[1].action_cards = [13];
-  if (missingCard) {
-    game.players[0].action_cards = [];
-    // Legacy saves put Great People in the wrong pile; loading migrates this to event 57.
-    game.action_cards_discarded = [157];
-  }
   const view = JSON.parse(engine.webView(engine.stripSecret(JSON.stringify(game), 0), 0));
   assert.ok(!view.actionCards.some((c: any) => c.id === 157));
   assert.ok(view.specialActions.some((a: any) => a.name === 'End diplomatic relations' && !a.free));

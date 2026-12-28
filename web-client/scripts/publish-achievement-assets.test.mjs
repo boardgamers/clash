@@ -262,7 +262,7 @@ test('mock publication uploads only reviewed PNGs, downloads anonymously, verifi
     assert.equal(call.options.redirect, 'error');
   }
   assert.equal(calls.filter((c) => c.url.endsWith('/meta')).length, 2);
-  assert.equal(calls.filter((c) => c.url.endsWith('/clash/1')).length, 2);
+  assert.equal(calls.filter((c) => c.url.endsWith('/clash/2')).length, 2);
   assert.ok(calls.some((c) => c.url.endsWith('/api/boardgame/clash/info/latest')));
   assert.ok(!JSON.stringify(saved).includes('SECRET'));
   assert.equal(saved.at(-1).status, 'verified');

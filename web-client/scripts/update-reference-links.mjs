@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 // Metadata-only update: no engine or viewer upload is needed.
 const root = fileURLToPath(new URL('..', import.meta.url));
-const version = process.argv.find((arg) => arg.startsWith('--version='))?.split('=')[1] ?? '1';
+const version = process.argv.find((arg) => arg.startsWith('--version='))?.split('=')[1] ?? '2';
 if (!/^\d+$/.test(version)) throw new Error('Use --version=<integer>');
 const declared = JSON.parse(await fs.readFile(path.join(root, 'bgs-reference-links.json'), 'utf8'));
 const token = process.env.BGS_ADMIN_TOKEN ?? (await fs.readFile(path.join(os.homedir(), '.bgs'), 'utf8')).trim();

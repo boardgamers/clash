@@ -2739,7 +2739,7 @@ test('recap navigation skips empty phases across multiple opponents while keepin
     c.stepPlayback(1);
     assert.equal(app.session().playback!.frame!.title, 'Move');
     c.stepPlayback(1);
-    assert.equal(app.session().playback!.frame!.title, 'Research');
+    assert.equal(app.session().playback!.frame!.title, 'Advance');
     c.stepPlayback(-1);
     assert.equal(app.session().playback!.frame!.title, 'Move');
     c.seekPlayback(3);

@@ -8,7 +8,9 @@ async function api(path,method='GET',body,type='application/json') {
  if(!response.ok)throw Error(`${path}: ${response.status}`);
  return response.json();
 }
-const before=await api('/gameinfo/clash/1');
+const version=process.argv.find(a=>a.startsWith('--version='))?.split('=')[1]??'2';
+if(!/^\d+$/.test(version))throw Error('Use --version=<integer>');
+const before=await api(`/gameinfo/clash/${version}`);
 await mkdir('.engine/releases',{recursive:true});
 await writeFile(`.engine/releases/content-before-${Date.now()}.json`,JSON.stringify(before,null,2));
 const rules=JSON.parse(await readFile('release/rules.json','utf8'));
@@ -25,5 +27,5 @@ for(const [name,caption] of [['board','Cities, armies and fleets'],['research','
 await api('/gameinfo/clash/gallery','PUT',{gallery});
 const metadata=await api('/gameinfo/clash/meta');
 await api('/gameinfo/clash/meta','PUT',{...metadata,rules:'[How to play](/page/clash/rules)',links:{...metadata.links,purchase:'https://shop.wizkids.com/products/clash-of-cultures-monumental-edition'}});
-assert.deepEqual((await api('/gameinfo/clash/1')).gallery,gallery);
+assert.deepEqual((await api(`/gameinfo/clash/${version}`)).gallery,gallery);
 console.log('Published and verified 16 CMS rules pages and 3 screenshot pairs.');

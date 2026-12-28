@@ -8,25 +8,20 @@ const engine = createRequire(import.meta.url)(process.env.CLASH_WASM || '../.eng
 const dist = process.env.CLASH_VIEWER_DIR || new URL('../dist/', import.meta.url).pathname;
 
 async function freshArchitectState() {
-  const raw = await engine.init(2, [], { civilization: 'Random' }, 'great-architect-smoke', {});
-  const seat = engine.currentPlayer(raw);
-  const state = JSON.parse(raw);
-  const player = state.players[seat];
-  player.civilization = 'Rome';
-  player.advances = ['Farming', 'Mining', 'Engineering'];
-  player.action_cards = [155];
-  player.wonder_cards = ['Pyramids'];
-  player.resources = { food: 7, wood: 7, ore: 7, ideas: 7, gold: 7, mood_tokens: 7, culture_tokens: 7 };
-  player.resource_limit = { ...player.resources };
-  const secondPos = state.map.tiles.find(
-    ([pos, terrain]) =>
-      terrain !== 'Water' &&
-      !state.players.some((p) => (p.cities || []).some((c) => c.position === pos)),
-  )[0];
-  player.cities[0].mood_state = 'Happy';
-  player.cities.push({ mood_state: 'Angry', position: secondPos });
+  const state = JSON.parse(
+    await readFile(
+      new URL('../../server/tests/test_games/incidents/great_persons/great_architect.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const npcs = JSON.parse(await engine.init(2, [], {}, 'great-architect-smoke', {})).players.slice(2);
+  for (const npc of npcs)
+    if (!state.players.some((p) => p.civilization === npc.civilization))
+      state.players.push({ ...npc, id: state.players.length });
+  state.players[0].action_cards = [155];
+  state.players[0].cities[1].mood_state = 'Angry';
   state.actions_left = 3;
-  return { state, seat };
+  return { state, seat: 0 };
 }
 
 const browser = await chromium.launch({
@@ -80,7 +75,7 @@ try {
     assert.equal(moves.length, 2);
     assert.equal(state.actions_left, 2);
     assert.ok(state.players[seat].wonders_built.includes('Pyramids'));
-    assert.ok(!state.players[seat].action_cards.includes(155));
+    assert.ok(!(state.players[seat].action_cards ?? []).includes(155));
     assert.equal(await page.getByRole('alert').count(), 0);
     assert.deepEqual(errors, []);
     await page.screenshot({ path: `/tmp/clash-architect-new-${width}.png` });

@@ -31,18 +31,7 @@ for (const [name, units, payment, expected] of [
   assert(!journal(after).some(e => ['Draft', 'Sanitation'].includes(e.title)));
 });
 
-test('historical optional-discount announcements disappear without altering saved records or costs', () => {
-  const game = JSON.parse(readFileSync(new URL('../../server/tests/test_games/advances/sanitation_and_draft.outcome.json', import.meta.url), 'utf8'));
-  const items = game.log[0].rounds[0].turns[0].actions[0].items;
-  items.push({ player: 0, origin: { Advance: 'Draft' }, Text: 'Reduce the cost of 1 Infantry to 1 mood token' });
-  for (const item of items) if (item.Text === 'Used Sanitation for 1 Settler') item.Text = 'Reduce the cost of 1 Settler to 1 mood token';
-  const before = JSON.stringify(game);
-  const rows = journal(game);
-  assert(!rows.some(row => ['Draft', 'Sanitation'].includes(row.title)));
-  assert.equal(rows.filter(row => row.title === 'Recruit').length, 1);
-  assert(rows.some(row => row.tokens.some(t => t.icon === 'mood_tokens' && t.value === '−1')));
-  assert.equal(JSON.stringify(game), before);
-});
+
 
 for (const [civilization, payment, used] of [
   ['Greece', { food: 1, ore: 1 }, []],

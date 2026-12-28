@@ -214,11 +214,19 @@ async function saveBackupReceipt(backup, data) {
 
 export async function run(args = [], dependencies = {}) {
   assert.ok(
-    args.every((a) => a === '--publish' || a === '--dry-run' || /^--reviewed-sha256=[a-f0-9]{64}$/.test(a)),
+    args.every(
+      (a) =>
+        a === '--publish' ||
+        a === '--dry-run' ||
+        /^--reviewed-sha256=[a-f0-9]{64}$/.test(a) ||
+        /^--version=\d+$/.test(a),
+    ),
     'Unknown or malformed argument',
   );
   assert.ok(!(args.includes('--publish') && args.includes('--dry-run')), 'Conflicting modes');
   assert.ok(args.filter((a) => a.startsWith('--reviewed-sha256=')).length <= 1, 'Duplicate review hash');
+  assert.ok(args.filter((a) => a.startsWith('--version=')).length <= 1, 'Duplicate version');
+  const version = args.find((a) => a.startsWith('--version='))?.split('=')[1] ?? '2';
   const local = await (dependencies.loadLocal ?? loadLocal)();
   const { manifest, receipt, receiptBytes, files } = local;
   const blockers = licenseBlockers(manifest);
@@ -267,7 +275,7 @@ export async function run(args = [], dependencies = {}) {
       ).json();
     }
     const before = await api('/gameinfo/clash/meta');
-    const gameBefore = await api('/gameinfo/clash/1');
+    const gameBefore = await api(`/gameinfo/clash/${version}`);
     const backup = await (dependencies.persistBackup ?? persistBackup)({ meta: before, version: gameBefore });
     const save = dependencies.save ?? ((data) => saveBackupReceipt(backup, data));
     const uploads = [];
@@ -301,7 +309,7 @@ export async function run(args = [], dependencies = {}) {
       await save(evidence);
     }
     const after = await api('/gameinfo/clash/meta');
-    const gameAfter = await api('/gameinfo/clash/1');
+    const gameAfter = await api(`/gameinfo/clash/${version}`);
     const keys = receipt.assets.map((a) => a.key);
     assertPreserved(before, after, keys);
     assertPreserved(gameBefore, gameAfter, keys);

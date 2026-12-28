@@ -21,6 +21,7 @@ pub struct BoardHistory {
     pub deltas: Vec<BoardFrameDelta>,
 }
 impl BoardHistory {
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.id.is_empty() && self.deltas.is_empty()
     }
@@ -200,7 +201,7 @@ pub(crate) fn snapshot(
                 cities: p
                     .cities
                     .iter()
-                    .map(|c| c.cloned_data())
+                    .map(crate::city::City::cloned_data)
                     .sorted_by_key(|c| c.position)
                     .collect(),
                 units: p
@@ -379,18 +380,18 @@ fn apply_delta(state: &mut Option<BoardFrame>, delta: &BoardFrameDelta) {
         effects: vec![],
         players: vec![],
     });
-    frame.combat = delta.combat.clone();
+    frame.combat.clone_from(&delta.combat);
     frame.cursor = delta.cursor;
     frame.actor = delta.actor;
     frame.ended_turn = delta.ended_turn;
-    frame.title = delta.title.clone();
+    frame.title.clone_from(&delta.title);
     if let Some(age) = delta.age {
         frame.age = age;
     }
     if let Some(round) = delta.round {
         frame.round = round;
     }
-    frame.effects = delta.effects.clone();
+    frame.effects.clone_from(&delta.effects);
     if !delta.tiles_removed.is_empty() {
         frame
             .tiles
@@ -430,7 +431,7 @@ fn apply_delta(state: &mut Option<BoardFrame>, delta: &BoardFrameDelta) {
             }
         };
         if let Some(civ) = &dp.civilization {
-            player.civilization = civ.clone();
+            player.civilization.clone_from(civ);
         }
         if let Some(resources) = &dp.resources {
             player.resources = resources.clone();

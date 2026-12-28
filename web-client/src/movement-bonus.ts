@@ -34,17 +34,12 @@ export function movementBonus(game: Game | null): MovementBonus | null {
     const key = `${age?.age}/${round?.round}/${round?.turns.length}/${i}`;
     if (
       'Recruit' in playing &&
-      entry.items.some(
-        (item) =>
-          item.origin?.SpecialAdvance === 'MountedArchers' || item.Text?.includes('Mounted Archers · Move'),
-      )
+      entry.items.some((item) => item.origin?.SpecialAdvance === 'MountedArchers')
     )
       return { source: 'Mounted Archers', label: 'Free moves for new Cavalry', key };
     if (
       'Recruit' in playing &&
-      entry.items.some(
-        (item) => item.origin?.SpecialAdvance === 'Expansion' && item.Text?.startsWith('Expansion allows'),
-      )
+      entry.items.some((item) => item.origin?.SpecialAdvance === 'Expansion')
     )
       return { source: 'Expansion', label: 'Free settler moves', key };
     if ('Custom' in playing && (playing.Custom as { action?: string })?.action === 'Navigator')

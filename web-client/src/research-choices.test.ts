@@ -235,7 +235,7 @@ test('Free Economy exposes its mood cost before collect is submitted', () => {
   assert.deepEqual(v.collectActions!.find((a) => a.value === 'Collect')!.payment, {});
 });
 
-test('old unrestricted saves stop at the migration boundary and all future information reveals lock undo', () => {
+test('safe moves remain undoable while information reveals lock undo', () => {
   let g = fixture('advances/collect_free_economy');
   const action = {
     Playing: {
@@ -248,23 +248,12 @@ test('old unrestricted saves stop at the migration boundary and all future infor
   };
   g = move(g, action);
   assert.equal(view(g).canUndo, true);
-  g.options = { undo: 'SamePlayer' };
-  assert.equal(view(g).canUndo, false);
-  assert.throws(() => move(g, 'Undo'), /undone/);
-  g = move(g, action);
-  assert.equal(g.options?.undo, undefined);
-  assert.equal(view(g).canUndo, true, 'New safe moves retain normal undo');
-  g = move(g, 'Undo');
-  assert.equal(view(g).canUndo, false, 'Cannot pass the old unprotected boundary');
-  for (const setting of ['SamePlayer', 'ProtectSecrets', undefined]) {
-    const writing = fixture('advances/writing');
-    writing.options = { undo: setting };
-    const revealed = move(writing, {
-      Playing: { Advance: { advance: 'Writing', payment: { food: 1, gold: 1 } } },
-    });
-    assert.equal(view(revealed).canUndo, false, `Card draw with ${setting}`);
-    assert.throws(() => move(revealed, 'Undo'), /undone/);
-  }
+  const writing = fixture('advances/writing');
+  const revealed = move(writing, {
+    Playing: { Advance: { advance: 'Writing', payment: { food: 1, gold: 1 } } },
+  });
+  assert.equal(view(revealed).canUndo, false);
+  assert.throws(() => move(revealed, 'Undo'), /undone/);
 });
 
 test('Teach Us highlights only the defeated player’s advances without an event warning', () => {

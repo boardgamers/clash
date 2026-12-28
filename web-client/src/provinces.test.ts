@@ -18,13 +18,7 @@ for (const [payment, mood] of [[{}, 'Neutral'], [{ culture_tokens: 1 }, 'Happy']
     const after = move(g, { Response: { Payment: [payment] } });
     assert.equal(after.players[0].cities.find((c: any) => c.position === 'C1').mood_state, mood);
   });
-  test(`Provinces obsolete ${mood} choice resolves without charging culture`, () => {
-    const g = capture(fixture());
-    g.players[0].cities = g.players[0].cities.filter((c: any) => c.position !== 'C1');
-    const after = move(g, { Response: { Payment: [payment] } });
-    assert(!provinces(after));
-    assert.equal(after.players[0].resources.culture_tokens, g.players[0].resources.culture_tokens);
-  });
+
 }
 test('Provinces does not prompt for a city automatically razed at the city limit', () => {
   const g = fixture();

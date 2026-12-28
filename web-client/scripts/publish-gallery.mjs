@@ -70,7 +70,9 @@ async function main() {
     }
     return hashes;
   }
-  const before = await api('/gameinfo/clash/1');
+  const version = process.argv.find((arg) => arg.startsWith('--version='))?.split('=')[1] ?? '2';
+  if (!/^\d+$/.test(version)) throw new Error('Use --version=<integer>');
+  const before = await api(`/gameinfo/clash/${version}`);
   const metaBefore = await api('/gameinfo/clash/meta');
   const gallery = replaceGallery(before.gallery, images);
   await save('publication-before', before);
@@ -94,9 +96,9 @@ async function main() {
     await writeFile(`${evidence}/${image.asset}.webp`, bytes);
     downloads.push({file:image.file, sourceSha256:image.sha256, url:asset.url, hostedSha256:sha256(bytes)});
   }
-  assert.deepEqual((await api('/gameinfo/clash/1')).gallery, before.gallery, 'Concurrent gallery edit');
+  assert.deepEqual((await api(`/gameinfo/clash/${version}`)).gallery, before.gallery, 'Concurrent gallery edit');
   await api('/gameinfo/clash/gallery', 'PUT', {gallery});
-  const after = await api('/gameinfo/clash/1');
+  const after = await api(`/gameinfo/clash/${version}`);
   assert.deepEqual(after.gallery, gallery);
   assert.deepEqual(unrelatedMetadata(after), unrelatedMetadata(before), 'Unrelated game settings changed');
   assert.deepEqual(unrelatedMetadata(await api('/gameinfo/clash/meta')), unrelatedMetadata(metaBefore), 'General metadata changed');

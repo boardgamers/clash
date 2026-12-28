@@ -20,7 +20,9 @@ export function formatRollToEnd(roll: number, threshold: number): string {
 export function formatRollToEndNote(text: string): string {
   const match = ROLL_TO_END_RE.exec(text);
   if (!match) return text;
-  return `${match[1]} (end on ${match[2]})`;
+  return match[2] === '6'
+    ? `${match[1]} (end on 6)`
+    : `${match[1]} (end on ${match[2][0]}–6)`;
 }
 
 export function rollToEndRolls(game: Game | null): RollToEndResult[] {
