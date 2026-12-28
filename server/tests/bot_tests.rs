@@ -1547,3 +1547,113 @@ fn bot_prefers_constructing_in_happy_city_over_neutral_city() {
         "constructing in Happy city must beat constructing in Neutral city to avoid raising future happiness cost ({happy_val:.2} vs {neutral_val:.2})"
     );
 }
+
+#[test]
+fn bot_treats_pirates_as_port_hunting_targets_not_fortress_threats_and_balances_buildings_vs_advances()
+ {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::bot::eval::evaluate_state;
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::city_pieces::Building;
+    use server::construct::Construct;
+    use server::map::Terrain;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+    use server::unit::{Unit, UnitType};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-pirates-and-infra".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Phoenicia".into()), first)
+            .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+    let cap = game.player(seat).cities[0].position;
+    let sea_hex = cap.neighbors()[0];
+    game.map.tiles.insert(sea_hex, Terrain::Water);
+    game.player_mut(seat).units.clear();
+
+    // 1. Place a Pirate Ship right next to the coastal capital: NOT a land threat (no Fortress panic!),
+    //    and DOES boost building a 1st Port!
+    let pirate_idx = game
+        .players
+        .iter()
+        .position(|p| p.civilization.is_pirates())
+        .expect("pirate seat");
+    let pid = game.players[pirate_idx].next_unit_id;
+    game.players[pirate_idx]
+        .units
+        .push(Unit::new(pirate_idx, sea_hex, UnitType::Ship, pid));
+    game.players[pirate_idx].next_unit_id += 1;
+
+    let ctx = analyze_game(&game, seat, &params);
+    assert!(
+        ctx.threatened_cities.is_empty(),
+        "a Pirate Ship cannot capture a land city and must not mark capital as land-threatened"
+    );
+    assert_eq!(ctx.nearby_pirate_ships, 1);
+
+    let port_act = Action::Playing(PlayingAction::Construct(Construct::new(
+        cap,
+        Building::Port,
+        ResourcePile::wood(2),
+    )));
+    let fortress_act = Action::Playing(PlayingAction::Construct(Construct::new(
+        cap,
+        Building::Fortress,
+        ResourcePile::wood(2) + ResourcePile::ore(1),
+    )));
+    let port_score = score_action(
+        &extract_ir(&game, seat, &port_act, &ctx, &params),
+        &ctx,
+        &params,
+    );
+    let fortress_score = score_action(
+        &extract_ir(&game, seat, &fortress_act, &ctx, &params),
+        &ctx,
+        &params,
+    );
+    assert!(
+        port_score > fortress_score + 3.0,
+        "against a nearby Pirate Ship, 1st Port must strongly outscore Fortress ({port_score:.2} vs {fortress_score:.2})"
+    );
+
+    // 2. When advances are far ahead of buildings (6 advances, 0 buildings), constructing a
+    //    building in the Happy capital outscores taking a 7th Advance!
+    let mut infra = game;
+    for adv in [
+        Advance::Writing,
+        Advance::Fishing,
+        Advance::Storage,
+        Advance::Bartering,
+    ] {
+        infra.player_mut(seat).advances.insert(adv);
+    }
+    let mut with_building = infra.clone();
+    with_building.player_mut(seat).cities[0].pieces.academy = Some(seat);
+    let mut with_extra_adv = infra;
+    with_extra_adv
+        .player_mut(seat)
+        .advances
+        .insert(Advance::Irrigation);
+
+    let b_val = evaluate_state(&with_building, seat, &params);
+    let a_val = evaluate_state(&with_extra_adv, seat, &params);
+    assert!(
+        b_val > a_val + 5.0,
+        "with 6 advances and 0 buildings, constructing an Academy must decisively beat a 7th Advance ({b_val:.2} vs {a_val:.2})"
+    );
+}

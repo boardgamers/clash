@@ -311,7 +311,7 @@ impl BotParams {
             attack_min_strength_ratio: 1.15,
             attack_favorable_bonus: 9.5,
             attack_city_bonus: 7.5,
-            attack_barbarian_bonus: 4.0,
+            attack_barbarian_bonus: 6.5,
             attack_unfavorable_penalty: 14.0,
             defend_threatened_city_bonus: 8.5,
             reposition_toward_front_weight: 1.6,

@@ -130,15 +130,18 @@ pub fn evaluate_state_with_context(
             if b == Building::Port {
                 ports_scored += 1;
                 if ports_scored == 1 {
-                    score += params.construct_base * 0.45 + params.building_weight(b);
+                    score += params.construct_base * 0.55 + params.building_weight(b);
                     if ctx.coastal_cities > 0 {
                         score += params.advance_coastal_fishing_bonus * 0.3;
+                    }
+                    if ctx.nearby_pirate_ships > 0 {
+                        score += 2.8;
                     }
                 } else {
                     score += params.construct_base * 0.2 + params.building_weight(b) * 0.4;
                 }
             } else {
-                score += params.construct_base * 0.45 + params.building_weight(b);
+                score += params.construct_base * 0.55 + params.building_weight(b);
                 if b == Building::Fortress && ctx.threatened_cities.contains(&city.position) {
                     score += params.fortress_threat_bonus;
                 }
@@ -156,14 +159,38 @@ pub fn evaluate_state_with_context(
         score += (city.pieces.wonders.len() as f64) * (params.wonder_base * 0.7);
     }
 
+    // Break the `Collect 2 -> Research 2` loop: reward keeping city infrastructure (buildings)
+    // in pace with researched advances so the bot accumulates 3 resources (via multi-city
+    // Collect, IncreaseHappiness, Bartering, or saving across a turn) to grow real cities!
+    let owned_buildings: usize = player
+        .cities
+        .iter()
+        .map(|c| c.pieces.buildings(Some(player_index)).len())
+        .sum();
+    let desired_buildings = (player.advances.len().saturating_sub(3) / 2).min(ctx.cities_count * 2);
+    let balanced_buildings = owned_buildings.min(desired_buildings);
+    score += (balanced_buildings as f64) * 3.8;
+    // Small saving-momentum bonus when holding 3+ construction resources while behind on buildings
+    // (so the bot doesn't dump Wood+Ore into a marginal Advance instead of building next turn!).
+    let build_res = player.resources.wood
+        + player.resources.ore
+        + player.resources.gold
+        + player.resources.food.min(1);
+    if owned_buildings < desired_buildings && build_res >= 3 {
+        score += 1.6;
+    }
+
     // 3. Owned Advances & Civilization Special Advances.
     let has_naval_infra = ctx.ships_count > 0 || ctx.ports_count > 0;
+    let adv_over_infra = player.advances.len() > 5 + owned_buildings * 2;
+    let adv_scale = if adv_over_infra { 0.72 } else { 1.0 };
     for adv in player.advances {
         if matches!(adv, Advance::WarShips | Advance::Cartography) && !has_naval_infra {
             // Unusable naval tech before any Port or Ship: minimal engine value.
             score += params.advance_base * 0.2;
         } else {
-            score += params.advance_base * 0.75 + params.advance_tier_bonus(adv) * 0.85;
+            score +=
+                (params.advance_base * 0.72 + params.advance_tier_bonus(adv) * 0.8) * adv_scale;
         }
     }
     // Owned civilization special advances add real engine value only when usable
@@ -287,6 +314,9 @@ pub fn evaluate_state_with_context(
             }
             crate::unit::UnitType::Ship => {
                 score += params.ship_unit_value;
+                if ctx.nearby_pirate_ships > 0 {
+                    score += 2.5;
+                }
                 // Ships adjacent to unexplored tiles are well-positioned for exploration.
                 if unit
                     .position

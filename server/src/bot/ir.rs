@@ -110,9 +110,13 @@ pub struct GameContextIR {
     pub nearby_barbarian_cities: Vec<Position>,
     /// Enemy/barbarian cities with a Fortress within distance 4 of own empire.
     pub nearby_enemy_fortresses: usize,
+    /// Pirate ships within distance 3 of any own city (hunting opportunity for Port + Ship,
+    /// NOT a land threat that warrants building a Fortress!).
+    pub nearby_pirate_ships: usize,
     /// Enemy (human or barbarian) cities: `(position, is_barbarian, defender_strength)`.
     pub enemy_cities: Vec<(Position, bool, f64)>,
-    /// Enemy armies on the map: `(position, is_barbarian_or_pirate, strength)`.
+    /// Enemy LAND armies on the map: `(position, is_barbarian, strength)`.
+    /// Ships/Pirates are tracked separately because ships cannot capture land cities!
     pub enemy_stacks: Vec<(Position, bool, f64)>,
     /// Advances that directly unlock one of this civilization's locked special advances.
     pub civ_special_unlocks: Vec<Advance>,
@@ -483,12 +487,14 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
     let mut enemy_stacks = Vec::new();
     let mut nearby_enemy_fortresses = 0usize;
     let mut nearby_barbarian_cities = Vec::new();
+    let mut nearby_pirate_ships = 0usize;
     for other in &game.players {
         if other.index == player_index || are_teammates(game, player_index, other.index) {
             continue;
         }
         let is_npc = !other.is_human();
         let is_barbarian = other.civilization.is_barbarian();
+        let is_pirates = other.civilization.is_pirates();
         for city in &other.cities {
             let strength =
                 defender_strength_at(game, player_index, city.position).map_or(0.0, |(_, _, s)| s);
@@ -508,7 +514,21 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         }
         let mut by_pos: BTreeMap<Position, f64> = BTreeMap::new();
         for u in &other.units {
-            if !u.is_transported() && (u.unit_type.is_army_unit() || u.is_ship()) {
+            if u.is_transported() {
+                continue;
+            }
+            if is_pirates && u.is_ship() {
+                let near_own = player
+                    .cities
+                    .iter()
+                    .any(|own| own.position.distance(u.position) <= 3);
+                if near_own {
+                    nearby_pirate_ships += 1;
+                }
+                continue;
+            }
+            // Only land army units threaten land cities / land Settlers!
+            if u.unit_type.is_army_unit() {
                 *by_pos.entry(u.position).or_default() += unit_combat_strength(u.unit_type);
             }
         }
@@ -641,6 +661,7 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         threatened_cities,
         nearby_barbarian_cities,
         nearby_enemy_fortresses,
+        nearby_pirate_ships,
         enemy_cities,
         enemy_stacks,
         civ_special_unlocks,
@@ -789,6 +810,10 @@ fn extract_playing_ir(
             if c.city_piece == Building::Port {
                 if ctx.ports_count == 0 && ctx.coastal_cities > 0 {
                     econ += params.advance_coastal_fishing_bonus * 0.35;
+                    if ctx.nearby_pirate_ships > 0 {
+                        // A Port + Ship hunts nearby Pirates for Gold/Culture/Mood tokens!
+                        econ += 3.0;
+                    }
                 } else if ctx.ports_count >= 1 {
                     // Strong diminishing returns on spamming extra Ports across every city.
                     econ -= params.port_weight * 0.65;
@@ -863,6 +888,10 @@ fn extract_playing_ir(
             if r.units.ships > 0 {
                 let ship_need = if ctx.ships_count < 2 { 1.1 } else { 0.45 };
                 military += f64::from(r.units.ships) * params.ship_unit_value * ship_need;
+                if ctx.nearby_pirate_ships > 0 && ctx.ships_count < 2 {
+                    // Farming nearby Pirates yields free tokens and stops raid bribes!
+                    military += 3.5;
+                }
             }
             if r.units.has_leader() {
                 let mut leader_val = params.leader_unit_value;
