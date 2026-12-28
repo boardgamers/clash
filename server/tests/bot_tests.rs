@@ -2209,3 +2209,61 @@ fn bot_avoids_walking_army_with_leader_into_stronger_adjacent_human_stack() {
         "bot must heavily penalize walking Leader+Infantry into an open hex adjacent to a 4-unit human stack ({safe_val:.2} vs {exposed_val:.2})"
     );
 }
+
+#[test]
+fn bot_preserves_happy_city_instead_of_double_activating_for_routine_collect() {
+    use server::action::Action;
+    use server::bot::candidates::generate_candidates;
+    use server::bot::eval::evaluate_state;
+    use server::bot::ir::analyze_game;
+    use server::city::MoodState;
+    use server::playing_actions::PlayingAction;
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-preserve-happy-city".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Babylonia".into()), first)
+            .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+    let cap = game.player(seat).cities[0].position;
+    game.player_mut(seat).cities[0].mood_state = MoodState::Happy;
+    game.player_mut(seat).cities[0].activations = 1; // Already activated once this turn!
+    game.actions_left = 1;
+
+    let ctx = analyze_game(&game, seat, &params);
+    let double_collect = generate_candidates(&game, seat, &ctx, &params)
+        .into_iter()
+        .find(|a| {
+            matches!(
+                a,
+                Action::Playing(PlayingAction::Collect(c)) if c.city_position == cap
+            )
+        })
+        .expect("legal 2nd Collect at Happy capital");
+
+    let before_val = evaluate_state(&game, seat, &params);
+    let after_double = server::board_history::execute(game, double_collect, seat).unwrap();
+    assert_eq!(
+        after_double.player(seat).cities[0].mood_state,
+        MoodState::Neutral
+    );
+    let after_val = evaluate_state(&after_double, seat, &params);
+
+    assert!(
+        before_val > after_val + 2.0,
+        "double-activating a Happy capital for a routine 2-resource Collect must lose eval ({before_val:.2} vs {after_val:.2})"
+    );
+}

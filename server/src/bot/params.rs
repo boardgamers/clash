@@ -268,7 +268,7 @@ impl BotParams {
             adjacent_city_overlap_penalty: 9.5,
             risky_event_trigger_penalty: 5.5,
             collect_value_weight: 1.45,
-            second_activation_happy_drop_penalty: 2.4,
+            second_activation_happy_drop_penalty: 6.5,
             second_activation_angry_penalty: 7.5,
             happy_city_action_bonus: 0.9,
             city_first_activation_value: 4.5,

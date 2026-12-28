@@ -99,9 +99,10 @@ pub fn evaluate_state_with_context(
         // Angry cripples multi-size cities down to 1 until cured.
         match city.mood_state {
             MoodState::Happy => {
-                // Growing an already-Happy city gives free extra Collect/Recruit capacity
-                // without increasing future happiness costs (and progresses toward size-4 Wonders).
-                score += params.happiness_action_economy_bonus * raw_size * 1.35;
+                // Happy cities generate +1 free Collect/Recruit yield every single turn AND avoid
+                // spending city.size() Mood tokens later — preserve Happiness unless facing an
+                // emergency (invasion defense, final-age push, etc.)!
+                score += 4.2 + params.happiness_action_economy_bonus * raw_size * 1.6;
             }
             MoodState::Neutral => {
                 // Every building in a Neutral city raises the Mood cost of making it Happy
