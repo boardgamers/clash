@@ -1428,3 +1428,71 @@ fn bot_places_barbarian_city_far_on_mountain_instead_of_adjacent_fertile_tile() 
         "bot must place Barbarian city on distant Mountain instead of adjacent Fertile tile ({far_score:.2} vs {close_score:.2})"
     );
 }
+
+#[test]
+fn bot_chains_writing_into_advance_action_card_when_holding_advance_card() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-writing-advance-card".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Phoenicia".into()), first)
+            .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+
+    let advance_card_id = game
+        .cache
+        .get_action_cards()
+        .iter()
+        .find(|c| c.civil_card.name == "Quick Advance")
+        .expect("Quick Advance action card in cache")
+        .id;
+
+    game.player_mut(seat).action_cards = vec![advance_card_id];
+    game.player_mut(seat).resources = ResourcePile::food(2);
+    game.actions_left = 3;
+
+    let move1 = choose_action(&game, seat, &params).unwrap();
+    assert!(
+        matches!(
+            &move1,
+            Action::Playing(PlayingAction::Advance(a)) if a.advance == Advance::Writing
+        ),
+        "holding Advance card with 0 culture and 2 food, Phoenicia should research Writing first to unlock Advance card + cards, got {move1:?}"
+    );
+
+    let after_writing = server::board_history::execute(game, move1, seat).unwrap();
+    assert_eq!(after_writing.player(seat).resources.culture_tokens, 1);
+
+    // Play the rest of Turn 1 and verify Quick Advance is played during this turn!
+    let mut turn_game = after_writing;
+    let mut played_quick_advance = false;
+    while turn_game.active_player() == seat && !matches!(turn_game.state, GameState::Finished) {
+        let act = choose_action(&turn_game, seat, &params).unwrap();
+        if matches!(&act, Action::Playing(PlayingAction::ActionCard(id)) if *id == advance_card_id)
+        {
+            played_quick_advance = true;
+        }
+        turn_game = server::board_history::execute(turn_game, act, seat).unwrap();
+    }
+    assert!(
+        played_quick_advance,
+        "bot should play its Quick Advance card during Turn 1 after gaining Culture from Writing"
+    );
+}

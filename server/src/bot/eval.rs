@@ -474,7 +474,7 @@ fn action_card_hand_value(game: &Game, card_id: u8) -> f64 {
         return 4.8; // Great People are high-impact cards.
     }
     match game.cache.get_action_card(card_id).civil_card.name.as_str() {
-        "Advance" | "City Development" | "Militia" | "Mercenaries" | "Mass Production"
+        "Quick Advance" | "City Development" | "Militia" | "Mercenaries" | "Mass Production"
         | "Explorer" | "Synergies" | "Ideas" | "Great Ideas" | "Production Focus" => 4.0,
         _ => 3.4,
     }

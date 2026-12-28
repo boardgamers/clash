@@ -89,6 +89,8 @@ pub struct GameContextIR {
     /// when an Event triggers, so high `min_incident_tokens` means Barbarians aren't urgent yet!).
     pub min_incident_tokens: u8,
     pub barbarian_immediacy: f64,
+    pub has_advance_card: bool,
+    pub needs_culture_for_card: bool,
     pub has_leader: bool,
     pub has_government: bool,
     pub has_tactics: bool,
@@ -391,6 +393,17 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         2 => 0.4,
         _ => 0.15,
     };
+    let has_advance_card = player
+        .action_cards
+        .iter()
+        .any(|id| game.cache.get_action_card(*id).civil_card.name == "Quick Advance");
+    let needs_culture_for_card = player.resources.culture_tokens == 0
+        && player.action_cards.iter().any(|id| {
+            matches!(
+                &game.cache.get_action_card(*id).civil_card.action_type.cost,
+                crate::action_cost::ActionResourceCost::Resources(p) if p.culture_tokens > 0
+            )
+        });
     let has_leader = player.units.iter().any(|u| u.is_leader());
     let has_government = game
         .cache
@@ -612,6 +625,8 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         undefended_adjacent_barbarians,
         min_incident_tokens,
         barbarian_immediacy,
+        has_advance_card,
+        needs_culture_for_card,
         has_leader,
         has_government,
         has_tactics,
@@ -908,6 +923,11 @@ fn extract_playing_ir(
         PlayingAction::ActionCard(card_id) => {
             let mut ir = ActionIR::new(ActionKindIR::ActionCard);
             ir.card_value = params.action_card_base;
+            // "Quick Advance" (printed "Advance": 1 culture -> free Advance, no event token)
+            // is almost always worth playing!
+            if game.cache.get_action_card(*card_id).civil_card.name == "Quick Advance" {
+                ir.card_value += 5.5;
+            }
             // Slightly prefer playing cards when hand is filling up.
             if player.action_cards.len() >= 4 {
                 ir.card_value += 2.0;
@@ -1667,7 +1687,20 @@ fn score_advance_context(
         tag = Some(StrategicTag::CoreEconomy);
     }
 
-    // 7c. Event-trigger caution: avoid triggering an Event (`incident_tokens == 1`) while
+    // 7c. Culture-card unlock: when holding a Culture-costed Action Card (especially "Advance"!)
+    //     with 0 Culture tokens, any Culture-granting Advance (Writing, Myths, Arts, etc.)
+    //     immediately unlocks playing that card this turn!
+    if ctx.needs_culture_for_card
+        && matches!(
+            game.cache.get_advance(advance).bonus,
+            Some(crate::advance::Bonus::CultureToken)
+        )
+    {
+        econ += if ctx.has_advance_card { 4.5 } else { 2.5 };
+        tag.get_or_insert(StrategicTag::CoreEconomy);
+    }
+
+    // 7d. Event-trigger caution: avoid triggering an Event (`incident_tokens == 1`) while
     //     an undefended own city has a Barbarian army directly adjacent!
     if ctx.next_advance_triggers_event && ctx.undefended_adjacent_barbarians {
         econ -= params.risky_event_trigger_penalty;

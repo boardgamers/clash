@@ -91,7 +91,12 @@ pub fn rank_with_lookahead(
         return base_ranked;
     }
 
-    let root_beam = select_diverse_beam(&base_ranked, params.lookahead_beam_width);
+    let root_beam = select_diverse_beam(
+        game,
+        player_index,
+        &base_ranked,
+        params.lookahead_beam_width,
+    );
     // Give every root candidate its own fair node budget so an early root branch
     // (e.g. an exploration move with 3 archetypes) can never starve later branches
     // like `Recruit(Settler)` or `Advance(Sanitation)` out of deeper lookahead!
@@ -131,7 +136,12 @@ pub fn rank_with_lookahead(
 /// Select up to `width` candidates preserving diversity across `ActionKindIR`
 /// (so `Sanitation`, `Recruit(Settler)`, `Move`, `Collect`, `Construct`,
 /// `Happiness`, `CustomAction`, etc. all enter the lookahead beam!).
-fn select_diverse_beam(ranked: &[EvaluatedAction], width: usize) -> Vec<EvaluatedAction> {
+fn select_diverse_beam(
+    game: &Game,
+    player_index: usize,
+    ranked: &[EvaluatedAction],
+    width: usize,
+) -> Vec<EvaluatedAction> {
     if ranked.len() <= width {
         return ranked.to_vec();
     }
@@ -156,8 +166,20 @@ fn select_diverse_beam(ranked: &[EvaluatedAction], width: usize) -> Vec<Evaluate
         }
     }
 
-    // Pass 2: ensure key multi-step engine openers (`Advance::Sanitation` for 1-mood Settlers,
-    // `Recruit(Settler)` for batch-moving Settlers) enter the beam if legal and not yet picked.
+    // Pass 2: ensure key multi-step engine openers enter the beam:
+    // - `Advance::Sanitation` (1-mood Settlers)
+    // - `Recruit(Settler)` (batch-moving Settlers)
+    // - Top Culture-granting Advance (e.g. `Writing`) when holding a Culture-costed Action Card
+    //   like "Advance" with 0 Culture tokens!
+    let player = game.player(player_index);
+    let wants_culture_advance = player.resources.culture_tokens == 0
+        && player.action_cards.iter().any(|id| {
+            matches!(
+                &game.cache.get_action_card(*id).civil_card.action_type.cost,
+                crate::action_cost::ActionResourceCost::Resources(p) if p.culture_tokens > 0
+            )
+        });
+    let mut added_culture_advance = false;
     if picked.len() < width {
         for (idx, item) in ranked.iter().enumerate() {
             if picked.len() >= width {
@@ -166,15 +188,30 @@ fn select_diverse_beam(ranked: &[EvaluatedAction], width: usize) -> Vec<Evaluate
             if picked.contains(&idx) {
                 continue;
             }
-            let is_strategic_opener = matches!(
-                &item.action,
-                Action::Playing(PlayingAction::Advance(a))
-                    if a.advance == crate::advance::Advance::Sanitation
-            ) || matches!(
-                &item.action,
-                Action::Playing(PlayingAction::Recruit(r)) if r.units.settlers > 0
-            );
+            let is_culture_adv = wants_culture_advance
+                && !added_culture_advance
+                && matches!(
+                    &item.action,
+                    Action::Playing(PlayingAction::Advance(a))
+                        if matches!(
+                            game.cache.get_advance(a.advance).bonus,
+                            Some(crate::advance::Bonus::CultureToken)
+                        )
+                );
+            let is_strategic_opener = is_culture_adv
+                || matches!(
+                    &item.action,
+                    Action::Playing(PlayingAction::Advance(a))
+                        if a.advance == crate::advance::Advance::Sanitation
+                )
+                || matches!(
+                    &item.action,
+                    Action::Playing(PlayingAction::Recruit(r)) if r.units.settlers > 0
+                );
             if is_strategic_opener {
+                if is_culture_adv {
+                    added_culture_advance = true;
+                }
                 picked.push(idx);
             }
         }
@@ -410,7 +447,12 @@ fn simulate_and_recurse(
     // so multi-Settler batch moves are always explored!).
     let ctx = analyze_game(&probe, player_index, params);
     let inner_cands = rank_inner_candidates(&probe, player_index, &ctx, params);
-    let inner_beam = select_inner_beam(&probe, &inner_cands, params.lookahead_inner_width);
+    let inner_beam = select_inner_beam(
+        &probe,
+        player_index,
+        &inner_cands,
+        params.lookahead_inner_width,
+    );
     if inner_beam.is_empty() {
         return Some(state_val);
     }
@@ -442,6 +484,7 @@ fn simulate_and_recurse(
 
 fn select_inner_beam(
     game: &Game,
+    player_index: usize,
     ranked: &[EvaluatedAction],
     width: usize,
 ) -> Vec<EvaluatedAction> {
@@ -483,7 +526,7 @@ fn select_inner_beam(
         }
         return picked.into_iter().map(|i| ranked[i].clone()).collect();
     }
-    select_diverse_beam(ranked, width)
+    select_diverse_beam(game, player_index, ranked, width)
 }
 
 fn rank_inner_candidates(
