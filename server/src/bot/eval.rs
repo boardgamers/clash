@@ -288,9 +288,27 @@ pub fn evaluate_state_with_context(
     }
 
     // 8. Hand cards & pending objective opportunities.
-    score += (player.action_cards.len().min(5) as f64) * 1.1;
-    score += (player.wonder_cards.len().min(3) as f64) * 1.6;
-    score += (player.objective_cards.len().min(4) as f64) * 1.3;
+    //    Action cards are dual-use (civil effect + combat tactics), worth more than a single
+    //    idle Gold/Culture token — so Bartering only discards a card when the extra Gold/Culture
+    //    unlocks an immediate play this turn or when trimming a surplus hand (4+ cards).
+    let mut action_card_values: Vec<f64> = player
+        .action_cards
+        .iter()
+        .map(|&id| action_card_hand_value(game, id))
+        .collect();
+    action_card_values.sort_by(|a, b| b.total_cmp(a));
+    for (idx, val) in action_card_values.into_iter().enumerate() {
+        let hand_scale = if idx < 3 {
+            1.0
+        } else if idx < 5 {
+            0.5
+        } else {
+            0.25
+        };
+        score += val * hand_scale;
+    }
+    score += (player.wonder_cards.len().min(3) as f64) * 2.8;
+    score += (player.objective_cards.len().min(4) as f64) * 2.6;
     score +=
         (player.objective_opportunities.len() as f64) * (params.complete_objective_bonus * 0.6);
     // Holding Culture-powered Action Cards (like "Advance" or "City Development") makes
@@ -315,4 +333,16 @@ pub fn evaluate_state_with_context(
     }
 
     score
+}
+
+/// Intrinsic hand value of holding an Action Card (dual civil + tactics utility).
+fn action_card_hand_value(game: &Game, card_id: u8) -> f64 {
+    if card_id >= 100 {
+        return 4.8; // Great People are high-impact cards.
+    }
+    match game.cache.get_action_card(card_id).civil_card.name.as_str() {
+        "Advance" | "City Development" | "Militia" | "Mercenaries" | "Mass Production"
+        | "Explorer" | "Synergies" | "Ideas" | "Great Ideas" | "Production Focus" => 3.6,
+        _ => 3.1,
+    }
 }

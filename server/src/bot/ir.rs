@@ -860,9 +860,20 @@ fn extract_playing_ir(
             ir.tag(StrategicTag::Wonder);
             ir
         }
-        PlayingAction::Custom(_) => {
+        PlayingAction::Custom(custom) => {
             let mut ir = ActionIR::new(ActionKindIR::CustomAction);
-            ir.economic_value = params.custom_action_base;
+            ir.economic_value = match custom.action {
+                crate::content::custom_actions::CustomActionType::Bartering => {
+                    // Bartering trades a hand card for 1 Gold/Culture — only proactively
+                    // attractive when hand is full (4+ cards); otherwise let lookahead decide
+                    // if that 1 Gold/Culture immediately unlocks a stronger play this turn.
+                    let total_cards = player.action_cards.len()
+                        + player.objective_cards.len()
+                        + player.wonder_cards.len();
+                    if total_cards >= 5 { 2.5 } else { 0.4 }
+                }
+                _ => params.custom_action_base,
+            };
             ir
         }
         PlayingAction::EndTurn => {

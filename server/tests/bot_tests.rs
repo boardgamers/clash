@@ -992,3 +992,97 @@ fn bot_founds_city_on_good_site_instead_of_wasting_second_move_and_prefers_sanit
         "Settler on a strong founding site with 1 action left must FoundCity instead of wandering, got {action:?}"
     );
 }
+
+#[test]
+fn bot_keeps_useful_action_card_instead_of_idle_bartering_but_barters_when_needed() {
+    use server::action::Action;
+    use server::advance::{Advance, AdvanceAction};
+    use server::content::custom_actions::CustomActionType;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-bartering-militia".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Phoenicia".into()), first)
+            .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+
+    // Research Bartering through the real engine so its custom action listener is installed.
+    game.player_mut(seat).resources = ResourcePile::food(2);
+    game = server::board_history::execute(
+        game,
+        Action::Playing(PlayingAction::Advance(AdvanceAction::new(
+            Advance::Bartering,
+            ResourcePile::food(2),
+        ))),
+        seat,
+    )
+    .unwrap();
+
+    // Find the real card ID of "Militia" from the cache.
+    let militia_id = game
+        .cache
+        .get_action_cards()
+        .iter()
+        .find(|c| c.civil_card.name == "Militia")
+        .expect("Militia card in cache")
+        .id;
+
+    // Case 1: 0 actions left, holding only Militia + 1 objective card — DO NOT barter Militia away
+    // at end of turn just to bank an unspent Gold/Culture token!
+    let mut idle = game.clone();
+    idle.player_mut(seat).action_cards = vec![militia_id];
+    idle.player_mut(seat).objective_cards.truncate(1);
+    idle.player_mut(seat).resources = ResourcePile::empty();
+    idle.actions_left = 0;
+
+    let idle_choice = choose_action(&idle, seat, &params).unwrap();
+    assert!(
+        !matches!(
+            &idle_choice,
+            Action::Playing(PlayingAction::Custom(c)) if c.action == CustomActionType::Bartering
+        ),
+        "bot should NOT discard Militia via Bartering when the token isn't needed right now, got {idle_choice:?}"
+    );
+
+    // Case 2: 1 action left, capital already activated, 1 Food (1 resource short of researching
+    // an Advance!) + a less-critical Action Card: lookahead DOES use Bartering -> Advance!
+    let mut needed = game;
+    let generic_card = needed
+        .cache
+        .get_action_cards()
+        .iter()
+        .find(|c| c.id < 100 && c.civil_card.name != "Militia" && c.civil_card.name != "Advance")
+        .expect("ordinary action card")
+        .id;
+    needed.player_mut(seat).cities[0].activations = 1;
+    needed.player_mut(seat).action_cards = vec![generic_card];
+    needed.player_mut(seat).objective_cards.clear();
+    needed.player_mut(seat).wonder_cards.clear();
+    needed.player_mut(seat).units.clear();
+    needed.player_mut(seat).resources = ResourcePile::food(1);
+    needed.actions_left = 1;
+
+    let needed_choice = choose_action(&needed, seat, &params).unwrap();
+    assert!(
+        matches!(
+            &needed_choice,
+            Action::Playing(PlayingAction::Custom(c)) if c.action == CustomActionType::Bartering
+        ),
+        "bot SHOULD use Bartering right before spending the Gold to unlock an Advance this turn, got {needed_choice:?}"
+    );
+}
