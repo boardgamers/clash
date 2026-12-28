@@ -3796,6 +3796,28 @@ while leaving `clash/1` untouched and unarchived for ongoing v1 games:
   fallback.
 - **Floating advance badges**: displays researched advance names on board gain badges.
 
+### Publication receipt
+
+Published source commit: `04a85207` on `main` (pushed without force to `origin/main`
+and `coyogit/main`). Local verification passed: 1,004/1,004 Rust `cargo nextest run`
+tests, `cargo fmt --check`, `cargo clippy`, WASM bridge rebuild, `svelte-check` (0
+errors/warnings), 14 Vitest tests, full `npm test` suite (including all `src/*.test.ts`,
+`scripts/*.test.mjs`, community maps, achievement assets, 17 × 5,581 locale checks, and
+all 15 `../scripts/*.test.cjs` suites), and `vite build`.
+
+- Viewer: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-35c6505fc4841d0c1553/viewer.js`
+  — 1,973,221 bytes; SHA-256 `4530bf0589ebfe518624c6a758e9ecff6b108971192c7b001161d4af724d5490`.
+- Matching sibling `server_bg.wasm`: 10,186,019 bytes; SHA-256
+  `7e259861e957d28a441cd9d5ccee593cdee74447fb2a17447e6a564ad84851c3`.
+- Engine: `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/e88618d6767be8e8/boardgamers-clash-server-2.0.0.tgz`
+  — 2,130,515 bytes; SHA-256 `e88618d6767be8e810e435f7a2bb104101cf26f2553eb83ddc51d745ecf45bd8`.
+
+All three hosted artifacts were downloaded anonymously and byte-compared with the tested
+local builds. Live `clash/2` metadata confirms `public: true`, `engine: 2.0.0`,
+`meta: { bots: true, botsPublic: true, replay: true, multiplayerUndo: true }`, and 48
+achievements installed by the BGS game-server. `clash/1` remains untouched and
+unarchived (`engine: 0.4.241`) for ongoing v1 games.
+
 # Viewer 0.1.332 — Immortals culture-payment estimates
 
 The Immortals payment window compares estimated battle win percentages for every
