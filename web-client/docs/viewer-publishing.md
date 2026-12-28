@@ -3768,6 +3768,50 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.2 / engine 2.0.1 — Clash v2 bot structural upgrades
+
+Follow-up `clash/2` release improving bot strategic & tactical play based on live v2 games
+(including viewer `0.2.1`'s WASM loading resilience):
+
+- **Writing & building-tree diversity over safe Fortress spam**: prioritizes `Writing`
+  and opening distinct economic building trees (`Academy`, `Observatory`, `Market`,
+  `Temple`, `Port`), raises weights for `Academy` (+`PublicEducation`), `Observatory`
+  (+Action Card), `Market` (+1g Trade Routes & Cavalry/Elephants), and `Port` (water-civ
+  synergy), softens the 1st safe Fortress while applying steep diminishing returns to 2nd+
+  safe Fortresses.
+- **Private Objective-card awareness**: evaluates the bot's own held Objective cards via
+  authoritative `status_phase_check` and `progress` callbacks (never reading opponent
+  hands), with quadratic completion pull and Round-3 urgency.
+- **Full sea transport (Embark, Sail & Disembark)**: generates Embark moves onto adjacent
+  friendly Ships with spare capacity and Disembark moves for carried units onto land and
+  islands, with maritime civilization Port/Ship support.
+- **Ambush avoidance, human-invasion defense, Bartering & mood discipline**: penalizes
+  exposing armies (especially Leaders) on open hexes adjacent to stronger human stacks,
+  escalates border defense against human invasions, protects Objective/Wonder cards from
+  `Bartering` discards, raises Age 3+ Government priority, and preserves Happy cities
+  against routine double-activations.
+
+### Publication receipt
+
+Published on `main` (pushed without force to `origin/main` and `coyogit/main`). Local
+verification passed: 1,008/1,008 Rust `cargo nextest run` tests, `cargo fmt --check`,
+WASM bridge rebuild, `svelte-check` (0 errors/warnings), 14 Vitest tests, 17 × 5,581
+locale checks, 19/19 achievement-asset checks, `src/bridge.test.ts` (7/7), `src/bot.test.ts`,
+`src/combat-estimate.test.ts`, `src/early-choices.test.ts`, `src/action-queue.test.ts`,
+and `vite build`.
+
+- Viewer (`0.2.2`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-daa7feb2cdf4ae3972bd/viewer.js`
+  — 1,973,904 bytes; SHA-256 `5cb34ce95935f376d4da1f10be1f91f773ee48cd28aa634ceb4b253d787e6486`.
+- Matching sibling `server_bg.wasm`: 10,162,055 bytes; SHA-256
+  `009c414cedcfca792722a466f0153799563c522357170ac0605b68bdced5ce23`.
+- Engine (`2.0.1`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/67b8e633fd0c74ab/boardgamers-clash-server-2.0.1.tgz`
+  — 2,123,604 bytes; SHA-256 `67b8e633fd0c74ab406f90a2ab7140f7130329987b3459427610f59567e5d5c6`.
+
+All three hosted artifacts were downloaded anonymously and byte-compared with the tested
+local builds. Live `clash/2` metadata confirms `public: true`, `engine: 2.0.1`,
+`meta: { bots: true, botsPublic: true, replay: true, multiplayerUndo: true }`, and 48
+achievements.
+
 # Viewer 0.2.1 / engine unchanged (2.0.0) — WASM loading resilience and pre-ready error reporting
 
 Hardens WASM initialization and startup error reporting for `clash/2` so players
