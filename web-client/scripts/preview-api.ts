@@ -136,10 +136,11 @@ export function previewApi(): Plugin {
                 const beforeLen = engine.logLength(state);
                 state = engine.moveAI(state, target);
                 const slice = engine.logSlice(state, { start: beforeLen });
-                const parsed = JSON.parse(state);
-                const civ = parsed.players?.[target]?.civilization ?? `P${target + 1}`;
-                const summary = slice?.entries?.map((e: { text?: string }) => e.text).filter(Boolean).join(' · ') ?? '';
-                lastBotMove = summary ? `${civ}: ${summary}` : '';
+                const entries = Array.isArray(slice) ? slice : [];
+                lastBotMove = entries
+                  .map((e: { text?: string }) => e?.text)
+                  .filter(Boolean)
+                  .join(' · ');
                 revision++;
                 persist();
               }
