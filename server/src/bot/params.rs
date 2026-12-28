@@ -60,14 +60,18 @@ pub struct BotParams {
     pub city_site_quality_weight: f64,
     /// Base multiplier on net collected resource value.
     pub collect_value_weight: f64,
-    /// Penalty for activating a city when it drops mood (Happy -> Neutral).
-    pub collect_mood_drop_penalty: f64,
-    /// Extra penalty when activating a city pushes it to Angry (or activates an already Angry city).
-    pub collect_angry_penalty: f64,
+    /// Penalty when a 2nd activation in the same turn drops a Happy city to Neutral.
+    pub second_activation_happy_drop_penalty: f64,
+    /// Heavy penalty when a 2nd activation pushes a Neutral city to Angry (cripples future actions).
+    pub second_activation_angry_penalty: f64,
+    /// Bonus for clean 1st-activation of a Happy city (move economy: extra yield with no mood drop).
+    pub happy_city_action_bonus: f64,
     /// Value per mood step restored via Increase Happiness (weighted by city size).
     pub happiness_per_step: f64,
-    /// Extra bonus for lifting an Angry city back to Neutral/Happy.
+    /// Extra bonus for lifting an Angry city back to Neutral/Happy (restores full city output).
     pub happiness_angry_cure_bonus: f64,
+    /// Extra value per city size for making a city Happy (enables +1 yield and safe double-activation).
+    pub happiness_action_economy_bonus: f64,
     /// Base value for constructing a building.
     pub construct_base: f64,
     /// Extra value for growing a small city (helps collection capacity & Wonder eligibility).
@@ -111,6 +115,16 @@ pub struct BotParams {
     pub barbarian_city_threat_distance: u32,
     /// Multiplier damping extra army recruitment in safe, already-garrisoned cities without `Tactics`.
     pub immobile_army_recruit_damping: f64,
+    /// Multiplier damping Leader recruitment when `!has_tactics` and the city isn't threatened.
+    pub leader_without_tactics_damping: f64,
+    /// Multiplier damping Leader recruitment in Age 1 before expanding to a 2nd city.
+    pub leader_early_age_damping: f64,
+    /// Opportunity cost of starting a fresh Move action from Playing state.
+    pub move_action_start_cost: f64,
+    /// Penalty for wandering a lone Leader without escort (outside favorable attacks/defense).
+    pub solo_leader_penalty: f64,
+    /// Bonus for utilizing a fresh unit group during a multi-step Move action (parallel move economy).
+    pub move_fresh_group_bonus: f64,
     /// Bonus when an advance completes or advances toward a Wonder prerequisite in hand.
     pub advance_wonder_synergy_bonus: f64,
     /// Base value for building a Wonder card.
@@ -207,10 +221,12 @@ impl BotParams {
             found_city_early_bonus: 12.0,
             city_site_quality_weight: 2.2,
             collect_value_weight: 1.45,
-            collect_mood_drop_penalty: 1.8,
-            collect_angry_penalty: 5.0,
-            happiness_per_step: 2.4,
-            happiness_angry_cure_bonus: 4.5,
+            second_activation_happy_drop_penalty: 2.4,
+            second_activation_angry_penalty: 7.5,
+            happy_city_action_bonus: 0.9,
+            happiness_per_step: 2.6,
+            happiness_angry_cure_bonus: 6.0,
+            happiness_action_economy_bonus: 1.4,
             construct_base: 9.5,
             city_size_growth_bonus: 3.2,
             academy_weight: 4.2,
@@ -235,6 +251,11 @@ impl BotParams {
             fortress_threat_bonus: 6.0,
             barbarian_city_threat_distance: 3,
             immobile_army_recruit_damping: 0.45,
+            leader_without_tactics_damping: 0.22,
+            leader_early_age_damping: 0.5,
+            move_action_start_cost: 2.2,
+            solo_leader_penalty: 4.0,
+            move_fresh_group_bonus: 1.8,
             advance_wonder_synergy_bonus: 3.0,
             wonder_base: 12.0,
 

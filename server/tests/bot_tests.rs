@@ -467,3 +467,166 @@ fn bot_adapts_advances_to_civilization_specials_coastal_terrain_threats_and_tact
         "near resource cap should boost Storage ({cap_storage} vs {low_storage})"
     );
 }
+
+#[test]
+fn bot_respects_leader_tactics_gate_city_mood_economy_and_scout_selection() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::bot::candidates::generate_candidates;
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::city::MoodState;
+    use server::city_pieces::Building;
+    use server::construct::Construct;
+    use server::movement::{MoveUnits, MovementAction};
+    use server::playing_actions::PlayingAction;
+    use server::recruit::Recruit;
+    use server::resource_pile::ResourcePile;
+    use server::unit::{Unit, UnitType, Units};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-economy-mood-leader".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Rome".into()), 0).unwrap();
+    game = server::board_history::execute(game, Action::ChooseCivilization("Greece".into()), 1)
+        .unwrap();
+
+    let cap = game.player(0).cities[0].position;
+    let leader = game.player(0).available_leaders[0];
+    let mut leader_units = Units::empty();
+    leader_units += &UnitType::Leader(leader);
+    let recruit_leader = Action::Playing(PlayingAction::Recruit(Recruit::new(
+        &leader_units,
+        cap,
+        ResourcePile::food(1) + ResourcePile::ore(1),
+    )));
+
+    // 1. Leader recruitment without Tactics is strongly damped compared to with Tactics.
+    let no_tactics_ctx = analyze_game(&game, 0, &params);
+    assert!(!no_tactics_ctx.has_tactics);
+    let score_no_tactics = score_action(
+        &extract_ir(&game, 0, &recruit_leader, &no_tactics_ctx, &params),
+        &no_tactics_ctx,
+        &params,
+    );
+
+    let mut with_tactics_game = game.clone();
+    with_tactics_game.age = 2;
+    with_tactics_game
+        .player_mut(0)
+        .advances
+        .insert(Advance::Tactics);
+    let with_tactics_ctx = analyze_game(&with_tactics_game, 0, &params);
+    assert!(with_tactics_ctx.has_tactics);
+    let score_with_tactics = score_action(
+        &extract_ir(
+            &with_tactics_game,
+            0,
+            &recruit_leader,
+            &with_tactics_ctx,
+            &params,
+        ),
+        &with_tactics_ctx,
+        &params,
+    );
+    assert!(
+        score_with_tactics > score_no_tactics + 4.0,
+        "Leader recruitment should be strongly damped without Tactics ({score_no_tactics} vs {score_with_tactics})"
+    );
+
+    // 2. Second activation pushing a Neutral city to Angry is heavily penalized vs 1st Happy activation.
+    let construct_action = Action::Playing(PlayingAction::Construct(Construct::new(
+        cap,
+        Building::Academy,
+        ResourcePile::wood(2) + ResourcePile::ore(1),
+    )));
+    let mut happy_fresh = game.clone();
+    happy_fresh.player_mut(0).cities[0].mood_state = MoodState::Happy;
+    happy_fresh.player_mut(0).cities[0].activations = 0;
+    let happy_ctx = analyze_game(&happy_fresh, 0, &params);
+    let happy_score = score_action(
+        &extract_ir(&happy_fresh, 0, &construct_action, &happy_ctx, &params),
+        &happy_ctx,
+        &params,
+    );
+
+    let mut neutral_second = game.clone();
+    neutral_second.player_mut(0).cities[0].mood_state = MoodState::Neutral;
+    neutral_second.player_mut(0).cities[0].activations = 1;
+    let neutral_ctx = analyze_game(&neutral_second, 0, &params);
+    let neutral_angry_score = score_action(
+        &extract_ir(&neutral_second, 0, &construct_action, &neutral_ctx, &params),
+        &neutral_ctx,
+        &params,
+    );
+    assert!(
+        happy_score > neutral_angry_score + 8.0,
+        "2nd activation pushing Neutral -> Angry must be heavily penalized ({happy_score} vs {neutral_angry_score})"
+    );
+
+    // 3. Mixed [Leader, Infantry] stack picks Infantry (never solo Leader) as the single-unit scout,
+    //    and moving a solo Leader scores below moving a solo Infantry to the same tile.
+    let mut scout_game = with_tactics_game;
+    let dest = cap.neighbors()[0];
+    scout_game
+        .map
+        .tiles
+        .insert(dest, server::map::Terrain::Unexplored);
+    scout_game.player_mut(0).units.clear();
+    scout_game
+        .player_mut(0)
+        .units
+        .push(Unit::new(0, cap, UnitType::Leader(leader), 10));
+    scout_game
+        .player_mut(0)
+        .units
+        .push(Unit::new(0, cap, UnitType::Infantry, 11));
+    scout_game.player_mut(0).next_unit_id = 12;
+    let scout_ctx = analyze_game(&scout_game, 0, &params);
+
+    let cands = generate_candidates(&scout_game, 0, &scout_ctx, &params);
+    let has_solo_leader_move = cands
+        .iter()
+        .any(|a| matches!(a, Action::Movement(MovementAction::Move(m)) if m.units == vec![10]));
+    let has_solo_infantry_move = cands
+        .iter()
+        .any(|a| matches!(a, Action::Movement(MovementAction::Move(m)) if m.units == vec![11]));
+    assert!(
+        !has_solo_leader_move && has_solo_infantry_move,
+        "mixed [Leader, Infantry] stack should generate Infantry solo scout, never solo Leader"
+    );
+
+    let solo_leader_move = Action::Movement(MovementAction::Move(MoveUnits::new(
+        vec![10],
+        dest,
+        None,
+        ResourcePile::empty(),
+    )));
+    let solo_infantry_move = Action::Movement(MovementAction::Move(MoveUnits::new(
+        vec![11],
+        dest,
+        None,
+        ResourcePile::empty(),
+    )));
+    let leader_move_score = score_action(
+        &extract_ir(&scout_game, 0, &solo_leader_move, &scout_ctx, &params),
+        &scout_ctx,
+        &params,
+    );
+    let infantry_move_score = score_action(
+        &extract_ir(&scout_game, 0, &solo_infantry_move, &scout_ctx, &params),
+        &scout_ctx,
+        &params,
+    );
+    assert!(
+        infantry_move_score > leader_move_score + 4.0,
+        "Infantry should outscore solo Leader for scouting ({infantry_move_score} vs {leader_move_score})"
+    );
+}

@@ -3,13 +3,13 @@ use crate::advance::Advance;
 use crate::ai_collect::total_collect;
 use crate::bot::params::BotParams;
 use crate::card::HandCard;
-use crate::city::{MoodState, is_valid_city_terrain_for_player};
+use crate::city::{City, MoodState, is_valid_city_terrain_for_player};
 use crate::city_pieces::Building;
 use crate::content::persistent_events::{
     EventResponse, PersistentEventRequest, PersistentEventType,
 };
 use crate::events::EventOrigin;
-use crate::game::Game;
+use crate::game::{Game, GameState};
 use crate::map::Terrain;
 use crate::movement::MovementAction;
 use crate::player::Player;
@@ -670,20 +670,7 @@ fn extract_playing_ir(
             ir.wasted_resources = count_wasted_resources(player, &gained);
             ir.resources_gained = gained;
             if let Some(city) = player.try_get_city(collect.city_position) {
-                match city.mood_state {
-                    MoodState::Happy => {
-                        ir.mood_delta = -params.collect_mood_drop_penalty * 0.5;
-                    }
-                    MoodState::Neutral => {
-                        ir.mood_delta = -params.collect_mood_drop_penalty;
-                        if city.is_activated() {
-                            ir.mood_delta -= params.collect_angry_penalty;
-                        }
-                    }
-                    MoodState::Angry => {
-                        ir.mood_delta = -params.collect_angry_penalty;
-                    }
-                }
+                ir.mood_delta = city_activation_mood_delta(city, params);
             }
             ir.tag(StrategicTag::CoreEconomy);
             ir
@@ -718,9 +705,7 @@ fn extract_playing_ir(
                     econ += params.city_size_growth_bonus;
                     ir.tag(StrategicTag::CityGrowth);
                 }
-                if city.mood_state == MoodState::Angry {
-                    ir.mood_delta -= params.collect_angry_penalty * 0.5;
-                }
+                ir.mood_delta = city_activation_mood_delta(city, params);
             }
             ir.economic_value = econ;
             ir
@@ -749,8 +734,8 @@ fn extract_playing_ir(
             land_military += f64::from(r.units.cavalry) * params.cavalry_unit_value * army_need;
             land_military += f64::from(r.units.elephants) * params.elephant_unit_value * army_need;
             let threatened = ctx.threatened_cities.contains(&r.city_position);
-            // Without Tactics, land army units cannot leave their city: damp over-recruiting
-            // in safe, already-garrisoned cities so Tactics gets researched first.
+            // Without Tactics, land army units (including Leaders!) cannot leave their city:
+            // damp over-recruiting in safe, already-garrisoned cities so Tactics comes first.
             if !ctx.has_tactics && !threatened && land_military > 0.0 {
                 let local_army = player
                     .units
@@ -767,7 +752,13 @@ fn extract_playing_ir(
                 military += f64::from(r.units.ships) * params.ship_unit_value * ship_need;
             }
             if r.units.has_leader() {
-                military += params.leader_unit_value;
+                let mut leader_val = params.leader_unit_value;
+                if !ctx.has_tactics && !threatened {
+                    leader_val *= params.leader_without_tactics_damping;
+                } else if ctx.age <= 1 && ctx.cities_count < 2 && !threatened {
+                    leader_val *= params.leader_early_age_damping;
+                }
+                military += leader_val;
             }
             if threatened && military > 0.0 {
                 military += params.defend_threatened_city_bonus * 0.7;
@@ -775,6 +766,9 @@ fn extract_playing_ir(
             }
             if military > 0.0 {
                 ir.tag(StrategicTag::MilitaryBuild);
+            }
+            if let Some(city) = player.try_get_city(r.city_position) {
+                ir.mood_delta = city_activation_mood_delta(city, params);
             }
             ir.economic_value = value;
             ir.military_delta = military;
@@ -786,10 +780,21 @@ fn extract_playing_ir(
             let mut gain = 0.0;
             for &(pos, steps) in &h.happiness_increases {
                 if let Some(city) = player.try_get_city(pos) {
-                    let size_factor = (city.size() as f64).min(4.0) * 0.45 + 0.55;
+                    let size = (city.size() as f64).min(5.0);
+                    let size_factor = size * 0.45 + 0.55;
                     gain += f64::from(steps) * params.happiness_per_step * size_factor;
                     if city.mood_state == MoodState::Angry {
-                        gain += params.happiness_angry_cure_bonus;
+                        // Curing Angry restores full city size output on future Collect/Recruit actions!
+                        gain += params.happiness_angry_cure_bonus * (0.6 + 0.35 * size);
+                    }
+                    let reaches_happy = match city.mood_state {
+                        MoodState::Happy => false,
+                        MoodState::Neutral => steps >= 1,
+                        MoodState::Angry => steps >= 2,
+                    };
+                    if reaches_happy {
+                        // Happy cities yield +1 on Collect/Recruit AND can double-activate safely!
+                        gain += params.happiness_action_economy_bonus * size;
                     }
                 }
             }
@@ -880,6 +885,7 @@ fn extract_movement_ir(
             let start = moving_units[0].position;
             let has_settler = moving_units.iter().any(|u| u.is_settler());
             let has_ship = moving_units.iter().any(|u| u.is_ship());
+            let is_solo_leader = moving_units.len() == 1 && moving_units[0].is_leader();
             let army_units: Vec<&Unit> = moving_units
                 .iter()
                 .copied()
@@ -887,13 +893,32 @@ fn extract_movement_ir(
                 .collect();
             let attack_str = stack_combat_strength(&moving_units);
 
+            // Move-action opportunity cost vs. parallel move economy inside an active Move action.
+            let mut continuing_same_group = false;
+            match &game.state {
+                GameState::Playing => {
+                    // Starting a brand-new Move action costs 1 of the turn's 3 actions.
+                    ir.control_delta -= params.move_action_start_cost;
+                }
+                GameState::Movement(ms) => {
+                    continuing_same_group =
+                        moving_units.iter().any(|u| ms.moved_units.contains(&u.id));
+                    if !continuing_same_group && !ms.moved_units.is_empty() {
+                        // Prefer moving a fresh group (e.g. Settler + Infantry in one Move action)
+                        // rather than chaining extra steps on a single unit.
+                        ir.control_delta += params.move_fresh_group_bonus;
+                    }
+                }
+                _ => {}
+            }
+
             // 1. Exploring an unexplored tile.
             if matches!(game.map.get(dest), Some(Terrain::Unexplored)) {
                 ir.exploration_value += params.explore_base;
                 if ctx.phase == GamePhaseIR::Early {
                     ir.exploration_value += params.explore_early_bonus;
                 }
-                if has_ship || moving_units.len() == 1 {
+                if has_ship || (moving_units.len() == 1 && !is_solo_leader) {
                     ir.exploration_value += 1.5;
                 }
                 ir.tag(StrategicTag::Exploration);
@@ -1007,11 +1032,54 @@ fn extract_movement_ir(
                 }
             }
 
+            // Leaders belong with armies or defending cities, not solo-scouting across the map.
+            if is_solo_leader
+                && !ir.tags.contains(&StrategicTag::FavorableAttack)
+                && !ir.tags.contains(&StrategicTag::Defense)
+            {
+                ir.control_delta -= params.solo_leader_penalty;
+            }
+
+            // Penalize chaining extra movement steps on the exact same unit when it isn't
+            // landing a favorable attack, defending a city, reaching a founding site, or exploring.
+            if continuing_same_group
+                && !ir.tags.contains(&StrategicTag::FavorableAttack)
+                && !ir.tags.contains(&StrategicTag::Defense)
+                && !ir.tags.contains(&StrategicTag::EarlyExpansion)
+                && !ir.tags.contains(&StrategicTag::Exploration)
+            {
+                ir.control_delta -= 2.5;
+            }
+
             // Penalize pure oscillation / aimless shuffling if nothing useful happened.
             if ir.exploration_value == 0.0 && ir.military_delta == 0.0 && ir.vp_gain == 0.0 {
                 ir.control_delta -= 1.8;
             }
             ir
+        }
+    }
+}
+
+/// Exact Clash city-activation mood economy shared by Collect, Construct, and Recruit:
+/// - 1st activation of a city in a turn causes NO mood drop (Happy cities get a move-economy bonus).
+/// - 2nd+ activation drops mood (`Happy -> Neutral`, or `Neutral -> Angry` which cripples future
+///   Collect/Recruit capacity down to 1 until cured).
+fn city_activation_mood_delta(city: &City, params: &BotParams) -> f64 {
+    let size = (city.size() as f64).min(5.0);
+    if !city.is_activated() {
+        match city.mood_state {
+            MoodState::Happy => params.happy_city_action_bonus,
+            MoodState::Neutral => 0.0,
+            MoodState::Angry => -params.second_activation_happy_drop_penalty * 0.5,
+        }
+    } else {
+        match city.mood_state {
+            MoodState::Happy => -params.second_activation_happy_drop_penalty * (0.7 + 0.3 * size),
+            MoodState::Neutral => {
+                // Pushing a productive Neutral city to Angry severely hurts future action economy!
+                -params.second_activation_angry_penalty * (1.0 + 0.55 * size)
+            }
+            MoodState::Angry => -params.second_activation_angry_penalty * 1.2,
         }
     }
 }

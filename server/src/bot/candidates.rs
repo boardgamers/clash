@@ -188,10 +188,21 @@ fn movement_candidates(ai: &mut AiActions, game: &Game, player_index: usize) -> 
                 groups.push((pos, vec![s, guard]));
             }
         }
-        // Full army stack, plus a single-unit scout if stack has 2+ units.
+        // Full army stack, plus a single non-leader scout (preferring Infantry) if stack has 2+ units.
         if !army.is_empty() {
             if army.len() > 1 {
-                groups.push((pos, vec![army[0]]));
+                if let Some(&scout) = army
+                    .iter()
+                    .filter(|&&id| !player.get_unit(id).is_leader())
+                    .min_by_key(|&&id| match player.get_unit(id).unit_type {
+                        UnitType::Infantry => 0,
+                        UnitType::Cavalry => 1,
+                        UnitType::Elephant => 2,
+                        _ => 3,
+                    })
+                {
+                    groups.push((pos, vec![scout]));
+                }
             }
             groups.push((pos, army));
         }
