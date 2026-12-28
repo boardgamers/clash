@@ -213,13 +213,16 @@ fn movement_candidates(ai: &mut AiActions, game: &Game, player_index: usize) -> 
 
     // Group non-transported units by tile position (BTreeMap keeps order 100% deterministic).
     let mut by_pos: BTreeMap<Position, Vec<u32>> = BTreeMap::new();
+    let mut carried_by_pos: BTreeMap<Position, Vec<u32>> = BTreeMap::new();
     for u in &player.units {
-        if !u.is_transported() {
+        if u.is_transported() {
+            carried_by_pos.entry(u.position).or_default().push(u.id);
+        } else {
             by_pos.entry(u.position).or_default().push(u.id);
         }
     }
 
-    let mut groups: Vec<(Position, Vec<u32>)> = Vec::new();
+    let mut groups: Vec<(Position, Vec<u32>, bool)> = Vec::new();
     for (pos, ids) in by_pos {
         let mut settlers = Vec::new();
         let mut ships = Vec::new();
@@ -236,16 +239,16 @@ fn movement_candidates(ai: &mut AiActions, game: &Game, player_index: usize) -> 
         }
         // Individual settlers (at most 1 per tile to avoid duplicate identical moves).
         if let Some(&s) = settlers.first() {
-            groups.push((pos, vec![s]));
+            groups.push((pos, vec![s], true));
             // Also allow guarded settler (1 settler + 1 army unit) if available.
             if let Some(&guard) = army.first() {
-                groups.push((pos, vec![s, guard]));
+                groups.push((pos, vec![s, guard], true));
             }
         }
         // Full army stack, plus a single non-leader scout (preferring Infantry) if stack has 2+ units.
         if !army.is_empty() {
-            if army.len() > 1 {
-                if let Some(&scout) = army
+            if army.len() > 1
+                && let Some(&scout) = army
                     .iter()
                     .filter(|&&id| !player.get_unit(id).is_leader())
                     .min_by_key(|&&id| match player.get_unit(id).unit_type {
@@ -254,34 +257,77 @@ fn movement_candidates(ai: &mut AiActions, game: &Game, player_index: usize) -> 
                         UnitType::Elephant => 2,
                         _ => 3,
                     })
-                {
-                    groups.push((pos, vec![scout]));
-                }
+            {
+                groups.push((pos, vec![scout], true));
             }
-            groups.push((pos, army));
+            groups.push((pos, army, true));
         }
         // Individual ship and full fleet.
         if !ships.is_empty() {
             if ships.len() > 1 {
-                groups.push((pos, vec![ships[0]]));
+                groups.push((pos, vec![ships[0]], false));
             }
-            groups.push((pos, ships));
+            groups.push((pos, ships, false));
         }
     }
 
+    // Disembark candidates for units currently carried aboard Ships!
+    for (pos, ids) in carried_by_pos {
+        let mut settlers = Vec::new();
+        let mut army = Vec::new();
+        for id in ids {
+            if player.get_unit(id).is_settler() {
+                settlers.push(id);
+            } else {
+                army.push(id);
+            }
+        }
+        if let Some(&s) = settlers.first() {
+            groups.push((pos, vec![s], false));
+            if let Some(&guard) = army.first() {
+                groups.push((pos, vec![s, guard], false));
+            }
+        }
+        if !army.is_empty() {
+            groups.push((pos, army, false));
+        }
+    }
+
+    // Collect friendly ships with spare cargo capacity so coastal land groups can Embark.
+    let ship_cap = crate::unit::ship_capacity(player);
     let mut actions = Vec::new();
-    for (pos, unit_ids) in groups {
-        let Ok(routes) = possible_move_routes(player, game, &unit_ids, pos, None) else {
-            continue;
-        };
-        for route in routes {
-            if let Some(pay) = ai_actions::try_payment(ai, &route.cost, player) {
-                actions.push(Action::Movement(MovementAction::Move(MoveUnits::new(
-                    unit_ids.clone(),
-                    route.destination,
-                    None,
-                    pay,
-                ))));
+    for (pos, unit_ids, can_embark) in groups {
+        let mut carriers: Vec<Option<u32>> = vec![None];
+        if can_embark && game.map.is_land(pos) {
+            let mut seen_sea_hex: Vec<Position> = Vec::new();
+            for ship in player.units.iter().filter(|u| u.is_ship()) {
+                if !pos.is_neighbor(ship.position) || seen_sea_hex.contains(&ship.position) {
+                    continue;
+                }
+                let aboard = player
+                    .units
+                    .iter()
+                    .filter(|u| u.carrier_id == Some(ship.id))
+                    .count();
+                if aboard + unit_ids.len() <= usize::from(ship_cap) {
+                    seen_sea_hex.push(ship.position);
+                    carriers.push(Some(ship.id));
+                }
+            }
+        }
+        for carrier in carriers {
+            let Ok(routes) = possible_move_routes(player, game, &unit_ids, pos, carrier) else {
+                continue;
+            };
+            for route in routes {
+                if let Some(pay) = ai_actions::try_payment(ai, &route.cost, player) {
+                    actions.push(Action::Movement(MovementAction::Move(MoveUnits::new(
+                        unit_ids.clone(),
+                        route.destination,
+                        carrier,
+                        pay,
+                    ))));
+                }
             }
         }
     }

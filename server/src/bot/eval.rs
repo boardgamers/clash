@@ -49,6 +49,7 @@ pub fn evaluate_state_with_context(
     let has_temple_tech =
         player.has_advance(Advance::Priesthood) || player.has_advance(Advance::StateReligion);
     let mut ports_scored = 0usize;
+    let mut safe_fortresses_scored = 0usize;
 
     for (idx, city) in player.cities.iter().enumerate() {
         let early_city_bonus = if idx < ctx.target_cities {
@@ -132,11 +133,16 @@ pub fn evaluate_state_with_context(
                 if ports_scored == 1 {
                     score += params.construct_base * 0.55 + params.building_weight(b);
                     if ctx.coastal_cities > 0 {
-                        score += params.advance_coastal_fishing_bonus * 0.3;
+                        score += params.advance_coastal_fishing_bonus * 0.35;
+                    }
+                    if ctx.is_water_civ {
+                        score += 1.8;
                     }
                     if ctx.nearby_pirate_ships > 0 {
                         score += 2.8;
                     }
+                } else if ports_scored == 2 && ctx.is_water_civ && ctx.coastal_cities >= 2 {
+                    score += params.construct_base * 0.4 + params.building_weight(b) * 0.75;
                 } else {
                     score += params.construct_base * 0.2 + params.building_weight(b) * 0.4;
                 }
@@ -146,19 +152,26 @@ pub fn evaluate_state_with_context(
                         + params.building_weight(b)
                         + params.fortress_threat_bonus;
                 } else {
-                    // Unthreatened Fortress: minor city-size bump only, never an economic priority!
-                    score += params.building_weight(b) * 0.4;
+                    safe_fortresses_scored += 1;
+                    if safe_fortresses_scored == 1 {
+                        // 1st safe Fortress still increases city Collect/Recruit capacity (+1),
+                        // while staying well behind Academy/Observatory/Market/Temple/Port.
+                        score += params.construct_base * 0.25 + params.building_weight(b) * 0.55;
+                    } else {
+                        // 2nd+ safe Fortress: steep diminishing returns to prevent Fortress spam!
+                        score += params.building_weight(b) * 0.2;
+                    }
                 }
             } else {
                 score += params.construct_base * 0.55 + params.building_weight(b);
                 if b == Building::Academy && has_public_ed {
-                    score += 3.0;
+                    score += 3.5;
                 }
                 if b == Building::Market && has_market_tech {
-                    score += 1.8;
+                    score += 2.4;
                 }
                 if b == Building::Temple && has_temple_tech {
-                    score += 1.8;
+                    score += 2.0;
                 }
             }
         }
@@ -354,6 +367,9 @@ pub fn evaluate_state_with_context(
                 if ctx.nearby_pirate_ships > 0 {
                     score += 2.5;
                 }
+                if ctx.is_water_civ {
+                    score += 0.8;
+                }
                 // Ships adjacent to unexplored tiles are well-positioned for exploration.
                 if unit
                     .position
@@ -361,7 +377,21 @@ pub fn evaluate_state_with_context(
                     .into_iter()
                     .any(|n| matches!(game.map.get(n), Some(Terrain::Unexplored)))
                 {
-                    score += 1.0;
+                    score += 1.2;
+                }
+                // Ships actively carrying Settlers/Armies toward overseas sites or coasts.
+                let has_carried = player.units.iter().any(|c| c.carrier_id == Some(unit.id));
+                if has_carried {
+                    let near_landing_site = unit
+                        .position
+                        .neighbors()
+                        .into_iter()
+                        .any(|n| game.map.is_land(n) && score_city_site(game, player, n) > 0.0);
+                    if near_landing_site {
+                        score += 2.2;
+                    } else {
+                        score += 0.9;
+                    }
                 }
             }
             crate::unit::UnitType::Leader(_) => {
@@ -535,6 +565,40 @@ pub fn evaluate_state_with_context(
     score += (player.objective_cards.len().min(4) as f64) * 3.8;
     score +=
         (player.objective_opportunities.len() as f64) * (params.complete_objective_bonus * 0.6);
+
+    // 8b. Private Objective-card progress awareness: evaluate ONLY this player's own held
+    //     Objective cards using the engine's authoritative `status_phase_check` & `progress`
+    //     callbacks (never peeking at opponent hands!). Quadratic progress pulls the bot
+    //     toward completing its own 2-VP Objectives — especially in Round 3 before Status Phase!
+    let status_urgency = if game.round >= 3 { 1.35 } else { 1.0 };
+    for &card_id in &player.objective_cards {
+        let card = game.cache.get_objective_card(card_id);
+        let mut best_half = 0.0_f64;
+        for obj in &card.objectives {
+            if obj
+                .status_phase_check
+                .as_ref()
+                .is_some_and(|chk| chk(game, player))
+            {
+                best_half = best_half.max(5.5 * status_urgency);
+            } else if let Some(prog_fn) = &obj.progress {
+                let items = prog_fn(game, player);
+                if !items.is_empty() {
+                    let ratio_sum: f64 = items
+                        .iter()
+                        .filter(|it| it.target > 0)
+                        .map(|it| (it.current.min(it.target) as f64) / (it.target as f64))
+                        .sum();
+                    let denom = items.iter().filter(|it| it.target > 0).count();
+                    if denom > 0 {
+                        let avg = ratio_sum / (denom as f64);
+                        best_half = best_half.max(3.8 * avg * avg * status_urgency);
+                    }
+                }
+            }
+        }
+        score += best_half;
+    }
     // Holding Culture-powered Action Cards while actions remain gives a small nudge toward
     // having 1 Culture token, without outweighing the cost of discarding a card via Bartering.
     if game.current_player_index == player_index

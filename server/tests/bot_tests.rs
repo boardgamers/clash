@@ -1995,7 +1995,7 @@ fn bot_prioritizes_writing_over_unnecessary_fortress_spam_in_safe_cities() {
         &params,
     );
     assert!(
-        ir_writing > ir_fortress + 8.0,
+        ir_writing > ir_fortress + 6.0,
         "IR must strongly prefer Writing ({ir_writing:.2}) over an unnecessary safe-city Fortress ({ir_fortress:.2})"
     );
 
@@ -2007,5 +2007,139 @@ fn bot_prioritizes_writing_over_unnecessary_fortress_spam_in_safe_cities() {
     assert!(
         v_writing > v_fortress + 4.0,
         "state eval must decisively prefer researching Writing ({v_writing:.2}) over building a useless safe-city Fortress ({v_fortress:.2})"
+    );
+}
+
+#[test]
+fn bot_handles_objective_progress_safe_fortress_diminishing_returns_and_sea_embark_disembark() {
+    use server::action::Action;
+    use server::bot::candidates::generate_candidates;
+    use server::bot::eval::evaluate_state;
+    use server::bot::ir::analyze_game;
+    use server::city::MoodState;
+    use server::map::Terrain;
+    use server::movement::MovementAction;
+    use server::unit::{Unit, UnitType};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-objectives-and-sea-transport".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), first)
+            .unwrap();
+    game = server::board_history::execute(
+        game,
+        Action::ChooseCivilization("Phoenicia".into()),
+        second,
+    )
+    .unwrap();
+    let seat = game.active_player();
+    let cap = game.player(seat).cities[0].position;
+
+    // 1. Safe Fortress diminishing returns: adding a 2nd safe Fortress yields strictly less
+    //    eval gain than the 1st safe Fortress!
+    let second_pos = cap.neighbors()[0];
+    game.map.tiles.insert(second_pos, Terrain::Fertile);
+    game.player_mut(seat)
+        .cities
+        .push(server::city::City::new(seat, second_pos));
+    let v0 = evaluate_state(&game, seat, &params);
+    let mut one_fort = game.clone();
+    one_fort.player_mut(seat).cities[0].pieces.fortress = Some(seat);
+    let v1 = evaluate_state(&one_fort, seat, &params);
+    let mut two_forts = one_fort.clone();
+    two_forts.player_mut(seat).cities[1].pieces.fortress = Some(seat);
+    let v2 = evaluate_state(&two_forts, seat, &params);
+    let gain_1st = v1 - v0;
+    let gain_2nd = v2 - v1;
+    assert!(
+        gain_1st > gain_2nd + 1.5,
+        "2nd safe Fortress must have steep diminishing returns vs 1st ({gain_1st:.2} vs {gain_2nd:.2})"
+    );
+
+    // 2. Private Objective-card awareness: holding a status-phase Objective card that checks
+    //    Happy cities / advances rewards meeting it in `evaluate_state`!
+    if let Some(happy_obj_card) = (1u8..=40).find(|&id| {
+        game.cache.get_objective_cards().iter().any(|c| {
+            c.id == id
+                && c.objectives.iter().any(|o| {
+                    !matches!(o.get_type(), server::objective_card::ObjectiveType::Instant)
+                        && o.description.to_lowercase().contains("happy")
+                })
+        })
+    }) {
+        let mut obj_game = game.clone();
+        obj_game.player_mut(seat).objective_cards = vec![happy_obj_card];
+        obj_game.player_mut(seat).cities[0].mood_state = MoodState::Neutral;
+        obj_game.player_mut(seat).cities[1].mood_state = MoodState::Neutral;
+        let neutral_with_card = evaluate_state(&obj_game, seat, &params);
+        let mut no_card = obj_game.clone();
+        no_card.player_mut(seat).objective_cards.clear();
+        let neutral_no_card = evaluate_state(&no_card, seat, &params);
+
+        obj_game.player_mut(seat).cities[0].mood_state = MoodState::Happy;
+        obj_game.player_mut(seat).cities[1].mood_state = MoodState::Happy;
+        no_card.player_mut(seat).cities[0].mood_state = MoodState::Happy;
+        no_card.player_mut(seat).cities[1].mood_state = MoodState::Happy;
+        let happy_delta_with_card = evaluate_state(&obj_game, seat, &params) - neutral_with_card;
+        let happy_delta_no_card = evaluate_state(&no_card, seat, &params) - neutral_no_card;
+        assert!(
+            happy_delta_with_card > happy_delta_no_card + 0.8,
+            "holding a Happy-city Objective card must amplify the eval gain of making cities Happy ({happy_delta_with_card:.2} vs {happy_delta_no_card:.2})"
+        );
+    }
+
+    // 3. Sea transport candidates: generate BOTH Embark (coastal Settler -> adjacent Ship)
+    //    AND Disembark (carried Settler aboard Ship -> adjacent island land tile)!
+    let sea_hex = cap.neighbors()[1];
+    let island_hex = sea_hex
+        .neighbors()
+        .into_iter()
+        .find(|&n| n != cap && !cap.is_neighbor(n))
+        .unwrap();
+    game.map.tiles.insert(cap, Terrain::Fertile);
+    game.map.tiles.insert(sea_hex, Terrain::Water);
+    game.map.tiles.insert(island_hex, Terrain::Fertile);
+    game.player_mut(seat).units = vec![
+        Unit::new(seat, cap, UnitType::Settler, 10),
+        Unit::new(seat, sea_hex, UnitType::Ship, 11),
+    ];
+    game.player_mut(seat).next_unit_id = 12;
+    let ctx_embark = analyze_game(&game, seat, &params);
+    let embark_cands = generate_candidates(&game, seat, &ctx_embark, &params);
+    assert!(
+        embark_cands.iter().any(|a| matches!(
+            a,
+            Action::Movement(MovementAction::Move(m))
+                if m.units == vec![10] && m.destination == sea_hex && m.embark_carrier_id == Some(11)
+        )),
+        "bot must generate Embark candidate for coastal Settler onto adjacent friendly Ship"
+    );
+
+    // Now put Settler #10 aboard Ship #11 and verify Disembark onto island_hex is generated!
+    let mut carried_settler = Unit::new(seat, sea_hex, UnitType::Settler, 10);
+    carried_settler.carrier_id = Some(11);
+    game.player_mut(seat).units = vec![
+        carried_settler,
+        Unit::new(seat, sea_hex, UnitType::Ship, 11),
+    ];
+    let ctx_disembark = analyze_game(&game, seat, &params);
+    let disembark_cands = generate_candidates(&game, seat, &ctx_disembark, &params);
+    assert!(
+        disembark_cands.iter().any(|a| matches!(
+            a,
+            Action::Movement(MovementAction::Move(m))
+                if m.units == vec![10] && m.destination == island_hex
+        )),
+        "bot must generate Disembark candidate for carried Settler onto adjacent island tile"
     );
 }

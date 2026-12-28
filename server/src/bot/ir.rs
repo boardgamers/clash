@@ -100,6 +100,11 @@ pub struct GameContextIR {
     pub has_econ_building_tech: bool,
     /// Cities facing an immediate human enemy or adjacent Barbarian army (warrants Fortress).
     pub fortress_needed_cities: Vec<Position>,
+    /// Number of Fortresses currently built in non-threatened cities (enforces diminishing returns).
+    pub safe_fortresses_count: usize,
+    /// True for maritime/coastal civilizations (Vikings, Phoenicia, Carthage, Greece, Japan)
+    /// or empires with 2+ coastal cities.
+    pub is_water_civ: bool,
     pub coastal_cities: usize,
     pub fertile_adjacent: usize,
     pub barren_adjacent: usize,
@@ -642,6 +647,17 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         .map(|c| c.position)
         .collect();
 
+    let safe_fortresses_count = player
+        .cities
+        .iter()
+        .filter(|c| c.pieces.fortress.is_some() && !fortress_needed_cities.contains(&c.position))
+        .count();
+    let is_water_civ = coastal_cities >= 2
+        || matches!(
+            player.civilization.name.as_str(),
+            "Vikings" | "Phoenicia" | "Carthage" | "Greece" | "Japan"
+        );
+
     // Civilization-specific special advance unlock & prerequisite tree (auto-derived from
     // `player.civilization.special_advances` — works for all 15 playable civilizations!).
     let mut civ_special_unlocks = Vec::new();
@@ -714,6 +730,8 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         econ_building_techs_count,
         has_econ_building_tech,
         fortress_needed_cities,
+        safe_fortresses_count,
+        is_water_civ,
         coastal_cities,
         fertile_adjacent,
         barren_adjacent,
@@ -870,30 +888,48 @@ fn extract_playing_ir(
                 if ctx.fortress_needed_cities.contains(&c.city_position) {
                     econ += params.fortress_threat_bonus * ctx.barbarian_immediacy.max(0.45);
                     ir.tag(StrategicTag::Defense);
+                } else if ctx.safe_fortresses_count == 0 {
+                    // A 1st safe Fortress still adds city size/capacity, but ranks clearly below
+                    // unlocking Writing or building Academy / Observatory / Market / Temple / Port.
+                    econ -= 4.2;
                 } else {
-                    // Don't waste 3 resources + a city activation spamming Fortresses in safe cities!
-                    econ -= 7.0;
+                    // Strong diminishing returns: never spam Fortresses across multiple safe cities!
+                    econ -= 8.8;
                 }
             }
             if c.city_piece == Building::Port {
                 if ctx.ports_count == 0 && ctx.coastal_cities > 0 {
-                    econ += params.advance_coastal_fishing_bonus * 0.35;
+                    econ += params.advance_coastal_fishing_bonus * 0.45;
+                    if ctx.is_water_civ {
+                        econ += 2.0;
+                    }
                     if ctx.nearby_pirate_ships > 0 {
                         // A Port + Ship hunts nearby Pirates for Gold/Culture/Mood tokens!
                         econ += 3.0;
                     }
+                } else if ctx.ports_count == 1 && ctx.is_water_civ && ctx.coastal_cities >= 2 {
+                    // Maritime civs benefit from a 2nd Port for sea mobility & trade.
+                    econ += 0.5;
                 } else if ctx.ports_count >= 1 {
-                    // Strong diminishing returns on spamming extra Ports across every city.
+                    // Diminishing returns on spamming extra Ports across every city.
                     econ -= params.port_weight * 0.65;
                 }
             }
             if c.city_piece == Building::Academy && player.has_advance(Advance::PublicEducation) {
-                econ += 2.8;
+                econ += 3.2;
+            }
+            if c.city_piece == Building::Market
+                && (player.has_advance(Advance::TradeRoutes)
+                    || player.has_advance(Advance::Currency))
+            {
+                // Markets earn +1 Gold trade-route income and unlock Cavalry/Elephants!
+                econ += 2.4;
             }
             if let Some(city) = player.try_get_city(c.city_position) {
-                let is_unneeded_fortress = c.city_piece == Building::Fortress
-                    && !ctx.fortress_needed_cities.contains(&c.city_position);
-                if city.size() < 4 && !is_unneeded_fortress {
+                let is_spam_fortress = c.city_piece == Building::Fortress
+                    && !ctx.fortress_needed_cities.contains(&c.city_position)
+                    && (ctx.safe_fortresses_count >= 1 || !ctx.has_econ_building_tech);
+                if city.size() < 4 && !is_spam_fortress {
                     econ += params.city_size_growth_bonus;
                     ir.tag(StrategicTag::CityGrowth);
                 }
@@ -1388,7 +1424,38 @@ fn extract_movement_ir(
                 }
             }
 
-            // 5. Ship sailing closer to unexplored water/land.
+            // 4b. Embarking onto a friendly Ship: valuable for overseas founding or coastal raids!
+            if mv.embark_carrier_id.is_some() {
+                let ship_near_unexplored = dest
+                    .neighbors()
+                    .into_iter()
+                    .any(|n| matches!(game.map.get(n), Some(Terrain::Unexplored)))
+                    || game
+                        .map
+                        .tiles
+                        .iter()
+                        .any(|(p, t)| *t == Terrain::Unexplored && p.distance(dest) <= 3);
+                if has_settler && ctx.cities_count < ctx.target_cities && ship_near_unexplored {
+                    ir.exploration_value += 3.2;
+                    ir.tag(StrategicTag::EarlyExpansion);
+                } else if !army_units.is_empty() && ctx.has_tactics {
+                    ir.military_delta += 2.2;
+                }
+            }
+
+            // 4c. Disembarking carried units onto land (overseas city founding or coastal raids!).
+            let is_disembark =
+                moving_units.iter().any(|u| u.is_transported()) && game.map.is_land(dest);
+            if is_disembark && has_settler && ctx.cities_count < ctx.target_cities {
+                let site_q = score_city_site(game, player, dest);
+                if site_q > 0.0 {
+                    ir.exploration_value += params.settler_move_toward_site_weight * 1.4
+                        + site_q * (params.city_site_quality_weight * 0.35);
+                    ir.tag(StrategicTag::EarlyExpansion);
+                }
+            }
+
+            // 5. Ship sailing closer to unexplored water/land or carrying passengers to coasts.
             if has_ship && !matches!(game.map.get(dest), Some(Terrain::Unexplored)) {
                 let near_unexplored = dest
                     .neighbors()
@@ -1397,6 +1464,19 @@ fn extract_movement_ir(
                 if near_unexplored {
                     ir.exploration_value += 1.8;
                     ir.tag(StrategicTag::Exploration);
+                }
+                let carrying_passengers = moving_units.iter().any(|u| {
+                    u.is_ship() && player.units.iter().any(|c| c.carrier_id == Some(u.id))
+                });
+                if carrying_passengers {
+                    let adj_land_sites = dest
+                        .neighbors()
+                        .into_iter()
+                        .filter(|n| game.map.is_land(*n) && score_city_site(game, player, *n) > 0.0)
+                        .count();
+                    if adj_land_sites > 0 {
+                        ir.exploration_value += 3.5;
+                    }
                 }
             }
 
