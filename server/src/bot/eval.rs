@@ -42,16 +42,25 @@ pub fn evaluate_state_with_context(
     // 2. Cities, buildings, Wonders, and real Clash mood-modified output (`mood_modified_size`).
     //    Keep the expansion ladder strictly monotonic:
     //    Settler in capital (~10) < Settler on good site (~19) < Founded City (~34+)!
-    let mut total_buildings = 0usize;
+    let has_taxes = player.has_advance(Advance::Taxes);
+    let has_public_ed = player.has_advance(Advance::PublicEducation);
+    let has_market_tech =
+        player.has_advance(Advance::Currency) || player.has_advance(Advance::TradeRoutes);
+    let has_temple_tech =
+        player.has_advance(Advance::Priesthood) || player.has_advance(Advance::StateReligion);
+    let mut ports_scored = 0usize;
+
     for (idx, city) in player.cities.iter().enumerate() {
         let early_city_bonus = if idx < ctx.target_cities {
             params.found_city_early_bonus * 0.95
         } else {
             0.0
         };
-        // Surrounding resource quality of the founded city (rewards founding on rich tiles!).
+        // Surrounding resource quality: exclude tiles occupied by OTHER cities (adjacent cities
+        // starve each other of collectible tiles!).
         let city_terrain_q: f64 = std::iter::once(city.position)
             .chain(city.position.neighbors())
+            .filter(|&p| p == city.position || game.try_get_any_city(p).is_none())
             .map(|p| match game.map.get(p) {
                 Some(Terrain::Fertile) => 1.0,
                 Some(Terrain::Forest | Terrain::Mountain) => 0.85,
@@ -63,10 +72,27 @@ pub fn evaluate_state_with_context(
             + early_city_bonus
             + city_terrain_q * (params.city_site_quality_weight * 0.5);
 
+        // Penalize adjacent own cities (`distance == 1`) that crowd each other's collection
+        // rings (halved if running a Taxes multi-city engine).
+        for other in player.cities.iter().skip(idx + 1) {
+            if city.position.distance(other.position) <= 1 {
+                let overlap_pen = if has_taxes {
+                    params.adjacent_city_overlap_penalty * 0.45
+                } else {
+                    params.adjacent_city_overlap_penalty
+                };
+                score -= overlap_pen;
+            }
+        }
+
         // Effective future Collect/Recruit capacity: Happy = size+1, Neutral = size, Angry = 1!
         let eff_size = city.mood_modified_size(player) as f64;
         let raw_size = (city.size() as f64).min(5.0);
         score += eff_size * (params.happiness_per_step * 0.95);
+
+        // Reward concentrated city growth up to size 4 (high collection efficiency + Wonder slots!).
+        let growth_steps = (city.size().saturating_sub(1)).min(3) as f64;
+        score += growth_steps * (params.city_size_growth_bonus * 0.65);
 
         // Explicit mood-economy value: Happy enables safe double-activation & +1 yield;
         // Angry cripples multi-size cities down to 1 until cured.
@@ -81,8 +107,6 @@ pub fn evaluate_state_with_context(
         }
 
         // Capture each city's free mood-preserving 1st activation during our turn!
-        // Leaving a productive city unactivated wastes its free per-turn activation slot
-        // and forces mood-dropping double activations on later turns.
         if city.activations >= 1 {
             let early_boost = if ctx.phase == GamePhaseIR::Early {
                 1.25
@@ -92,20 +116,37 @@ pub fn evaluate_state_with_context(
             score += params.city_first_activation_value * early_boost * (0.7 + 0.2 * raw_size);
         }
 
-        // Buildings & Wonders in this city.
+        // Buildings & Wonders in this city (with diminishing returns on duplicate Ports and
+        // real engine synergies for Academy+PublicEducation, Market+Trade/Currency, Temple+Religion).
         for b in city.pieces.buildings(Some(player_index)) {
-            total_buildings += 1;
-            score += params.construct_base * 0.45 + params.building_weight(b);
-            if b == Building::Fortress && ctx.threatened_cities.contains(&city.position) {
-                score += params.fortress_threat_bonus;
-            }
-            if b == Building::Port && ctx.coastal_cities > 0 {
-                score += params.advance_coastal_fishing_bonus * 0.3;
+            if b == Building::Port {
+                ports_scored += 1;
+                if ports_scored == 1 {
+                    score += params.construct_base * 0.45 + params.building_weight(b);
+                    if ctx.coastal_cities > 0 {
+                        score += params.advance_coastal_fishing_bonus * 0.3;
+                    }
+                } else {
+                    score += params.construct_base * 0.2 + params.building_weight(b) * 0.4;
+                }
+            } else {
+                score += params.construct_base * 0.45 + params.building_weight(b);
+                if b == Building::Fortress && ctx.threatened_cities.contains(&city.position) {
+                    score += params.fortress_threat_bonus;
+                }
+                if b == Building::Academy && has_public_ed {
+                    score += 3.0;
+                }
+                if b == Building::Market && has_market_tech {
+                    score += 1.8;
+                }
+                if b == Building::Temple && has_temple_tech {
+                    score += 1.8;
+                }
             }
         }
         score += (city.pieces.wonders.len() as f64) * (params.wonder_base * 0.7);
     }
-    let _ = total_buildings;
 
     // 3. Owned Advances & Civilization Special Advances.
     let has_naval_infra = ctx.ships_count > 0 || ctx.ports_count > 0;

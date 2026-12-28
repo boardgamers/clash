@@ -61,6 +61,12 @@ pub struct BotParams {
     pub found_city_early_bonus: f64,
     /// Multiplier on tile quality when choosing where to found or walk a settler.
     pub city_site_quality_weight: f64,
+    /// Penalty per pair of own cities directly adjacent (`distance == 1`), since they starve
+    /// each other of collectible tiles (halved when owning `Taxes`).
+    pub adjacent_city_overlap_penalty: f64,
+    /// Penalty for researching an Advance that triggers an Event (`incident_tokens == 1`)
+    /// while an undefended own city has an adjacent Barbarian army.
+    pub risky_event_trigger_penalty: f64,
     /// Base multiplier on net collected resource value.
     pub collect_value_weight: f64,
     /// Penalty when a 2nd activation in the same turn drops a Happy city to Neutral.
@@ -247,8 +253,10 @@ impl BotParams {
             late_vp_multiplier: 1.8,
 
             found_city_base: 14.0,
-            found_city_early_bonus: 12.0,
+            found_city_early_bonus: 10.0,
             city_site_quality_weight: 2.2,
+            adjacent_city_overlap_penalty: 9.5,
+            risky_event_trigger_penalty: 5.5,
             collect_value_weight: 1.45,
             second_activation_happy_drop_penalty: 2.4,
             second_activation_angry_penalty: 7.5,
@@ -371,7 +379,7 @@ impl BotParams {
     #[must_use]
     pub fn expansionist() -> Self {
         let mut p = Self::balanced();
-        p.target_cities_early = 4;
+        p.target_cities_early = 3;
         p.target_cities_late = 5;
         p.found_city_base = 18.0;
         p.found_city_early_bonus = 16.0;

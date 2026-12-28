@@ -235,6 +235,12 @@ fn is_combat_event(game: &Game) -> bool {
     })
 }
 
+fn is_incident_event(game: &Game) -> bool {
+    game.events
+        .last()
+        .is_some_and(|e| matches!(e.event_type, PersistentEventType::Incident(_)))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn evaluate_action_branch(
     game: &Game,
@@ -344,6 +350,20 @@ fn simulate_and_recurse(
     // rolling random battle dice inside lookahead.
     if is_combat_event(&probe) {
         return Some(parent_val + cand.ir.military_delta + cand.ir.vp_gain * params.vp_weight);
+    }
+
+    // If researching triggered a hidden Event card, do NOT peek at or resolve the hidden
+    // Event deck inside lookahead! Score the post-advance board (applying caution if an
+    // undefended city sits adjacent to Barbarians).
+    if is_incident_event(&probe) {
+        let post_val = evaluate_state(&probe, player_index, params);
+        let pre_ctx = analyze_game(&probe, player_index, params);
+        let risk = if pre_ctx.undefended_adjacent_barbarians {
+            params.risky_event_trigger_penalty
+        } else {
+            0.0
+        };
+        return Some(post_val - risk);
     }
 
     // Resolve any immediate non-combat self-owned responses (e.g. ExploreResolution,
@@ -490,6 +510,7 @@ fn resolve_self_responses(game: &mut Game, player_index: usize, params: &BotPara
         if matches!(game.state, GameState::Finished)
             || game.events.is_empty()
             || is_combat_event(game)
+            || is_incident_event(game)
             || game.active_player() != player_index
         {
             break;

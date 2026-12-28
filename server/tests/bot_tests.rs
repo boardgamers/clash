@@ -1112,3 +1112,172 @@ fn bot_keeps_useful_action_card_instead_of_idle_bartering_but_barters_when_neede
         preview = server::board_history::execute(preview, act, p0).unwrap();
     }
 }
+
+#[test]
+fn bot_spaces_cities_avoids_port_spam_values_academy_synergy_and_event_barbarian_risk() {
+    use server::action::Action;
+    use server::advance::{Advance, AdvanceAction};
+    use server::bot::eval::evaluate_state;
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::city::City;
+    use server::city_pieces::Building;
+    use server::construct::Construct;
+    use server::map::Terrain;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+    use server::unit::{Unit, UnitType};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-spacing-buildings-events".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Phoenicia".into()), first)
+            .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+    let cap = game.player(seat).cities[0].position;
+
+    // 1. Two cities spaced at distance 2 beat two cities crammed adjacent (distance 1).
+    let adj_pos = cap.neighbors()[0];
+    let spaced_pos = cap.neighbors()[0].neighbors()[0];
+    for p in [adj_pos, spaced_pos] {
+        game.map.tiles.insert(p, Terrain::Fertile);
+        for n in p.neighbors() {
+            if matches!(
+                game.map.get(n),
+                None | Some(Terrain::Unexplored | Terrain::Barren)
+            ) {
+                game.map.tiles.insert(n, Terrain::Forest);
+            }
+        }
+    }
+    let mut adj_game = game.clone();
+    adj_game
+        .player_mut(seat)
+        .cities
+        .push(City::new(seat, adj_pos));
+    let mut spaced_game = game.clone();
+    spaced_game
+        .player_mut(seat)
+        .cities
+        .push(City::new(seat, spaced_pos));
+    let adj_val = evaluate_state(&adj_game, seat, &params);
+    let spaced_val = evaluate_state(&spaced_game, seat, &params);
+    assert!(
+        spaced_val > adj_val + 8.0,
+        "cities spaced at distance 2 must outscore adjacent overlapping cities ({spaced_val:.2} vs {adj_val:.2})"
+    );
+
+    // 2. Building an Academy beats spamming a 2nd Port, and owning an Academy boosts PublicEducation!
+    let mut port_game = spaced_game;
+    port_game.player_mut(seat).cities[0].pieces.port = Some(seat);
+    let port_ctx = analyze_game(&port_game, seat, &params);
+    let second_port = Action::Playing(PlayingAction::Construct(Construct::new(
+        spaced_pos,
+        Building::Port,
+        ResourcePile::wood(2),
+    )));
+    let first_academy = Action::Playing(PlayingAction::Construct(Construct::new(
+        cap,
+        Building::Academy,
+        ResourcePile::wood(2),
+    )));
+    let second_port_score = score_action(
+        &extract_ir(&port_game, seat, &second_port, &port_ctx, &params),
+        &port_ctx,
+        &params,
+    );
+    let academy_score = score_action(
+        &extract_ir(&port_game, seat, &first_academy, &port_ctx, &params),
+        &port_ctx,
+        &params,
+    );
+    assert!(
+        academy_score > second_port_score + 2.5,
+        "building an Academy should beat spamming a 2nd Port ({academy_score:.2} vs {second_port_score:.2})"
+    );
+
+    let pub_ed = Action::Playing(PlayingAction::Advance(AdvanceAction::new(
+        Advance::PublicEducation,
+        ResourcePile::food(2),
+    )));
+    let pub_ed_no_acad = score_action(
+        &extract_ir(&port_game, seat, &pub_ed, &port_ctx, &params),
+        &port_ctx,
+        &params,
+    );
+    port_game.player_mut(seat).cities[0].pieces.academy = Some(seat);
+    let acad_ctx = analyze_game(&port_game, seat, &params);
+    let pub_ed_with_acad = score_action(
+        &extract_ir(&port_game, seat, &pub_ed, &acad_ctx, &params),
+        &acad_ctx,
+        &params,
+    );
+    assert!(
+        pub_ed_with_acad > pub_ed_no_acad + 2.5,
+        "owning an Academy should boost PublicEducation ({pub_ed_with_acad:.2} vs {pub_ed_no_acad:.2})"
+    );
+
+    // 3. Event-trigger caution: incident_tokens == 1 with an undefended adjacent Barbarian army
+    //    penalizes triggering an Event via Advance compared to when the city is defended.
+    let mut barb_risk = game;
+    let barb_idx = barb_risk
+        .players
+        .iter()
+        .position(|p| p.civilization.is_barbarian())
+        .expect("barbarian seat");
+    barb_risk.player_mut(seat).units.clear();
+    barb_risk.player_mut(seat).incident_tokens = 1;
+    let barb_id = barb_risk.players[barb_idx].next_unit_id;
+    barb_risk.players[barb_idx].units.push(Unit::new(
+        barb_idx,
+        adj_pos,
+        UnitType::Infantry,
+        barb_id,
+    ));
+    barb_risk.players[barb_idx].next_unit_id += 1;
+
+    let adv_action = Action::Playing(PlayingAction::Advance(AdvanceAction::new(
+        Advance::Writing,
+        ResourcePile::food(2),
+    )));
+    let risky_ctx = analyze_game(&barb_risk, seat, &params);
+    assert!(risky_ctx.next_advance_triggers_event && risky_ctx.undefended_adjacent_barbarians);
+    let risky_adv = score_action(
+        &extract_ir(&barb_risk, seat, &adv_action, &risky_ctx, &params),
+        &risky_ctx,
+        &params,
+    );
+
+    // Defend the city with 2 Infantry -> event trigger is now safe!
+    let mut barb_safe = barb_risk;
+    for i in 0..2 {
+        let uid = barb_safe.player(seat).next_unit_id + i;
+        barb_safe
+            .player_mut(seat)
+            .units
+            .push(Unit::new(seat, cap, UnitType::Infantry, uid));
+    }
+    let safe_ctx = analyze_game(&barb_safe, seat, &params);
+    assert!(!safe_ctx.undefended_adjacent_barbarians);
+    let safe_adv = score_action(
+        &extract_ir(&barb_safe, seat, &adv_action, &safe_ctx, &params),
+        &safe_ctx,
+        &params,
+    );
+    assert!(
+        safe_adv > risky_adv + 4.0,
+        "defending against adjacent Barbarian should remove the risky event-trigger penalty ({safe_adv:.2} vs {risky_adv:.2})"
+    );
+}

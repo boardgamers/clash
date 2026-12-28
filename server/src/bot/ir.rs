@@ -81,7 +81,10 @@ pub struct GameContextIR {
     pub target_army: f64,
     pub ships_count: usize,
     pub ports_count: usize,
+    pub academies_count: usize,
     pub has_ship_construction: bool,
+    pub next_advance_triggers_event: bool,
+    pub undefended_adjacent_barbarians: bool,
     pub has_leader: bool,
     pub has_government: bool,
     pub has_tactics: bool,
@@ -286,11 +289,16 @@ pub fn score_city_site(game: &Game, player: &Player, pos: Position) -> f64 {
         .min()
         .unwrap_or(4);
     if min_own_dist <= 1 {
-        score -= 2.4;
+        // Adjacent cities starve each other of collectible tiles (unless running Taxes).
+        score -= if player.has_advance(Advance::Taxes) {
+            2.5
+        } else {
+            6.0
+        };
     } else if min_own_dist == 2 {
-        score += 0.9;
+        score += 1.2;
     } else if min_own_dist == 3 {
-        score += 0.8;
+        score += 1.0;
     } else if min_own_dist >= 4 {
         // Prefer compact, defensible expansion over marching a Settler across the map.
         score -= f64::from(min_own_dist - 3) * 0.75;
@@ -353,7 +361,13 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         .iter()
         .filter(|c| c.pieces.port.is_some())
         .count();
+    let academies_count = player
+        .cities
+        .iter()
+        .filter(|c| c.pieces.academy.is_some())
+        .count();
     let has_ship_construction = player.has_special_advance(SpecialAdvance::ShipConstruction);
+    let next_advance_triggers_event = player.incident_tokens == 1;
     let has_leader = player.units.iter().any(|u| u.is_leader());
     let has_government = game
         .cache
@@ -467,8 +481,9 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         }
     }
 
-    // Identify threatened own cities (enemy armies within 2, Barbarian spawn cities within
-    // `barbarian_city_threat_distance`, or adjacent/close rival cities).
+    // Identify threatened own cities and check for undefended cities directly adjacent
+    // to a Barbarian army (which attacks immediately if an Event triggers!).
+    let mut undefended_adjacent_barbarians = false;
     let threatened_cities = player
         .cities
         .iter()
@@ -481,6 +496,14 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
                 .sum();
             if city.pieces.fortress.is_some() {
                 defenders += 1.2;
+            }
+            let adjacent_barb_threat: f64 = enemy_stacks
+                .iter()
+                .filter(|(pos, is_npc, _)| *is_npc && pos.distance(city.position) <= 1)
+                .map(|(_, _, s)| *s)
+                .sum();
+            if adjacent_barb_threat > defenders {
+                undefended_adjacent_barbarians = true;
             }
             let nearby_stack_threat: f64 = enemy_stacks
                 .iter()
@@ -496,7 +519,7 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
 
             nearby_stack_threat > defenders
                 || (nearby_stack_threat > 0.0 && defenders < 1.0)
-                || (nearby_barb_city_threat && defenders < 2.0)
+                || (nearby_barb_city_threat && defenders < 1.5)
                 || (nearby_enemy_city_threat && defenders < 1.5)
         })
         .map(|c| c.position)
@@ -560,7 +583,10 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         target_army,
         ships_count,
         ports_count,
+        academies_count,
         has_ship_construction,
+        next_advance_triggers_event,
+        undefended_adjacent_barbarians,
         has_leader,
         has_government,
         has_tactics,
@@ -720,8 +746,16 @@ fn extract_playing_ir(
                 econ += params.fortress_threat_bonus;
                 ir.tag(StrategicTag::Defense);
             }
-            if c.city_piece == Building::Port && ctx.coastal_cities > 0 {
-                econ += params.advance_coastal_fishing_bonus * 0.35;
+            if c.city_piece == Building::Port {
+                if ctx.ports_count == 0 && ctx.coastal_cities > 0 {
+                    econ += params.advance_coastal_fishing_bonus * 0.35;
+                } else if ctx.ports_count >= 1 {
+                    // Strong diminishing returns on spamming extra Ports across every city.
+                    econ -= params.port_weight * 0.65;
+                }
+            }
+            if c.city_piece == Building::Academy && player.has_advance(Advance::PublicEducation) {
+                econ += 2.8;
             }
             if let Some(city) = player.try_get_city(c.city_position) {
                 if city.size() < 4 {
@@ -1508,6 +1542,19 @@ fn score_advance_context(
     if advance == Advance::Engineering && !ctx.threatened_cities.is_empty() {
         econ += params.advance_combat_counter_bonus * 0.7;
         tag = Some(StrategicTag::Defense);
+    }
+
+    // 7b. Building-advance engine synergies (Academy + Public Education gives +1 free Idea
+    //     on every Collect from that city!).
+    if advance == Advance::PublicEducation && ctx.academies_count > 0 {
+        econ += (ctx.academies_count.min(3) as f64) * 3.0;
+        tag = Some(StrategicTag::CoreEconomy);
+    }
+
+    // 7c. Event-trigger caution: avoid triggering an Event (`incident_tokens == 1`) while
+    //     an undefended own city has a Barbarian army directly adjacent!
+    if ctx.next_advance_triggers_event && ctx.undefended_adjacent_barbarians {
+        econ -= params.risky_event_trigger_penalty;
     }
 
     // 8. Wonder prerequisite synergy.
