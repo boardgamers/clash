@@ -45,8 +45,11 @@ pub struct BotParams {
     pub target_army_per_city: f64,
     /// Age from which direct VP actions scale up strongly.
     pub late_vp_age: u32,
-    /// Multiplier on direct VP gains (`vp_gain`).
+    /// Multiplier on direct VP gains (`vp_gain`) in mid-game.
     pub vp_weight: f64,
+    /// Multiplier applied to `vp_weight` in early ages (`age <= early_age_limit`) so the bot
+    /// builds an engine instead of chasing +0.5 VP from unusable advances.
+    pub early_vp_multiplier: f64,
     /// Additional multiplier applied to `vp_gain` in late ages (`age >= late_vp_age`).
     pub late_vp_multiplier: f64,
 
@@ -239,8 +242,9 @@ impl BotParams {
             target_cities_late: 4,
             target_army_per_city: 1.8,
             late_vp_age: 4,
-            vp_weight: 5.5,
-            late_vp_multiplier: 1.6,
+            vp_weight: 4.5,
+            early_vp_multiplier: 0.25,
+            late_vp_multiplier: 1.8,
 
             found_city_base: 14.0,
             found_city_early_bonus: 12.0,
@@ -268,8 +272,8 @@ impl BotParams {
             advance_utility_bonus: 2.5,
             advance_government_bonus: 4.0,
             advance_military_bonus: 2.2,
-            advance_special_bonus: 5.5,
-            advance_special_prereq_bonus: 3.0,
+            advance_special_bonus: 3.0,
+            advance_special_prereq_bonus: 1.5,
             advance_tactics_urgency_bonus: 6.5,
             advance_coastal_fishing_bonus: 4.2,
             advance_storage_cap_bonus: 4.5,

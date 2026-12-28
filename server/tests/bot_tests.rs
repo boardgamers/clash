@@ -788,3 +788,73 @@ fn bot_uses_capital_free_first_activation_on_opening_turn_and_avoids_triple_sett
         "opening settler should not burn 3 consecutive steps exploring far from home (took {settler_steps_in_turn})"
     );
 }
+
+#[test]
+fn bot_does_not_rush_warships_without_ports_or_ships_even_for_phoenicia_biremes() {
+    use server::action::Action;
+    use server::advance::{Advance, AdvanceAction};
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-phoenicia-warships".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    game = server::board_history::execute(game, Action::ChooseCivilization("Phoenicia".into()), 0)
+        .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Rome".into()), 1).unwrap();
+
+    // Give Phoenicia Fishing (prereq for WarShips) and resources, with 0 Ports and 0 Ships.
+    game.player_mut(0).advances.insert(Advance::Fishing);
+    game.player_mut(0).resources = ResourcePile::food(3) + ResourcePile::wood(3);
+
+    let warships = Action::Playing(PlayingAction::Advance(AdvanceAction::new(
+        Advance::WarShips,
+        ResourcePile::food(2),
+    )));
+    let writing = Action::Playing(PlayingAction::Advance(AdvanceAction::new(
+        Advance::Writing,
+        ResourcePile::food(2),
+    )));
+
+    let no_port_ctx = analyze_game(&game, 0, &params);
+    assert_eq!(no_port_ctx.ports_count, 0);
+    assert_eq!(no_port_ctx.ships_count, 0);
+    let warships_no_port = score_action(
+        &extract_ir(&game, 0, &warships, &no_port_ctx, &params),
+        &no_port_ctx,
+        &params,
+    );
+    let writing_no_port = score_action(
+        &extract_ir(&game, 0, &writing, &no_port_ctx, &params),
+        &no_port_ctx,
+        &params,
+    );
+    assert!(
+        writing_no_port > warships_no_port + 5.0,
+        "Phoenicia with 0 Ports/Ships must prefer economy tech over dead WarShips ({writing_no_port} vs {warships_no_port})"
+    );
+
+    // Once Phoenicia actually builds a Port, WarShips becomes much more valuable!
+    let mut with_port = game;
+    with_port.player_mut(0).cities[0].pieces.port = Some(0);
+    let with_port_ctx = analyze_game(&with_port, 0, &params);
+    assert_eq!(with_port_ctx.ports_count, 1);
+    let warships_with_port = score_action(
+        &extract_ir(&with_port, 0, &warships, &with_port_ctx, &params),
+        &with_port_ctx,
+        &params,
+    );
+    assert!(
+        warships_with_port > warships_no_port + 6.0,
+        "WarShips value should jump sharply once Phoenicia owns a Port ({warships_with_port} vs {warships_no_port})"
+    );
+}

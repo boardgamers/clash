@@ -30,11 +30,12 @@ pub fn evaluate_state_with_context(
     let player = game.player(player_index);
     let mut score = 0.0;
 
-    // 1. Direct Victory Points (scales up in late ages).
-    let vp_mult = if ctx.phase == GamePhaseIR::Late {
-        params.vp_weight * params.late_vp_multiplier
-    } else {
-        params.vp_weight
+    // 1. Direct Victory Points: low priority in early ages (build engine first!),
+    //    ramping up strongly in mid/late ages.
+    let vp_mult = match ctx.phase {
+        GamePhaseIR::Early => params.vp_weight * params.early_vp_multiplier,
+        GamePhaseIR::Mid => params.vp_weight,
+        GamePhaseIR::Late => params.vp_weight * params.late_vp_multiplier,
     };
     score += f64::from(player.victory_points(game)) * vp_mult;
 
@@ -93,11 +94,27 @@ pub fn evaluate_state_with_context(
     let _ = total_buildings;
 
     // 3. Owned Advances & Civilization Special Advances.
+    let has_naval_infra = ctx.ships_count > 0 || ctx.ports_count > 0;
     for adv in player.advances {
-        score += params.advance_base * 0.8 + params.advance_tier_bonus(adv) * 0.9;
+        if matches!(adv, Advance::WarShips | Advance::Cartography) && !has_naval_infra {
+            // Unusable naval tech before any Port or Ship: minimal engine value.
+            score += params.advance_base * 0.2;
+        } else {
+            score += params.advance_base * 0.75 + params.advance_tier_bonus(adv) * 0.85;
+        }
     }
-    // Owned civilization special advances carry strong engine value.
-    score += (player.special_advances.len() as f64) * (params.advance_special_bonus * 1.15);
+    // Owned civilization special advances add real engine value only when usable
+    // (don't inflate Biremes/Longships when we have zero Ports and zero Ships!).
+    for special in player.special_advances {
+        let unusable = matches!(
+            special,
+            crate::special_advance::SpecialAdvance::Biremes
+                | crate::special_advance::SpecialAdvance::Longships
+        ) && !has_naval_infra;
+        if !unusable {
+            score += params.advance_special_bonus * 0.75;
+        }
+    }
 
     if ctx.has_government {
         score += params.advance_government_bonus * 0.85;
@@ -113,13 +130,13 @@ pub fn evaluate_state_with_context(
     if player.has_advance(Advance::Sanitation) && ctx.cities_count < ctx.target_cities {
         score += 3.5;
     }
-    // Coastal `Fishing` / `Navigation` synergy.
+    // Coastal `Fishing` (always useful for 2-food Water) & `Navigation` (useful with Ports/Ships).
     if ctx.coastal_cities > 0 {
         let scale = (ctx.coastal_cities.min(3) as f64) * 0.5 + 0.5;
         if player.has_advance(Advance::Fishing) {
             score += params.advance_coastal_fishing_bonus * scale;
         }
-        if player.has_advance(Advance::Navigation) {
+        if has_naval_infra && player.has_advance(Advance::Navigation) {
             score += params.advance_coastal_fishing_bonus * scale * 0.6;
         }
     }

@@ -80,6 +80,7 @@ pub struct GameContextIR {
     pub army_count: usize,
     pub target_army: f64,
     pub ships_count: usize,
+    pub ports_count: usize,
     pub has_leader: bool,
     pub has_government: bool,
     pub has_tactics: bool,
@@ -346,6 +347,11 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         .filter(|u| u.unit_type.is_army_unit())
         .count();
     let ships_count = player.units.iter().filter(|u| u.is_ship()).count();
+    let ports_count = player
+        .cities
+        .iter()
+        .filter(|c| c.pieces.port.is_some())
+        .count();
     let has_leader = player.units.iter().any(|u| u.is_leader());
     let has_government = game
         .cache
@@ -551,6 +557,7 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         army_count,
         target_army,
         ships_count,
+        ports_count,
         has_leader,
         has_government,
         has_tactics,
@@ -1384,17 +1391,37 @@ fn score_advance_context(
     ctx: &GameContextIR,
     params: &BotParams,
 ) -> (f64, Option<StrategicTag>) {
-    let mut econ = params.advance_base + params.advance_tier_bonus(advance);
+    let has_naval_infra = ctx.ships_count > 0 || ctx.ports_count > 0;
+    let unusable_naval =
+        matches!(advance, Advance::WarShips | Advance::Cartography) && !has_naval_infra;
+
+    let tier_bonus = if unusable_naval {
+        0.0
+    } else {
+        params.advance_tier_bonus(advance)
+    };
+    let mut econ = params.advance_base + tier_bonus;
     let mut tag = None;
 
-    // 1. Civilization-specific special advance unlocks & prerequisite chains.
-    if ctx.civ_special_unlocks.contains(&advance) {
-        econ += params.advance_special_bonus;
+    // Penalize researching naval combat/cartography techs before you even have a Port or Ship!
+    if unusable_naval {
+        econ -= 4.0;
+    }
+
+    // 1. Civilization-specific special advance unlocks & prerequisite chains
+    //    (skip boosting unusable naval specials when we have no Ports or Ships yet!).
+    if !unusable_naval && ctx.civ_special_unlocks.contains(&advance) {
+        let special_mult = if advance == Advance::Navigation && !has_naval_infra {
+            0.35
+        } else {
+            1.0
+        };
+        econ += params.advance_special_bonus * special_mult;
         if ctx.phase == GamePhaseIR::Early && ctx.civ_early_econ_unlocks.contains(&advance) {
-            econ += params.advance_special_bonus * 0.45;
+            econ += params.advance_special_bonus * 0.6;
             tag = Some(StrategicTag::CoreEconomy);
         }
-    } else if ctx.civ_special_prereqs.contains(&advance) {
+    } else if !unusable_naval && ctx.civ_special_prereqs.contains(&advance) {
         econ += params.advance_special_prereq_bonus;
     }
 
@@ -1422,19 +1449,18 @@ fn score_advance_context(
         econ += params.advance_tactics_urgency_bonus * urgency.min(1.6);
     }
 
-    // 4. Coastal / water synergy (`Fishing` collects 2 food from Water + unlocks Ports/Ships;
-    //    `Navigation` unlocks sea movement & transport).
-    if matches!(advance, Advance::Fishing | Advance::Navigation) && ctx.coastal_cities > 0 {
+    // 4. Coastal / water synergy:
+    //    - `Fishing` helps ANY coastal city immediately (2 food from Water + unlocks Ports).
+    //    - `Navigation` only shines once we actually have a Port or Ship!
+    if advance == Advance::Fishing && ctx.coastal_cities > 0 {
         let coast_scale = (ctx.coastal_cities.min(3) as f64) * 0.55 + 0.45;
-        let factor = if advance == Advance::Fishing {
-            1.0
-        } else {
-            0.65
-        };
-        econ += params.advance_coastal_fishing_bonus * coast_scale * factor;
-        if advance == Advance::Fishing && ctx.phase == GamePhaseIR::Early {
+        econ += params.advance_coastal_fishing_bonus * coast_scale;
+        if ctx.phase == GamePhaseIR::Early {
             tag = Some(StrategicTag::CoreEconomy);
         }
+    } else if advance == Advance::Navigation && has_naval_infra {
+        let coast_scale = (ctx.coastal_cities.max(1).min(3) as f64) * 0.5 + 0.5;
+        econ += params.advance_coastal_fishing_bonus * coast_scale * 0.7;
     }
 
     // 5. Land terrain synergy for `Farming`/`Irrigation` (Fertile) and `Mining` (Mountain/Forest).
@@ -1490,8 +1516,6 @@ fn is_early_econ_special(special: SpecialAdvance) -> bool {
     matches!(
         special,
         SpecialAdvance::ShipConstruction
-            | SpecialAdvance::Longships
-            | SpecialAdvance::Biremes
             | SpecialAdvance::FloodPlains
             | SpecialAdvance::RiceCultivation
             | SpecialAdvance::Canals
@@ -1532,10 +1556,10 @@ pub fn score_action(ir: &ActionIR, ctx: &GameContextIR, params: &BotParams) -> f
         value_resources(&ir.resources_spent, ctx, params) * params.resource_spend_factor;
     let waste_cost = f64::from(ir.wasted_resources) * params.waste_penalty;
 
-    let vp_mult = if ctx.phase == GamePhaseIR::Late {
-        params.vp_weight * params.late_vp_multiplier
-    } else {
-        params.vp_weight
+    let vp_mult = match ctx.phase {
+        GamePhaseIR::Early => params.vp_weight * params.early_vp_multiplier,
+        GamePhaseIR::Mid => params.vp_weight,
+        GamePhaseIR::Late => params.vp_weight * params.late_vp_multiplier,
     };
 
     let mut total = 0.0;
