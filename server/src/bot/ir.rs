@@ -1033,10 +1033,27 @@ fn extract_playing_ir(
         PlayingAction::ActionCard(card_id) => {
             let mut ir = ActionIR::new(ActionKindIR::ActionCard);
             ir.card_value = params.action_card_base;
+            let card_name = game
+                .cache
+                .get_action_card(*card_id)
+                .civil_card
+                .name
+                .as_str();
             // "Quick Advance" (printed "Advance": 1 culture -> free Advance, no event token)
             // is almost always worth playing!
-            if game.cache.get_action_card(*card_id).civil_card.name == "Quick Advance" {
+            if card_name == "Quick Advance" {
                 ir.card_value += 5.5;
+            }
+            // Hold reactive spawn cards (`Militia` / `Mercenaries`) until there is an actual
+            // threat or a mobile army (`has_tactics`) to reinforce instead of burning Culture
+            // on a lone immobile Infantry before seeing where Barbarians spawn!
+            if matches!(card_name, "Militia" | "Mercenaries")
+                && !ctx.has_tactics
+                && ctx.threatened_cities.is_empty()
+                && ctx.nearby_barbarian_cities.is_empty()
+                && player.action_cards.len() <= 4
+            {
+                ir.card_value -= 2.0;
             }
             // Slightly prefer playing cards when hand is filling up.
             if player.action_cards.len() >= 4 {
@@ -1601,13 +1618,50 @@ fn extract_response_ir(
                 }
                 ir.economic_value = val;
             } else {
-                // Beneficial reward/placement positions: prefer larger cities or better founding/threatened tiles.
+                // Beneficial reward/placement positions.
+                let is_unit_spawn = desc_lower.contains("infantry")
+                    || desc_lower.contains("cavalry")
+                    || desc_lower.contains("elephant")
+                    || desc_lower.contains("leader")
+                    || desc_lower.contains("army")
+                    || desc_lower.contains("unit");
                 let mut val = 0.0;
                 for &pos in positions {
                     if let Some(city) = player.try_get_city(pos) {
-                        val += 2.0 + (city.size() as f64) * 0.5;
-                        if ctx.threatened_cities.contains(&pos) {
-                            val += 2.5;
+                        if is_unit_spawn {
+                            // Prefer threatened cities, cities that already hold friendly armies
+                            // (stacking for dice advantage), and frontier/central cities rather
+                            // than stranding a lone unit at the dead-end edge of the map!
+                            val += 1.5;
+                            if ctx.threatened_cities.contains(&pos) {
+                                val += 5.0;
+                            }
+                            let existing_army = player
+                                .units
+                                .iter()
+                                .filter(|u| u.position == pos && u.unit_type.is_army_unit())
+                                .count()
+                                .min(3);
+                            val += (existing_army as f64) * 2.0;
+                            let land_neighbors = pos
+                                .neighbors()
+                                .into_iter()
+                                .filter(|n| game.map.get(*n).is_some_and(|t| t.is_land()))
+                                .count();
+                            val += (land_neighbors as f64) * 0.7;
+                            if let Some(min_enemy_d) = ctx
+                                .enemy_cities
+                                .iter()
+                                .map(|(ep, _, _)| ep.distance(pos))
+                                .min()
+                            {
+                                val -= f64::from(min_enemy_d.min(8)) * 0.6;
+                            }
+                        } else {
+                            val += 2.0 + (city.size() as f64) * 0.5;
+                            if ctx.threatened_cities.contains(&pos) {
+                                val += 2.5;
+                            }
                         }
                     } else {
                         val += score_city_site(game, player, pos).max(0.5);

@@ -494,7 +494,7 @@ pub fn evaluate_state_with_context(
     let mut action_card_values: Vec<f64> = player
         .action_cards
         .iter()
-        .map(|&id| action_card_hand_value(game, id))
+        .map(|&id| action_card_hand_value(game, id, &ctx))
         .collect();
     action_card_values.sort_by(|a, b| b.total_cmp(a));
     for (idx, val) in action_card_values.into_iter().enumerate() {
@@ -540,11 +540,20 @@ pub fn evaluate_state_with_context(
 }
 
 /// Intrinsic hand value of holding an Action Card (dual civil + tactics utility).
-fn action_card_hand_value(game: &Game, card_id: u8) -> f64 {
+fn action_card_hand_value(game: &Game, card_id: u8, ctx: &GameContextIR) -> f64 {
     if card_id >= 100 {
         return 4.8; // Great People are high-impact cards.
     }
     match game.cache.get_action_card(card_id).civil_card.name.as_str() {
+        "Militia" | "Mercenaries"
+            if !ctx.has_tactics
+                && ctx.threatened_cities.is_empty()
+                && ctx.nearby_barbarian_cities.is_empty() =>
+        {
+            // Reactive defense cards are extra valuable kept in hand until Barbarians or
+            // enemies actually appear (or until Tactics lets us build a mobile army!).
+            5.2
+        }
         "Quick Advance" | "City Development" | "Militia" | "Mercenaries" | "Mass Production"
         | "Explorer" | "Synergies" | "Ideas" | "Great Ideas" | "Production Focus" => 4.0,
         _ => 3.4,
