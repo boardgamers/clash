@@ -106,6 +106,7 @@ pub fn rank_with_lookahead(
             player_index,
             &cand,
             params.lookahead_depth,
+            3,
             params,
             &mut branch_budget,
             base_val,
@@ -234,11 +235,13 @@ fn is_combat_event(game: &Game) -> bool {
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn evaluate_action_branch(
     game: &Game,
     player_index: usize,
     cand: &EvaluatedAction,
-    depth_remaining: usize,
+    action_plies_left: usize,
+    sub_steps_left: usize,
     params: &BotParams,
     budget: &mut SearchBudget,
     parent_val: f64,
@@ -263,7 +266,8 @@ fn evaluate_action_branch(
                 probe,
                 player_index,
                 cand,
-                depth_remaining,
+                action_plies_left,
+                sub_steps_left,
                 params,
                 budget,
                 parent_val,
@@ -283,7 +287,8 @@ fn evaluate_action_branch(
         probe,
         player_index,
         cand,
-        depth_remaining,
+        action_plies_left,
+        sub_steps_left,
         params,
         budget,
         parent_val,
@@ -297,11 +302,13 @@ fn sanitized_probe(game: &Game) -> Game {
     probe
 }
 
+#[allow(clippy::too_many_arguments)]
 fn simulate_and_recurse(
     mut probe: Game,
     player_index: usize,
     cand: &EvaluatedAction,
-    depth_remaining: usize,
+    action_plies_left: usize,
+    sub_steps_left: usize,
     params: &BotParams,
     budget: &mut SearchBudget,
     parent_val: f64,
@@ -342,16 +349,32 @@ fn simulate_and_recurse(
 
     let state_val = evaluate_state(&probe, player_index, params);
 
-    // Stop recursing if:
-    // - we reached depth 1,
-    // - our turn ended / game finished / opponent is active,
-    // - or we explicitly chose EndTurn.
+    // Distinguish main-action plies from within-Move steps and free actions!
+    // Starting a new Move / Playing action consumes 1 `action_plies_left`.
+    // Continuing inside `GameState::Movement` (moving a 2nd/3rd Settler in the same Move action!)
+    // or playing a FREE action (`actions_left` unchanged) consumes only 1 `sub_steps_left`,
+    // so a full `Sanitation -> Recruit(Settler) -> Move(S1 + S2)` or `Research +Culture ->
+    // Advance card -> Sanitation -> Recruit -> Move(S1 + S2)` fits cleanly inside depth 3!
+    let was_in_movement = matches!(before_state, GameState::Movement(_));
+    let spent_action_point = probe.actions_left < before_actions;
+    let (next_action_plies, next_sub_steps) = if was_in_movement || !spent_action_point {
+        (action_plies_left, sub_steps_left.saturating_sub(1))
+    } else {
+        (action_plies_left.saturating_sub(1), sub_steps_left)
+    };
+
     let still_our_turn = !matches!(probe.state, GameState::Finished)
         && probe.events.is_empty()
         && probe.current_player_index == player_index
         && !matches!(cand.action, Action::Playing(PlayingAction::EndTurn));
 
-    if depth_remaining <= 1 || !still_our_turn || budget.nodes_remaining == 0 {
+    let can_continue = if matches!(probe.state, GameState::Movement(_)) {
+        next_sub_steps > 0
+    } else {
+        next_action_plies > 0
+    };
+
+    if !can_continue || !still_our_turn || budget.nodes_remaining == 0 {
         return Some(state_val);
     }
 
@@ -373,7 +396,8 @@ fn simulate_and_recurse(
             &probe,
             player_index,
             &next_cand,
-            depth_remaining - 1,
+            next_action_plies,
+            next_sub_steps,
             params,
             budget,
             state_val,

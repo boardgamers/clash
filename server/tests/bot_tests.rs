@@ -910,3 +910,85 @@ fn lookahead_deduces_recruit_settler_before_move_to_batch_move_two_settlers() {
         "with Sanitation + 1 mood + 2 actions left, lookahead should Recruit 2nd Settler BEFORE Moving so both Settlers move in one action, got {first_action:?}"
     );
 }
+
+#[test]
+fn bot_founds_city_on_good_site_instead_of_wasting_second_move_and_prefers_sanitation_opener() {
+    use server::action::Action;
+    use server::advance::{Advance, AdvanceAction};
+    use server::bot::search::rank_with_lookahead;
+    use server::map::Terrain;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-found-vs-second-move".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Phoenicia".into()), first)
+            .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+
+    // 1. Turn 1 with 2 Food & 3 actions left: lookahead sees `Sanitation -> Recruit(1-mood Settler)
+    //    -> Move(S1 + S2)` beats spending 2 Food directly on `Recruit(Settler)`!
+    let mut opener = game.clone();
+    opener.player_mut(seat).resources = ResourcePile::food(2);
+    opener.actions_left = 3;
+    let base = evaluate_candidates(&opener, seat, &params);
+    let searched = rank_with_lookahead(&opener, seat, base, &params);
+    let sanitation_score = searched
+        .iter()
+        .find(|e| {
+            matches!(
+                &e.action,
+                Action::Playing(PlayingAction::Advance(AdvanceAction {
+                    advance: Advance::Sanitation,
+                    ..
+                }))
+            )
+        })
+        .expect("Sanitation should be in root beam")
+        .score;
+    let direct_recruit_score = searched
+        .iter()
+        .find(|e| matches!(&e.action, Action::Playing(PlayingAction::Recruit(r)) if r.units.settlers > 0))
+        .expect("Recruit(Settler) should be in root beam")
+        .score;
+    assert!(
+        sanitation_score > direct_recruit_score,
+        "lookahead should prefer Sanitation (+1 mood -> 1-mood Settler -> Move both) over direct 2-food Recruit ({sanitation_score:.2} vs {direct_recruit_score:.2})"
+    );
+
+    // 2. Settler already standing on a strong Fertile founding site with 1 action left, 0 resources,
+    //    and capital already activated: must choose FoundCity, NEVER a wasted 2nd Move!
+    let mut found_state = game;
+    let cap = found_state.player(seat).cities[0].position;
+    let site = cap.neighbors()[0].neighbors()[0];
+    found_state.map.tiles.insert(site, Terrain::Fertile);
+    for n in site.neighbors() {
+        if matches!(found_state.map.get(n), None | Some(Terrain::Barren)) {
+            found_state.map.tiles.insert(n, Terrain::Forest);
+        }
+    }
+    found_state.player_mut(seat).cities[0].activations = 1;
+    found_state.player_mut(seat).resources = ResourcePile::empty();
+    found_state.player_mut(seat).units[0].position = site;
+    found_state.actions_left = 1;
+
+    let action = choose_action(&found_state, seat, &params).unwrap();
+    assert!(
+        matches!(action, Action::Playing(PlayingAction::FoundCity { .. })),
+        "Settler on a strong founding site with 1 action left must FoundCity instead of wandering, got {action:?}"
+    );
+}

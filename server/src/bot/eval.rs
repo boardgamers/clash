@@ -40,14 +40,28 @@ pub fn evaluate_state_with_context(
     score += f64::from(player.victory_points(game)) * vp_mult;
 
     // 2. Cities, buildings, Wonders, and real Clash mood-modified output (`mood_modified_size`).
+    //    Keep the expansion ladder strictly monotonic:
+    //    Settler in capital (~10) < Settler on good site (~19) < Founded City (~34+)!
     let mut total_buildings = 0usize;
     for (idx, city) in player.cities.iter().enumerate() {
         let early_city_bonus = if idx < ctx.target_cities {
-            params.found_city_early_bonus * 0.75
+            params.found_city_early_bonus * 0.95
         } else {
             0.0
         };
-        score += params.found_city_base + early_city_bonus;
+        // Surrounding resource quality of the founded city (rewards founding on rich tiles!).
+        let city_terrain_q: f64 = std::iter::once(city.position)
+            .chain(city.position.neighbors())
+            .map(|p| match game.map.get(p) {
+                Some(Terrain::Fertile) => 1.0,
+                Some(Terrain::Forest | Terrain::Mountain) => 0.85,
+                Some(Terrain::Water) => 0.35,
+                _ => 0.0,
+            })
+            .sum();
+        score += params.found_city_base
+            + early_city_bonus
+            + city_terrain_q * (params.city_site_quality_weight * 0.5);
 
         // Effective future Collect/Recruit capacity: Happy = size+1, Neutral = size, Angry = 1!
         let eff_size = city.mood_modified_size(player) as f64;
@@ -157,23 +171,23 @@ pub fn evaluate_state_with_context(
                     settler_slots_left -= 1;
                 }
                 let base_settler = if useful {
-                    params.settler_unit_value + params.settler_early_bonus * 0.7
+                    params.settler_unit_value + params.settler_early_bonus * 0.45
                 } else {
-                    params.settler_unit_value * 0.3
+                    params.settler_unit_value * 0.25
                 };
                 score += base_settler;
 
-                // Huge positional payoff when a Settler is already standing on a strong
-                // valid founding site (ready to found next action/turn!), or moving closer to one!
+                // Positional payoff when a Settler is standing on a valid founding site
+                // (strictly below an actual Founded City so FoundCity is always a big upgrade!).
                 if useful {
                     if unit.can_found_city(game) {
-                        let site_q = score_city_site(game, player, unit.position).max(0.0);
-                        score += params.settler_move_toward_site_weight * 2.1
-                            + site_q * (params.city_site_quality_weight * 0.75);
+                        let site_q = score_city_site(game, player, unit.position).clamp(0.0, 8.0);
+                        score += params.settler_move_toward_site_weight * 1.15
+                            + site_q * (params.city_site_quality_weight * 0.32);
                     } else if let Some((best_pos, _)) = ctx.city_sites.first() {
                         let dist = unit.position.distance(*best_pos);
                         let progress = (4u32.saturating_sub(dist.min(4))) as f64;
-                        score += progress * (params.settler_move_toward_site_weight * 0.55);
+                        score += progress * (params.settler_move_toward_site_weight * 0.45);
                     }
                 }
             }
@@ -279,6 +293,19 @@ pub fn evaluate_state_with_context(
     score += (player.objective_cards.len().min(4) as f64) * 1.3;
     score +=
         (player.objective_opportunities.len() as f64) * (params.complete_objective_bonus * 0.6);
+    // Holding Culture-powered Action Cards (like "Advance" or "City Development") makes
+    // having at least 1 Culture token extra valuable (unlocks a free/discounted play!).
+    if player.resources.culture_tokens > 0 && !player.action_cards.is_empty() {
+        let has_culture_card = player.action_cards.iter().any(|id| {
+            matches!(
+                &game.cache.get_action_card(*id).civil_card.action_type.cost,
+                crate::action_cost::ActionResourceCost::Resources(p) if p.culture_tokens > 0
+            )
+        });
+        if has_culture_card {
+            score += 2.2;
+        }
+    }
 
     // 9. Remaining turn action points (rewards free actions like Aqueduct / FreeEconomy /
     //    Founder AND parallel multi-unit Move actions without penalizing cleanly stopping
