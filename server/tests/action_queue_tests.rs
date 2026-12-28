@@ -603,9 +603,8 @@ fn era_of_stability_queue_keeps_narrow_incident_and_game_guards() {
 #[test]
 fn other_incident_rewards_do_not_open_queue_but_pestilence_myths_and_mood_do() {
     let game = pending_era_of_stability(false);
-    // Other incidents' resource rewards are not covered by the Era exception,
-    // even at the same priority and with a matching incident origin.
-    for id in [1, 26, 45, 46, 54] {
+    // Cross-player and non-reward incidents must still fail closed even at priority 0.
+    for id in [1, 26, 40, 42, 43, 48] {
         let mut other = game.clone();
         if let PersistentEventType::Incident(i) = &mut other.events[0].event_type {
             i.incident_id = id;

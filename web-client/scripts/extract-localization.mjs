@@ -66,8 +66,9 @@ function rust(directory) {
         // Host API errors and BGS round labels are platform metadata, not viewer prose.
         if (value.startsWith('Analysis is unavailable') || value.startsWith('Clash analysis starts')) continue;
         if (item.name === 'game_api.rs' && (value === '{}.{}' || value === '{}.S')) continue;
-        // Serialized per-turn objective offer bookkeeping, never player-facing text.
+        // Serialized per-turn objective offer & early-choice key bookkeeping, never player-facing text.
         if (['objective_card.rs', 'player.rs'].includes(item.name) && value.startsWith('Instant objective offered:')) continue;
+        if (item.name === 'early_choices.rs' && value.includes('inc:')) continue;
         // Region anchors in the immutable geometry table are coordinates, not prose.
         if (path.basename(directory) === 'map' && /^[A-Z]\d+$/.test(value)) continue;
         const context = content.slice(Math.max(0, start - 120), start);

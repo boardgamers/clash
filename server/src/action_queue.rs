@@ -302,27 +302,83 @@ fn late_battle_settler(game: &Game, player: usize) -> bool {
         })
 }
 
+/// Categorizes whether an opponent's pending incident prompt is self-contained
+/// (cannot alter the turn owner's board, resources, or hand), allowing the turn
+/// owner to safely queue follow-up turn actions once their own step is finished.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum IncidentQueuePolicy {
+    SafeSelfContained,
+    UnsafeCrossPlayer,
+}
+
+fn incident_queue_policy(
+    incident_id: u8,
+    priority: i32,
+    request: &PersistentEventRequest,
+) -> IncidentQueuePolicy {
+    // Reject base-effect map changes (`priority >= 100`) and cross-player targeting
+    // (`SelectPlayer` / `SelectPlayers`, Reformation, Trojan Horse, Guillotine, Envoy,
+    // Solar Eclipse, Anarchy).
+    if priority >= 100
+        || matches!(incident_id, 40 | 41 | 42 | 43 | 44 | 48)
+        || matches!(
+            request,
+            PersistentEventRequest::SelectPlayer(_) | PersistentEventRequest::SelectPlayers(_)
+        )
+    {
+        return IncidentQueuePolicy::UnsafeCrossPlayer;
+    }
+
+    match (incident_id, priority, request) {
+        // Pestilence (1), Famines (3..=8), Heavy Flood (33), Flood (32), Vermin (51),
+        // Drought (52), Fire (53): Myths payment, food/resource payment, and mood loss.
+        (
+            1 | 3..=8 | 32 | 33 | 51 | 52 | 53,
+            0..=10,
+            PersistentEventRequest::Payment(_) | PersistentEventRequest::SelectPositions(_),
+        )
+        // Volcano (29), Earthquake (30), Heavy Earthquake (31): structure destruction, Myths, mood.
+        | (
+            29..=31,
+            0..=11,
+            PersistentEventRequest::SelectStructures(_)
+            | PersistentEventRequest::Payment(_)
+            | PersistentEventRequest::SelectPositions(_),
+        )
+        // Epidemics (2) & Black Death (50): unit losses.
+        | (2 | 50, 0..=2, PersistentEventRequest::SelectUnits(_))
+        // Pandemics (49): unit, hand card, and resource/token losses.
+        | (
+            49,
+            0..=2,
+            PersistentEventRequest::SelectUnits(_)
+            | PersistentEventRequest::SelectHandCards(_)
+            | PersistentEventRequest::Payment(_),
+        )
+        // Civil War (36..=37), Revolution (38), Uprising (39): opponent's own mood/unit/leader prompts.
+        | (
+            36..=39,
+            0..=11,
+            PersistentEventRequest::SelectPositions(_)
+            | PersistentEventRequest::SelectUnits(_)
+            | PersistentEventRequest::Payment(_)
+            | PersistentEventRequest::BoolRequest(_),
+        )
+        // Trade & Good-Year opponent resource rewards (45 Scientific Trade, 46 Flourishing Trade,
+        // 47 Era of Stability, 54 Successful Year, 9..=17 Good/Awesome/Fantastic Year).
+        | (9..=17 | 45 | 46 | 47 | 54, 0, PersistentEventRequest::ResourceReward(_)) => {
+            IncidentQueuePolicy::SafeSelfContained
+        }
+        _ => IncidentQueuePolicy::UnsafeCrossPlayer,
+    }
+}
+
 fn is_off_turn_all_players_incident_prompt(
     incident_id: u8,
     priority: i32,
     request: &PersistentEventRequest,
 ) -> bool {
-    match (incident_id, priority, request) {
-        // Pestilence (1), Heavy Flood (33), Famine: Vermin (51), Fire (53): Myths payment & mood loss.
-        (1 | 33 | 51 | 53, 10, PersistentEventRequest::Payment(_))
-        | (1 | 33 | 51 | 53, 9, PersistentEventRequest::SelectPositions(_))
-        // Heavy Earthquake (31): structure destruction, Myths payment, and mood loss.
-        | (31, 11, PersistentEventRequest::SelectStructures(_))
-        | (31, 10, PersistentEventRequest::Payment(_))
-        | (31, 9, PersistentEventRequest::SelectPositions(_))
-        // Epidemics (2) & Black Death (50): unit losses.
-        | (2 | 50, 0, PersistentEventRequest::SelectUnits(_))
-        // Pandemics (49): unit, hand card, and resource/token losses.
-        | (49, 2, PersistentEventRequest::SelectUnits(_))
-        | (49, 1, PersistentEventRequest::SelectHandCards(_))
-        | (49, 0, PersistentEventRequest::Payment(_)) => true,
-        _ => false,
-    }
+    incident_queue_policy(incident_id, priority, request) == IncidentQueuePolicy::SafeSelfContained
 }
 
 fn safe_step(game: Game, action: Action, player: usize) -> Result<Game, String> {

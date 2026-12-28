@@ -1,12 +1,18 @@
 //! Private, editable commitments. They never change resolution order or reserve a
 //! shared card. Only an ordinary, currently legal response can consume a plan.
-use crate::card::HandCard;
+use crate::card::{HandCard, validate_card_selection};
 use crate::content::persistent_events::{
-    EventResponse, PersistentEventRequest, PersistentEventType,
+    EventResponse, PersistentEventPlayer, PersistentEventRequest, PersistentEventType,
+    TriggerPersistentEventParams, is_selected_structures_valid,
+    trigger_persistent_event_with_listener,
 };
-use crate::game::Game;
+use crate::game::{Game, GameContext};
+use crate::player_events::{IncidentInfo, IncidentPlayerInfo};
+use crate::resource::ResourceType;
 use crate::resource_pile::ResourcePile;
 use crate::status_phase::StatusPhaseState;
+use crate::unit::validate_units_selection;
+use itertools::Itertools;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -367,37 +373,390 @@ fn current_offers(game: &Game, player: usize) -> Vec<Offer> {
         PersistentEventType::Incident(i)
             if !i.consumed
                 && !i.replaced_by_sacrifice
-                && i.selected_player.is_none()
-                && game.cache.get_incident(i.incident_id).action_card.is_some() =>
+                && i.passed.is_none()
+                && i.selected_player.is_none() =>
         {
-            // Do not ask before event cancellation, placement or other base
-            // effects. Once an offer is visible, later players may precommit.
-            if !event.player.handler.as_ref().is_some_and(|h| matches!(&h.request,
-                PersistentEventRequest::Payment(rs) if rs.iter().any(|r| r.name == "Pay to gain the Action Card"))) {
-                return vec![];
+            let is_gp_offer = game.cache.get_incident(i.incident_id).action_card.is_some()
+                && event.player.handler.as_ref().is_some_and(|h| {
+                    matches!(&h.request,
+                        PersistentEventRequest::Payment(rs)
+                            if rs.iter().any(|r| r.name == "Pay to gain the Action Card"))
+                });
+            if is_gp_offer {
+                let cost = if player == i.active_player { 1 } else { 2 };
+                let mut options = vec![option(
+                    "Pass",
+                    EventResponse::Payment(vec![ResourcePile::empty()]),
+                )];
+                // No inferred gold/captive conversion: a queued purchase spends
+                // precisely the displayed culture payment, or asks again.
+                if p.resources.culture_tokens >= cost {
+                    options.push(option(
+                        format!("Take if offered · {cost} culture"),
+                        EventResponse::Payment(vec![ResourcePile::culture_tokens(cost)]),
+                    ));
+                }
+                add(
+                    "offer",
+                    game.cache.get_incident(i.incident_id).name.clone(),
+                    options,
+                );
+            } else {
+                result.extend(probe_incident_offers(game, index, player, i, &prefix));
             }
-            let cost = if player == i.active_player { 1 } else { 2 };
-            let mut options = vec![option(
-                "Pass",
-                EventResponse::Payment(vec![ResourcePile::empty()]),
-            )];
-            // No inferred gold/captive conversion: a queued purchase spends
-            // precisely the displayed culture payment, or asks again.
-            if p.resources.culture_tokens >= cost {
-                options.push(option(
-                    format!("Take if offered · {cost} culture"),
-                    EventResponse::Payment(vec![ResourcePile::culture_tokens(cost)]),
-                ));
-            }
-            add(
-                "offer",
-                game.cache.get_incident(i.incident_id).name.clone(),
-                options,
-            );
         }
         _ => {}
     }
     result
+}
+
+/// Incidents whose per-player prompts mutate other players' boards/hands or depend on
+/// cross-player target selection (excluded from off-turn pre-selection).
+fn is_cross_player_incident(incident_id: u8) -> bool {
+    matches!(incident_id, 40 | 41 | 42 | 43 | 44 | 48)
+}
+
+/// Dry-run `player`'s own incident listeners on a sanitized clone to surface clean,
+/// self-contained off-turn pre-choices (e.g. Epidemics, Black Death, Pandemics, Pirate
+/// Raid bribes, Myths payments, mood-loss cities, Heavy Earthquake structures, Trade
+/// rewards). Never peeks at RNG/decks; chains through saved earlier steps automatically.
+fn probe_incident_offers(
+    game: &Game,
+    index: usize,
+    player: usize,
+    info: &IncidentInfo,
+    prefix: &str,
+) -> Vec<Offer> {
+    if player == game.active_player() || is_cross_player_incident(info.incident_id) {
+        return vec![];
+    }
+    // Wait until cancellation (`HumanSacrifice` at 10000) and map-changing base effects
+    // (Barbarian spawn/move & Pirate placement at priority >= 103) have finished.
+    let Some(active_handler) = game.events[index].player.handler.as_ref() else {
+        return vec![];
+    };
+    if active_handler.priority > 102 {
+        return vec![];
+    }
+
+    let mut probe = game.clone();
+    probe.context = GameContext::AI;
+    probe.events.truncate(index + 1);
+    let mut probe_info = info.clone();
+    probe_info.player = IncidentPlayerInfo::new();
+
+    let others: Vec<usize> = probe
+        .human_players_sorted(info.active_player)
+        .into_iter()
+        .filter(|&p| p != player)
+        .collect();
+    let state = &mut probe.events[index];
+    state.event_type = PersistentEventType::Incident(probe_info.clone());
+    state.players_used = others;
+    state.player = PersistentEventPlayer::new(player);
+    // Skip priority >= 103 (HumanSacrifice / base map placement) and probe per-player steps.
+    state.player.last_priority_used = Some(103);
+
+    let before_rng = probe.rng.clone();
+    let before_decks = (
+        probe.incidents_left.len(),
+        probe.wonders_left.len(),
+        probe.action_cards_left.len(),
+        probe.objective_cards_left.len(),
+    );
+    let listeners = probe.cache.get_incident(info.incident_id).listeners.clone();
+    let incident_name = probe.cache.get_incident(info.incident_id).name.clone();
+
+    let mut offers = Vec::new();
+    for _step in 0..4 {
+        let PersistentEventType::Incident(cur_info) = probe.events[index].event_type.clone() else {
+            break;
+        };
+        let _ = trigger_persistent_event_with_listener(
+            &mut probe,
+            &[player],
+            |events| &mut events.incident,
+            &listeners,
+            cur_info,
+            PersistentEventType::Incident,
+            TriggerPersistentEventParams {
+                next_player: |i| i.player = IncidentPlayerInfo::new(),
+                ..Default::default()
+            },
+        );
+
+        let after_decks = (
+            probe.incidents_left.len(),
+            probe.wonders_left.len(),
+            probe.action_cards_left.len(),
+            probe.objective_cards_left.len(),
+        );
+        if probe.rng != before_rng || after_decks != before_decks || probe.events.len() != index + 1
+        {
+            break;
+        }
+        let Some(handler) = probe.events[index].player.handler.clone() else {
+            break;
+        };
+        if probe.events[index].player.index != player {
+            break;
+        }
+        // Great Person purchase uses the dedicated `"offer"` key.
+        if matches!(
+            &handler.request,
+            PersistentEventRequest::Payment(rs)
+                if rs.iter().any(|r| r.name == "Pay to gain the Action Card")
+        ) {
+            break;
+        }
+        let options = incident_request_options(&probe, player, &handler.request);
+        if options.is_empty() {
+            break;
+        }
+        let key = format!("{prefix}inc:{}", handler.priority);
+        let selected = game
+            .early_choices
+            .iter()
+            .find(|c| c.player == player && c.key == key)
+            .map(|c| c.response.clone());
+        let title = incident_offer_title(&incident_name, &handler.request);
+        offers.push(Offer {
+            key,
+            title,
+            options,
+            selected: selected.clone(),
+            cancel_only: false,
+        });
+
+        // If the player already saved a valid choice for this step, apply it on the dry-run
+        // probe so any subsequent step (e.g. Pandemics card/resource loss or Pestilence mood)
+        // can also be queued in one visit!
+        let Some(saved) = selected else {
+            break;
+        };
+        if !validate_response(&handler.request, &saved, &probe, player) {
+            break;
+        }
+        if let Some(h) = probe.events[index].player.handler.as_mut() {
+            h.response = Some(saved);
+        }
+    }
+    offers
+}
+
+fn incident_offer_title(incident_name: &str, request: &PersistentEventRequest) -> String {
+    let subtitle = match request {
+        PersistentEventRequest::Payment(rs) if rs.len() == 1 => rs[0].name.as_str(),
+        PersistentEventRequest::ResourceReward(r) => r.name.as_str(),
+        PersistentEventRequest::SelectPositions(r) => r.description.as_str(),
+        PersistentEventRequest::SelectUnits(r) => r.request.description.as_str(),
+        PersistentEventRequest::SelectStructures(r) => r.description.as_str(),
+        PersistentEventRequest::SelectHandCards(r) => r.description.as_str(),
+        PersistentEventRequest::BoolRequest(text) => text.as_str(),
+        _ => "",
+    };
+    if subtitle.is_empty() || subtitle == "-" || subtitle == incident_name {
+        incident_name.to_owned()
+    } else {
+        format!("{incident_name} · {subtitle}")
+    }
+}
+
+fn incident_request_options(
+    game: &Game,
+    player: usize,
+    request: &PersistentEventRequest,
+) -> Vec<OptionChoice> {
+    let p = game.player(player);
+    match request {
+        PersistentEventRequest::Payment(rs) if rs.len() == 1 => {
+            let req = &rs[0];
+            let mut out = Vec::new();
+            let mut seen: Vec<ResourcePile> = Vec::new();
+            if req.optional || req.cost.is_valid_payment(&ResourcePile::empty()) {
+                seen.push(ResourcePile::empty());
+                out.push(option(
+                    "Skip",
+                    EventResponse::Payment(vec![ResourcePile::empty()]),
+                ));
+            }
+            let total = req.cost.default.amount();
+            if total > 0 {
+                // Offer every affordable single-resource payment (e.g. 1 food / 1 wood / 1 gold / 1 culture).
+                for r in ResourceType::all() {
+                    if p.resources.get(&r) < total {
+                        continue;
+                    }
+                    let mut pile = ResourcePile::empty();
+                    *pile.get_mut(&r) = total;
+                    if req.cost.is_valid_payment(&pile) && !seen.contains(&pile) {
+                        let label = pile.to_string();
+                        seen.push(pile.clone());
+                        out.push(option(label, EventResponse::Payment(vec![pile])));
+                    }
+                }
+                // Also include the engine's recommended/first valid mixed payment if not already listed.
+                if let Some(pile) = req.cost.first_valid_payment(&p.resources)
+                    && !pile.is_empty()
+                    && !seen.contains(&pile)
+                {
+                    let label = pile.to_string();
+                    seen.push(pile.clone());
+                    out.push(option(label, EventResponse::Payment(vec![pile])));
+                }
+            }
+            out.truncate(10);
+            out
+        }
+        PersistentEventRequest::ResourceReward(r) => {
+            let opts = &r.reward.payment_options;
+            let total = opts.default.amount();
+            let mut out = Vec::new();
+            let mut seen: Vec<ResourcePile> = Vec::new();
+            if total > 0 {
+                for res in ResourceType::all() {
+                    let mut pile = ResourcePile::empty();
+                    *pile.get_mut(&res) = total;
+                    if opts.is_valid_payment(&pile) && !seen.contains(&pile) {
+                        let label = pile.to_string();
+                        seen.push(pile.clone());
+                        out.push(option(label, EventResponse::ResourceReward(pile)));
+                    }
+                }
+                if opts.is_valid_payment(&opts.default) && !seen.contains(&opts.default) {
+                    let label = opts.default.to_string();
+                    out.push(option(
+                        label,
+                        EventResponse::ResourceReward(opts.default.clone()),
+                    ));
+                }
+            }
+            out.truncate(10);
+            out
+        }
+        PersistentEventRequest::SelectPositions(r) => {
+            let min_k = *r.needed.start() as usize;
+            let max_k = (*r.needed.end() as usize).min(r.choices.len());
+            if max_k > 1 && r.choices.len() > 5 {
+                return vec![];
+            }
+            let mut out = Vec::new();
+            if min_k == 0 {
+                out.push(option("Skip", EventResponse::SelectPositions(vec![])));
+            }
+            for k in min_k.max(1)..=max_k {
+                for combo in r.choices.iter().copied().combinations(k).take(12) {
+                    let label = combo.iter().map(ToString::to_string).join(", ");
+                    out.push(option(label, EventResponse::SelectPositions(combo)));
+                }
+            }
+            out.truncate(12);
+            out
+        }
+        PersistentEventRequest::SelectUnits(r) => {
+            let min_k = *r.request.needed.start() as usize;
+            let max_k = (*r.request.needed.end() as usize).min(r.request.choices.len());
+            if max_k > 1 && r.request.choices.len() > 5 {
+                return vec![];
+            }
+            let mut out = Vec::new();
+            if min_k == 0 {
+                out.push(option("Skip", EventResponse::SelectUnits(vec![])));
+            }
+            for k in min_k.max(1)..=max_k {
+                for combo in r.request.choices.iter().copied().combinations(k) {
+                    if validate_units_selection(&combo, game, p).is_err() {
+                        continue;
+                    }
+                    let label = combo
+                        .iter()
+                        .filter_map(|id| p.try_get_unit(*id))
+                        .map(|u| format!("{} ({})", u.unit_type.name(game), u.position))
+                        .join(", ");
+                    out.push(option(label, EventResponse::SelectUnits(combo)));
+                    if out.len() >= 12 {
+                        return out;
+                    }
+                }
+            }
+            out
+        }
+        PersistentEventRequest::SelectStructures(r) => {
+            let min_k = *r.needed.start() as usize;
+            let max_k = (*r.needed.end() as usize).min(r.choices.len());
+            if max_k > 1 && r.choices.len() > 5 {
+                return vec![];
+            }
+            let mut out = Vec::new();
+            if min_k == 0 {
+                out.push(option("Skip", EventResponse::SelectStructures(vec![])));
+            }
+            for k in min_k.max(1)..=max_k {
+                for mut combo in r.choices.iter().cloned().combinations(k) {
+                    combo.sort();
+                    if !is_selected_structures_valid(game, &combo) {
+                        continue;
+                    }
+                    let label = combo
+                        .iter()
+                        .map(|s| {
+                            let label = match &s.structure {
+                                crate::structure::Structure::CityCenter => "City".to_owned(),
+                                crate::structure::Structure::Building(b) => b.name().to_owned(),
+                                crate::structure::Structure::Wonder(w) => w.name(),
+                            };
+                            format!("{label} ({})", s.position)
+                        })
+                        .join(", ");
+                    out.push(option(label, EventResponse::SelectStructures(combo)));
+                    if out.len() >= 12 {
+                        return out;
+                    }
+                }
+            }
+            out
+        }
+        PersistentEventRequest::SelectHandCards(r) => {
+            let min_k = *r.needed.start() as usize;
+            let max_k = (*r.needed.end() as usize).min(r.choices.len());
+            if max_k > 1 && r.choices.len() > 5 {
+                return vec![];
+            }
+            let mut out = Vec::new();
+            if min_k == 0 {
+                out.push(option("Skip", EventResponse::SelectHandCards(vec![])));
+            }
+            for k in min_k.max(1)..=max_k {
+                for combo in r.choices.iter().cloned().combinations(k) {
+                    if validate_card_selection(&combo, game).is_err() {
+                        continue;
+                    }
+                    let label = combo
+                        .iter()
+                        .map(|c| match c {
+                            HandCard::ActionCard(id) => {
+                                game.cache.get_action_card(*id).civil_card.name.clone()
+                            }
+                            HandCard::ObjectiveCard(id) => {
+                                game.cache.get_objective_card(*id).name()
+                            }
+                            HandCard::Wonder(w) => w.name(),
+                        })
+                        .join(", ");
+                    out.push(option(label, EventResponse::SelectHandCards(combo)));
+                    if out.len() >= 12 {
+                        return out;
+                    }
+                }
+            }
+            out
+        }
+        PersistentEventRequest::BoolRequest(_) => vec![
+            option("Yes", EventResponse::Bool(true)),
+            option("No", EventResponse::Bool(false)),
+        ],
+        _ => vec![],
+    }
 }
 
 fn saved_choice<'a>(game: &'a Game, player: usize, key: &str) -> Option<&'a SavedChoice> {
@@ -453,6 +812,18 @@ pub fn save(
                 || second
                     .as_ref()
                     .is_some_and(|o| o.options.iter().any(|v| v.response == c.response))
+        });
+    }
+    if key.contains("/inc:") {
+        // Editing or clearing an earlier multi-step incident choice prunes now-stale
+        // follow-up incident steps for this player.
+        let valid_offers = offers(game, player);
+        game.early_choices.retain(|c| {
+            c.player != player
+                || !c.key.contains("/inc:")
+                || valid_offers
+                    .iter()
+                    .any(|o| o.key == c.key && o.options.iter().any(|v| v.response == c.response))
         });
     }
     // Metadata-only platform update; not a turn, journal entry or undo boundary.
@@ -521,11 +892,17 @@ pub fn take_ready(game: &mut Game) -> Option<EventResponse> {
             })?;
             (index, format!("objective:{}", i.shown_objective.as_ref()?))
         }
-        PersistentEventType::Incident(_)
-            if matches!(&handler.request, PersistentEventRequest::Payment(rs)
-            if rs.iter().any(|r| r.name == "Pay to gain the Action Card")) =>
-        {
-            (game.events.len() - 1, "offer".into())
+        PersistentEventType::Incident(_) => {
+            let suffix = if matches!(
+                &handler.request,
+                PersistentEventRequest::Payment(rs)
+                    if rs.iter().any(|r| r.name == "Pay to gain the Action Card")
+            ) {
+                "offer".to_owned()
+            } else {
+                format!("inc:{}", handler.priority)
+            };
+            (game.events.len() - 1, suffix)
         }
         _ => return None,
     };
@@ -543,27 +920,75 @@ pub fn take_ready(game: &mut Game) -> Option<EventResponse> {
         .iter()
         .position(|c| c.player == player && c.key == key)?;
     let response = &game.early_choices[at].response;
-    let valid = match (&handler.request, response) {
-        (PersistentEventRequest::SelectPlayer(r), EventResponse::SelectPlayer(p)) => {
-            r.choices.contains(p)
+    let valid = validate_response(&handler.request, response, game, player);
+    let choice = game.early_choices.remove(at);
+    valid.then_some(choice.response)
+}
+
+/// Authoritative validation of any saved `EventResponse` against the real live request.
+/// Centralized here so future policy-driven queued choices (e.g. max-boost Influence) can
+/// plug into one shared validation/resolution boundary.
+fn validate_response(
+    request: &PersistentEventRequest,
+    response: &EventResponse,
+    game: &Game,
+    player: usize,
+) -> bool {
+    let p = game.player(player);
+    match (request, response) {
+        (PersistentEventRequest::SelectPlayer(r), EventResponse::SelectPlayer(choice)) => {
+            r.choices.contains(choice)
+        }
+        (PersistentEventRequest::SelectPlayers(r), EventResponse::SelectPlayers(v)) => {
+            r.needed.contains(&(v.len() as u8)) && v.iter().all(|c| r.choices.contains(c))
         }
         (PersistentEventRequest::SelectAdvance(r), EventResponse::SelectAdvance(a)) => {
             r.choices.contains(a)
         }
+        (PersistentEventRequest::SelectUnitType(r), EventResponse::SelectUnitType(u)) => {
+            r.choices.contains(u)
+        }
         (PersistentEventRequest::SelectPositions(r), EventResponse::SelectPositions(v)) => {
-            r.needed.contains(&(v.len() as u8)) && v.iter().all(|p| r.choices.contains(p))
+            r.needed.contains(&(v.len() as u8)) && v.iter().all(|pos| r.choices.contains(pos))
+        }
+        (PersistentEventRequest::SelectUnits(r), EventResponse::SelectUnits(v)) => {
+            r.request.needed.contains(&(v.len() as u8))
+                && v.iter().all(|id| r.request.choices.contains(id))
+                && validate_units_selection(v, game, p).is_ok()
+        }
+        (PersistentEventRequest::SelectStructures(r), EventResponse::SelectStructures(v)) => {
+            let mut sorted = v.clone();
+            sorted.sort();
+            r.needed.contains(&(sorted.len() as u8))
+                && sorted.iter().all(|s| r.choices.contains(s))
+                && is_selected_structures_valid(game, &sorted)
         }
         (PersistentEventRequest::SelectHandCards(r), EventResponse::SelectHandCards(v)) => {
-            r.needed.contains(&(v.len() as u8)) && v.iter().all(|c| r.choices.contains(c))
+            r.needed.contains(&(v.len() as u8))
+                && v.iter().all(|c| r.choices.contains(c))
+                && validate_card_selection(v, game).is_ok()
         }
         (PersistentEventRequest::Payment(rs), EventResponse::Payment(v)) => {
-            rs.len() == 1
-                && v.len() == 1
-                && game.player(player).resources.has_at_least(&v[0])
-                && ((rs[0].optional && v[0].is_empty()) || rs[0].cost.is_valid_payment(&v[0]))
+            if rs.len() != v.len() {
+                return false;
+            }
+            let mut avail = p.resources.clone();
+            for (req, pile) in rs.iter().zip(v.iter()) {
+                if !avail.has_at_least(pile) {
+                    return false;
+                }
+                let ok = (req.optional && pile.is_empty()) || req.cost.is_valid_payment(pile);
+                if !ok {
+                    return false;
+                }
+                avail -= pile.clone();
+            }
+            true
         }
+        (PersistentEventRequest::ResourceReward(r), EventResponse::ResourceReward(pile)) => {
+            r.reward.payment_options.is_valid_payment(pile)
+        }
+        (PersistentEventRequest::BoolRequest(_), EventResponse::Bool(_)) => true,
         _ => false,
-    };
-    let choice = game.early_choices.remove(at);
-    valid.then_some(choice.response)
+    }
 }

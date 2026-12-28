@@ -46,7 +46,7 @@
           <div class="option-list">
             {#each offer.options as option}
               <button class:chosen={same(option.response, offer.selected)} disabled={$session.pending}
-                onclick={() => { controller.submit({QueueChoice:{key:offer.key,response:option.response}}); onclose(); }}>
+                onclick={() => { controller.submit({QueueChoice:{key:offer.key,response:option.response}}); if (!offer.key.includes('/inc:')) onclose(); }}>
                 {first ? 'Queue ' : ''}{option.label}{#if same(option.response, offer.selected)}<Check size={15} />{/if}
               </button>
             {/each}
