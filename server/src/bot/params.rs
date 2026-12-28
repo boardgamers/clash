@@ -183,6 +183,28 @@ pub struct BotParams {
     pub self_harm_penalty: f64,
     /// Tiny deterministic tie-breaker amplitude (keeps bot deterministic yet varied across seeds).
     pub tie_break_jitter: f64,
+
+    // -------------------------------------------------------------------------
+    // Within-turn beam-search lookahead & state evaluation
+    // -------------------------------------------------------------------------
+    /// Number of main decision plies to look ahead (0 disables lookahead and uses pure 1-ply IR).
+    pub lookahead_depth: usize,
+    /// Root beam width (kind-diverse top candidates expanded at ply 0).
+    pub lookahead_beam_width: usize,
+    /// Branching width at deeper plies (`ply >= 1`).
+    pub lookahead_inner_width: usize,
+    /// Hard cap on total engine-simulated nodes per `moveAI` call (keeps WASM fast).
+    pub lookahead_max_nodes: usize,
+    /// Discount factor per ply (`0.0..=1.0`, slightly prefers realizing gains sooner).
+    pub lookahead_discount: f64,
+    /// Number of representative terrain archetypes averaged when simulating an exploration move (1..=3).
+    pub explore_sample_count: usize,
+    /// Value of preserving 1 remaining turn action point in `evaluate_state`.
+    pub action_point_value: f64,
+    /// Value of preserving 1 remaining movement step inside an active Move action.
+    pub movement_step_value: f64,
+    /// Weight blending immediate IR shaping with lookahead state-delta (`0.0` = pure state eval).
+    pub lookahead_ir_blend: f64,
 }
 
 impl Default for BotParams {
@@ -289,6 +311,16 @@ impl BotParams {
             stop_movement_penalty: 1.2,
             self_harm_penalty: 25.0,
             tie_break_jitter: 0.08,
+
+            lookahead_depth: 3,
+            lookahead_beam_width: 8,
+            lookahead_inner_width: 3,
+            lookahead_max_nodes: 72,
+            lookahead_discount: 0.96,
+            explore_sample_count: 3,
+            action_point_value: 4.2,
+            movement_step_value: 1.1,
+            lookahead_ir_blend: 0.12,
         }
     }
 

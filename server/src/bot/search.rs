@@ -1,0 +1,425 @@
+use crate::action::{self, Action};
+use crate::bot::eval::evaluate_state;
+use crate::bot::ir::{ActionKindIR, GameContextIR, analyze_game, extract_ir, score_action};
+use crate::bot::params::BotParams;
+use crate::bot::{EvaluatedAction, candidates};
+use crate::content::persistent_events::PersistentEventType;
+use crate::game::{Game, GameContext, GameState};
+use crate::map::{Block, Terrain};
+use crate::movement::MovementAction;
+use crate::playing_actions::PlayingAction;
+
+/// Neutral deterministic RNG seed used inside lookahead rollouts so the bot
+/// can NEVER peek at upcoming live dice rolls or hidden card draws.
+const SIM_RNG_SEED: u128 = 0x5EED_B075_0000_0001;
+
+/// Representative public region archetypes used to compute expected value `E[V]`
+/// for exploration moves without ever inspecting hidden `unexplored_blocks` terrain.
+fn explore_archetypes() -> [(f64, [Terrain; 4]); 3] {
+    [
+        // Fertile / food-rich region
+        (
+            0.35,
+            [
+                Terrain::Fertile,
+                Terrain::Forest,
+                Terrain::Fertile,
+                Terrain::Mountain,
+            ],
+        ),
+        // Balanced Wood/Ore + Coast region
+        (
+            0.40,
+            [
+                Terrain::Forest,
+                Terrain::Mountain,
+                Terrain::Fertile,
+                Terrain::Water,
+            ],
+        ),
+        // Sparse / Water-Barren region
+        (
+            0.25,
+            [
+                Terrain::Barren,
+                Terrain::Water,
+                Terrain::Forest,
+                Terrain::Barren,
+            ],
+        ),
+    ]
+}
+
+struct SearchBudget {
+    nodes_remaining: usize,
+}
+
+impl SearchBudget {
+    fn new(max_nodes: usize) -> Self {
+        Self {
+            nodes_remaining: max_nodes,
+        }
+    }
+
+    fn take(&mut self) -> bool {
+        if self.nodes_remaining == 0 {
+            return false;
+        }
+        self.nodes_remaining -= 1;
+        true
+    }
+}
+
+/// Score root candidates using bounded within-turn beam search over `evaluate_state`.
+///
+/// Returns the candidates sorted best-first with updated lookahead scores.
+/// Falls back cleanly to the 1-ply IR ranking when `lookahead_depth == 0`,
+/// inside event responses, or during civilization setup.
+#[must_use]
+pub fn rank_with_lookahead(
+    game: &Game,
+    player_index: usize,
+    base_ranked: Vec<EvaluatedAction>,
+    params: &BotParams,
+) -> Vec<EvaluatedAction> {
+    if params.lookahead_depth == 0
+        || params.lookahead_beam_width == 0
+        || !game.events.is_empty()
+        || !matches!(game.state, GameState::Playing | GameState::Movement(_))
+        || base_ranked.len() <= 1
+    {
+        return base_ranked;
+    }
+
+    let root_beam = select_diverse_beam(&base_ranked, params.lookahead_beam_width);
+    let mut budget = SearchBudget::new(params.lookahead_max_nodes);
+    let base_val = evaluate_state(game, player_index, params);
+
+    let mut scored: Vec<EvaluatedAction> = Vec::with_capacity(root_beam.len());
+    for cand in root_beam {
+        if let Some(ev) = evaluate_action_branch(
+            game,
+            player_index,
+            &cand,
+            params.lookahead_depth,
+            params,
+            &mut budget,
+            base_val,
+        ) {
+            let blended = ev + cand.score * params.lookahead_ir_blend;
+            scored.push(EvaluatedAction {
+                action: cand.action,
+                ir: cand.ir,
+                score: blended,
+            });
+        }
+    }
+
+    if scored.is_empty() {
+        return base_ranked;
+    }
+
+    scored.sort_by(|a, b| b.score.total_cmp(&a.score));
+    scored
+}
+
+/// Select up to `width` candidates preserving diversity across `ActionKindIR`
+/// (so `Sanitation`, `Recruit(Settler)`, `Move`, `Collect`, `Construct`,
+/// `Happiness`, `CustomAction`, etc. all enter the lookahead beam!).
+fn select_diverse_beam(ranked: &[EvaluatedAction], width: usize) -> Vec<EvaluatedAction> {
+    if ranked.len() <= width {
+        return ranked.to_vec();
+    }
+
+    let mut picked: Vec<usize> = Vec::with_capacity(width);
+    let mut seen_kinds: Vec<ActionKindIR> = Vec::new();
+
+    // Pass 1: pick the highest-scoring non-pass candidate from each distinct ActionKindIR.
+    for (idx, item) in ranked.iter().enumerate() {
+        if picked.len() >= width {
+            break;
+        }
+        if matches!(
+            item.ir.kind,
+            ActionKindIR::EndTurn | ActionKindIR::StopMovement
+        ) {
+            continue;
+        }
+        if !seen_kinds.contains(&item.ir.kind) {
+            seen_kinds.push(item.ir.kind);
+            picked.push(idx);
+        }
+    }
+
+    // Pass 2: ensure key multi-step engine openers (`Advance::Sanitation` for 1-mood Settlers,
+    // `Recruit(Settler)` for batch-moving Settlers) enter the beam if legal and not yet picked.
+    if picked.len() < width {
+        for (idx, item) in ranked.iter().enumerate() {
+            if picked.len() >= width {
+                break;
+            }
+            if picked.contains(&idx) {
+                continue;
+            }
+            let is_strategic_opener = matches!(
+                &item.action,
+                Action::Playing(PlayingAction::Advance(a))
+                    if a.advance == crate::advance::Advance::Sanitation
+            ) || matches!(
+                &item.action,
+                Action::Playing(PlayingAction::Recruit(r)) if r.units.settlers > 0
+            );
+            if is_strategic_opener {
+                picked.push(idx);
+            }
+        }
+    }
+
+    // Pass 2b: include `EndTurn` / `StopMovement` as a baseline option if room remains.
+    if picked.len() < width {
+        for (idx, item) in ranked.iter().enumerate() {
+            if picked.len() >= width {
+                break;
+            }
+            if !picked.contains(&idx)
+                && matches!(
+                    item.ir.kind,
+                    ActionKindIR::EndTurn | ActionKindIR::StopMovement
+                )
+            {
+                picked.push(idx);
+            }
+        }
+    }
+
+    // Pass 3: fill remaining slots with top overall IR-ranked candidates.
+    for idx in 0..ranked.len() {
+        if picked.len() >= width {
+            break;
+        }
+        if !picked.contains(&idx) {
+            picked.push(idx);
+        }
+    }
+
+    picked.into_iter().map(|i| ranked[i].clone()).collect()
+}
+
+fn is_explore_move(game: &Game, action: &Action) -> bool {
+    matches!(
+        action,
+        Action::Movement(MovementAction::Move(mv))
+            if matches!(game.map.get(mv.destination), Some(Terrain::Unexplored))
+    )
+}
+
+fn is_combat_event(game: &Game) -> bool {
+    game.events.last().is_some_and(|e| {
+        matches!(
+            e.event_type,
+            PersistentEventType::CombatStart(_)
+                | PersistentEventType::CombatRoundStart(_)
+                | PersistentEventType::CombatRoundEnd(_)
+        )
+    })
+}
+
+fn evaluate_action_branch(
+    game: &Game,
+    player_index: usize,
+    cand: &EvaluatedAction,
+    depth_remaining: usize,
+    params: &BotParams,
+    budget: &mut SearchBudget,
+    parent_val: f64,
+) -> Option<f64> {
+    // Fair multi-outcome exploration sampling: average expected value across
+    // representative public terrain archetypes without peeking at hidden blocks!
+    if is_explore_move(game, &cand.action) && !game.map.unexplored_blocks.is_empty() {
+        let sample_count = params.explore_sample_count.clamp(1, 3);
+        let archetypes = explore_archetypes();
+        let mut weighted_sum = 0.0;
+        let mut total_weight = 0.0;
+
+        for (weight, terrain) in archetypes.into_iter().take(sample_count) {
+            if !budget.take() {
+                break;
+            }
+            let mut probe = sanitized_probe(game);
+            for hidden in &mut probe.map.unexplored_blocks {
+                hidden.block = Block::new(terrain.clone());
+            }
+            if let Some(val) = simulate_and_recurse(
+                probe,
+                player_index,
+                cand,
+                depth_remaining,
+                params,
+                budget,
+                parent_val,
+            ) {
+                weighted_sum += weight * val;
+                total_weight += weight;
+            }
+        }
+        return (total_weight > 0.0).then_some(weighted_sum / total_weight);
+    }
+
+    if !budget.take() {
+        return Some(parent_val + cand.score * 0.5);
+    }
+    let probe = sanitized_probe(game);
+    simulate_and_recurse(
+        probe,
+        player_index,
+        cand,
+        depth_remaining,
+        params,
+        budget,
+        parent_val,
+    )
+}
+
+fn sanitized_probe(game: &Game) -> Game {
+    let mut probe = game.clone();
+    probe.context = GameContext::AI;
+    probe.rng.seed = SIM_RNG_SEED;
+    probe
+}
+
+fn simulate_and_recurse(
+    mut probe: Game,
+    player_index: usize,
+    cand: &EvaluatedAction,
+    depth_remaining: usize,
+    params: &BotParams,
+    budget: &mut SearchBudget,
+    parent_val: f64,
+) -> Option<f64> {
+    let before_len = crate::game_api::log_length(&probe);
+    let before_events = probe.events.len();
+    let before_state = probe.state.clone();
+    let before_actions = probe.actions_left;
+    let before_player = probe.current_player_index;
+
+    if action::execute_without_undo(&mut probe, cand.action.clone(), player_index).is_err() {
+        return None;
+    }
+
+    let progressed = crate::game_api::log_length(&probe) != before_len
+        || probe.events.len() != before_events
+        || probe.state != before_state
+        || probe.actions_left != before_actions
+        || probe.current_player_index != before_player;
+    if !progressed {
+        return None;
+    }
+
+    // If this move started a battle, use analytical expected combat EV rather than
+    // rolling random battle dice inside lookahead.
+    if is_combat_event(&probe) {
+        return Some(parent_val + cand.ir.military_delta + cand.ir.vp_gain * params.vp_weight);
+    }
+
+    // Resolve any immediate non-combat self-owned responses (e.g. ExploreResolution,
+    // Aqueduct/Taxes/Sports rewards, optional payments) so we evaluate the real outcome.
+    resolve_self_responses(&mut probe, player_index, params);
+
+    // If combat opened during a nested response, return analytical EV.
+    if is_combat_event(&probe) {
+        return Some(parent_val + cand.ir.military_delta + cand.ir.vp_gain * params.vp_weight);
+    }
+
+    let state_val = evaluate_state(&probe, player_index, params);
+
+    // Stop recursing if:
+    // - we reached depth 1,
+    // - our turn ended / game finished / opponent is active,
+    // - or we explicitly chose EndTurn.
+    let still_our_turn = !matches!(probe.state, GameState::Finished)
+        && probe.events.is_empty()
+        && probe.current_player_index == player_index
+        && !matches!(cand.action, Action::Playing(PlayingAction::EndTurn));
+
+    if depth_remaining <= 1 || !still_our_turn || budget.nodes_remaining == 0 {
+        return Some(state_val);
+    }
+
+    // Expand inner ply with bounded width.
+    let ctx = analyze_game(&probe, player_index, params);
+    let inner_cands = rank_inner_candidates(&probe, player_index, &ctx, params);
+    let inner_beam = select_diverse_beam(&inner_cands, params.lookahead_inner_width);
+    if inner_beam.is_empty() {
+        return Some(state_val);
+    }
+
+    let mut best_future = state_val;
+    for next_cand in inner_beam {
+        if budget.nodes_remaining == 0 {
+            break;
+        }
+        if let Some(child_val) = evaluate_action_branch(
+            &probe,
+            player_index,
+            &next_cand,
+            depth_remaining - 1,
+            params,
+            budget,
+            state_val,
+        ) {
+            let discounted = state_val + (child_val - state_val) * params.lookahead_discount;
+            if discounted > best_future {
+                best_future = discounted;
+            }
+        }
+    }
+
+    Some(best_future)
+}
+
+fn rank_inner_candidates(
+    game: &Game,
+    player_index: usize,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> Vec<EvaluatedAction> {
+    let actions = candidates::generate_candidates(game, player_index, ctx, params);
+    let mut evaluated: Vec<EvaluatedAction> = actions
+        .into_iter()
+        .map(|action| {
+            let ir = extract_ir(game, player_index, &action, ctx, params);
+            let score = score_action(&ir, ctx, params);
+            EvaluatedAction { action, ir, score }
+        })
+        .collect();
+    evaluated.sort_by(|a, b| b.score.total_cmp(&a.score));
+    evaluated
+}
+
+fn resolve_self_responses(game: &mut Game, player_index: usize, params: &BotParams) {
+    for _ in 0..4 {
+        if matches!(game.state, GameState::Finished)
+            || game.events.is_empty()
+            || is_combat_event(game)
+            || game.active_player() != player_index
+        {
+            break;
+        }
+        let ctx = analyze_game(game, player_index, params);
+        let ranked = rank_inner_candidates(game, player_index, &ctx, params);
+        let mut applied = false;
+        for cand in ranked.into_iter().take(4) {
+            if action::execute_without_undo(game, cand.action, player_index).is_ok() {
+                applied = true;
+                break;
+            }
+        }
+        if !applied {
+            if let Ok(resp) = crate::withdrawal::response(game) {
+                let _ = action::execute_without_undo(game, Action::Response(resp), player_index);
+            } else {
+                break;
+            }
+        }
+    }
+}

@@ -1,7 +1,10 @@
 pub mod candidates;
+pub mod eval;
 pub mod ir;
 pub mod params;
+pub mod search;
 
+pub use eval::evaluate_state;
 pub use ir::{ActionIR, ActionKindIR, GameContextIR, GamePhaseIR, StrategicTag};
 pub use params::BotParams;
 
@@ -71,7 +74,8 @@ pub fn choose_action(
         return Err(format!("Player {player_index} is not an active player"));
     }
 
-    let ranked = evaluate_candidates(game, player_index, params);
+    let base_ranked = evaluate_candidates(game, player_index, params);
+    let ranked = search::rank_with_lookahead(game, player_index, base_ranked, params);
     // Validate top candidates against the authoritative rule engine so we never
     // emit an illegal move (and avoid infinite loops on non-advancing custom actions).
     for cand in ranked.into_iter().take(12) {

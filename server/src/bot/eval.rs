@@ -1,0 +1,260 @@
+use crate::advance::Advance;
+use crate::bot::ir::{
+    GameContextIR, GamePhaseIR, analyze_game, score_city_site, unit_combat_strength,
+    value_resources,
+};
+use crate::bot::params::BotParams;
+use crate::city::MoodState;
+use crate::city_pieces::Building;
+use crate::game::{Game, GameState};
+use crate::map::Terrain;
+
+/// Evaluate the strategic value of `game` from `player_index`'s perspective.
+///
+/// Used as the terminal/node evaluation function `V(s)` for within-turn
+/// beam-search lookahead (`search.rs`). All weights flow from `BotParams`,
+/// so tweaking parameters steers both 1-ply IR and multi-step lookahead uniformly.
+#[must_use]
+pub fn evaluate_state(game: &Game, player_index: usize, params: &BotParams) -> f64 {
+    let ctx = analyze_game(game, player_index, params);
+    evaluate_state_with_context(game, player_index, &ctx, params)
+}
+
+#[must_use]
+pub fn evaluate_state_with_context(
+    game: &Game,
+    player_index: usize,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> f64 {
+    let player = game.player(player_index);
+    let mut score = 0.0;
+
+    // 1. Direct Victory Points (scales up in late ages).
+    let vp_mult = if ctx.phase == GamePhaseIR::Late {
+        params.vp_weight * params.late_vp_multiplier
+    } else {
+        params.vp_weight
+    };
+    score += f64::from(player.victory_points(game)) * vp_mult;
+
+    // 2. Cities, buildings, Wonders, and real Clash mood-modified output (`mood_modified_size`).
+    let mut total_buildings = 0usize;
+    for (idx, city) in player.cities.iter().enumerate() {
+        let early_city_bonus = if idx < ctx.target_cities {
+            params.found_city_early_bonus * 0.75
+        } else {
+            0.0
+        };
+        score += params.found_city_base + early_city_bonus;
+
+        // Effective future Collect/Recruit capacity: Happy = size+1, Neutral = size, Angry = 1!
+        let eff_size = city.mood_modified_size(player) as f64;
+        let raw_size = (city.size() as f64).min(5.0);
+        score += eff_size * (params.happiness_per_step * 0.95);
+
+        // Explicit mood-economy value: Happy enables safe double-activation & +1 yield;
+        // Angry cripples multi-size cities down to 1 until cured.
+        match city.mood_state {
+            MoodState::Happy => {
+                score += params.happiness_action_economy_bonus * raw_size;
+            }
+            MoodState::Neutral => {}
+            MoodState::Angry => {
+                score -= params.second_activation_angry_penalty * (0.85 + 0.45 * raw_size);
+            }
+        }
+
+        // Buildings & Wonders in this city.
+        for b in city.pieces.buildings(Some(player_index)) {
+            total_buildings += 1;
+            score += params.construct_base * 0.45 + params.building_weight(b);
+            if b == Building::Fortress && ctx.threatened_cities.contains(&city.position) {
+                score += params.fortress_threat_bonus;
+            }
+            if b == Building::Port && ctx.coastal_cities > 0 {
+                score += params.advance_coastal_fishing_bonus * 0.3;
+            }
+        }
+        score += (city.pieces.wonders.len() as f64) * (params.wonder_base * 0.7);
+    }
+    let _ = total_buildings;
+
+    // 3. Owned Advances & Civilization Special Advances.
+    for adv in player.advances {
+        score += params.advance_base * 0.8 + params.advance_tier_bonus(adv) * 0.9;
+    }
+    // Owned civilization special advances carry strong engine value.
+    score += (player.special_advances.len() as f64) * (params.advance_special_bonus * 1.15);
+
+    if ctx.has_government {
+        score += params.advance_government_bonus * 0.85;
+    }
+    // `Tactics` unlocks movement for ALL army units & Leaders!
+    if ctx.has_tactics {
+        let mobility_value =
+            0.5 + (ctx.army_count.min(4) as f64) * 0.25 + if ctx.age >= 2 { 0.4 } else { 0.0 };
+        score += params.advance_tactics_urgency_bonus * mobility_value.min(1.5);
+    }
+    // `Sanitation` as an expansion engine (1-mood Settlers + Pestilence/Epidemics protection)
+    // is especially valuable while still expanding to target cities.
+    if player.has_advance(Advance::Sanitation) && ctx.cities_count < ctx.target_cities {
+        score += 3.5;
+    }
+    // Coastal `Fishing` / `Navigation` synergy.
+    if ctx.coastal_cities > 0 {
+        let scale = (ctx.coastal_cities.min(3) as f64) * 0.5 + 0.5;
+        if player.has_advance(Advance::Fishing) {
+            score += params.advance_coastal_fishing_bonus * scale;
+        }
+        if player.has_advance(Advance::Navigation) {
+            score += params.advance_coastal_fishing_bonus * scale * 0.6;
+        }
+    }
+    // `Storage` value when resource limits grow.
+    if player.has_advance(Advance::Storage) {
+        score += params.advance_storage_cap_bonus * 0.75;
+    }
+
+    // 4. Units & board positioning (Settlers on founding sites, garrisoned armies, ships).
+    let mut army_counted = 0usize;
+    let mut settler_slots_left = ctx.target_cities.saturating_sub(ctx.cities_count);
+    for unit in &player.units {
+        match unit.unit_type {
+            crate::unit::UnitType::Settler => {
+                let useful = settler_slots_left > 0;
+                if useful {
+                    settler_slots_left -= 1;
+                }
+                let base_settler = if useful {
+                    params.settler_unit_value + params.settler_early_bonus * 0.7
+                } else {
+                    params.settler_unit_value * 0.3
+                };
+                score += base_settler;
+
+                // Huge positional payoff when a Settler is already standing on a strong
+                // valid founding site (ready to found next action/turn!), or moving closer to one!
+                if useful {
+                    if unit.can_found_city(game) {
+                        let site_q = score_city_site(game, player, unit.position).max(0.0);
+                        score += params.settler_move_toward_site_weight * 2.1
+                            + site_q * (params.city_site_quality_weight * 0.75);
+                    } else if let Some((best_pos, _)) = ctx.city_sites.first() {
+                        let dist = unit.position.distance(*best_pos);
+                        let progress = (4u32.saturating_sub(dist.min(4))) as f64;
+                        score += progress * (params.settler_move_toward_site_weight * 0.55);
+                    }
+                }
+            }
+            crate::unit::UnitType::Ship => {
+                score += params.ship_unit_value;
+                // Ships adjacent to unexplored tiles are well-positioned for exploration.
+                if unit
+                    .position
+                    .neighbors()
+                    .into_iter()
+                    .any(|n| matches!(game.map.get(n), Some(Terrain::Unexplored)))
+                {
+                    score += 1.0;
+                }
+            }
+            crate::unit::UnitType::Leader(_) => {
+                let on_city = player.try_get_city(unit.position).is_some();
+                let escorted = player.units.iter().any(|other| {
+                    other.id != unit.id
+                        && other.position == unit.position
+                        && other.unit_type.is_army_unit()
+                });
+                let mut lval = params.leader_unit_value;
+                if !ctx.has_tactics && !ctx.threatened_cities.contains(&unit.position) {
+                    lval *= params.leader_without_tactics_damping;
+                } else if ctx.age <= 1
+                    && ctx.cities_count < 2
+                    && !ctx.threatened_cities.contains(&unit.position)
+                {
+                    lval *= params.leader_early_age_damping;
+                }
+                score += lval;
+                if !on_city && !escorted {
+                    score -= params.solo_leader_penalty;
+                }
+                army_counted += 1;
+            }
+            ut => {
+                army_counted += 1;
+                let within_target = (army_counted as f64) <= ctx.target_army + 1.0;
+                let scale = if within_target { 1.0 } else { 0.4 };
+                let uval = match ut {
+                    crate::unit::UnitType::Infantry => params.infantry_unit_value,
+                    crate::unit::UnitType::Cavalry => params.cavalry_unit_value,
+                    crate::unit::UnitType::Elephant => params.elephant_unit_value,
+                    _ => unit_combat_strength(ut) * 2.5,
+                };
+                // Without Tactics, immobile army units beyond 2 in a safe city are worth less.
+                let mobility = if ctx.has_tactics || ctx.threatened_cities.contains(&unit.position)
+                {
+                    1.0
+                } else {
+                    0.7
+                };
+                score += uval * scale * mobility;
+            }
+        }
+    }
+
+    // 5. Threat exposure penalty (having undefended threatened cities reduces state value;
+    //    garrisoning them or clearing nearby enemy/Barbarian threats raises state value!).
+    score -= (ctx.threatened_cities.len() as f64) * (params.defend_threatened_city_bonus * 0.65);
+
+    // 6. Resources on hand (discounted by `resource_spend_factor` so converting resources
+    //    into cities, buildings, advances, and happy mood yields net positive state value)
+    //    minus wasted resources.
+    score += value_resources(&player.resources, ctx, params) * params.resource_spend_factor;
+    score -= f64::from(player.wasted_resources.amount()) * params.waste_penalty;
+
+    // 7. Revealed map & founding-site optionality (drives fair expected-value exploration!).
+    let revealed_land = game
+        .map
+        .tiles
+        .values()
+        .filter(|t| !matches!(t, Terrain::Unexplored))
+        .count();
+    let explore_scale = if ctx.phase == GamePhaseIR::Early {
+        0.55
+    } else {
+        0.2
+    };
+    score += (revealed_land as f64) * explore_scale;
+
+    // Value of top revealed founding sites when still looking to expand (and extra value
+    // for revealed Fertile tiles on food-poor starts so EarlyScout naturally competes with Irrigation!).
+    let sites_wanted = ctx.target_cities.saturating_sub(ctx.cities_count).min(3);
+    if sites_wanted > 0 {
+        let top_sites: f64 = ctx
+            .city_sites
+            .iter()
+            .take(sites_wanted)
+            .map(|(_, q)| *q)
+            .sum();
+        score += top_sites * (params.city_site_quality_weight * 0.45);
+    }
+
+    // 8. Hand cards & pending objective opportunities.
+    score += (player.action_cards.len().min(5) as f64) * 1.1;
+    score += (player.wonder_cards.len().min(3) as f64) * 1.6;
+    score += (player.objective_cards.len().min(4) as f64) * 1.3;
+    score +=
+        (player.objective_opportunities.len() as f64) * (params.complete_objective_bonus * 0.6);
+
+    // 9. Remaining turn action points & movement steps (rewards free actions like Aqueduct /
+    //    FreeEconomy / Founder AND parallel multi-unit Move actions!).
+    if game.current_player_index == player_index && !matches!(game.state, GameState::Finished) {
+        score += f64::from(game.actions_left) * params.action_point_value;
+        if let GameState::Movement(ms) = &game.state {
+            score += f64::from(ms.movement_actions_left) * params.movement_step_value;
+        }
+    }
+
+    score
+}

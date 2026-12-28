@@ -630,3 +630,103 @@ fn bot_respects_leader_tactics_gate_city_mood_economy_and_scout_selection() {
         "Infantry should outscore solo Leader for scouting ({infantry_move_score} vs {leader_move_score})"
     );
 }
+
+#[test]
+fn lookahead_exploration_is_fair_and_deduces_free_actions_and_sanitation_settler_synergy() {
+    use server::action::Action;
+    use server::advance::{Advance, AdvanceAction};
+    use server::bot::search::rank_with_lookahead;
+    use server::map::{Block, Terrain};
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+
+    let params = BotParams::balanced();
+    assert!(params.lookahead_depth >= 3);
+
+    // 1. Fairness proof: changing hidden `unexplored_blocks` terrain MUST NOT change
+    //    lookahead scores or chosen actions (bot averages public terrain archetypes only).
+    let mut game_fertile_hidden = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-fair-explore".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    game_fertile_hidden = server::board_history::execute(
+        game_fertile_hidden,
+        Action::ChooseCivilization("Rome".into()),
+        0,
+    )
+    .unwrap();
+    game_fertile_hidden = server::board_history::execute(
+        game_fertile_hidden,
+        Action::ChooseCivilization("Greece".into()),
+        1,
+    )
+    .unwrap();
+
+    let mut game_barren_hidden = game_fertile_hidden.clone();
+    for b in &mut game_fertile_hidden.map.unexplored_blocks {
+        b.block = Block::new([
+            Terrain::Fertile,
+            Terrain::Fertile,
+            Terrain::Fertile,
+            Terrain::Fertile,
+        ]);
+    }
+    for b in &mut game_barren_hidden.map.unexplored_blocks {
+        b.block = Block::new([
+            Terrain::Barren,
+            Terrain::Barren,
+            Terrain::Barren,
+            Terrain::Barren,
+        ]);
+    }
+
+    let choice_a = choose_action(&game_fertile_hidden, 0, &params).unwrap();
+    let choice_b = choose_action(&game_barren_hidden, 0, &params).unwrap();
+    assert_eq!(
+        choice_a, choice_b,
+        "lookahead exploration must never peek at hidden unexplored_blocks"
+    );
+
+    // 2. Lookahead deduces Sanitation -> +1 mood -> 1-mood Settler / Aqueduct free action!
+    let mut sanitation_game = game_fertile_hidden;
+    sanitation_game.player_mut(0).resources = ResourcePile::food(2) + ResourcePile::wood(2);
+    sanitation_game.actions_left = 3;
+
+    let base = evaluate_candidates(&sanitation_game, 0, &params);
+    let searched = rank_with_lookahead(&sanitation_game, 0, base, &params);
+
+    // Rome's Aqueduct (free Sanitation!) or Sanitation itself should be evaluated by lookahead
+    // with a higher score than ending turn or wasting a plain single move.
+    let end_turn_score = searched
+        .iter()
+        .find(|e| matches!(e.action, Action::Playing(PlayingAction::EndTurn)))
+        .map_or(f64::NEG_INFINITY, |e| e.score);
+
+    let sanitation_or_aqueduct_score = searched
+        .iter()
+        .filter(|e| {
+            matches!(
+                &e.action,
+                Action::Playing(PlayingAction::Advance(AdvanceAction {
+                    advance: Advance::Sanitation,
+                    ..
+                }))
+            ) || matches!(
+                &e.action,
+                Action::Playing(PlayingAction::Custom(c))
+                    if c.action == server::content::custom_actions::CustomActionType::Aqueduct
+            )
+        })
+        .map(|e| e.score)
+        .fold(f64::NEG_INFINITY, f64::max);
+
+    assert!(
+        sanitation_or_aqueduct_score > end_turn_score + 10.0,
+        "lookahead should strongly value Aqueduct/Sanitation opening ({sanitation_or_aqueduct_score} vs EndTurn {end_turn_score})"
+    );
+}
