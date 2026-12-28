@@ -122,6 +122,21 @@ export function previewApi(): Plugin {
             revision++;
             persist();
           }
+          if (url.pathname === '/api/bot-move' && req.method === 'POST') {
+            if (!engine.ended(state)) {
+              const current = engine.currentPlayer(state);
+              const activeSeats = Array.isArray(current) ? current : [current];
+              const target =
+                Number.isInteger(body.seat) && activeSeats.includes(body.seat)
+                  ? body.seat
+                  : activeSeats[0];
+              if (Number.isInteger(target)) {
+                state = engine.moveAI(state, target);
+                revision++;
+                persist();
+              }
+            }
+          }
           if (url.pathname === '/api/chat' && req.method === 'POST') {
             if (body.seat !== 0 && body.seat !== 1)
               throw Error('Spectators cannot send messages in this preview.');
@@ -154,6 +169,8 @@ export function previewApi(): Plugin {
               state: engine.stripSecret(state, seat),
               settings: seat === undefined ? null : engine.playerSettings(state, seat),
               seat,
+              active,
+              ended: engine.ended(state),
               revision,
               activeScenario,
               messages,

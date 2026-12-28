@@ -210,7 +210,8 @@ pub(crate) fn discard_plans(game: &mut Game) {
     }
 }
 
-/// One legal step only. The shared live boundary records and drains these steps.
+/// One legal step for a withdrawn seat, driven by the heuristic bot (`moveAI`).
+/// The shared live boundary records and drains these steps as ordinary logged actions.
 /// Never skip an unresolved event, including events owned by a living opponent.
 pub(crate) fn next_action(game: &Game) -> Result<Option<Action>, String> {
     if matches!(game.state, GameState::Finished)
@@ -219,23 +220,8 @@ pub(crate) fn next_action(game: &Game) -> Result<Option<Action>, String> {
     {
         return Ok(None);
     }
-    if !game.events.is_empty() {
-        return response(game).map(|response| Some(Action::Response(response)));
-    }
-    Ok(match game.state {
-        GameState::Playing => Some(Action::Playing(
-            crate::playing_actions::PlayingAction::EndTurn,
-        )),
-        GameState::Movement(_) => Some(Action::Movement(crate::movement::MovementAction::Stop)),
-        GameState::ChooseCivilization => Some(Action::ChooseCivilization(
-            crate::game_setup::civilization_choices(game, game.active_player())
-                .first()
-                .ok_or("No civilization available for withdrawn seat")?
-                .name
-                .clone(),
-        )),
-        GameState::Finished => None,
-    })
+    let player = game.active_player();
+    crate::bot::choose_action(game, player, &crate::bot::BotParams::default()).map(Some)
 }
 
 #[cfg(test)]

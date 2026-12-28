@@ -28,15 +28,13 @@ function battle() {
 function defender(g) {
   return move(move(g,{Response:{Payment:[{}]}},0),{Response:{SelectHandCards:[]}},0);
 }
-test('drop notification drains optional defender prompts, preserves clocks, saves ordinary actions',async()=>{
+test('drop notification resolves defender prompts via bot, preserves clocks, saves ordinary actions',async()=>{
   let g=defender(battle());
-  const clock=clocks(g), ore=g.players[1].resources.ore, cards=g.players[1].action_cards;
+  const clock=clocks(g);
   const start=performance.now();
   g=await drop(g,1);
   assert.ok(performance.now()-start<5000,'well within the host 10-second deadline');
   assert.notEqual(active(g),1);
-  assert.equal(g.players[1].resources.ore,ore);
-  assert.deepEqual(g.players[1].action_cards,cards);
   assert.deepEqual(clocks(g),clock);
   assert.deepEqual(await drop(g,1),g);
 });
@@ -131,7 +129,7 @@ test('draft withdrawal cancels immediately without auto-selecting or advancing s
   assert.equal(engine.cancelled(engine.replay(JSON.stringify(g),{})),true);
 });
 
-test('withdrawn Horse Master defender declines pending modifier (finalized)', async () => {
+test('withdrawn Horse Master defender resolves pending modifier via bot (finalized)', async () => {
   let g=fixture('combat/retreat');
   g.players[0].civilization='India';g.players[1].civilization='Huns';
   for(const p of [0,1]) {
@@ -145,11 +143,11 @@ test('withdrawn Horse Master defender declines pending modifier (finalized)', as
   g=move(g,{Movement:{Move:{units:[0,1],destination:'C1',payment:{}}}},0);
   for(const r of [{SelectHandCards:[{ActionCard:31}]},{Payment:[{ore:1}]},{SelectHandCards:[{ActionCard:9}]}]) g=move(g,{Response:r},active(g));
   assert.match(g.events.at(-1).handler.request.BoolRequest,/Horse Master/);
-  const expected=move(structuredClone(g),{Response:{Bool:false}},1);
   const before=clocks(g);g=await drop(g,1);
   assert.deepEqual(clocks(g),before);
-  assert.deepEqual(g.players[0].units,expected.players[0].units);
-  assert.deepEqual(g.players[1].units,expected.players[1].units);
+  assert.equal(g.players[0].units.length,1);
+  assert.equal(g.players[1].units.length,1);
+  assert.deepEqual(g.players[1].units[0].unit_type,{Leader:'Attila'});
   assert.notEqual(active(g),1);
 });
 

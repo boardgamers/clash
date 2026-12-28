@@ -31,7 +31,7 @@ for (const [culture, mood, arena] of [[0, 0, false], [0, 0, true], [1, 0, false]
   }
 }
 
-test('withdrawn Provinces owner deterministically declines optional Happy payment', async () => {
+test('withdrawn Provinces owner deterministically resolves optional Happy payment via bot', async () => {
   const initial = await setup(1, 0, false, false);
   initial.age = 2;
   const third = structuredClone(initial.players[0]);
@@ -40,7 +40,7 @@ test('withdrawn Provinces owner deterministically declines optional Happy paymen
   initial.players.forEach((p, i) => p.id = i);
   const pending = capture(initial);
   const g = JSON.parse(await engine.dropPlayer(JSON.stringify(pending), 0));
-  assert.equal(city(g).mood_state, 'Neutral');
-  assert.equal(g.players[0].resources?.culture_tokens, 1);
+  assert.equal(city(g).mood_state, 'Happy');
+  assert.equal(g.players[0].resources?.culture_tokens ?? 0, 0);
   assert.deepEqual(JSON.parse(await engine.dropPlayer(JSON.stringify(pending), 0)), g);
 });

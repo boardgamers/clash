@@ -73,15 +73,11 @@ fn defender(g: Game) -> Game {
     play(g, 0, json!({"Response":{"SelectHandCards":[]}}))
 }
 #[test]
-fn dropped_defender_declines_steel_and_tactics_but_keeps_passive_board() {
+fn dropped_defender_plays_via_bot_and_preserves_clocks() {
     let g = defender(battle());
     assert_eq!(g.active_player(), 1);
-    let ore = g.player(1).resources.ore;
-    let cards = g.player(1).action_cards.clone();
     let clocks = server::timing::time_increments(&g);
     let g = drop(g, 1);
-    assert_eq!(g.player(1).resources.ore, ore);
-    assert_eq!(g.player(1).action_cards, cards);
     assert!(!g.player(1).cities.is_empty());
     assert_eq!(server::timing::time_increments(&g), clocks);
     assert_ne!(g.active_player(), 1);

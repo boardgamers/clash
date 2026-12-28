@@ -765,7 +765,7 @@ fn turn_advancement_wraparound_and_status_phase_follow_alternating_ring() {
 }
 
 #[test]
-fn single_drop_skips_cleanly_along_ring_and_advances_starting_player_along_ring() {
+fn single_drop_plays_bot_turn_along_ring_and_preserves_starting_player() {
     let mut game = new_team_game("ring-drop-skip");
     game.age = 2;
     game.starting_player_index = 0;
@@ -777,30 +777,28 @@ fn single_drop_skips_cleanly_along_ring_and_advances_starting_player_along_ring(
     assert!(!game_api::ended(&after_drop));
     assert_eq!(after_drop.human_players_sorted(0), vec![0, 1, 3]);
 
-    // Ending seat 0's turn skips dropped seat 2 -> seat 1 -> seat 3 -> round 2 seat 0!
+    // Ending seat 0's turn runs dropped seat 2's bot turn automatically via settle
+    // and lands on living seat 1 -> seat 3 -> round 2 seat 0!
     for &(expected_seat, expected_round) in &[(0, 1), (1, 1), (3, 1), (0, 2)] {
         assert_eq!(after_drop.current_player_index, expected_seat);
         assert_eq!(after_drop.round, expected_round);
         after_drop.actions_left = 0;
-        after_drop = try_execute_action(
+        after_drop = server::board_history::execute(
             after_drop,
             Action::Playing(PlayingAction::EndTurn),
             expected_seat,
         )
-        .expect("EndTurn skipping dropped seat along ring");
+        .expect("EndTurn advancing through bot-played dropped seat along ring");
     }
 
-    // Dropping the starting player (seat 0) while seat 1 is active advances starting_player_index
-    // clockwise along the ring [0, 2, 1, 3] to seat 2 (NOT seat 1!).
+    // Dropping the starting player (seat 0) keeps starting_player_index at 0
+    // because seat 0 continues taking turns via the bot in v2.
     let mut start_drop = new_team_game("ring-start-drop");
     start_drop.age = 2;
     start_drop.starting_player_index = 0;
     start_drop.current_player_index = 1;
     let after_start_drop = game_api::drop_player(start_drop, 0);
-    assert_eq!(
-        after_start_drop.starting_player_index, 2,
-        "starting_player_index should advance clockwise along [0, 2, 1, 3] from 0 to 2"
-    );
+    assert_eq!(after_start_drop.starting_player_index, 0);
 }
 
 #[test]

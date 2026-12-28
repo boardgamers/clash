@@ -309,6 +309,7 @@ fn advances(ai_actions: &mut AiActions, p: &Player, game: &Game) -> Vec<Action> 
     game.cache
         .get_advances()
         .values()
+        .sorted_by_key(|info| info.advance)
         .filter_map(|info| {
             let a = info.advance;
             if !p.can_advance_free(a, game) {

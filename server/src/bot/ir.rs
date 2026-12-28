@@ -1,0 +1,1178 @@
+use crate::action::Action;
+use crate::ai_collect::total_collect;
+use crate::bot::params::BotParams;
+use crate::card::HandCard;
+use crate::city::{MoodState, is_valid_city_terrain_for_player};
+use crate::content::persistent_events::{
+    EventResponse, PersistentEventRequest, PersistentEventType,
+};
+use crate::events::EventOrigin;
+use crate::game::Game;
+use crate::map::Terrain;
+use crate::movement::MovementAction;
+use crate::player::Player;
+use crate::playing_actions::PlayingAction;
+use crate::position::Position;
+use crate::resource::ResourceType;
+use crate::resource_pile::ResourcePile;
+
+use crate::unit::{Unit, UnitType};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap};
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub enum GamePhaseIR {
+    Early,
+    Mid,
+    Late,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ActionKindIR {
+    FoundCity,
+    Collect,
+    Advance,
+    Construct,
+    Recruit,
+    Move,
+    Happiness,
+    Influence,
+    ActionCard,
+    WonderCard,
+    CustomAction,
+    ChooseCivilization,
+    Response,
+    StopMovement,
+    EndTurn,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StrategicTag {
+    EarlyExpansion,
+    CoreEconomy,
+    CityGrowth,
+    MoodRecovery,
+    MilitaryBuild,
+    FavorableAttack,
+    UnfavorableAttack,
+    Defense,
+    Exploration,
+    Objective,
+    Wonder,
+    Tactics,
+    SelfHarm,
+    Pass,
+}
+
+/// Snapshot of strategic board/economy facts computed once per bot decision.
+#[derive(Clone, Debug)]
+pub struct GameContextIR {
+    pub player_index: usize,
+    pub age: u32,
+    pub round: u32,
+    pub phase: GamePhaseIR,
+    pub actions_left: u32,
+    pub cities_count: usize,
+    pub target_cities: usize,
+    pub settlers_count: usize,
+    pub army_count: usize,
+    pub target_army: f64,
+    pub ships_count: usize,
+    pub has_leader: bool,
+    pub has_government: bool,
+    pub resources: ResourcePile,
+    pub resource_limit: ResourcePile,
+    /// Dynamic multiplier per resource type based on scarcity & storage headroom.
+    pub resource_need: HashMap<ResourceType, f64>,
+    /// Valid revealed city founding sites paired with site quality score.
+    pub city_sites: Vec<(Position, f64)>,
+    /// Own cities that are undefended or near enemy units.
+    pub threatened_cities: Vec<Position>,
+    /// Enemy (human or barbarian) cities: `(position, is_barbarian, defender_strength)`.
+    pub enemy_cities: Vec<(Position, bool, f64)>,
+    /// Enemy armies on the map: `(position, is_barbarian_or_pirate, strength)`.
+    pub enemy_stacks: Vec<(Position, bool, f64)>,
+    /// Advances needed by Wonders currently held in hand.
+    pub wonder_prereq_advances: Vec<crate::advance::Advance>,
+}
+
+/// Intermediary representation of any candidate `Action` (playing, movement,
+/// setup, or event response) so `BotParams` heuristics apply uniformly.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ActionIR {
+    pub kind: ActionKindIR,
+    pub resources_gained: ResourcePile,
+    pub resources_spent: ResourcePile,
+    pub wasted_resources: u8,
+    pub mood_delta: f64,
+    pub vp_gain: f64,
+    pub economic_value: f64,
+    pub military_delta: f64,
+    pub exploration_value: f64,
+    pub card_value: f64,
+    pub control_delta: f64,
+    pub tags: Vec<StrategicTag>,
+}
+
+impl ActionIR {
+    #[must_use]
+    pub fn new(kind: ActionKindIR) -> Self {
+        Self {
+            kind,
+            resources_gained: ResourcePile::empty(),
+            resources_spent: ResourcePile::empty(),
+            wasted_resources: 0,
+            mood_delta: 0.0,
+            vp_gain: 0.0,
+            economic_value: 0.0,
+            military_delta: 0.0,
+            exploration_value: 0.0,
+            card_value: 0.0,
+            control_delta: 0.0,
+            tags: Vec::new(),
+        }
+    }
+
+    pub fn tag(&mut self, tag: StrategicTag) {
+        if !self.tags.contains(&tag) {
+            self.tags.push(tag);
+        }
+    }
+}
+
+/// Estimate the combat strength of a slice of units (for tactical attack/defense heuristics).
+#[must_use]
+pub fn stack_combat_strength(units: &[&Unit]) -> f64 {
+    units
+        .iter()
+        .map(|u| unit_combat_strength(u.unit_type))
+        .sum()
+}
+
+#[must_use]
+pub fn unit_combat_strength(unit_type: UnitType) -> f64 {
+    match unit_type {
+        UnitType::Infantry => 1.0,
+        UnitType::Cavalry => 1.35,
+        UnitType::Elephant => 1.65,
+        UnitType::Ship => 1.2,
+        UnitType::Leader(_) => 1.75,
+        UnitType::Settler => 0.0,
+    }
+}
+
+/// Estimate defending strength at `pos` against `attacker_player` (includes city Fortress).
+#[must_use]
+pub fn defender_strength_at(
+    game: &Game,
+    attacker: usize,
+    pos: Position,
+) -> Option<(usize, bool, f64)> {
+    for enemy in &game.players {
+        if enemy.index == attacker || are_teammates(game, attacker, enemy.index) {
+            continue;
+        }
+        let units: Vec<&Unit> = enemy
+            .units
+            .iter()
+            .filter(|u| u.position == pos && !u.is_transported())
+            .collect();
+        let city = enemy.try_get_city(pos);
+        if units.is_empty() && city.is_none() {
+            continue;
+        }
+        let mut strength = stack_combat_strength(&units);
+        if let Some(c) = city {
+            if c.pieces.fortress.is_some() {
+                strength += 1.4;
+            }
+            if c.pieces.wonders.contains(&crate::wonder::Wonder::GreatWall) {
+                strength += 0.9;
+            }
+        }
+        let is_npc = !enemy.is_human();
+        return Some((enemy.index, is_npc, strength));
+    }
+    None
+}
+
+/// Score a land tile as a prospective city founding site based on its surrounding
+/// revealed resources and distance from existing cities.
+#[must_use]
+pub fn score_city_site(game: &Game, player: &Player, pos: Position) -> f64 {
+    let Some(center) = game.map.get(pos) else {
+        return -10.0;
+    };
+    if !is_valid_city_terrain_for_player(center, player) {
+        return -10.0;
+    }
+    if game.try_get_any_city(pos).is_some() {
+        return -10.0;
+    }
+
+    let mut score = 0.0;
+    let mut fertile = 0u8;
+    let mut forest = 0u8;
+    let mut mountain = 0u8;
+    let mut water = 0u8;
+    let mut unexplored = 0u8;
+
+    for tile_pos in std::iter::once(pos).chain(pos.neighbors()) {
+        match game.map.get(tile_pos) {
+            Some(Terrain::Fertile) => {
+                fertile += 1;
+                score += 1.15;
+            }
+            Some(Terrain::Forest) => {
+                forest += 1;
+                score += 1.05;
+            }
+            Some(Terrain::Mountain) => {
+                mountain += 1;
+                score += 1.0;
+            }
+            Some(Terrain::Water) => {
+                water += 1;
+                score += 0.45;
+            }
+            Some(Terrain::Unexplored) => {
+                unexplored += 1;
+                score += 0.3;
+            }
+            _ => {}
+        }
+    }
+
+    // Bonus for resource diversity (having food + wood + ore nearby is huge in Clash).
+    if fertile > 0 && forest > 0 {
+        score += 1.2;
+    }
+    if mountain > 0 && (fertile > 0 || forest > 0) {
+        score += 0.8;
+    }
+    if water > 0 {
+        score += 0.35;
+    }
+    if unexplored > 0 {
+        score += 0.25;
+    }
+
+    // Avoid crowding right next to our own existing cities (tile overlap wastes collection).
+    let min_own_dist = player
+        .cities
+        .iter()
+        .map(|c| c.position.distance(pos))
+        .min()
+        .unwrap_or(4);
+    if min_own_dist <= 1 {
+        score -= 2.4;
+    } else if min_own_dist == 2 {
+        score += 0.6;
+    } else if min_own_dist == 3 {
+        score += 0.9;
+    }
+
+    // Avoid founding right next to an enemy army stack.
+    let adjacent_enemy = game.players.iter().any(|other| {
+        other.index != player.index
+            && !are_teammates(game, player.index, other.index)
+            && other
+                .units
+                .iter()
+                .any(|u| u.unit_type.is_army_unit() && u.position.distance(pos) <= 1)
+    });
+    if adjacent_enemy {
+        score -= 3.5;
+    }
+
+    score
+}
+
+/// Build the once-per-decision `GameContextIR` for `player_index`.
+#[must_use]
+pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> GameContextIR {
+    let player = game.player(player_index);
+    let phase = if game.age <= params.early_age_limit {
+        GamePhaseIR::Early
+    } else if game.age >= params.late_vp_age {
+        GamePhaseIR::Late
+    } else {
+        GamePhaseIR::Mid
+    };
+
+    let target_cities = if phase == GamePhaseIR::Early {
+        params.target_cities_early
+    } else {
+        params.target_cities_late
+    };
+
+    let cities_count = player.cities.len();
+    let settlers_count = player.units.iter().filter(|u| u.is_settler()).count();
+    let army_count = player
+        .units
+        .iter()
+        .filter(|u| u.unit_type.is_army_unit())
+        .count();
+    let ships_count = player.units.iter().filter(|u| u.is_ship()).count();
+    let has_leader = player.units.iter().any(|u| u.is_leader());
+    let has_government = game
+        .cache
+        .get_governments()
+        .iter()
+        .any(|g| g.advances.iter().any(|a| player.has_advance(a.advance)));
+    let target_army = (cities_count.max(1) as f64) * params.target_army_per_city;
+
+    let mut resource_need = HashMap::new();
+    for r in ResourceType::all() {
+        let have = f64::from(player.resources.get(&r));
+        let limit = match r {
+            ResourceType::MoodTokens | ResourceType::CultureTokens | ResourceType::Captives => 6.0,
+            _ => f64::from(player.resource_limit.get(&r)).max(1.0),
+        };
+        let fill_ratio = (have / limit).clamp(0.0, 1.0);
+        // Low stock -> 1 + scarcity_bonus; near cap -> drops toward 0.35.
+        let need = 1.0 + params.scarcity_bonus * (1.0 - fill_ratio) - 0.65 * fill_ratio;
+        resource_need.insert(r, need.max(0.25));
+    }
+
+    // Collect revealed valid founding sites if we still want cities or have settlers.
+    let mut city_sites = Vec::new();
+    if cities_count < target_cities || settlers_count > 0 {
+        for (&pos, terrain) in &game.map.tiles {
+            if is_valid_city_terrain_for_player(terrain, player)
+                && game.try_get_any_city(pos).is_none()
+            {
+                let quality = score_city_site(game, player, pos);
+                if quality > 0.0 {
+                    city_sites.push((pos, quality));
+                }
+            }
+        }
+        city_sites.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        city_sites.truncate(12);
+    }
+
+    // Scan enemy cities and stacks once (BTreeMap guarantees cross-process determinism).
+    let mut enemy_cities = Vec::new();
+    let mut enemy_stacks = Vec::new();
+    for other in &game.players {
+        if other.index == player_index || are_teammates(game, player_index, other.index) {
+            continue;
+        }
+        let is_npc = !other.is_human();
+        for city in &other.cities {
+            let strength =
+                defender_strength_at(game, player_index, city.position).map_or(0.0, |(_, _, s)| s);
+            enemy_cities.push((city.position, is_npc, strength));
+        }
+        let mut by_pos: BTreeMap<Position, f64> = BTreeMap::new();
+        for u in &other.units {
+            if !u.is_transported() && (u.unit_type.is_army_unit() || u.is_ship()) {
+                *by_pos.entry(u.position).or_default() += unit_combat_strength(u.unit_type);
+            }
+        }
+        for (pos, str_val) in by_pos {
+            enemy_stacks.push((pos, is_npc, str_val));
+        }
+    }
+
+    // Identify threatened own cities.
+    let threatened_cities = player
+        .cities
+        .iter()
+        .filter(|city| {
+            let defenders: f64 = player
+                .units
+                .iter()
+                .filter(|u| u.position == city.position && u.unit_type.is_army_unit())
+                .map(|u| unit_combat_strength(u.unit_type))
+                .sum();
+            let nearby_threat: f64 = enemy_stacks
+                .iter()
+                .filter(|(pos, _, _)| pos.distance(city.position) <= 2)
+                .map(|(_, _, s)| *s)
+                .sum();
+            nearby_threat > defenders || (nearby_threat > 0.0 && defenders < 1.0)
+        })
+        .map(|c| c.position)
+        .collect();
+
+    // Wonder prerequisite advances from hand.
+    let wonder_prereq_advances = player
+        .wonder_cards
+        .iter()
+        .map(|w| game.cache.get_wonder(*w).required_advance)
+        .filter(|a| !player.has_advance(*a))
+        .collect();
+
+    GameContextIR {
+        player_index,
+        age: game.age,
+        round: game.round,
+        phase,
+        actions_left: game.actions_left,
+        cities_count,
+        target_cities,
+        settlers_count,
+        army_count,
+        target_army,
+        ships_count,
+        has_leader,
+        has_government,
+        resources: player.resources.clone(),
+        resource_limit: player.resource_limit.clone(),
+        resource_need,
+        city_sites,
+        threatened_cities,
+        enemy_cities,
+        enemy_stacks,
+        wonder_prereq_advances,
+    }
+}
+
+/// Compute how many resources in `gain` would overflow storage limits.
+#[must_use]
+pub fn count_wasted_resources(player: &Player, gain: &ResourcePile) -> u8 {
+    let mut wasted = 0u8;
+    for r in ResourceType::all() {
+        let amt = gain.get(&r);
+        if amt == 0
+            || matches!(
+                r,
+                ResourceType::MoodTokens | ResourceType::CultureTokens | ResourceType::Captives
+            )
+        {
+            continue;
+        }
+        let limit = player.resource_limit.get(&r);
+        let have = player.resources.get(&r);
+        let overflow = have.saturating_add(amt).saturating_sub(limit);
+        wasted = wasted.saturating_add(overflow);
+    }
+    wasted
+}
+
+/// Value a `ResourcePile` using `BotParams` weights and `GameContextIR` scarcity multipliers.
+#[must_use]
+pub fn value_resources(pile: &ResourcePile, ctx: &GameContextIR, params: &BotParams) -> f64 {
+    ResourceType::all()
+        .into_iter()
+        .map(|r| {
+            let amt = f64::from(pile.get(&r));
+            if amt == 0.0 {
+                return 0.0;
+            }
+            let base = params.resource_weight(r);
+            let need = ctx.resource_need.get(&r).copied().unwrap_or(1.0);
+            amt * base * need
+        })
+        .sum()
+}
+
+/// Lower any candidate `Action` into its uniform `ActionIR`.
+#[must_use]
+pub fn extract_ir(
+    game: &Game,
+    player_index: usize,
+    action: &Action,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> ActionIR {
+    let player = game.player(player_index);
+    match action {
+        Action::ChooseCivilization(name) => extract_choose_civ_ir(name),
+        Action::Playing(playing) => extract_playing_ir(game, player, playing, ctx, params),
+        Action::Movement(movement) => extract_movement_ir(game, player, movement, ctx, params),
+        Action::Response(response) => extract_response_ir(game, player, response, ctx, params),
+        _ => {
+            let mut ir = ActionIR::new(ActionKindIR::EndTurn);
+            ir.control_delta = -params.self_harm_penalty;
+            ir.tag(StrategicTag::Pass);
+            ir
+        }
+    }
+}
+
+fn are_teammates(game: &Game, a: usize, b: usize) -> bool {
+    game.player_team(a)
+        .is_some_and(|team_a| game.player_team(b) == Some(team_a))
+}
+
+fn extract_choose_civ_ir(name: &str) -> ActionIR {
+    let mut ir = ActionIR::new(ActionKindIR::ChooseCivilization);
+    // Slight preference for straightforward economic/all-round civilizations when drafting.
+    ir.economic_value = match name {
+        "Rome" | "Greece" | "Egypt" | "China" | "Babylonia" => 2.0,
+        "Vikings" | "Persia" | "Japan" | "Maya" => 1.5,
+        _ => 1.0,
+    };
+    ir
+}
+
+fn extract_playing_ir(
+    game: &Game,
+    player: &Player,
+    playing: &PlayingAction,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> ActionIR {
+    match playing {
+        PlayingAction::FoundCity { settler } => {
+            let mut ir = ActionIR::new(ActionKindIR::FoundCity);
+            let pos = player
+                .try_get_unit(*settler)
+                .map_or(Position::from_offset("A1"), |u| u.position);
+            let site_quality = score_city_site(game, player, pos).max(0.0);
+            ir.vp_gain = 1.0;
+            ir.economic_value =
+                params.found_city_base + site_quality * params.city_site_quality_weight;
+            if ctx.cities_count < ctx.target_cities {
+                ir.economic_value += params.found_city_early_bonus;
+                ir.tag(StrategicTag::EarlyExpansion);
+            }
+            ir
+        }
+        PlayingAction::Collect(collect) => {
+            let mut ir = ActionIR::new(ActionKindIR::Collect);
+            let gained = total_collect(&collect.collections);
+            ir.wasted_resources = count_wasted_resources(player, &gained);
+            ir.resources_gained = gained;
+            if let Some(city) = player.try_get_city(collect.city_position) {
+                match city.mood_state {
+                    MoodState::Happy => {
+                        ir.mood_delta = -params.collect_mood_drop_penalty * 0.5;
+                    }
+                    MoodState::Neutral => {
+                        ir.mood_delta = -params.collect_mood_drop_penalty;
+                        if city.is_activated() {
+                            ir.mood_delta -= params.collect_angry_penalty;
+                        }
+                    }
+                    MoodState::Angry => {
+                        ir.mood_delta = -params.collect_angry_penalty;
+                    }
+                }
+            }
+            ir.tag(StrategicTag::CoreEconomy);
+            ir
+        }
+        PlayingAction::Advance(adv) => {
+            let mut ir = ActionIR::new(ActionKindIR::Advance);
+            ir.resources_spent = adv.payment.clone();
+            ir.vp_gain = 0.5;
+            let mut econ = params.advance_base + params.advance_tier_bonus(adv.advance);
+            if !ctx.has_government && is_government_lead(game, adv.advance) {
+                econ += params.advance_government_bonus;
+            }
+            if ctx.wonder_prereq_advances.contains(&adv.advance) {
+                econ += params.advance_wonder_synergy_bonus;
+            }
+            // Extra early value for Food/Storage/Writing/Mining before mid-game.
+            if ctx.phase == GamePhaseIR::Early
+                && params.advance_tier_bonus(adv.advance) >= params.advance_core_econ_bonus
+            {
+                econ += 2.0;
+                ir.tag(StrategicTag::CoreEconomy);
+            }
+            ir.economic_value = econ;
+            ir
+        }
+        PlayingAction::Construct(c) => {
+            let mut ir = ActionIR::new(ActionKindIR::Construct);
+            ir.resources_spent = c.payment.clone();
+            ir.vp_gain = 1.0;
+            let mut econ = params.construct_base + params.building_weight(c.city_piece);
+            if let Some(city) = player.try_get_city(c.city_position) {
+                if city.size() < 4 {
+                    econ += params.city_size_growth_bonus;
+                    ir.tag(StrategicTag::CityGrowth);
+                }
+                if city.mood_state == MoodState::Angry {
+                    ir.mood_delta -= params.collect_angry_penalty * 0.5;
+                }
+            }
+            ir.economic_value = econ;
+            ir
+        }
+        PlayingAction::Recruit(r) => {
+            let mut ir = ActionIR::new(ActionKindIR::Recruit);
+            ir.resources_spent = r.payment.clone();
+            let mut value = params.recruit_base;
+            let mut military = 0.0;
+            if r.units.settlers > 0 {
+                let want_settler = ctx.cities_count + ctx.settlers_count < ctx.target_cities;
+                let per_settler = if want_settler {
+                    params.settler_unit_value + params.settler_early_bonus
+                } else {
+                    params.settler_unit_value * 0.25
+                };
+                value += f64::from(r.units.settlers) * per_settler;
+                if want_settler {
+                    ir.tag(StrategicTag::EarlyExpansion);
+                }
+            }
+            let army_need = ((ctx.target_army - ctx.army_count as f64) / ctx.target_army.max(1.0))
+                .clamp(0.2, 1.5);
+            military += f64::from(r.units.infantry) * params.infantry_unit_value * army_need;
+            military += f64::from(r.units.cavalry) * params.cavalry_unit_value * army_need;
+            military += f64::from(r.units.elephants) * params.elephant_unit_value * army_need;
+            if r.units.ships > 0 {
+                let ship_need = if ctx.ships_count < 2 { 1.1 } else { 0.45 };
+                military += f64::from(r.units.ships) * params.ship_unit_value * ship_need;
+            }
+            if r.units.has_leader() {
+                military += params.leader_unit_value;
+            }
+            if ctx.threatened_cities.contains(&r.city_position) && military > 0.0 {
+                military += params.defend_threatened_city_bonus * 0.7;
+                ir.tag(StrategicTag::Defense);
+            }
+            if military > 0.0 {
+                ir.tag(StrategicTag::MilitaryBuild);
+            }
+            ir.economic_value = value;
+            ir.military_delta = military;
+            ir
+        }
+        PlayingAction::IncreaseHappiness(h) => {
+            let mut ir = ActionIR::new(ActionKindIR::Happiness);
+            ir.resources_spent = h.payment.clone();
+            let mut gain = 0.0;
+            for &(pos, steps) in &h.happiness_increases {
+                if let Some(city) = player.try_get_city(pos) {
+                    let size_factor = (city.size() as f64).min(4.0) * 0.45 + 0.55;
+                    gain += f64::from(steps) * params.happiness_per_step * size_factor;
+                    if city.mood_state == MoodState::Angry {
+                        gain += params.happiness_angry_cure_bonus;
+                    }
+                }
+            }
+            ir.mood_delta = gain;
+            ir.tag(StrategicTag::MoodRecovery);
+            ir
+        }
+        PlayingAction::InfluenceCultureAttempt(attempt) => {
+            let mut ir = ActionIR::new(ActionKindIR::Influence);
+            ir.vp_gain = 0.45;
+            ir.economic_value = params.influence_culture_base;
+            if game
+                .try_get_any_city(attempt.selected_structure.position)
+                .is_some()
+            {
+                ir.economic_value += 1.0;
+            }
+            ir
+        }
+        PlayingAction::ActionCard(card_id) => {
+            let mut ir = ActionIR::new(ActionKindIR::ActionCard);
+            ir.card_value = params.action_card_base;
+            // Slightly prefer playing cards when hand is filling up.
+            if player.action_cards.len() >= 4 {
+                ir.card_value += 2.0;
+            }
+            // Great People (100+) are high impact.
+            if *card_id >= 100 {
+                ir.card_value += 3.5;
+            }
+            ir
+        }
+        PlayingAction::WonderCard(wonder) => {
+            let mut ir = ActionIR::new(ActionKindIR::WonderCard);
+            let info = game.cache.get_wonder(*wonder);
+            ir.resources_spent = info.cost.default.clone();
+            ir.vp_gain =
+                f64::from(info.owned_victory_points) + f64::from(info.built_victory_points);
+            ir.economic_value = params.wonder_base;
+            ir.tag(StrategicTag::Wonder);
+            ir
+        }
+        PlayingAction::Custom(_) => {
+            let mut ir = ActionIR::new(ActionKindIR::CustomAction);
+            ir.economic_value = params.custom_action_base;
+            ir
+        }
+        PlayingAction::EndTurn => {
+            let mut ir = ActionIR::new(ActionKindIR::EndTurn);
+            if ctx.actions_left > 0 {
+                ir.control_delta =
+                    -params.end_turn_penalty_per_action_left * f64::from(ctx.actions_left);
+            } else {
+                ir.control_delta = 0.5;
+            }
+            ir.tag(StrategicTag::Pass);
+            ir
+        }
+    }
+}
+
+fn extract_movement_ir(
+    game: &Game,
+    player: &Player,
+    movement: &MovementAction,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> ActionIR {
+    match movement {
+        MovementAction::Stop => {
+            let mut ir = ActionIR::new(ActionKindIR::StopMovement);
+            ir.control_delta = -params.stop_movement_penalty;
+            ir.tag(StrategicTag::Pass);
+            ir
+        }
+        MovementAction::Move(mv) => {
+            let mut ir = ActionIR::new(ActionKindIR::Move);
+            ir.resources_spent = mv.payment.clone();
+            let dest = mv.destination;
+            let moving_units: Vec<&Unit> = mv
+                .units
+                .iter()
+                .filter_map(|id| player.try_get_unit(*id))
+                .collect();
+            if moving_units.is_empty() {
+                return ir;
+            }
+            let start = moving_units[0].position;
+            let has_settler = moving_units.iter().any(|u| u.is_settler());
+            let has_ship = moving_units.iter().any(|u| u.is_ship());
+            let army_units: Vec<&Unit> = moving_units
+                .iter()
+                .copied()
+                .filter(|u| u.unit_type.is_army_unit())
+                .collect();
+            let attack_str = stack_combat_strength(&moving_units);
+
+            // 1. Exploring an unexplored tile.
+            if matches!(game.map.get(dest), Some(Terrain::Unexplored)) {
+                ir.exploration_value += params.explore_base;
+                if ctx.phase == GamePhaseIR::Early {
+                    ir.exploration_value += params.explore_early_bonus;
+                }
+                if has_ship || moving_units.len() == 1 {
+                    ir.exploration_value += 1.5;
+                }
+                ir.tag(StrategicTag::Exploration);
+            }
+
+            // 2. Attacking an enemy/barbarian/pirate tile.
+            if let Some((_, is_npc, def_str)) = defender_strength_at(game, player.index, dest) {
+                let effective_def = def_str.max(0.45);
+                let ratio = attack_str / effective_def;
+                let enemy_city = ctx.enemy_cities.iter().any(|(p, _, _)| *p == dest);
+                if ratio >= params.attack_min_strength_ratio || def_str == 0.0 {
+                    ir.military_delta += params.attack_favorable_bonus * ratio.min(2.2);
+                    if enemy_city {
+                        ir.military_delta += params.attack_city_bonus;
+                        ir.vp_gain += 1.0;
+                    }
+                    if is_npc {
+                        ir.military_delta += params.attack_barbarian_bonus;
+                    }
+                    ir.tag(StrategicTag::FavorableAttack);
+                } else {
+                    ir.military_delta -= params.attack_unfavorable_penalty * (1.2 - ratio).max(0.4);
+                    ir.tag(StrategicTag::UnfavorableAttack);
+                }
+                // Never walk a lone Settler into an enemy stack!
+                if has_settler && army_units.is_empty() {
+                    ir.control_delta -= params.self_harm_penalty;
+                    ir.tag(StrategicTag::SelfHarm);
+                }
+            }
+
+            // 3. Settler moving toward a good founding site (and NOT away from one!).
+            if has_settler && ctx.cities_count < ctx.target_cities {
+                let start_can_found = moving_units
+                    .iter()
+                    .any(|u| u.is_settler() && u.can_found_city(game));
+                let dest_quality = score_city_site(game, player, dest);
+                let start_quality = score_city_site(game, player, start);
+
+                if !start_can_found && dest_quality > 0.0 {
+                    // Stepping directly onto a valid founding tile!
+                    ir.exploration_value +=
+                        params.settler_move_toward_site_weight * 2.2 + dest_quality * 1.2;
+                    ir.tag(StrategicTag::EarlyExpansion);
+                } else if !start_can_found {
+                    // Moving closer to the best known founding site.
+                    if let Some((best_pos, _)) = ctx.city_sites.first() {
+                        let d_before = start.distance(*best_pos);
+                        let d_after = dest.distance(*best_pos);
+                        if d_after < d_before {
+                            ir.exploration_value += params.settler_move_toward_site_weight
+                                * f64::from(d_before - d_after);
+                            ir.tag(StrategicTag::EarlyExpansion);
+                        }
+                    }
+                } else if dest_quality > start_quality + 1.8 {
+                    // Stepping to a significantly better founding site.
+                    ir.exploration_value += (dest_quality - start_quality) * 1.2;
+                } else {
+                    // Already standing on a good founding site: discourage pointless wandering.
+                    ir.control_delta -= 2.5;
+                }
+            }
+
+            // 4. Army defending a threatened city or repositioning toward targets.
+            if !army_units.is_empty() && defender_strength_at(game, player.index, dest).is_none() {
+                if ctx.threatened_cities.contains(&dest) && !ctx.threatened_cities.contains(&start)
+                {
+                    ir.military_delta += params.defend_threatened_city_bonus;
+                    ir.tag(StrategicTag::Defense);
+                } else if ctx.threatened_cities.contains(&start) {
+                    // Don't abandon a threatened city!
+                    ir.military_delta -= params.defend_threatened_city_bonus * 0.8;
+                } else if let Some((target_pos, _, _)) = ctx
+                    .enemy_cities
+                    .iter()
+                    .min_by_key(|(p, _, _)| p.distance(start))
+                {
+                    let d_before = start.distance(*target_pos);
+                    let d_after = dest.distance(*target_pos);
+                    if d_after < d_before && attack_str >= 2.0 {
+                        ir.military_delta +=
+                            params.reposition_toward_front_weight * f64::from(d_before - d_after);
+                    }
+                }
+                // Moving adjacent to an unexplored region to explore next step.
+                let adj_unexplored_after = dest
+                    .neighbors()
+                    .into_iter()
+                    .filter(|n| matches!(game.map.get(*n), Some(Terrain::Unexplored)))
+                    .count();
+                let adj_unexplored_before = start
+                    .neighbors()
+                    .into_iter()
+                    .filter(|n| matches!(game.map.get(*n), Some(Terrain::Unexplored)))
+                    .count();
+                if adj_unexplored_after > adj_unexplored_before && ctx.phase == GamePhaseIR::Early {
+                    ir.exploration_value += 1.4;
+                }
+            }
+
+            // 5. Ship sailing closer to unexplored water/land.
+            if has_ship && !matches!(game.map.get(dest), Some(Terrain::Unexplored)) {
+                let near_unexplored = dest
+                    .neighbors()
+                    .into_iter()
+                    .any(|n| matches!(game.map.get(n), Some(Terrain::Unexplored)));
+                if near_unexplored {
+                    ir.exploration_value += 1.8;
+                    ir.tag(StrategicTag::Exploration);
+                }
+            }
+
+            // Penalize pure oscillation / aimless shuffling if nothing useful happened.
+            if ir.exploration_value == 0.0 && ir.military_delta == 0.0 && ir.vp_gain == 0.0 {
+                ir.control_delta -= 1.8;
+            }
+            ir
+        }
+    }
+}
+
+fn extract_response_ir(
+    game: &Game,
+    player: &Player,
+    response: &EventResponse,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> ActionIR {
+    let mut ir = ActionIR::new(ActionKindIR::Response);
+    let Some(event) = game.events.last() else {
+        return ir;
+    };
+    let origin = event.player.handler.as_ref().map(|h| &h.origin);
+    let request = event.player.handler.as_ref().map(|h| &h.request);
+
+    match response {
+        EventResponse::ResourceReward(pile) => {
+            ir.wasted_resources = count_wasted_resources(player, pile);
+            ir.resources_gained = pile.clone();
+        }
+        EventResponse::Payment(piles) => {
+            let total_paid = piles
+                .iter()
+                .fold(ResourcePile::empty(), |acc, p| acc + p.clone());
+            ir.resources_spent = total_paid.clone();
+            let is_optional = matches!(
+                request,
+                Some(PersistentEventRequest::Payment(reqs)) if reqs.iter().any(|r| r.optional)
+            );
+            if is_optional && !total_paid.is_empty() {
+                // Paying for an optional benefit (Provinces Happy, Steel Weapons, Great Person, etc.)
+                let bonus = match origin {
+                    Some(EventOrigin::Advance(a))
+                        if matches!(
+                            a,
+                            crate::advance::Advance::SteelWeapons
+                                | crate::advance::Advance::Siegecraft
+                        ) =>
+                    {
+                        params.tactics_card_bonus
+                    }
+                    Some(EventOrigin::Incident(_)) => params.optional_positive_bonus * 1.4,
+                    _ => params.optional_positive_bonus,
+                };
+                ir.economic_value += bonus;
+            }
+        }
+        EventResponse::SelectAdvance(adv) => {
+            ir.vp_gain = 0.5;
+            ir.economic_value = params.advance_base + params.advance_tier_bonus(*adv);
+            if !ctx.has_government && is_government_lead(game, *adv) {
+                ir.economic_value += params.advance_government_bonus;
+            }
+            if ctx.wonder_prereq_advances.contains(adv) {
+                ir.economic_value += params.advance_wonder_synergy_bonus;
+            }
+        }
+        EventResponse::SelectUnitType(ut) => {
+            ir.military_delta = match ut {
+                UnitType::Settler => {
+                    if ctx.cities_count < ctx.target_cities {
+                        params.settler_unit_value + params.settler_early_bonus
+                    } else {
+                        params.settler_unit_value * 0.4
+                    }
+                }
+                UnitType::Infantry => params.infantry_unit_value,
+                UnitType::Cavalry => params.cavalry_unit_value,
+                UnitType::Elephant => params.elephant_unit_value,
+                UnitType::Ship => params.ship_unit_value,
+                UnitType::Leader(_) => params.leader_unit_value,
+            };
+        }
+        EventResponse::SelectHandCards(cards) => {
+            let is_objective_claim = matches!(
+                origin,
+                Some(EventOrigin::Ability(n))
+                    if n == "Select Objective Cards to Complete"
+                        || n == "Select Instant Objective Cards"
+            );
+            let is_tactics_play = matches!(
+                &event.event_type,
+                PersistentEventType::CombatRoundStart(_) | PersistentEventType::CombatRoundEnd(_)
+            );
+            let is_discard = matches!(
+                request,
+                Some(PersistentEventRequest::SelectHandCards(r))
+                    if r.description.to_lowercase().contains("discard")
+            );
+
+            if is_objective_claim {
+                ir.vp_gain = (cards.len() as f64) * 2.0;
+                ir.card_value = (cards.len() as f64) * params.complete_objective_bonus;
+                ir.tag(StrategicTag::Objective);
+            } else if is_tactics_play {
+                if !cards.is_empty() {
+                    ir.military_delta = params.tactics_card_bonus;
+                    ir.tag(StrategicTag::Tactics);
+                }
+            } else if is_discard {
+                // Prefer discarding fewer cards or non-wonder/non-objective cards.
+                let discard_cost: f64 = cards
+                    .iter()
+                    .map(|c| match c {
+                        HandCard::Wonder(_) => 5.0,
+                        HandCard::ObjectiveCard(_) => 3.5,
+                        HandCard::ActionCard(id) if *id >= 100 => 4.0,
+                        HandCard::ActionCard(_) => 1.5,
+                    })
+                    .sum();
+                ir.card_value = -discard_cost;
+            } else {
+                // General card pick (draw/swap/recover): prefer more valuable cards.
+                ir.card_value = cards
+                    .iter()
+                    .map(|c| match c {
+                        HandCard::Wonder(_) => 4.5,
+                        HandCard::ObjectiveCard(_) => 4.0,
+                        HandCard::ActionCard(id) if *id >= 100 => 4.2,
+                        HandCard::ActionCard(_) => 2.5,
+                    })
+                    .sum();
+            }
+        }
+        EventResponse::SelectPositions(positions) => {
+            let is_raze = matches!(origin, Some(EventOrigin::Ability(n)) if n == "Raze city");
+            if is_raze {
+                if !positions.is_empty() {
+                    ir.control_delta = -params.self_harm_penalty * (positions.len() as f64);
+                    ir.tag(StrategicTag::SelfHarm);
+                }
+            } else {
+                // Reward/placement positions: prefer larger cities or better founding/threatened tiles.
+                let mut val = 0.0;
+                for &pos in positions {
+                    if let Some(city) = player.try_get_city(pos) {
+                        val += 2.0 + (city.size() as f64) * 0.5;
+                        if ctx.threatened_cities.contains(&pos) {
+                            val += 2.5;
+                        }
+                    } else {
+                        val += score_city_site(game, player, pos).max(0.5);
+                    }
+                }
+                ir.economic_value = val;
+            }
+        }
+        EventResponse::SelectUnits(unit_ids) => {
+            let is_casualty_or_loss = matches!(
+                &event.event_type,
+                PersistentEventType::CombatRoundEnd(_) | PersistentEventType::Incident(_)
+            ) || matches!(
+                request,
+                Some(PersistentEventRequest::SelectUnits(r))
+                    if r.request.description.to_lowercase().contains("destroy")
+                        || r.request.description.to_lowercase().contains("remove")
+                        || r.request.description.to_lowercase().contains("casualt")
+                        || r.request.description.to_lowercase().contains("sacrifice")
+            );
+            let total_str: f64 = unit_ids
+                .iter()
+                .filter_map(|id| game.players.iter().find_map(|p| p.try_get_unit(*id)))
+                .map(|u| {
+                    let s = if u.is_settler() {
+                        1.4
+                    } else {
+                        unit_combat_strength(u.unit_type)
+                    };
+                    if u.player_index == player.index {
+                        s
+                    } else {
+                        -s
+                    }
+                })
+                .sum();
+            if is_casualty_or_loss {
+                // When losing own units, sacrifice weakest (lowest strength) units first!
+                ir.military_delta = -total_str * 3.0;
+            } else {
+                ir.military_delta = total_str * 2.0;
+            }
+        }
+        EventResponse::SelectStructures(structs) => {
+            let mut val = 0.0;
+            for s in structs {
+                let own_city = player.try_get_city(s.position).is_some();
+                val += if own_city { 1.5 } else { 2.5 };
+            }
+            ir.economic_value = val;
+        }
+        EventResponse::SelectCaptives(captives) => {
+            ir.vp_gain = (captives.len() as f64) * 0.5;
+            ir.economic_value = (captives.len() as f64) * params.captives_weight;
+        }
+        EventResponse::Bool(choice) => {
+            let is_retreat = matches!(origin, Some(EventOrigin::Ability(n)) if n == "Retreat");
+            if is_retreat {
+                if let PersistentEventType::CombatRoundEnd(round) = &event.event_type {
+                    let atk_str = stack_combat_strength(
+                        &round
+                            .combat
+                            .fighting_units(game, round.combat.attacker())
+                            .iter()
+                            .filter_map(|id| game.player(round.combat.attacker()).try_get_unit(*id))
+                            .collect::<Vec<_>>(),
+                    );
+                    let def_str = defender_strength_at(
+                        game,
+                        round.combat.attacker(),
+                        round.combat.defender_position(),
+                    )
+                    .map_or(0.5, |(_, _, s)| s.max(0.5));
+                    let outnumbered = atk_str / def_str < params.retreat_strength_ratio;
+                    ir.military_delta = if *choice == outnumbered { 4.0 } else { -2.0 };
+                }
+            } else if *choice {
+                ir.economic_value = params.optional_positive_bonus * 0.5;
+            }
+        }
+        EventResponse::ExploreResolution(rotation) => {
+            if let PersistentEventType::ExploreResolution(explore) = &event.event_type {
+                // Score the orientation by putting richer land tiles closer to our cities!
+                let tiles = explore
+                    .block
+                    .block
+                    .tiles(&explore.block.position, *rotation);
+                let mut val = 0.0;
+                for (pos, terrain) in tiles {
+                    let richness = match terrain {
+                        Terrain::Fertile => 1.5,
+                        Terrain::Forest => 1.2,
+                        Terrain::Mountain => 1.1,
+                        Terrain::Water => 0.4,
+                        _ => 0.0,
+                    };
+                    let dist = player
+                        .cities
+                        .iter()
+                        .map(|c| c.position.distance(pos))
+                        .min()
+                        .unwrap_or(4);
+                    val += richness / (1.0 + f64::from(dist) * 0.35);
+                }
+                ir.exploration_value = val;
+            }
+        }
+        EventResponse::ChangeGovernmentType(cg) => {
+            ir.economic_value = params.advance_government_bonus;
+            if cg.new_government == "Democracy" || cg.new_government == "Autocracy" {
+                ir.economic_value += 1.0;
+            }
+        }
+        EventResponse::SelectPlayer(target) => {
+            // Prefer targeting leading opponent when picking an opponent.
+            let target_vp = f64::from(game.player(*target).victory_points(game));
+            ir.economic_value =
+                if *target == player.index || are_teammates(game, player.index, *target) {
+                    0.5
+                } else {
+                    1.0 + target_vp * 0.1
+                };
+        }
+        EventResponse::SelectPlayers(targets) => {
+            ir.economic_value = targets.len() as f64;
+        }
+    }
+
+    ir
+}
+
+fn is_government_lead(game: &Game, advance: crate::advance::Advance) -> bool {
+    game.cache
+        .get_governments()
+        .iter()
+        .any(|g| g.advances.first().is_some_and(|a| a.advance == advance))
+}
+
+/// Evaluate an `ActionIR` under `GameContextIR` and `BotParams` into a single scalar score.
+#[must_use]
+pub fn score_action(ir: &ActionIR, ctx: &GameContextIR, params: &BotParams) -> f64 {
+    let gained_val = value_resources(&ir.resources_gained, ctx, params)
+        * if ir.kind == ActionKindIR::Collect {
+            params.collect_value_weight
+        } else {
+            1.0
+        };
+    let spent_val =
+        value_resources(&ir.resources_spent, ctx, params) * params.resource_spend_factor;
+    let waste_cost = f64::from(ir.wasted_resources) * params.waste_penalty;
+
+    let vp_mult = if ctx.phase == GamePhaseIR::Late {
+        params.vp_weight * params.late_vp_multiplier
+    } else {
+        params.vp_weight
+    };
+
+    let mut total = 0.0;
+    total += gained_val - spent_val - waste_cost;
+    total += ir.vp_gain * vp_mult;
+    total += ir.economic_value;
+    total += ir.mood_delta;
+    total += ir.military_delta;
+    total += ir.exploration_value;
+    total += ir.card_value;
+    total += ir.control_delta;
+    total
+}

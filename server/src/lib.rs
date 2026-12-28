@@ -20,15 +20,14 @@ pub mod action_queue;
 pub mod advance;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ai;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod ai_actions;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod ai_collect;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ai_missions;
 pub mod analysis;
 pub mod barbarians;
 pub mod board_history;
+pub mod bot;
 pub mod cache;
 pub mod calendar_knowledge;
 pub mod card;

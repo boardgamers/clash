@@ -9,7 +9,12 @@ let dark = false;
 let lastMessages = '';
 let fetching = false;
 let queued = false;
+let botStepping = false;
+let botTimer: ReturnType<typeof setTimeout> | undefined;
 let journal: string[] = [];
+const botP2 = document.querySelector<HTMLInputElement>('#bot-p2')!;
+const botStepBtn = document.querySelector<HTMLButtonElement>('#bot-step')!;
+botP2.checked = sessionStorage.getItem('clash-preview-bot-p2') === '1';
 const send = (event: string, payload?: unknown) =>
   frame.contentWindow?.postMessage({ source: 'clash-host', event, payload }, location.origin);
 const preferences: Record<string, unknown> = {
@@ -99,6 +104,13 @@ async function refresh(force = false) {
     }
     document.querySelector('#status')!.textContent =
       `Local game · Revision ${revision} · BGS protocol connected`;
+    const activeSeats = Array.isArray(data.active) ? data.active : [data.active];
+    if (botP2.checked && !data.ended && activeSeats.includes(1) && !botStepping) {
+      clearTimeout(botTimer);
+      botTimer = setTimeout(() => {
+        void runBotMove(1);
+      }, 350);
+    }
   } catch (error) {
     showError(String(error));
   } finally {
@@ -193,6 +205,32 @@ document.querySelector('#reset')!.addEventListener('click', async () => {
   showError('');
   await refresh(true);
 });
+async function runBotMove(targetSeat?: number) {
+  if (botStepping) return;
+  botStepping = true;
+  botStepBtn.disabled = true;
+  try {
+    showError('');
+    await post('/api/bot-move', targetSeat === undefined ? {} : { seat: targetSeat });
+    await refresh(true);
+  } catch (error) {
+    showError(String(error));
+  } finally {
+    botStepping = false;
+    botStepBtn.disabled = false;
+  }
+}
+botP2.onchange = () => {
+  sessionStorage.setItem('clash-preview-bot-p2', botP2.checked ? '1' : '0');
+  if (botP2.checked && seatSelect.value === 'auto') {
+    seatSelect.value = '0';
+    sessionStorage.setItem('clash-preview-seat', '0');
+  }
+  void refresh(true);
+};
+botStepBtn.onclick = () => {
+  void runBotMove();
+};
 document.querySelector('#theme')!.addEventListener('click', () => {
   dark = !dark;
   send('theme', { dark });

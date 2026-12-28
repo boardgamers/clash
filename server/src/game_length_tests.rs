@@ -326,10 +326,27 @@ fn remaining_seats_finish_wonderful_round_after_a_drop() {
         game.variable_end = Some(VariableEnd::WonderfulEnding);
         game.drop_player(dropped);
         assert!(!matches!(game.state, GameState::Finished));
-        // The current round still gives each surviving seat its turn.
-        game.next_turn();
+        // The current round still gives each surviving seat its turn, while
+        // the dropped seat plays via the bot during settle.
+        let seat = game.active_player();
+        assert!(!game.dropped_players.contains(&seat));
+        game.actions_left = 0;
+        game = crate::board_history::execute(
+            game,
+            Action::Playing(crate::playing_actions::PlayingAction::EndTurn),
+            seat,
+        )
+        .expect("first surviving seat ends turn");
         assert!(!matches!(game.state, GameState::Finished));
-        game.next_turn();
+        let seat = game.active_player();
+        assert!(!game.dropped_players.contains(&seat));
+        game.actions_left = 0;
+        game = crate::board_history::execute(
+            game,
+            Action::Playing(crate::playing_actions::PlayingAction::EndTurn),
+            seat,
+        )
+        .expect("second surviving seat ends turn");
         assert!(matches!(game.state, GameState::Finished));
     }
 }

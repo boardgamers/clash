@@ -325,7 +325,6 @@ pub(crate) fn present_current_condition_objectives(game: &mut Game) {
             game.state,
             crate::game::GameState::Playing | crate::game::GameState::Movement(_)
         )
-        || game.dropped_players.contains(&game.current_player_index)
     {
         return;
     }

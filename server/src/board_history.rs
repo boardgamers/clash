@@ -660,6 +660,8 @@ pub(crate) fn settle(mut game: Game) -> Result<Game, String> {
                 game.current_player_index,
                 game.age,
                 game.round,
+                game.actions_left,
+                crate::game_api::log_length(&game),
             );
             game = execute_one(game, action, player)?;
             let after = (
@@ -668,6 +670,8 @@ pub(crate) fn settle(mut game: Game) -> Result<Game, String> {
                 game.current_player_index,
                 game.age,
                 game.round,
+                game.actions_left,
+                crate::game_api::log_length(&game),
             );
             if before == after {
                 return Err(crate::withdrawal::NO_PROGRESS.into());

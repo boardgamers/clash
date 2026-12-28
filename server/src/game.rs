@@ -816,14 +816,8 @@ impl Game {
             i.undo.clear();
         }
         check_for_waste(self);
-        let withdrawing_first = self.current_player_index == self.starting_player_index
-            && self.dropped_players.contains(&self.current_player_index);
         self.increment_player_index();
-        self.skip_dropped_players();
-        if withdrawing_first {
-            self.starting_player_index = self.current_player_index;
-            self.start_turn();
-        } else if self.current_player_index == self.starting_player_index {
+        if self.current_player_index == self.starting_player_index {
             self.next_round();
         } else {
             self.start_turn();
@@ -836,7 +830,6 @@ impl Game {
             return;
         }
         self.round += 1;
-        self.skip_dropped_players();
         if self.round > 3 {
             enter_status_phase(self);
             return;
@@ -1102,14 +1095,6 @@ impl Game {
             }
         }
         crate::withdrawal::discard_plans(self);
-        if self.human_players_count() > 0
-            && self.dropped_players.contains(&self.starting_player_index)
-            && self.current_player_index != self.starting_player_index
-        {
-            self.starting_player_index = self
-                .next_active_seat_in_ring(self.starting_player_index)
-                .expect("an active player remains");
-        }
     }
 
     #[must_use]

@@ -29,7 +29,6 @@ test('four-seat Banking withdrawal resolves the mandatory reward and starts Rome
   assert.equal(result.actions_left, 2);
   assert.equal(result.round, 2);
   assert.equal(result.events?.length ?? 0, 0);
-  assert.deepEqual(result.players[2].resources, { gold: 2 });
   assert.equal(result.players.length, 6);
   assert.equal(await engine.dropPlayer(raw, 2), raw);
   const next = JSON.parse(engine.tryMove(raw, JSON.stringify({ Playing: 'EndTurn' }), 3));

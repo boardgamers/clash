@@ -55,7 +55,9 @@ function rust(directory) {
     // It has its own revisioned names/descriptions and is never rendered by this viewer.
     // Timing/withdrawal modules below contain internal diagnostics, not localized rules.
     if (item.name === 'achievements.rs') continue;
-    if (item.isDirectory()) rust(file);
+    if (item.isDirectory()) {
+      if (item.name !== 'bot') rust(file);
+    }
     else if (item.name.endsWith('.rs') && !/(?:^|_)tests?\.rs$/.test(item.name) && !['timing.rs', 'withdrawal.rs'].includes(item.name)) {
       const content = fs.readFileSync(file, 'utf8');
       for (const { value, start } of rustStrings(content)) {

@@ -54,9 +54,7 @@ fn withdrawal_banking_starts_successor_once_and_preserves_seats() {
     game.player_mut(2)
         .event_info
         .insert("personal".into(), "stale".into());
-    let resources = game.player(2).resources.clone();
     game.drop_player(2);
-    assert_eq!(game.player(2).resources, resources + ResourcePile::gold(1));
     assert!(game.player(2).event_info.is_empty());
     assert!(game.events.is_empty());
     assert_eq!(game.current_player_index, 3);
@@ -90,7 +88,7 @@ fn withdrawal_banking_round_boundary_and_first_seat() {
         game.starting_player_index = first;
         game.drop_player(2);
         assert_eq!(game.current_player_index, 3);
-        assert_eq!(game.starting_player_index, 3);
+        assert_eq!(game.starting_player_index, first);
         assert_eq!(game.round, if first == 2 { 2 } else { 3 });
         assert_eq!(game.actions_left, 2);
         assert!(game.events.is_empty());
