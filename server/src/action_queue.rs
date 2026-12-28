@@ -259,8 +259,7 @@ fn nested_battle_objective(game: &Game, player: usize) -> bool {
     let PersistentEventType::CombatEnd(stats) = &parent.event_type else {
         return false;
     };
-    stats.objectives_before_settler
-        && stats.result.is_some()
+    stats.result.is_some()
         && stats.attacker.player == player
         && parent.players_used.contains(&player)
         && parent.player.index == stats.defender.player
@@ -291,7 +290,7 @@ fn late_battle_settler(game: &Game, player: usize) -> bool {
         return false;
     };
     matches!(&event.event_type, PersistentEventType::CombatEnd(stats)
-        if stats.objectives_before_settler && stats.result.is_some()
+        if stats.result.is_some()
             && stats.attacker.player == player
             && event.players_used.contains(&player)
             && event.player.index == stats.defender.player)

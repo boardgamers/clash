@@ -227,34 +227,6 @@ test('Current condition: an opponent construction in a previous Age blocks the i
   assert.equal(view(after).objectiveDecision, null);
 });
 
-test('Current condition: a legacy save holding eligible Wonderful prompts immediately on load', async () => {
-  const legacy = await baseGame('wonderful-legacy-load');
-  legacy.age = 2;
-  legacy.log = [
-    {
-      age: 1,
-      rounds: [{ round: 1, turns: [{ turn_type: { Player: 0 }, actions: [wonderLogAction(0)] }] }],
-    },
-    { age: 2, rounds: [{ round: 1, turns: [{ turn_type: { Player: 0 }, actions: [] }] }] },
-  ];
-  legacy.log_index = 0;
-  delete legacy.wonderful_instant_from;
-  delete legacy.wonderful_eligibility_from;
-  assert.ok(!offered(legacy), 'the saved data has no pending objective event');
-  assert.deepEqual(legacy.players[0].wonders_built ?? [], [], 'construction need not still be owned');
-
-  assert.equal(view(legacy).objectiveDecision?.name, 'Magnificent Culture', 'query must expose the migrated prompt');
-  const loaded = reload(legacy);
-  assert.ok(statusObjectiveOffered(loaded, 0), 'load must offer without requiring a new action');
-  assert.ok(Number.isInteger(loaded.wonderful_instant_from), 'live migration records its replay boundary');
-  assert.equal(loaded.actions_left, legacy.actions_left);
-  const projected = JSON.parse(engine.stripSecret(JSON.stringify(legacy), 0));
-  assert.ok(statusObjectiveOffered(projected, 0), 'the owner projection must include the migrated prompt');
-  assert.equal(view(projected).objectiveDecision?.name, 'Magnificent Culture');
-  const claimed = move(loaded, { Response: { SelectHandCards: [{ ObjectiveCard: 32 }] } });
-  assert.deepEqual(claimed.players[0].completed_objectives, [{ card: 32, name: 'Magnificent Culture' }]);
-});
-
 async function runStatusPhase(seed, configureLog) {
   const game = await baseGame(seed);
   // Position at the final turn of Round 3 so EndTurn enters Status Phase directly.

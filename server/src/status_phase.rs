@@ -164,12 +164,7 @@ pub(crate) fn complete_objectives() -> Ability {
         |event| &mut event.status_phase,
         0,
         |game, p, _s| {
-            if is_final_status_phase(game)
-                && (!game.historical_actions
-                    || game
-                        .final_objectives_from
-                        .is_some_and(|from| crate::game_api::log_length(game) >= from))
-            {
+            if is_final_status_phase(game) {
                 complete_final_objectives(game, p.index);
                 return;
             }

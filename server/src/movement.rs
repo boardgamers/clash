@@ -4,10 +4,6 @@ use crate::resource_pile::ResourcePile;
 use crate::unit::{Unit, UnitType, Units, set_unit_position, ship_capacity};
 use std::collections::HashSet;
 
-#[cfg(test)]
-#[path = "ship_conversion_history_tests.rs"]
-mod ship_conversion_history_tests;
-
 use crate::action::pay_action;
 use crate::combat::move_with_possible_combat_on_route;
 use crate::consts::{ARMY_MOVEMENT_REQUIRED_ADVANCE, MOVEMENT_ACTIONS};
@@ -199,7 +195,6 @@ pub(crate) fn move_units_with_terrain(
     let terracing = game
         .player(player_index)
         .has_special_advance(SpecialAdvance::Terracing);
-    let defer_conversion_terrain = uses_ship_conversion_movement_rules(game);
     let mut ask_conversion = vec![]; // from ship construction
     let mut to_ship = Units::empty();
 
@@ -215,9 +210,8 @@ pub(crate) fn move_units_with_terrain(
         }
         unit.carrier_id = embark_carrier_id;
 
-        // New landings apply terrain after the final unit types are known.
-        // Historical moves retain their original pre-conversion effects.
-        if !(defer_conversion_terrain && ask_conversion.contains(unit_id))
+        // Landings apply terrain after the final unit types are known.
+        if !ask_conversion.contains(unit_id)
             && let Some(terrain) = terrain_movement_restriction(
                 &game.map,
                 to,
@@ -259,24 +253,13 @@ pub(crate) fn move_units_with_terrain(
     }
 }
 
-pub(crate) fn uses_ship_conversion_movement_rules(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .ship_conversion_movement_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
-}
-
 /// Finish only a Ship Construction landing, not ordinary sea transport.
-/// The response may belong to a prompt saved before the rules boundary.
 pub(crate) fn complete_ship_construction_landing(
     game: &mut Game,
     player_index: usize,
     ships: &[u32],
     unloaded: &[u32],
 ) {
-    if !uses_ship_conversion_movement_rules(game) {
-        return;
-    }
     let landed = ships.iter().chain(unloaded).copied().unique().collect_vec();
     let player = game.player(player_index);
     let hannibal = crate::content::civilizations::carthage::ignores_mountains(player, &landed);
@@ -510,10 +493,7 @@ pub(crate) fn execute_movement_action(
 ) -> Result<(), String> {
     // Match the movement preview's action gate before boarding or payment.
     // A raw move must not bypass a pending influence/collection continuation.
-    if game.state == GameState::Playing
-        && game.context != GameContext::Replay
-        && crate::log::uses_scoped_action_modifiers(game)
-    {
+    if game.state == GameState::Playing && game.context != GameContext::Replay {
         crate::playing_actions::PlayingActionType::MoveUnits.is_available(game, player_index)?;
     }
     if let Move(m) = &action {

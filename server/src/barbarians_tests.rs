@@ -14,7 +14,6 @@ fn setup() -> Game {
     let cache = Cache::new(&data.options);
     let mut game = Game::from_data(data, cache, GameContext::Play);
     game.events.clear();
-    game.barbarian_reinforcement_from = Some(0);
     game.log_index = 1;
     crate::log::current_turn_log_mut(&mut game)
         .actions
@@ -293,159 +292,39 @@ fn scarce_infantry_keeps_mixed_city_selection_and_rechecks_after_placement() {
 }
 
 #[test]
-fn legacy_mixed_position_answer_survives_reload_and_live_boundary_stamp() {
-    let mut game = setup();
-    game.barbarian_reinforcement_from = None;
-    let empty = city(&mut game, "F4", &[]);
-    let occupied = city(&mut game, "G3", &[UnitType::Infantry]);
-    on_reinforce_barbarians(&mut game, 0, vec![occupied, empty]);
-    assert!(matches!(&game.current_event_handler().unwrap().request,
-        PersistentEventRequest::SelectPositions(r) if r.choices.contains(&occupied) && r.choices.contains(&empty)));
-    let choices = crate::web_view::view(&game, Some(0))["decision"]["options"]
-        .as_array()
-        .unwrap()
-        .clone();
-    assert!(
-        choices
-            .iter()
-            .any(|o| o["value"] == serde_json::json!(empty))
-    );
-    game = snapshot(&game);
-    game = choose(game, EventResponse::SelectPositions(vec![occupied]));
-    assert!(game.barbarian_reinforcement_from.is_some());
-    assert!(get_barbarians_player(&game).get_units(empty).is_empty());
-    assert!(matches!(&game.current_event_handler().unwrap().request,
-        PersistentEventRequest::SelectUnitType(r) if r.description.contains("G3")));
-    game = snapshot(&game);
-    game = choose(game, EventResponse::SelectUnitType(UnitType::Elephant));
-    assert_eq!(get_barbarians_player(&game).get_units(empty).len(), 1);
-    assert!(game.events.is_empty());
-}
-
-#[test]
-fn unstamped_legacy_reinforcement_keeps_city_choice_after_first_city_completes() {
-    let mut game = setup();
-    game.barbarian_reinforcement_from = None;
-    let first = city(&mut game, "G3", &[UnitType::Infantry]);
-    let empty = city(&mut game, "F4", &[]);
-    let second = city(&mut game, "B3", &[UnitType::Infantry]);
-    on_reinforce_barbarians(&mut game, 0, vec![first, empty, second]);
-    // Old pending saves did not carry this flag. The live city answer must
-    // stamp the boundary without changing any remaining request rules.
-    game.current_event_mut().barbarian_reinforcement_legacy = None;
-    game = snapshot(&game);
-    assert!(matches!(&game.current_event_handler().unwrap().request,
-        PersistentEventRequest::SelectPositions(r) if r.choices.len() == 3 && r.choices.contains(&first) && r.choices.contains(&empty) && r.choices.contains(&second)));
-    game = choose(game, EventResponse::SelectPositions(vec![first]));
-    assert!(game.barbarian_reinforcement_from.is_some());
-    game = choose(game, EventResponse::SelectUnitType(UnitType::Cavalry));
-    assert!(get_barbarians_player(&game).get_units(empty).is_empty());
-    assert!(matches!(&game.current_event_handler().unwrap().request,
-        PersistentEventRequest::SelectPositions(r) if r.choices.len() == 2 && r.choices.contains(&empty) && r.choices.contains(&second)));
-}
-
-#[test]
-fn recorded_legacy_and_new_mixed_responses_replay_without_changing_request_order() {
-    for legacy in [true, false] {
-        let mut initial = setup();
-        initial.barbarian_reinforcement_from = Some(if legacy { usize::MAX } else { 0 });
-        let empty = city(&mut initial, "F4", &[]);
-        let occupied = city(&mut initial, "G3", &[UnitType::Infantry]);
-        // Add another occupied city so choosing G3 leaves a meaningful follow-up.
-        let other = city(&mut initial, "B3", &[UnitType::Infantry]);
-        on_reinforce_barbarians(&mut initial, 0, vec![occupied, empty, other]);
-        let initial_save = serde_json::to_value(crate::game_data::cloned_data(&initial)).unwrap();
-        let first = if legacy {
-            assert!(matches!(&initial.current_event_handler().unwrap().request,
-                PersistentEventRequest::SelectPositions(r) if r.choices.contains(&empty)));
-            EventResponse::SelectPositions(vec![occupied])
-        } else {
-            assert_eq!(get_barbarians_player(&initial).get_units(empty).len(), 1);
-            EventResponse::SelectPositions(vec![other])
-        };
-        let actions = [first, EventResponse::SelectUnitType(UnitType::Cavalry)];
-        let mut recorded = initial;
-        let mut states = vec![];
-        for action in &actions {
-            recorded = choose(recorded, action.clone());
-            states.push(serde_json::to_value(crate::game_data::cloned_data(&recorded)).unwrap());
-            recorded = snapshot(&recorded);
-            recorded.historical_actions = true;
-        }
-        let data: GameData = serde_json::from_value(initial_save).unwrap();
-        let cache = Cache::new(&data.options);
-        let mut replayed = Game::from_data(data, cache, GameContext::Play);
-        replayed.historical_actions = true;
-        for (action, expected) in actions.iter().zip(states) {
-            replayed = choose(replayed, action.clone());
-            assert_eq!(
-                serde_json::to_value(crate::game_data::cloned_data(&replayed)).unwrap(),
-                expected,
-                "historical mixed response changed, legacy={legacy}"
-            );
-        }
-        if legacy {
-            assert!(get_barbarians_player(&replayed).get_units(empty).is_empty());
-            assert!(matches!(&replayed.current_event_handler().unwrap().request,
-                PersistentEventRequest::SelectPositions(r) if r.choices.contains(&empty)));
-        }
+fn recorded_mixed_responses_replay_without_changing_request_order() {
+    let mut initial = setup();
+    let empty = city(&mut initial, "F4", &[]);
+    let occupied = city(&mut initial, "G3", &[UnitType::Infantry]);
+    // Add another occupied city so choosing G3 leaves a meaningful follow-up.
+    let other = city(&mut initial, "B3", &[UnitType::Infantry]);
+    on_reinforce_barbarians(&mut initial, 0, vec![occupied, empty, other]);
+    let initial_save = serde_json::to_value(crate::game_data::cloned_data(&initial)).unwrap();
+    assert_eq!(get_barbarians_player(&initial).get_units(empty).len(), 1);
+    let actions = [
+        EventResponse::SelectPositions(vec![other]),
+        EventResponse::SelectUnitType(UnitType::Cavalry),
+    ];
+    let mut recorded = initial;
+    let mut states = vec![];
+    for action in &actions {
+        recorded = choose(recorded, action.clone());
+        states.push(serde_json::to_value(crate::game_data::cloned_data(&recorded)).unwrap());
+        recorded = snapshot(&recorded);
+        recorded.historical_actions = true;
     }
-}
-
-#[test]
-fn legacy_mixed_position_answer_redoes_with_its_original_city_prompt() {
-    let mut game = setup();
-    game.barbarian_reinforcement_from = Some(usize::MAX);
-    let empty = city(&mut game, "F4", &[]);
-    let first = city(&mut game, "G3", &[UnitType::Infantry]);
-    let second = city(&mut game, "B3", &[UnitType::Infantry]);
-    on_reinforce_barbarians(&mut game, 0, vec![first, empty, second]);
-    game = choose(game, EventResponse::SelectPositions(vec![first]));
-    game = choose(game, EventResponse::SelectUnitType(UnitType::Cavalry));
-    assert!(matches!(&game.current_event_handler().unwrap().request,
-        PersistentEventRequest::SelectPositions(r) if r.choices.contains(&empty)));
-    let undone = choose_action(game, Action::Undo);
-    let redone = choose_action(undone, Action::Redo);
-    assert!(matches!(&redone.current_event_handler().unwrap().request,
-        PersistentEventRequest::SelectPositions(r) if r.choices.contains(&empty)));
-    assert!(get_barbarians_player(&redone).get_units(empty).is_empty());
-}
-
-fn choose_action(game: Game, action: Action) -> Game {
-    let player = game.active_player();
-    crate::game_api::execute(game, action, player)
-}
-
-#[test]
-fn reinforcement_boundary_is_independent_and_survives_replay() {
-    use crate::game_api::log_length;
-    use crate::game_setup::{GameSetupBuilder, setup_game};
-    let mut game = setup_game(
-        &GameSetupBuilder::new(2)
-            .seed("reinforcement-boundary".into())
-            .build(),
-    );
-    assert_eq!(game.barbarian_reinforcement_from, Some(0));
-    let player = game.active_player();
-    game = crate::action::try_execute_action(
-        game,
-        Action::Playing(crate::playing_actions::PlayingAction::EndTurn),
-        player,
-    )
-    .unwrap();
-    let cursor = log_length(&game);
-    let saved = serde_json::to_value(crate::game_data::cloned_data(&game)).unwrap();
-    assert_eq!(snapshot(&game).barbarian_reinforcement_from, Some(0));
-    let restored =
-        crate::replay::replay(serde_json::from_value(saved.clone()).unwrap(), Some(cursor))
-            .unwrap();
-    assert_eq!(restored.barbarian_reinforcement_from, Some(0));
-    let mut old = saved;
-    old.as_object_mut()
-        .unwrap()
-        .remove("barbarian_reinforcement_from");
-    let restored = crate::replay::replay(serde_json::from_value(old).unwrap(), None).unwrap();
-    assert_eq!(restored.barbarian_reinforcement_from, Some(cursor + 1));
+    let data: GameData = serde_json::from_value(initial_save).unwrap();
+    let cache = Cache::new(&data.options);
+    let mut replayed = Game::from_data(data, cache, GameContext::Play);
+    replayed.historical_actions = true;
+    for (action, expected) in actions.iter().zip(states) {
+        replayed = choose(replayed, action.clone());
+        assert_eq!(
+            serde_json::to_value(crate::game_data::cloned_data(&replayed)).unwrap(),
+            expected,
+            "historical mixed response changed"
+        );
+    }
 }
 
 fn add_barbarian_units(game: &mut Game, pos: Position, units: &[UnitType]) -> Vec<u32> {
@@ -466,7 +345,6 @@ fn add_barbarian_units(game: &mut Game, pos: Position, units: &[UnitType]) -> Ve
 #[test]
 fn barbarian_move_destinations_respects_stack_limit_and_unmoved_units_in_normal_and_hunnic_modes() {
     let mut game = setup();
-    game.barbarian_movement_from = Some(0);
     // In Odd-Q coordinates, B2=(1,1) is distance 2 from C1=(2,-1) with land steps B1=(1,0) and C2=(2,0).
     let a3 = Position::from_offset("A3");
     let b1 = Position::from_offset("B1");
@@ -494,15 +372,8 @@ fn barbarian_move_destinations_respects_stack_limit_and_unmoved_units_in_normal_
     // Normal branch: 2 unmoved on B2 + 3 on B1 = 5 > STACK_LIMIT (excluded); 2 + 2 on C2 = 4 (included).
     assert_eq!(barbarian_move_destinations(&game, 0, &state, b2), vec![c2]);
 
-    // Legacy boundary preserves stack_size = 0 in the normal branch.
-    game.barbarian_movement_from = Some(usize::MAX);
-    let mut legacy_dests = barbarian_move_destinations(&game, 0, &state, b2);
-    legacy_dests.sort();
-    assert_eq!(legacy_dests, vec![b1, c2]);
-
     // Hunnic Tribes branch: 2 already-moved + 2 unmoved on B2.
     let mut hun_game = setup();
-    hun_game.barbarian_movement_from = Some(0);
     let moved_on_b2 =
         add_barbarian_units(&mut hun_game, b2, &[UnitType::Cavalry, UnitType::Cavalry]);
     let _unmoved_on_b2 =
@@ -522,18 +393,11 @@ fn barbarian_move_destinations_respects_stack_limit_and_unmoved_units_in_normal_
     assert!(dests.contains(&b3), "2 unmoved + 2 on B3 <= 4");
     assert!(dests.contains(&a3), "2 unmoved + 0 on A3 <= 4");
     assert!(!dests.contains(&b1), "2 unmoved + 3 on B1 = 5 > 4");
-
-    // Legacy Hunnic Tribes counted all 4 units on B2, excluding B3 (4 + 2 > 4).
-    hun_game.barbarian_movement_from = Some(usize::MAX);
-    let legacy_hun = barbarian_move_destinations(&hun_game, 0, &hun_state, b2);
-    assert!(!legacy_hun.contains(&b3));
-    assert!(legacy_hun.contains(&a3));
 }
 
 #[test]
 fn map_guide_matches_corrected_barbarian_move_destinations() {
     let mut game = setup();
-    game.barbarian_movement_from = Some(0);
     let b1 = Position::from_offset("B1");
     let b2 = Position::from_offset("B2");
     let c1 = Position::from_offset("C1");

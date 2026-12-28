@@ -10,7 +10,6 @@ use crate::combat_roll::{CombatHits, CombatRoundStats};
 use crate::combat_stats;
 use crate::combat_stats::{CombatStats, active_defenders, new_combat_stats};
 use crate::content::ability::combat_event_origin;
-use crate::content::persistent_events::PersistentEventType;
 use crate::events::{EventOrigin, EventPlayer};
 use crate::game::Game;
 use crate::log::{ActionLogEntry, ActionLogEntryCombatRound};
@@ -24,10 +23,6 @@ use crate::wonder::{Wonder, gain_wonder, init_wonder, lose_wonder};
 use combat_stats::active_attackers;
 use itertools::Itertools;
 use serde::{Deserialize, Serialize};
-
-#[cfg(test)]
-#[path = "roads_retreat_history_tests.rs"]
-mod roads_retreat_history_tests;
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug, Copy)]
 pub enum CombatModifier {
@@ -53,18 +48,6 @@ pub enum CombatRetreatState {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct Combat {
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub asynchronous_preparation: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub finalized_round_end: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub routing_after_casualties: bool,
-    /// China may cancel an ordinary hit even when casualties are capped by fighters.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub china_raw_hit_cancellation: bool,
-    /// Whether Immortals suppresses the payment request at zero culture.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub skip_empty_immortals: bool,
     pub attackers: Vec<u32>,
     pub retreat: CombatRetreatState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -79,11 +62,6 @@ impl Combat {
     #[must_use]
     pub fn new(attackers: Vec<u32>, can_retreat: bool, stats: CombatStats) -> Self {
         Self {
-            asynchronous_preparation: false,
-            finalized_round_end: false,
-            routing_after_casualties: false,
-            china_raw_hit_cancellation: false,
-            skip_empty_immortals: false,
             attackers,
             modifiers: vec![],
             roads_retreat_position: None,
@@ -265,24 +243,7 @@ fn initiate_combat_on_route(
         None,
     );
     let mut combat = Combat::new(attackers, can_retreat, stats);
-    // Historical actions from before the rules boundary must keep their old
-    // origin-based retreat, including when a saved combat has no new field.
-    let index = crate::game_api::log_length(game);
-    if !game.historical_actions || game.roads_retreat_from.is_some_and(|from| from <= index) {
-        combat.roads_retreat_position = roads_retreat_position;
-    }
-    // Persist the history boundary, rather than reinterpret old logged responses.
-    let from = *game.asynchronous_combat_from.get_or_insert(index);
-    combat.asynchronous_preparation = index >= from;
-    let from = *game.finalized_combat_from.get_or_insert(index);
-    combat.finalized_round_end = index >= from;
-    let from = *game.routing_casualties_from.get_or_insert(index);
-    // Corrected Routing requires both players' modifiers to finish first.
-    combat.routing_after_casualties = combat.finalized_round_end && index >= from;
-    let from = *game.china_cancellation_from.get_or_insert(index);
-    combat.china_raw_hit_cancellation = index >= from;
-    let from = *game.immortals_payment_from.get_or_insert(index);
-    combat.skip_empty_immortals = index >= from;
+    combat.roads_retreat_position = roads_retreat_position;
     log_round(game, &combat);
     start_combat(game, combat);
 }
@@ -324,21 +285,7 @@ pub(crate) fn log_round(game: &mut Game, c: &Combat) {
 
 pub(crate) fn start_combat(game: &mut Game, combat: Combat) {
     stop_current_move(game);
-    if combat.asynchronous_preparation {
-        combat_loop(game, CombatRoundStart::new(combat));
-        return;
-    }
-
-    let Some(c) = game.trigger_persistent_event(
-        &combat.players(),
-        |events| &mut events.combat_start,
-        combat,
-        PersistentEventType::CombatStart,
-    ) else {
-        return;
-    };
-
-    combat_loop(game, CombatRoundStart::new(c));
+    combat_loop(game, CombatRoundStart::new(combat));
 }
 
 pub(crate) fn get_combat_strength(player: usize, e: &CombatRoundStart) -> &CombatStrength {
@@ -408,12 +355,8 @@ pub(crate) fn combat_loop(game: &mut Game, mut s: CombatRoundStart) {
             );
             round_end.final_result = Some(result);
             // A reveal-time battle result skips round-end tactics, but must still
-            // enter the correct ability/finalization pipeline for this battle.
-            round_end.phase = if round_end.combat.finalized_round_end {
-                CombatEventPhase::RoundEndModifiers
-            } else {
-                CombatEventPhase::Default
-            };
+            // enter the ability/finalization pipeline.
+            round_end.phase = CombatEventPhase::RoundEndModifiers;
             round_end
         } else {
             let mut a = CombatRoundStats::roll(c.attacker(), &c, game, s.attacker_strength);

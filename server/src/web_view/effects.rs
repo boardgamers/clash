@@ -5,14 +5,13 @@ use serde_json::{Value, json};
 pub(super) fn describe(game: &Game) -> Vec<Value> {
     game.permanent_effects.iter().map(|effect| {
         let (name, players): (&str, Vec<usize>) = match effect {
-            PermanentEffect::Pestilence | PermanentEffect::PestilenceUntilNextIncident(_) => ("Pestilence", vec![]),
+            PermanentEffect::PestilenceUntilNextIncident(_) => ("Pestilence", vec![]),
             PermanentEffect::TrojanHorse => ("Trojan Horse", vec![]),
             PermanentEffect::SolarEclipse => ("Solar Eclipse", vec![]),
             PermanentEffect::Construct(ConstructEffect::CityDevelopment) => ("City Development", vec![game.active_player()]),
             PermanentEffect::Construct(ConstructEffect::GreatEngineer) => ("Great Engineer", vec![game.active_player()]),
             PermanentEffect::Collect(CollectEffect::ProductionFocus) => ("Production Focus", vec![game.active_player()]),
             PermanentEffect::Collect(CollectEffect::MassProduction) => ("Mass Production", vec![game.active_player()]),
-            PermanentEffect::CulturalTakeover => ("Cultural Takeover", vec![]),
             PermanentEffect::CulturalTakeoverPending(e) => ("Cultural Takeover", vec![e.player]),
             PermanentEffect::DiplomaticRelations(r) => ("Great Diplomat", vec![r.active_player, r.passive_player]),
             PermanentEffect::Negotiations(n) => ("Negotiations", vec![n.relations.active_player, n.relations.passive_player]),
@@ -24,7 +23,7 @@ pub(super) fn describe(game: &Game) -> Vec<Value> {
         };
         let source = match effect {
             PermanentEffect::CulturalTakeoverPending(e) => json!({"kind":"Action card","name":name,"id":e.card}),
-            PermanentEffect::Pestilence | PermanentEffect::PestilenceUntilNextIncident(_) => event_source(game, 1),
+            PermanentEffect::PestilenceUntilNextIncident(_) => event_source(game, 1),
             PermanentEffect::TrojanHorse => event_source(game, 42),
             PermanentEffect::SolarEclipse => event_source(game, 41),
             PermanentEffect::DiplomaticRelations(_) => event_source(game, 57),
@@ -34,7 +33,7 @@ pub(super) fn describe(game: &Game) -> Vec<Value> {
             _ => action_source(game, name, players.first().copied()),
         };
         let incident = match effect {
-            PermanentEffect::Pestilence | PermanentEffect::PestilenceUntilNextIncident(_) => Some(1),
+            PermanentEffect::PestilenceUntilNextIncident(_) => Some(1),
             PermanentEffect::TrojanHorse => Some(42),
             PermanentEffect::SolarEclipse => Some(41),
             PermanentEffect::Construct(ConstructEffect::GreatEngineer) => Some(26),
@@ -44,7 +43,6 @@ pub(super) fn describe(game: &Game) -> Vec<Value> {
         let mut rules = incident.map_or_else(|| effect.description(game), |id| game.cache.get_incident(id).description(game).into_iter().rev().take(1).collect());
         if rules.first().is_some_and(|line| line == name) { rules.remove(0); }
         match effect {
-            PermanentEffect::Pestilence => rules = vec!["You cannot construct buildings or wonders until you research Sanitation.".into()],
             PermanentEffect::PestilenceUntilNextIncident(player) => rules = vec![format!(
                 "Players without Sanitation cannot construct buildings or wonders until {} draws another event.",
                 game.player_name(*player),

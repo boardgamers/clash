@@ -424,6 +424,16 @@
               "actions": [
                 {
                   "action": "StartTurn",
+                  "player": 1
+                },
+                {
+                  "action": {
+                    "Response": {
+                      "SelectPlayers": [
+                        0
+                      ]
+                    }
+                  },
                   "player": 1,
                   "items": [
                     {
@@ -440,21 +450,21 @@
                     },
                     {
                       "player": 1,
-                      "Text": "ship at E7 traded with city D6",
+                      "Text": "settler at E7 traded with city D6",
                       "origin": {
                         "Advance": "TradeRoutes"
                       }
                     },
                     {
                       "player": 1,
-                      "Text": "settler at E7 traded with city E6",
+                      "Text": "ship at E7 traded with city E6",
                       "origin": {
                         "Advance": "TradeRoutes"
                       }
                     },
                     {
                       "player": 1,
-                      "Text": "Raided Player1 at D6",
+                      "Text": "Raided Player1 at E6",
                       "origin": {
                         "SpecialAdvance": "Raiding"
                       }
@@ -483,7 +493,8 @@
                         "Ability": "Waste"
                       }
                     }
-                  ]
+                  ],
+                  "active_events": 1
                 },
                 {
                   "action": {

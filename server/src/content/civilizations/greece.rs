@@ -261,24 +261,7 @@ fn alexander() -> LeaderInfo {
         )
         .add_combat_strength_listener(100, |game, c, s, r| {
             if c.is_land_battle_with_leader(r, game) {
-                // Old Standard histories counted active seats here. Keep their
-                // recorded combat results; live play and CommunityV1 always use
-                // the original seats. A cutoff also makes new Standard replays
-                // use the corrected geometry after loading or branching an old save.
-                let legacy = game.options.map == crate::map::MapPreset::Standard
-                    && game.historical_actions
-                    && game
-                        .map_regions_from
-                        .is_none_or(|from| crate::game_api::log_length(game) < from);
-                let setup = if legacy {
-                    crate::map::get_map_setup(
-                        game.human_players_count(),
-                        game.home_layout,
-                        crate::map::MapPreset::Standard,
-                    )
-                } else {
-                    game_map_setup(game)
-                };
+                let setup = game_map_setup(game);
                 let player = c.player(r);
                 let extra = setup
                     .free_positions

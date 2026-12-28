@@ -16,7 +16,7 @@ use server::{
 
 // Deliberately independent of the production snapshot helper: this is the old
 // full-save/string-roundtrip diff, with only non-reversible paths filtered out.
-const IGNORE_PATHS: [&str; 40] = [
+const IGNORE_PATHS: [&str; 9] = [
     "/board_history",
     "/calendar_knowledge",
     "/log/",
@@ -26,37 +26,6 @@ const IGNORE_PATHS: [&str; 40] = [
     "/action_plan",
     "/time_increments",
     "/messages",
-    "/asynchronous_combat_from",
-    "/finalized_combat_from",
-    "/routing_casualties_from",
-    "/china_cancellation_from",
-    "/immortals_payment_from",
-    "/great_architect_action_cost_from",
-    "/aggressor_eligibility_from",
-    "/provinces_from",
-    "/barbarian_movement_from",
-    "/barbarian_reinforcement_from",
-    "/wonderful_eligibility_from",
-    "/wonderful_instant_from",
-    "/final_objectives_from",
-    "/battle_objectives_from",
-    "/great_battle_retreat_from",
-    "/retreat_objectives_from",
-    "/roads_retreat_from",
-    "/ship_conversion_movement_from",
-    "/synergy_ship_construction_from",
-    "/pandemics_contributions_from",
-    "/legacy_obelisk_color_from",
-    "/warmonger_eligibility_from",
-    "/brutus_rules_from",
-    "/action_modifier_scope_from",
-    "/cultural_influence_validation_from",
-    "/trade_route_markets_from",
-    "/plague_rules_from",
-    "/great_person_discard_from",
-    "/mausoleum_draws_from",
-    "/draft_objective_from",
-    "/map_regions_from",
 ];
 
 fn current_turn_log(game: &Game) -> &ActionLogTurn {
@@ -78,14 +47,7 @@ fn saved(game: &Game) -> Value {
 fn load(raw: &str) -> Game {
     let data: GameData = serde_json::from_str(raw).unwrap();
     let cache = Cache::new(&data.options);
-    let mut game = Game::from_data(data, cache, GameContext::Play);
-    // Native-format fixtures exercise the current rules, not legacy movement.
-    game.ship_conversion_movement_from.get_or_insert(0);
-    game.synergy_ship_construction_from.get_or_insert(0);
-    game.pandemics_contributions_from.get_or_insert(0);
-    game.legacy_obelisk_color_from.get_or_insert(0);
-    game.cultural_influence_validation_from.get_or_insert(0);
-    game
+    Game::from_data(data, cache, GameContext::Play)
 }
 
 fn reload(game: &Game) -> Game {

@@ -30,20 +30,3 @@ test('attacker can still pay to cancel both fortress abilities', () => {
   assert.match(JSON.stringify(after), /Cancel Fortress Extra Die/);
   assert.match(JSON.stringify(after), /Cancel Fortress Ignore Hit/);
 });
-for (const payment of [[{}, {}], [{ gold: 2 }, { gold: 2 }]]) {
-  test(`saved defender prompt safely resolves ${JSON.stringify(payment)}`, () => {
-    // Recreate the historical CombatStart format, not a corrupted new continuation.
-    const initial = fixture();
-    initial.asynchronous_combat_from = 999999;
-    const g = attack(initial);
-    const event = siege(g);
-    assert(event.event_type.CombatStart);
-    event.player = 1;
-    event.players_used = [0];
-    const after = move(g, { Response: { Payment: payment } }, 1);
-    assert(!siege(after));
-    assert.equal(after.players[1].resources.gold, g.players[1].resources.gold);
-    assert.doesNotMatch(JSON.stringify(after), /CancelFortressExtraDie|CancelFortressIgnoreHit|Cancel Fortress Extra Die|Cancel Fortress Ignore Hit/);
-    assert.match(JSON.stringify(after), /Siegecraft skipped: only the attacker may use it/);
-  });
-}

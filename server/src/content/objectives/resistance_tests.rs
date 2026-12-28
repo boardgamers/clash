@@ -524,7 +524,7 @@ fn martyr_and_one_die_casualty_offer_defiance_before_replacement_settler() {
             assert_eq!(stats.attacker.losses, infantry(2));
             assert!(matches!(
                 &game.events[0].event_type,
-                PersistentEventType::CombatEnd(stats) if stats.objectives_before_settler
+                PersistentEventType::CombatEnd(_)
             ));
             assert!(!has_defiance_prompt(&game), "Great Battle is offered first");
             assert_objective_choice(&game, "Great Battle", &[6]);
@@ -879,64 +879,4 @@ fn queued_stop_and_end_turn_wait_for_both_objectives_and_replacement_settler() {
     assert_eq!(game.players[1].completed_objectives.len(), 1);
     assert_ne!(game.current_player_index, 0);
     assert!(game_api::log_length(&game) >= before_log + 4);
-}
-
-#[test]
-fn legacy_pending_settler_continues_before_objectives_after_reload() {
-    let mut game = test_game(1, &[6, 27], false);
-    for position in ["B1", "B3"] {
-        game.players[1]
-            .cities
-            .push(City::new(1, Position::from_offset(position)));
-    }
-    game.historical_actions = true;
-    game.battle_objectives_from = Some(usize::MAX);
-    game.players[0].units = (0..4)
-        .map(|id| Unit::new(0, Position::from_offset("C2"), UnitType::Infantry, id))
-        .collect();
-    game.players[0].next_unit_id = 4;
-    game.dice_roll_outcomes = vec![11; 8];
-    let game = game_api::execute(
-        game,
-        Action::Movement(MovementAction::Move(MoveUnits::new(
-            vec![0, 1, 2, 3],
-            Position::from_offset("C1"),
-            None,
-            ResourcePile::empty(),
-        ))),
-        0,
-    );
-    assert!(matches!(
-        &game.events[0].event_type,
-        PersistentEventType::CombatEnd(stats) if !stats.objectives_before_settler
-    ));
-    assert_eq!(game.current_event_handler().unwrap().priority, 102);
-    let mut game = reload(game);
-    assert!(!game.historical_actions);
-    assert!(matches!(
-        &game.events[0].event_type,
-        PersistentEventType::CombatEnd(stats) if !stats.objectives_before_settler
-    ));
-    assert_eq!(game.current_event_handler().unwrap().priority, 102);
-    assert_settler_prompt(&game);
-    game = place_replacement_settler(game);
-    assert_objective_choice(&game, "Great Battle", &[6]);
-    game = game_api::execute(
-        reload(game),
-        Action::Response(EventResponse::SelectHandCards(vec![])),
-        1,
-    );
-    assert_objective_choice(&game, "Resistance", &[27]);
-    game = game_api::execute(
-        reload(game),
-        Action::Response(EventResponse::SelectHandCards(vec![
-            HandCard::ObjectiveCard(27),
-        ])),
-        1,
-    );
-    assert!(game.events.is_empty());
-    assert_eq!(settler_count(&game), 1);
-    assert_eq!(game.players[1].completed_objectives.len(), 1);
-    assert_eq!(game.players[1].completed_objectives[0].name, "Resistance");
-    assert_eq!(reload(game).players[1].completed_objectives.len(), 1);
 }

@@ -50,69 +50,6 @@ pub struct GameData {
     version: u16,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cancelled: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    asynchronous_combat_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    finalized_combat_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    routing_casualties_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    china_cancellation_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    immortals_payment_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    great_architect_action_cost_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    aggressor_eligibility_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    provinces_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    barbarian_movement_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    barbarian_reinforcement_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    wonderful_eligibility_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    wonderful_instant_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    final_objectives_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    battle_objectives_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    great_battle_retreat_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    retreat_objectives_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    roads_retreat_from: Option<usize>,
-    /// First action with corrected Viking ship landing terrain and unloaded-cargo movement.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    ship_conversion_movement_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    synergy_ship_construction_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pandemics_contributions_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    legacy_obelisk_color_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    warmonger_eligibility_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    brutus_rules_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    action_modifier_scope_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    cultural_influence_validation_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    trade_route_markets_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    plague_rules_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    great_person_discard_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    mausoleum_draws_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    draft_objective_from: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    map_regions_from: Option<usize>,
     #[serde(default, skip_serializing_if = "crate::map::HomeLayout::is_legacy")]
     home_layout: crate::map::HomeLayout,
     #[serde(
@@ -223,23 +160,14 @@ pub struct GameData {
 ///
 /// Panics if any wonder does not exist
 #[must_use]
-pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game {
-    if data.options.variant == crate::game::GameVariant::Builder
-        && data.aggressor_eligibility_from != Some(0)
-    {
-        cache.retain_legacy_builder_aggressor();
-    }
+pub fn from_data(data: GameData, cache: Cache, context: GameContext) -> Game {
     let mut game = Game {
         trade_offers: data.trade_offers,
         trade_marks: data.trade_marks,
         next_trade_id: data.next_trade_id,
         trade_asks_this_turn: data.trade_asks_this_turn,
         action_plan: data.action_plan,
-        early_choices: data
-            .early_choices
-            .into_iter()
-            .filter(|c| !c.key.ends_with("/tactics"))
-            .collect(),
+        early_choices: data.early_choices,
         early_choice_update: data.early_choice_update,
         uncommitted_calendar: data.uncommitted_calendar,
         calendar_knowledge: data.calendar_knowledge,
@@ -250,37 +178,6 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
         options: data.options,
         version: data.version,
         cancelled: data.cancelled,
-        asynchronous_combat_from: data.asynchronous_combat_from,
-        finalized_combat_from: data.finalized_combat_from,
-        routing_casualties_from: data.routing_casualties_from,
-        china_cancellation_from: data.china_cancellation_from,
-        immortals_payment_from: data.immortals_payment_from,
-        great_architect_action_cost_from: data.great_architect_action_cost_from,
-        aggressor_eligibility_from: data.aggressor_eligibility_from,
-        provinces_from: data.provinces_from,
-        barbarian_movement_from: data.barbarian_movement_from,
-        barbarian_reinforcement_from: data.barbarian_reinforcement_from,
-        wonderful_eligibility_from: data.wonderful_eligibility_from,
-        wonderful_instant_from: data.wonderful_instant_from,
-        final_objectives_from: data.final_objectives_from,
-        battle_objectives_from: data.battle_objectives_from,
-        great_battle_retreat_from: data.great_battle_retreat_from,
-        retreat_objectives_from: data.retreat_objectives_from,
-        roads_retreat_from: data.roads_retreat_from,
-        ship_conversion_movement_from: data.ship_conversion_movement_from,
-        synergy_ship_construction_from: data.synergy_ship_construction_from,
-        pandemics_contributions_from: data.pandemics_contributions_from,
-        legacy_obelisk_color_from: data.legacy_obelisk_color_from,
-        warmonger_eligibility_from: data.warmonger_eligibility_from,
-        brutus_rules_from: data.brutus_rules_from,
-        action_modifier_scope_from: data.action_modifier_scope_from,
-        cultural_influence_validation_from: data.cultural_influence_validation_from,
-        trade_route_markets_from: data.trade_route_markets_from,
-        plague_rules_from: data.plague_rules_from,
-        great_person_discard_from: data.great_person_discard_from,
-        mausoleum_draws_from: data.mausoleum_draws_from,
-        draft_objective_from: data.draft_objective_from,
-        map_regions_from: data.map_regions_from,
         home_layout: data.home_layout,
         six_player_layout: data.six_player_layout,
         state: data.state,
@@ -332,18 +229,12 @@ pub fn from_data(data: GameData, mut cache: Cache, context: GameContext) -> Game
     for player_data in data.players {
         game.players.push(player_from_data(player_data, &game));
     }
-    crate::content::incidents::great_persons::normalize_great_person_discards(&mut game);
-    crate::content::action_cards::cultural_takeover::normalize_cultural_takeover(&mut game);
     restore_missing_anarchy_cubes(&mut game);
     let all = game.cache.get_abilities().clone();
     for player_index in 0..game.players.len() {
         initialize_player(player_index, &mut game, &all);
     }
-    crate::objective_card::revalidate_pending_warmonger(&mut game);
     game.reconcile_dropped_banking();
-    if !game.historical_actions {
-        crate::objective_card::present_current_condition_objectives(&mut game);
-    }
     game
 }
 
@@ -358,37 +249,6 @@ pub fn data(game: Game) -> GameData {
         options: game.options,
         version: game.version,
         cancelled: game.cancelled,
-        asynchronous_combat_from: game.asynchronous_combat_from,
-        finalized_combat_from: game.finalized_combat_from,
-        routing_casualties_from: game.routing_casualties_from,
-        china_cancellation_from: game.china_cancellation_from,
-        immortals_payment_from: game.immortals_payment_from,
-        great_architect_action_cost_from: game.great_architect_action_cost_from,
-        aggressor_eligibility_from: game.aggressor_eligibility_from,
-        provinces_from: game.provinces_from,
-        barbarian_movement_from: game.barbarian_movement_from,
-        barbarian_reinforcement_from: game.barbarian_reinforcement_from,
-        wonderful_eligibility_from: game.wonderful_eligibility_from,
-        wonderful_instant_from: game.wonderful_instant_from,
-        final_objectives_from: game.final_objectives_from,
-        battle_objectives_from: game.battle_objectives_from,
-        great_battle_retreat_from: game.great_battle_retreat_from,
-        retreat_objectives_from: game.retreat_objectives_from,
-        roads_retreat_from: game.roads_retreat_from,
-        ship_conversion_movement_from: game.ship_conversion_movement_from,
-        synergy_ship_construction_from: game.synergy_ship_construction_from,
-        pandemics_contributions_from: game.pandemics_contributions_from,
-        legacy_obelisk_color_from: game.legacy_obelisk_color_from,
-        warmonger_eligibility_from: game.warmonger_eligibility_from,
-        brutus_rules_from: game.brutus_rules_from,
-        action_modifier_scope_from: game.action_modifier_scope_from,
-        cultural_influence_validation_from: game.cultural_influence_validation_from,
-        trade_route_markets_from: game.trade_route_markets_from,
-        plague_rules_from: game.plague_rules_from,
-        great_person_discard_from: game.great_person_discard_from,
-        mausoleum_draws_from: game.mausoleum_draws_from,
-        draft_objective_from: game.draft_objective_from,
-        map_regions_from: game.map_regions_from,
         home_layout: game.home_layout,
         six_player_layout: game.six_player_layout,
         state: game.state,
@@ -456,37 +316,6 @@ fn cloned_data_with_log(game: &Game, include_log: bool) -> GameData {
         options: game.options.clone(),
         version: game.version,
         cancelled: game.cancelled,
-        asynchronous_combat_from: game.asynchronous_combat_from,
-        finalized_combat_from: game.finalized_combat_from,
-        routing_casualties_from: game.routing_casualties_from,
-        china_cancellation_from: game.china_cancellation_from,
-        immortals_payment_from: game.immortals_payment_from,
-        great_architect_action_cost_from: game.great_architect_action_cost_from,
-        aggressor_eligibility_from: game.aggressor_eligibility_from,
-        provinces_from: game.provinces_from,
-        barbarian_movement_from: game.barbarian_movement_from,
-        barbarian_reinforcement_from: game.barbarian_reinforcement_from,
-        wonderful_eligibility_from: game.wonderful_eligibility_from,
-        wonderful_instant_from: game.wonderful_instant_from,
-        final_objectives_from: game.final_objectives_from,
-        battle_objectives_from: game.battle_objectives_from,
-        great_battle_retreat_from: game.great_battle_retreat_from,
-        retreat_objectives_from: game.retreat_objectives_from,
-        roads_retreat_from: game.roads_retreat_from,
-        ship_conversion_movement_from: game.ship_conversion_movement_from,
-        synergy_ship_construction_from: game.synergy_ship_construction_from,
-        pandemics_contributions_from: game.pandemics_contributions_from,
-        legacy_obelisk_color_from: game.legacy_obelisk_color_from,
-        warmonger_eligibility_from: game.warmonger_eligibility_from,
-        brutus_rules_from: game.brutus_rules_from,
-        action_modifier_scope_from: game.action_modifier_scope_from,
-        cultural_influence_validation_from: game.cultural_influence_validation_from,
-        trade_route_markets_from: game.trade_route_markets_from,
-        plague_rules_from: game.plague_rules_from,
-        great_person_discard_from: game.great_person_discard_from,
-        mausoleum_draws_from: game.mausoleum_draws_from,
-        draft_objective_from: game.draft_objective_from,
-        map_regions_from: game.map_regions_from,
         home_layout: game.home_layout,
         six_player_layout: game.six_player_layout,
         state: game.state.clone(),

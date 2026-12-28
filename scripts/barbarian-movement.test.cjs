@@ -21,10 +21,8 @@ const barbUnitsAt = (g, pos) =>
     .find((p) => p.civilization === 'Barbarians')
     .units.filter((u) => u.position === pos);
 
-function setupMergingIncident(boundary) {
+function setupMergingIncident() {
   const g = loadFixture('incidents/barbarians_move.json');
-  if (boundary === undefined) delete g.barbarian_movement_from;
-  else g.barbarian_movement_from = boundary;
   g.players[1].units = [];
   g.players[0].cities = [
     { position: 'A1', mood_state: 'Happy' },
@@ -41,8 +39,8 @@ function setupMergingIncident(boundary) {
   return g;
 }
 
-test('merging Barbarian armies moves only unmoved units under new boundary and preserves legacy', () => {
-  let g = setupMergingIncident(0);
+test('merging Barbarian armies moves only unmoved units', () => {
+  let g = setupMergingIncident();
   g = move(g, { Response: { SelectAdvance: 'Storage' } });
   g = move(g, { Response: { SelectPositions: ['A3'] } });
   assert.deepEqual(
@@ -55,22 +53,10 @@ test('merging Barbarian armies moves only unmoved units under new boundary and p
     [20],
     'only unmoved Infantry advances to C2',
   );
-
-  let legacy = setupMergingIncident(999999);
-  legacy = move(legacy, { Response: { SelectAdvance: 'Storage' } });
-  legacy = move(legacy, { Response: { SelectPositions: ['A3'] } });
-  assert.deepEqual(barbUnitsAt(legacy, 'B2'), []);
-  assert.deepEqual(
-    barbUnitsAt(legacy, 'C2')
-      .map((u) => u.id)
-      .sort((a, b) => a - b),
-    [10, 20],
-  );
 });
 
 test('Barbarians move incident enforces stack limit 4 on destination choices', () => {
   const g0 = loadFixture('incidents/barbarians_move.json');
-  g0.barbarian_movement_from = 0;
   g0.players[1].units = [];
   g0.players[1].cities = [];
   g0.players[0].cities = [
@@ -99,9 +85,8 @@ test('Barbarians move incident enforces stack limit 4 on destination choices', (
 });
 
 test('Mercenaries moving first army onto second does not move first army twice', () => {
-  const setupMerc = (boundary) => {
+  const setupMerc = () => {
     const g = loadFixture('action_cards/mercenaries.json');
-    g.barbarian_movement_from = boundary;
     g.players[1].units = [];
     g.players[0].units = g.players[0].units.filter((u) => u.position !== 'B2');
     const barb = g.players.find((p) => p.civilization === 'Barbarians');
@@ -118,7 +103,7 @@ test('Mercenaries moving first army onto second does not move first army twice',
     return g;
   };
 
-  let g = move(setupMerc(0), { Playing: { ActionCard: 13 } });
+  let g = move(setupMerc(), { Playing: { ActionCard: 13 } });
   g = move(g, { Response: { SelectPositions: ['A3', 'B3'] } });
   g = move(g, { Response: { Payment: [{ ore: 2 }] } });
   g = move(g, { Response: { SelectPositions: ['A3'] } });
@@ -136,35 +121,5 @@ test('Mercenaries moving first army onto second does not move first army twice',
       .map((u) => u.id)
       .sort((a, b) => a - b),
     [20, 21, 30, 31],
-  );
-
-  let legacy = move(setupMerc(999999), { Playing: { ActionCard: 13 } });
-  legacy = move(legacy, { Response: { SelectPositions: ['A3', 'B3'] } });
-  legacy = move(legacy, { Response: { Payment: [{ ore: 2 }] } });
-  legacy = move(legacy, { Response: { SelectPositions: ['A3'] } });
-  legacy = move(legacy, { Response: { SelectPositions: ['B3'] } });
-  assert.equal(barbUnitsAt(legacy, 'B3').length, 0);
-  assert.equal(barbUnitsAt(legacy, 'A3').length, 4);
-});
-
-test('upgraded save stamps barbarian_movement_from and preserves it across undo/redo', () => {
-  let g = setupMergingIncident(undefined);
-  assert.equal(g.barbarian_movement_from, undefined);
-  g = move(g, { Response: { SelectAdvance: 'Storage' } });
-  const boundary = g.barbarian_movement_from;
-  assert.equal(typeof boundary, 'number');
-  g = move(g, { Response: { SelectPositions: ['A3'] } });
-  assert.equal(g.barbarian_movement_from, boundary);
-  assert.deepEqual(
-    barbUnitsAt(g, 'B2').map((u) => u.id),
-    [10],
-  );
-  const undone = move(g, 'Undo');
-  assert.equal(undone.barbarian_movement_from, boundary);
-  const redone = move(undone, 'Redo');
-  assert.equal(redone.barbarian_movement_from, boundary);
-  assert.deepEqual(
-    barbUnitsAt(redone, 'B2').map((u) => u.id),
-    [10],
   );
 });

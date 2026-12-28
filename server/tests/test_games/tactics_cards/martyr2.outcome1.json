@@ -16,8 +16,10 @@
     {
       "event_type": {
         "SelectObjectives": {
-          "objective_opportunities": [],
-          "shown_objective": "General",
+          "objective_opportunities": [
+            "General"
+          ],
+          "shown_objective": "Aggressor",
           "combat_turn_owner": 0
         }
       },
@@ -29,14 +31,14 @@
           "SelectHandCards": {
             "choices": [
               {
-                "ObjectiveCard": 5
+                "ObjectiveCard": 23
               }
             ],
             "needed": {
               "start": 0,
               "end": 1
             },
-            "description": "You may select a card to complete objective: General"
+            "description": "You may select a card to complete objective: Aggressor"
           }
         },
         "origin": {
@@ -735,6 +737,18 @@
                       }
                     },
                     {
+                      "player": 0,
+                      "CombatHitReport": {
+                        "combat_value": 16,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 3
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
                       "player": 1,
                       "CombatRoll": {
                         "rolls": [
@@ -765,6 +779,49 @@
                       }
                     },
                     {
+                      "player": 1,
+                      "CombatHitReport": {
+                        "combat_value": 18,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 3
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 1,
+                      "Text": "Not enough resources, no payment made.",
+                      "origin": {
+                        "SpecialAdvance": "Fireworks"
+                      }
+                    },
+                    {
+                      "player": 0,
+                      "CombatHitReport": {
+                        "combat_value": 16,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 3
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 1,
+                      "CombatHitReport": {
+                        "combat_value": 18,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 3
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
                       "player": 0,
                       "Text": "Remove all attacking units",
                       "origin": {
@@ -782,13 +839,6 @@
                       },
                       "origin": {
                         "Ability": "Combat"
-                      }
-                    },
-                    {
-                      "player": 1,
-                      "Text": "Not enough resources, no payment made.",
-                      "origin": {
-                        "SpecialAdvance": "Fireworks"
                       }
                     },
                     {
@@ -899,6 +949,7 @@
   ],
   "action_cards_discarded": [
     41,
+    118,
     17,
     4,
     38,

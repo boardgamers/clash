@@ -194,39 +194,34 @@ fn incoming_action_cannot_forge_draft_usage() {
 }
 
 #[test]
-fn draft_attribution_survives_pending_recruitment_and_legacy_saves() {
-    for legacy in [false, true] {
-        let mut data = serde_json::to_value(fixture("Celts", &[]).cloned_data()).unwrap();
-        data["players"][0]["units"] = json!([
-            {"id": 0, "position": "A1", "unit_type": {"Leader": "Vercingetorix"}}
-        ]);
-        data["players"][0]["recruited_leaders"] = json!(["Vercingetorix"]);
-        let data: GameData = serde_json::from_value(data).unwrap();
-        let cache = Cache::new(&data.options);
-        let game = Game::from_data(data, cache, GameContext::Play);
-        let game = game_api::execute(game, recruit(infantry(), R::mood_tokens(1)), 0);
-        assert!(matches!(
-            game.current_event_handler().unwrap().request,
-            PersistentEventRequest::SelectPositions(_)
-        ));
-        assert!(!game.player(0).event_info.contains_key("Used Draft"));
-        let mut data = serde_json::to_value(game.cloned_data()).unwrap();
-        let pending = &mut data["events"][0]["event_type"]["Recruit"];
-        assert_eq!(pending["used_draft"], json!(true));
-        if legacy {
-            pending.as_object_mut().unwrap().remove("used_draft");
-        }
-        let data: GameData = serde_json::from_value(data).unwrap();
-        let cache = Cache::new(&data.options);
-        let game = Game::from_data(data, cache, GameContext::Play);
-        let game = game_api::execute(
-            game,
-            Action::Response(EventResponse::SelectPositions(vec![])),
-            0,
-        );
-        assert!(game.player(0).event_info.contains_key("Used Draft"));
-        assert!(!offered(&game));
-    }
+fn draft_attribution_survives_pending_recruitment() {
+    let mut data = serde_json::to_value(fixture("Celts", &[]).cloned_data()).unwrap();
+    data["players"][0]["units"] = json!([
+        {"id": 0, "position": "A1", "unit_type": {"Leader": "Vercingetorix"}}
+    ]);
+    data["players"][0]["recruited_leaders"] = json!(["Vercingetorix"]);
+    let data: GameData = serde_json::from_value(data).unwrap();
+    let cache = Cache::new(&data.options);
+    let game = Game::from_data(data, cache, GameContext::Play);
+    let game = game_api::execute(game, recruit(infantry(), R::mood_tokens(1)), 0);
+    assert!(matches!(
+        game.current_event_handler().unwrap().request,
+        PersistentEventRequest::SelectPositions(_)
+    ));
+    assert!(!game.player(0).event_info.contains_key("Used Draft"));
+    let data = serde_json::to_value(game.cloned_data()).unwrap();
+    let pending = &data["events"][0]["event_type"]["Recruit"];
+    assert_eq!(pending["used_draft"], json!(true));
+    let data: GameData = serde_json::from_value(data).unwrap();
+    let cache = Cache::new(&data.options);
+    let game = Game::from_data(data, cache, GameContext::Play);
+    let game = game_api::execute(
+        game,
+        Action::Response(EventResponse::SelectPositions(vec![])),
+        0,
+    );
+    assert!(game.player(0).event_info.contains_key("Used Draft"));
+    assert!(!offered(&game));
 }
 
 #[test]
@@ -245,29 +240,6 @@ fn shogunate_card_draft_and_infantry_draft_are_two_uses() {
     assert!(game.player(0).event_info.contains_key("Used Draft"));
     let game = game_api::execute(game, recruit(infantry(), R::mood_tokens(1)), 0);
     assert!(offered(&game));
-}
-
-#[test]
-fn historical_draft_detection_keeps_its_boundary_but_live_play_is_corrected() {
-    for (context, from, expected) in [
-        (GameContext::Replay, usize::MAX, false),
-        (GameContext::Replay, 0, true),
-        (GameContext::Play, usize::MAX, true),
-    ] {
-        let mut game = fixture("Carthage", &[]);
-        game.draft_objective_from = Some(from);
-        let data = game.cloned_data();
-        let cache = Cache::new(&data.options);
-        let game = Game::from_data(data, cache, context);
-        let game = game_api::execute(game, recruit(ship(), R::gold(1)), 0);
-        assert_eq!(
-            game.player(0).event_info.contains_key("Used Draft"),
-            expected
-        );
-        let game = game_api::execute(game, recruit(infantry(), R::gold(1)), 0);
-        assert_eq!(offered(&game), expected);
-        assert_eq!(game.draft_objective_from, Some(from));
-    }
 }
 
 #[test]

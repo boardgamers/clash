@@ -231,17 +231,6 @@ fn standard_remains_the_default_and_missing_map_options_keep_old_saves_standard(
             assert_same_board(&replay(data, None), &game);
         }
     }
-    let fixture: Value =
-        serde_json::from_str(include_str!("fixtures/legacy_ballcourts_history.json")).unwrap();
-    assert!(fixture["options"].get("map").is_none());
-    let historical = replay(fixture, None);
-    assert_eq!(historical.options.map, MapPreset::Standard);
-    assert_eq!(historical.home_layout, HomeLayout::Legacy);
-    assert_eq!(
-        homes(&historical),
-        [Position::from_offset("D2"), Position::from_offset("D7")]
-    );
-    assert_same_board(&reload(saved(&historical)), &historical);
 }
 
 #[test]
@@ -395,13 +384,12 @@ fn choose_civilization_rotates_every_special_start_block_at_each_home() {
 fn community_map_and_home_metadata_survive_collection_undo_redo_after_reload() {
     for count in 2..=4 {
         for layout in LAYOUTS {
-            let mut initial = setup(
+            let initial = setup(
                 count,
                 layout,
                 MapPreset::CommunityV1,
                 CivSetupOption::Random,
             );
-            initial.map_regions_from = None;
             let player = initial.active_player();
             let city = initial.player(player).cities[0].position;
             let action = Action::Playing(PlayingAction::Collect(Collect::new(
@@ -411,19 +399,14 @@ fn community_map_and_home_metadata_survive_collection_undo_redo_after_reload() {
             )));
             let collected = try_execute_action(initial.clone(), action, player).unwrap();
             assert_eq!(collected.actions_left + 1, initial.actions_left);
-            let boundary = collected.map_regions_from;
-            assert_eq!(boundary, Some(server::game_api::log_length(&initial) + 1));
             let undone =
                 try_execute_action(reload(saved(&collected)), Action::Undo, player).unwrap();
             assert_eq!(undone.actions_left, initial.actions_left);
             assert_same_board(&undone, &initial);
-            assert_eq!(undone.map_regions_from, boundary);
             let branch = end_turn(undone.clone());
-            assert_eq!(branch.map_regions_from, boundary);
-            assert_eq!(replay(saved(&branch), None).map_regions_from, boundary);
+            assert_same_board(&replay(saved(&branch), None), &branch);
             let redone = try_execute_action(reload(saved(&undone)), Action::Redo, player).unwrap();
             assert_eq!(redone.actions_left, collected.actions_left);
-            assert_eq!(redone.map_regions_from, boundary);
             assert_same_board(&redone, &collected);
             assert_eq!(saved(&redone)["players"], saved(&collected)["players"]);
             assert_same_board(&replay(saved(&redone), None), &collected);

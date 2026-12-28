@@ -55,8 +55,6 @@ pub struct CulturalTakeoverEffect {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub enum PermanentEffect {
-    // Legacy saves and pre-correction historical actions.
-    Pestilence,
     PestilenceUntilNextIncident(usize),
     RevolutionLoseAction(usize),
     PublicWonderCard(Wonder),
@@ -65,8 +63,6 @@ pub enum PermanentEffect {
     Anarchy(Anarchy),
     Construct(ConstructEffect),
     Collect(CollectEffect),
-    // Read compatibility only. Loading recovers proven pending plays or drops it.
-    CulturalTakeover,
     CulturalTakeoverPending(CulturalTakeoverEffect),
     DiplomaticRelations(DiplomaticRelations),
     Negotiations(Negotiations),
@@ -79,9 +75,7 @@ impl PermanentEffect {
     pub fn description(&self, game: &Game) -> Vec<String> {
         let cache = &game.cache;
         match self {
-            PermanentEffect::Pestilence | PermanentEffect::PestilenceUntilNextIncident(_) => {
-                incident_effect(game, 1)
-            }
+            PermanentEffect::PestilenceUntilNextIncident(_) => incident_effect(game, 1),
             PermanentEffect::Construct(c) => match c {
                 ConstructEffect::CityDevelopment => civil_effect(game, 17),
                 ConstructEffect::GreatEngineer => incident_effect(game, 26),
@@ -119,7 +113,6 @@ impl PermanentEffect {
                     game.player_name(r.passive_player)
                 )]
             }
-            PermanentEffect::CulturalTakeover => civil_effect(game, 15),
             PermanentEffect::CulturalTakeoverPending(e) => civil_effect(game, e.card),
             PermanentEffect::Negotiations(n) => {
                 vec![format!(

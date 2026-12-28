@@ -315,6 +315,18 @@
                       }
                     },
                     {
+                      "player": 0,
+                      "CombatHitReport": {
+                        "combat_value": 7,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 1
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
                       "player": 1,
                       "CombatRoll": {
                         "rolls": [
@@ -337,10 +349,39 @@
                       }
                     },
                     {
-                      "player": 0,
-                      "Text": "rolls a 6 and added a hit that cannot be ignored",
+                      "player": 1,
+                      "CombatHitReport": {
+                        "combat_value": 14,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 1
+                      },
                       "origin": {
-                        "TacticsCard": 2
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 0,
+                      "CombatHitReport": {
+                        "combat_value": 7,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 1
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 1,
+                      "CombatHitReport": {
+                        "combat_value": 14,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 1
+                      },
+                      "origin": {
+                        "Ability": "Combat"
                       }
                     },
                     {
@@ -365,6 +406,45 @@
                     },
                     {
                       "player": 1,
+                      "Text": "Remove 1 of their defending units",
+                      "origin": {
+                        "Ability": "Choose Casualties"
+                      }
+                    },
+                    {
+                      "player": 1,
+                      "Units": {
+                        "units": {
+                          "infantry": 1
+                        },
+                        "balance": "Loss",
+                        "position": "C1"
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 0,
+                      "Text": "rolls a 6 and added a hit that cannot be ignored",
+                      "origin": {
+                        "TacticsCard": 2
+                      }
+                    },
+                    {
+                      "player": 0,
+                      "CombatHitReport": {
+                        "combat_value": 7,
+                        "hit_cancels": 0,
+                        "extra_hits": 1,
+                        "casualties": 2
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 1,
                       "Text": "Remove all defending units",
                       "origin": {
                         "Ability": "Choose Casualties"
@@ -374,7 +454,7 @@
                       "player": 1,
                       "Units": {
                         "units": {
-                          "infantry": 2
+                          "infantry": 1
                         },
                         "balance": "Loss",
                         "position": "C1"

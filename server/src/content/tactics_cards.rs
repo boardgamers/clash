@@ -54,37 +54,6 @@ pub(crate) fn encircled(id: u8) -> TacticsCard {
         Roll a die. On a 5 or 6, eliminate one more unit. This hit cannot be cancelled",
     )
     .fighter_requirement(FighterRequirement::Army)
-    .add_resolve_listener(0, |p, game, e| {
-        if e.combat.routing_after_casualties {
-            return;
-        }
-        let combat = &e.combat;
-        let opponent = combat.opponent(p.index);
-        let role = combat.role(p.index);
-        let opponent_role = combat.role(opponent);
-
-        let player_losses = e.losses(role);
-        let opponent_losses = e.losses(opponent_role);
-        if opponent_losses >= player_losses {
-            if opponent_losses == combat.fighting_units(game, opponent).len() as u8 {
-                p.log(game, "Cannot do damage - all units already die");
-                return;
-            }
-
-            let roll = game.next_dice_roll().value;
-            if roll >= 5 {
-                p.log(
-                    game,
-                    &format!("rolls a {roll} and added a hit that cannot be ignored"),
-                );
-                e.update_hits(role, true, |h| h.extra_hits += 1);
-            } else {
-                p.log(game, &format!("rolls a {roll} (no 5 or 6)"));
-            }
-        } else {
-            p.log(game, "Cannot do damage - opponent has fewer losses");
-        }
-    })
     .add_after_casualties_listener(0, |p, game, e| {
         let role = e.combat.role(p.index);
         let opponent = e.combat.opponent(p.index);

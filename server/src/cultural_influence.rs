@@ -451,8 +451,7 @@ fn influence_cost_from(
         Structure::Building(b) => target_city.pieces.building_owner(*b),
         Structure::Wonder(_) => return Err("Wonder can't be influenced".into()),
     };
-    let validate = crate::log::uses_cultural_influence_validation(game);
-    if validate && target_owner.is_none() {
+    if target_owner.is_none() {
         return Err("Target building does not exist".into());
     }
 
@@ -507,15 +506,7 @@ fn influence_cost_from(
     );
     // Only placing a Druidic marker consumes no replacement piece. A takeover
     // (including the card's eligibility preview) still needs a city center.
-    let no_piece_needed = if validate {
-        !barbarian_takeover && places_influence_marker(game, &info)
-    } else {
-        crate::content::civilizations::celts::can_mark_city(
-            game,
-            player_index,
-            target_city_position,
-        )
-    };
+    let no_piece_needed = !barbarian_takeover && places_influence_marker(game, &info);
     if !no_piece_needed && !structure.is_available(attacker, game) {
         return Err("Structure is not available".to_string());
     }
@@ -664,18 +655,7 @@ fn places_influence_marker(game: &Game, info: &InfluenceCultureAttemptInfo) -> b
     {
         return false;
     }
-    let takeover_prevents_marker = if crate::log::uses_scoped_action_modifiers(game) {
-        crate::content::action_cards::cultural_takeover::is_barbarian_takeover(game, info)
-    } else {
-        game.permanent_effects
-            .contains(&crate::content::effects::PermanentEffect::CulturalTakeover)
-            || crate::content::action_cards::cultural_takeover::pending_takeover(
-                game,
-                info.info.player,
-            )
-            .is_some()
-    };
-    !takeover_prevents_marker
+    !crate::content::action_cards::cultural_takeover::is_barbarian_takeover(game, info)
 }
 
 /// Rewards that depend on the selected source, not on the target or the roll.

@@ -11,6 +11,7 @@
     {
       "event_type": {
         "CombatRoundStart": {
+          "preparation": "AttackerTactics",
           "combat": {
             "attackers": [
               0

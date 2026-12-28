@@ -184,46 +184,7 @@ fn architect_wonder_cost(game: &Game, player: &Player, w: Wonder) -> CostInfo {
     let mut info = wonder_cost(game, player, w);
     info.cost.default.culture_tokens -= 3;
     info.ignore_required_advances = true;
-    // The public card is a modifier, not payment for Construct Wonder. Only
-    // recorded legacy plays retain the former action waiver. City-specific
-    // exemptions (wonder experts) still apply in can_construct_wonder.
-    if legacy_architect_play(game) {
-        info.ignore_action_cost = true;
-    }
     info
-}
-
-// A saved card-selection prompt belongs to its original play, even when its
-// response is the first action executed by the updated engine. Later wonder
-// prompts already persist their CostInfo, including the legacy waiver.
-fn legacy_architect_play(game: &Game) -> bool {
-    use crate::action::Action;
-    use crate::content::persistent_events::PersistentEventType;
-    use crate::playing_actions::PlayingAction;
-
-    let pending = game.events.iter().any(|event| {
-        matches!(&event.event_type, PersistentEventType::ActionCard(card) if card.id == 155)
-    });
-    let index = if pending {
-        crate::log::linear_action_entries(game)
-            .iter()
-            .rposition(|entry| {
-                matches!(
-                    entry.action,
-                    Action::Playing(PlayingAction::ActionCard(155))
-                )
-            })
-            .map_or(0, |index| index + 1)
-    } else if game.context == crate::game::GameContext::Replay {
-        crate::game_api::log_length(game)
-    } else {
-        // A live eligibility preview always describes a new branch, even if
-        // an undone legacy future still exists beyond the current cursor.
-        return false;
-    };
-    game.great_architect_action_cost_from
-        .is_some_and(|from| index < from)
-        || (pending && game.great_architect_action_cost_from.is_none())
 }
 
 #[cfg(test)]
@@ -374,65 +335,27 @@ mod architect_tests {
     }
 
     #[test]
-    fn saved_multiple_wonder_choices_keep_original_cost_policy() {
-        for legacy in [false, true] {
-            let mut game = game();
-            game.players[0].wonder_cards.push(Wonder::GreatWall);
-            game.players[0].resources = ResourcePile::new(7, 7, 7, 7, 7, 7, 7);
-            if legacy {
-                game.great_architect_action_cost_from = Some(usize::MAX);
-            }
-            let game = play(game);
-            assert_eq!(game.actions_left, 3);
-            let mut value =
-                serde_json::to_value(game.cloned_data()).expect("valid Architect test fixture");
-            if legacy {
-                value
-                    .as_object_mut()
-                    .expect("valid Architect test fixture")
-                    .remove("great_architect_action_cost_from");
-            }
-            let game = Game::from_data(
-                serde_json::from_value(value).expect("valid Architect test fixture"),
-                game.cache.clone(),
-                GameContext::Play,
-            );
-            let game = crate::game_api::execute(
-                game,
-                Action::Response(EventResponse::SelectHandCards(vec![HandCard::Wonder(
-                    Wonder::Pyramids,
-                )])),
-                0,
-            );
-            assert_eq!(game.actions_left, 3);
-            let game = select(game);
-            assert_eq!(game.actions_left, if legacy { 3 } else { 2 });
-        }
-    }
-
-    #[test]
-    fn legacy_pending_wonder_keeps_waiver_but_new_branch_uses_action() {
+    fn saved_multiple_wonder_choices_charge_construction_action() {
         let mut game = game();
-        game.great_architect_action_cost_from = Some(usize::MAX);
+        game.players[0].wonder_cards.push(Wonder::GreatWall);
+        game.players[0].resources = ResourcePile::new(7, 7, 7, 7, 7, 7, 7);
         let game = play(game);
-        let mut value =
-            serde_json::to_value(game.cloned_data()).expect("valid Architect test fixture");
-        value
-            .as_object_mut()
-            .expect("valid Architect test fixture")
-            .remove("great_architect_action_cost_from");
-        let data = serde_json::from_value(value).expect("valid Architect test fixture");
-        let game = Game::from_data(data, game.cache.clone(), GameContext::Play);
-        let game = select(game);
         assert_eq!(game.actions_left, 3);
-
-        let mut game = self::game();
-        game.great_architect_action_cost_from = Some(crate::game_api::log_length(&game) + 1);
-        game.actions_left = 0;
-        assert!(
-            PlayingActionType::ActionCard(155)
-                .is_available(&game, 0)
-                .is_err()
+        let value = serde_json::to_value(game.cloned_data()).expect("valid Architect test fixture");
+        let game = Game::from_data(
+            serde_json::from_value(value).expect("valid Architect test fixture"),
+            game.cache.clone(),
+            GameContext::Play,
         );
+        let game = crate::game_api::execute(
+            game,
+            Action::Response(EventResponse::SelectHandCards(vec![HandCard::Wonder(
+                Wonder::Pyramids,
+            )])),
+            0,
+        );
+        assert_eq!(game.actions_left, 3);
+        let game = select(game);
+        assert_eq!(game.actions_left, 2);
     }
 }

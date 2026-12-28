@@ -68,33 +68,12 @@ pub(crate) fn warmonger() -> Objective {
         |event| &mut event.combat_end,
         2,
         |game, player, _e| {
-            let eligible = if warmonger_uses_corrected_rules(game) {
-                warmonger_is_eligible(game, player.index)
-            } else {
-                // Reproduce recorded awards only; the live boundary below
-                // never permits a new claim using this legacy aggregate.
-                let log = current_turn_log_without_redo(game);
-                let battles = log.actions.iter()
-                    .filter_map(|a| a.combat_stats.as_ref())
-                    .filter(|s| s.battleground.is_land())
-                    .collect_vec();
-                battles.len() >= 2
-                    && battles.iter().any(|s| s.is_winner(player.index))
-                    && battles.iter().any(|s| s.defender.position != battles[0].defender.position)
-            };
-            if eligible {
+            if warmonger_is_eligible(game, player.index) {
                 objective_is_ready(player.get_mut(game), name);
             }
         },
     )
     .build()
-}
-
-pub(crate) fn warmonger_uses_corrected_rules(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .warmonger_eligibility_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
 }
 
 /// Shared by the combat listener and pending-opportunity/claim validation.
@@ -152,7 +131,7 @@ pub(crate) fn general() -> Objective {
         |event| &mut event.combat_retreat,
         -11,
         |game, player, r| {
-            if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+            if is_final_retreat(r) {
                 check_general(game, player.index, &r.combat.stats);
             }
         },
@@ -191,7 +170,7 @@ pub(crate) fn great_battle() -> Objective {
         |event| &mut event.combat_retreat,
         -2, // after the retreat decision (priority 0), including forced retreats
         |game, player, r| {
-            if crate::log::uses_great_battle_retreat(game) && is_final_retreat(r) {
+            if is_final_retreat(r) {
                 // Retreats do not fire combat_end. Participation still counts,
                 // without firing unrelated combat/victory rewards.
                 check_great_battle(game, player.index, &r.combat.stats);
@@ -385,7 +364,7 @@ pub(crate) fn aggressor() -> Objective {
         |event| &mut event.combat_retreat,
         -13,
         |game, player, r| {
-            if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+            if is_final_retreat(r) {
                 check_aggressor(game, player.index, &r.combat.stats);
             }
         },
@@ -397,22 +376,8 @@ fn check_aggressor(game: &mut Game, player: usize, s: &CombatStats) {
     if s.attacker.player != player && s.defender.player != player {
         return;
     }
-    // The boundary is the action evaluating combat_end, not the battle's
-    // start: an old pending battle completed by a new move uses new rules.
-    let eligible = if s.result.is_none() {
-        // A retreat has no winner. Only the corrected printed rule applies.
-        s.is_attacker(player) && s.opponent_is_human(player, game)
-    } else {
-        let corrected = game
-            .aggressor_eligibility_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from);
-        if corrected {
-            s.is_attacker(player) && s.opponent_is_human(player, game)
-        } else {
-            s.is_winner(player)
-        }
-    };
-    if eligible
+    if s.is_attacker(player)
+        && s.opponent_is_human(player, game)
         && s.battleground.is_land()
         && s.opponent(player).fighter_losses(s.battleground).amount() >= 2
     {
@@ -460,7 +425,7 @@ pub(crate) fn resistance() -> Objective {
         |event| &mut event.combat_retreat,
         -14,
         |game, player, r| {
-            if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+            if is_final_retreat(r) {
                 check_resistance(game, player.index, &r.combat.stats);
             }
         },
@@ -526,17 +491,12 @@ pub(crate) fn brutus() -> Objective {
                     return;
                 }
                 let units = losses.clone().to_vec();
-                let eligible = if crate::log::uses_brutus_rules(game) {
-                    s.is_winner(player)
-                        && if s.battleground.is_land() {
-                            units.iter().filter(|unit| unit.is_army_unit()).count() >= 3
-                        } else {
-                            units.iter().filter(|unit| unit.is_ship()).count() >= 2
-                        }
-                } else {
-                    // Historical actions retain the old award and response cursor.
-                    units.iter().filter(|unit| unit.is_army_unit() || unit.is_ship()).count() >= 3
-                };
+                let eligible = s.is_winner(player)
+                    && if s.battleground.is_land() {
+                        units.iter().filter(|unit| unit.is_army_unit()).count() >= 3
+                    } else {
+                        units.iter().filter(|unit| unit.is_ship()).count() >= 2
+                    };
                 if eligible {
                     objective_is_ready(game.player_mut(player), name);
                 }

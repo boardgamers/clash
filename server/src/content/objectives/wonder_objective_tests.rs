@@ -15,7 +15,6 @@ pub(super) fn game() -> Game {
     .unwrap();
     let cache = Cache::new(&data.options);
     let mut game = Game::from_data(data, cache, GameContext::Play);
-    game.wonderful_eligibility_from = Some(0);
     game.log = vec![ActionLogAge {
         age: 1,
         rounds: vec![ActionLogRound {
@@ -98,12 +97,8 @@ fn cross_round_same_age_disqualifies_both_builders() {
             rounds: vec![round_with_build(earlier_round, 1), round_with_build(3, 0)],
         }];
         game.log_index = 1;
-        // Corrected: B built in R1/R2 and A built in R3 of the same Age → neither qualifies.
+        // B built in R1/R2 and A built in R3 of the same Age → neither qualifies.
         assert!(!check(&game, game.player(0)));
-        assert!(!check(&game, game.player(1)));
-        // Legacy boundary retains the old last-round-only behavior.
-        game.wonderful_eligibility_from = None;
-        assert!(check(&game, game.player(0)));
         assert!(!check(&game, game.player(1)));
     }
 }
@@ -119,12 +114,9 @@ fn earlier_round_sole_builder_qualifies_in_status_phase() {
             rounds: vec![round_with_build(earlier_round, 0), empty_round(3, 0)],
         }];
         game.log_index = 0;
-        // Corrected: A built in R1/R2, nobody built in R3 → A qualifies.
+        // A built in R1/R2, nobody built in R3 → A qualifies.
         assert!(check(&game, game.player(0)));
         assert!(!check(&game, game.player(1)));
-        // Legacy boundary retains the old last-round-only behavior.
-        game.wonderful_eligibility_from = None;
-        assert!(!check(&game, game.player(0)));
     }
 }
 
@@ -195,15 +187,11 @@ fn first_construction_uses_history_not_current_ownership() {
 fn immediate_sole_builder_qualifies_until_another_player_builds() {
     use crate::content::persistent_events::{EventResponse, PersistentEventType};
     use crate::resource_pile::ResourcePile;
-    for (boundary, earlier_builder, expected) in [
-        // Corrected rules: 1st and 2nd Wonder by sole builder qualify; after opponent builds, false.
-        (Some(0), None, true),
-        (Some(0), Some(0), true),
-        (Some(0), Some(1), false),
-        // Legacy boundary: only the 1st Wonder in the game qualified.
-        (Some(usize::MAX), None, true),
-        (Some(usize::MAX), Some(0), false),
-        (Some(usize::MAX), Some(1), false),
+    for (earlier_builder, expected) in [
+        // 1st and 2nd Wonder by sole builder qualify; after opponent builds, false.
+        (None, true),
+        (Some(0), true),
+        (Some(1), false),
     ] {
         let data: GameData = serde_json::from_str(include_str!(
             "../../../tests/test_games/wonders/pyramids.json"
@@ -211,10 +199,6 @@ fn immediate_sole_builder_qualifies_until_another_player_builds() {
         .unwrap();
         let cache = Cache::new(&data.options);
         let mut game = Game::from_data(data, cache, GameContext::Play);
-        game.wonderful_eligibility_from = boundary;
-        // Only retained history uses the old construction-only interpretation.
-        game.historical_actions = true;
-        game.wonderful_instant_from = Some(usize::MAX);
         if let Some(player) = earlier_builder {
             build(&mut game, player);
         }
@@ -232,67 +216,6 @@ fn immediate_sole_builder_qualifies_until_another_player_builds() {
         );
         let offered = game.events.iter().any(|event| matches!(&event.event_type,
             PersistentEventType::SelectObjectives(info) if info.shown_objective.as_deref() == Some("Magnificent Culture")));
-        assert_eq!(
-            offered, expected,
-            "boundary={boundary:?}, earlier_builder={earlier_builder:?}"
-        );
+        assert_eq!(offered, expected, "earlier_builder={earlier_builder:?}");
     }
-}
-
-#[test]
-fn legacy_upgrade_undo_and_branch_preserve_wonderful_boundary() {
-    use crate::content::persistent_events::{EventResponse, PersistentEventType};
-    use crate::resource_pile::ResourcePile;
-    let reload = |g: Game| {
-        let json = serde_json::to_string(&crate::game_data::data(g)).unwrap();
-        let data: GameData = serde_json::from_str(&json).unwrap();
-        let cache = Cache::new(&data.options);
-        Game::from_data(data, cache, GameContext::Replay)
-    };
-    let data: GameData = serde_json::from_str(include_str!(
-        "../../../tests/test_games/wonders/pyramids.json"
-    ))
-    .unwrap();
-    let cache = Cache::new(&data.options);
-    let mut legacy = Game::from_data(data, cache, GameContext::Play);
-    // Simulate a legacy save where player 0 already built a Wonder and boundary was unset.
-    build(&mut legacy, 0);
-    legacy.wonderful_eligibility_from = None;
-    // Isolate the older eligibility boundary in retained history, before the
-    // independent ongoing-condition correction.
-    legacy.wonderful_instant_from = Some(usize::MAX);
-    let initial_len = crate::game_api::log_length(&legacy);
-    // First new action on an unversioned live save adopts the boundary at next action.
-    let after_play = crate::game_api::execute(
-        reload(legacy),
-        Action::Playing(PlayingAction::WonderCard(Wonder::Pyramids)),
-        0,
-    );
-    assert_eq!(after_play.wonderful_eligibility_from, Some(initial_len + 1));
-    let after_pay = crate::game_api::execute(
-        after_play,
-        Action::Response(EventResponse::Payment(vec![ResourcePile::new(
-            2, 3, 6, 0, 1, 0, 5,
-        )])),
-        0,
-    );
-    let offered = after_pay.events.iter().any(|event| matches!(&event.event_type,
-        PersistentEventType::SelectObjectives(info) if info.shown_objective.as_deref() == Some("Magnificent Culture")));
-    assert!(offered);
-    // Undoing must not wipe wonderful_eligibility_from.
-    let mut undone = crate::game_api::execute(after_pay, Action::Undo, 0);
-    assert_eq!(undone.wonderful_eligibility_from, Some(initial_len + 1));
-    // Branching after undo clamps any future boundary down to the new action's log position.
-    undone.wonderful_eligibility_from = Some(usize::MAX);
-    let branched = crate::game_api::execute(
-        undone,
-        Action::Response(EventResponse::Payment(vec![ResourcePile::new(
-            2, 3, 6, 0, 1, 0, 5,
-        )])),
-        0,
-    );
-    assert_eq!(
-        branched.wonderful_eligibility_from,
-        Some(crate::game_api::log_length(&branched))
-    );
 }

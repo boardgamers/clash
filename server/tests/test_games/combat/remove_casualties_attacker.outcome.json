@@ -14,6 +14,7 @@
     {
       "event_type": {
         "CombatRoundEnd": {
+          "phase": "RoundEndFinalize",
           "attacker": {
             "opponent_fighters": 2,
             "combat_value": 26
@@ -369,6 +370,18 @@
                       }
                     },
                     {
+                      "player": 0,
+                      "CombatHitReport": {
+                        "combat_value": 26,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 2
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
                       "player": 1,
                       "CombatRoll": {
                         "rolls": [
@@ -385,6 +398,42 @@
                         ],
                         "combat_value": 14,
                         "hits": 2
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 1,
+                      "CombatHitReport": {
+                        "combat_value": 14,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 2
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 0,
+                      "CombatHitReport": {
+                        "combat_value": 26,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 2
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 1,
+                      "CombatHitReport": {
+                        "combat_value": 14,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 2
                       },
                       "origin": {
                         "Ability": "Combat"

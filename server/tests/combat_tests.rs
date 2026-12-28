@@ -111,37 +111,7 @@ fn defender_chooses_casualties_before_attacker_can_retreat() {
     assert_eq!(game.player(1).units.len(), 2);
 }
 
-#[test]
-fn saved_early_retreat_answers_apply_remaining_losses_once_without_repeating_prompt() {
-    let initial = retreat_casualties_game(false);
-    let defenders = initial.player(1).units.clone();
-    let mut game = execute(
-        initial,
-        move_action(vec![0, 1, 2, 3], Position::from_offset("C1")),
-        0,
-    );
-    // Recreate a save from the old engine: attacker losses resolved, defender
-    // losses pending, and a retreat answer requested in the default phase.
-    game.player_mut(1).units = defenders;
-    let event = game.events.last_mut().unwrap();
-    let PersistentEventType::CombatRoundEnd(end) = &mut event.event_type else {
-        panic!("expected combat round end");
-    };
-    end.phase = Default::default();
-    end.combat.stats.defender.losses = Units::default();
-    for retreat in [true, false] {
-        let mut saved = game.clone();
-        saved.dice_roll_outcomes = vec![0; 4];
-        let result = execute(saved, Action::Response(EventResponse::Bool(retreat)), 0);
-        assert_eq!(result.player(0).units.len(), 2);
-        assert_eq!(result.player(1).units.len(), 2);
-        if retreat {
-            assert!(result.events.is_empty());
-        } else {
-            assert_retreat_round(&result, 2);
-        }
-    }
-}
+
 
 #[test]
 fn test_remove_casualties_attacker() {
@@ -223,7 +193,7 @@ fn test_combat_all_modifiers() {
             )
             .skip_json(),
             TestAction::undoable(0, payment_response(ResourcePile::ore(1))).skip_json(),
-            TestAction::not_undoable(
+            TestAction::undoable(
                 0,
                 Action::Response(EventResponse::Payment(vec![
                     ResourcePile::empty(),
@@ -231,7 +201,6 @@ fn test_combat_all_modifiers() {
                 ])),
             )
             .skip_json(),
-            TestAction::not_undoable(1, payment_response(ResourcePile::ore(1))).skip_json(),
             TestAction::not_undoable(
                 0,
                 Action::Response(EventResponse::SelectHandCards(vec![HandCard::ActionCard(
@@ -239,6 +208,7 @@ fn test_combat_all_modifiers() {
                 )])),
             )
             .skip_json(),
+            TestAction::undoable(1, payment_response(ResourcePile::ore(1))).skip_json(),
             TestAction::not_undoable(
                 1,
                 Action::Response(EventResponse::SelectHandCards(vec![HandCard::ActionCard(

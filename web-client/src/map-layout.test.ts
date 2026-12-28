@@ -3,7 +3,6 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { mapLayout, mapLayoutName } from './map-layout.ts';
-import { predictUndo } from './prediction.ts';
 import type { Game } from './types.ts';
 
 const option = JSON.parse(readFileSync(new URL('../bgs-map-option.json', import.meta.url), 'utf8'));
@@ -63,24 +62,6 @@ test('all map disclosure strings are translated in all 17 locale catalogs', () =
       if (file !== 'en.json') assert.notEqual(catalog[key], key, file);
     }
   }
-});
-
-test('predicted undo preserves the current map-region compatibility boundary', () => {
-  const previous = { map_regions_from: 2, log_index: 0, log: [{ rounds: [{ turns: [{ actions: [] }] }] }] };
-  const current = {
-    map_regions_from: 11,
-    log_index: 1,
-    log: [{ rounds: [{ turns: [{ actions: [{ action: 'EndTurn' }] }] }] }],
-  };
-  assert.equal(
-    JSON.parse(predictUndo(JSON.stringify(previous), JSON.stringify(current))!).map_regions_from,
-    11,
-  );
-  const legacy = { ...current, map_regions_from: undefined };
-  assert.equal(
-    JSON.parse(predictUndo(JSON.stringify(previous), JSON.stringify(legacy))!).map_regions_from,
-    undefined,
-  );
 });
 
 // Run explicitly against the new engine after the coordinated merge; an older

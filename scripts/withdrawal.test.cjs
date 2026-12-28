@@ -131,7 +131,7 @@ test('draft withdrawal cancels immediately without auto-selecting or advancing s
   assert.equal(engine.cancelled(engine.replay(JSON.stringify(g),{})),true);
 });
 
-for (const legacy of [false, true]) test(`withdrawn Horse Master defender declines pending modifier (${legacy ? 'legacy' : 'finalized'})`, async () => {
+test('withdrawn Horse Master defender declines pending modifier (finalized)', async () => {
   let g=fixture('combat/retreat');
   g.players[0].civilization='India';g.players[1].civilization='Huns';
   for(const p of [0,1]) {
@@ -142,7 +142,6 @@ for (const legacy of [false, true]) test(`withdrawn Horse Master defender declin
   g.players[1].advances.push('SteelWeapons');
   g.players[0].action_cards=[31];g.players[1].action_cards=[9];
   g.dice_roll_outcomes=[10,2,9,3,9];
-  if(legacy)g.finalized_combat_from=10000;
   g=move(g,{Movement:{Move:{units:[0,1],destination:'C1',payment:{}}}},0);
   for(const r of [{SelectHandCards:[{ActionCard:31}]},{Payment:[{ore:1}]},{SelectHandCards:[{ActionCard:9}]}]) g=move(g,{Response:r},active(g));
   assert.match(g.events.at(-1).handler.request.BoolRequest,/Horse Master/);

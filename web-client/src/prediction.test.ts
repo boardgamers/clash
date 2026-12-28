@@ -1152,47 +1152,14 @@ test('known local Calendar stays local across an optimistic move acknowledgement
   } finally { app.close(); }
 });
 
-test('predicted undo preserves all independent persisted rule boundaries', () => {
+test('predicted undo preserves persisted six_player_layout metadata', () => {
   const previous = { log_index: 0, log: [{ rounds: [{ turns: [{ actions: [] }] }] }] };
-  const boundaries = {
-    asynchronous_combat_from: 3,
-    finalized_combat_from: 4,
-    routing_casualties_from: 19,
-    china_cancellation_from: 19,
-    immortals_payment_from: 19,
-    great_architect_action_cost_from: 5,
-    aggressor_eligibility_from: 1,
-    provinces_from: 1,
-    barbarian_movement_from: 2,
-    barbarian_reinforcement_from: 20,
-    wonderful_eligibility_from: 6,
-    wonderful_instant_from: 9,
-    final_objectives_from: 15,
-    battle_objectives_from: 16,
-    great_battle_retreat_from: 26,
-    retreat_objectives_from: 27,
-    roads_retreat_from: 17,
-    ship_conversion_movement_from: 18,
-    synergy_ship_construction_from: 21,
-    pandemics_contributions_from: 22,
-    legacy_obelisk_color_from: 23,
-    warmonger_eligibility_from: 7,
-    brutus_rules_from: 14,
-    action_modifier_scope_from: 8,
-    cultural_influence_validation_from: 24,
-    plague_rules_from: 10,
-    map_regions_from: 11,
-    great_person_discard_from: 12,
-    draft_objective_from: 13,
-    mausoleum_draws_from: 25,
-    six_player_layout: 'SymmetricV1',
-  };
   const current = {
     ...previous,
-    ...boundaries,
+    six_player_layout: 'SymmetricV1',
     log_index: 1,
     log: [{ rounds: [{ turns: [{ actions: [{ action: ore }] }] }] }],
   };
   const undone = JSON.parse(predictUndo(JSON.stringify(previous), JSON.stringify(current))!);
-  for (const [field, value] of Object.entries(boundaries)) assert.equal(undone[field], value);
+  assert.equal(undone.six_player_layout, 'SymmetricV1');
 });

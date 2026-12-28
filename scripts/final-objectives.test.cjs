@@ -24,7 +24,6 @@ for (const [length, age] of [['Shorter', 4], ['Standard', 6], ['Epic', 8], ['Rol
     assert.deepEqual(result.players[0].objective_cards, [7]);
     assert.equal(result.players[0].resources.wood, 5);
     assert.equal(result.players[1].resources.food, 3);
-    assert.equal(typeof result.final_objectives_from, 'number');
     const restored = JSON.parse(engine.messages(JSON.stringify(result)).data);
     assert.deepEqual(restored.players[0].completed_objectives, result.players[0].completed_objectives);
     assert.deepEqual(restored.players[1].completed_objectives, result.players[1].completed_objectives);

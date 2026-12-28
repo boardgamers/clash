@@ -11,8 +11,6 @@ const fixture = (discarded: number[], owns = true, government = false) => {
       'utf8',
     ),
   );
-  game.great_person_discard_from = 0;
-  game.mausoleum_draws_from = 0;
   game.action_cards_left = [11, 12, 13, 14];
   game.action_cards_discarded = discarded;
   game.players[0].action_cards = [123];

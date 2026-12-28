@@ -51,7 +51,6 @@ fn assert_routing(g: &Game, face: u8) {
 fn pygmalion(face: u8, heavy: bool) -> Game {
     let mut v: Value =
         serde_json::from_str(include_str!("test_games/combat/retreat.json")).unwrap();
-    v["routing_casualties_from"] = json!(0);
     v["players"][0]["civilization"] = json!("India");
     v["players"][1]["civilization"] = json!("Phoenicia");
     v["players"][0]["advances"] = json!(["Farming", "Mining", "Tactics"]);
@@ -84,7 +83,6 @@ fn protector(face: u8, heavy: bool) -> Game {
     } else {
         g
     };
-    assert!(end(&g)["combat"]["routing_after_casualties"] == true);
     assert_eq!(
         end(&g)["attacker"]["combat_value"],
         if heavy { 5 } else { 8 }
@@ -284,43 +282,6 @@ fn first_routing_hit_does_not_change_second_cards_ordinary_loss_comparison() {
         "defender Routing must still hit"
     );
     assert!(g.player(1).units.iter().all(|u| u.id != 0));
-}
-
-#[test]
-fn legacy_pending_combat_without_routing_flag_does_not_reinterpret_timing() {
-    // Build the battle under the legacy rule, rather than stripping the flag
-    // from a corrected pending event. Routing is evaluated *before* Protector.
-    let mut v = data(&pygmalion(8, true));
-    v["routing_casualties_from"] = json!(10000);
-    let g = play(
-        load(v),
-        0,
-        json!({"Movement":{"Move":{"units":[0,1,2],"destination":"C1","payment":{}}}}),
-    );
-    let pending = response(g, json!({"SelectHandCards":[{"ActionCard":21}]}));
-    let pending = response(pending, json!({"SelectHandCards":[{"ActionCard":7}]}));
-    assert_eq!(
-        end(&pending)["combat"]["routing_after_casualties"],
-        Value::Null
-    );
-    assert!(request(&pending).get("Payment").is_some());
-    assert!(
-        log(&pending).contains("Cannot do damage - all units already die"),
-        "legacy Routing must skip before Protector: {}",
-        log(&pending)
-    );
-    assert_eq!(rolls(&pending), json!([8]));
-    let resolved = pay(load(data(&pending)));
-    assert_eq!(
-        rolls(&resolved),
-        json!([8]),
-        "legacy reload cannot insert a late Routing roll"
-    );
-    assert!(
-        resolved.player(1).units.iter().any(|u| u.id == 0),
-        "Protector saved the leader"
-    );
-    assert_eq!(end(&resolved)["phase"], "Retreat");
 }
 
 #[test]

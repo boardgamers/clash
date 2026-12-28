@@ -29,7 +29,6 @@ fn pos(s: &str) -> Position {
 /// passes through B1 (Mountain). The unrelated settlers remain in C2.
 fn land_battle(roads: bool, adjacent: bool) -> Game {
     let mut game = COMBAT.load_game("retreat");
-    game.roads_retreat_from = Some(0);
     game.player_mut(0).units.retain(|unit| unit.id < 5);
     for unit in &mut game.player_mut(0).units {
         if unit.id < 4 {
@@ -201,7 +200,6 @@ fn solar_eclipse_forced_retreat_uses_the_same_road_intermediate() {
 #[test]
 fn fleet_retreats_entire_sea_distance_with_its_cargo() {
     let mut game = COMBAT.load_game("ship_combat");
-    game.roads_retreat_from = Some(0);
     // Connected C3 - C4 - C5 sea route; Roads cannot shorten ship retreat.
     game.player_mut(1).get_unit_mut(1).position = pos("C5");
     game.dice_roll_outcomes = vec![0; 16];
@@ -280,12 +278,11 @@ fn road_battle_victory_captures_target_instead_of_retreating() {
 }
 
 #[test]
-fn undo_redo_retreat_response_preserves_the_pending_route_and_marker() {
+fn undo_redo_retreat_response_preserves_the_pending_route() {
     use server::action::try_execute_action;
     let pending = attack(land_battle(true, false), "A1", true);
     assert_prompt(&pending);
     let pending_value = serde_json::to_value(pending.cloned_data()).unwrap();
-    assert_eq!(pending_value["roads_retreat_from"], 0);
     assert_eq!(
         pending_value["events"][0]["event_type"]["CombatRoundEnd"]["combat"]["roads_retreat_position"],
         "B1"
@@ -310,7 +307,6 @@ fn undo_redo_retreat_response_preserves_the_pending_route_and_marker() {
             assert_eq!(undone.player(0).get_unit(id).position, pos("C2"));
         }
         let undone_value = serde_json::to_value(undone.cloned_data()).unwrap();
-        assert_eq!(undone_value["roads_retreat_from"], 0);
         assert_eq!(
             undone_value["events"][0]["event_type"]["CombatRoundEnd"]["combat"]["roads_retreat_position"],
             "B1"
@@ -319,10 +315,6 @@ fn undo_redo_retreat_response_preserves_the_pending_route_and_marker() {
         for id in 0..4 {
             assert_eq!(redone.player(0).get_unit(id).position, pos("B1"));
         }
-        assert_eq!(
-            serde_json::to_value(redone.cloned_data()).unwrap()["roads_retreat_from"],
-            0
-        );
     }
 }
 

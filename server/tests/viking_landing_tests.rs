@@ -25,8 +25,6 @@ fn reload(game: &Game) -> Game {
 
 fn landing(terrain: Terrain, two_ships: bool, leader: bool) -> Game {
     let mut game = VIKINGS.load_game("ship_construction");
-    // This is a new synthetic action, not an already recorded legacy conversion.
-    game.ship_conversion_movement_from = Some(0);
     game.map.tiles.insert(pos("C2"), terrain);
     let p = game.player_mut(0);
     p.units.clear();

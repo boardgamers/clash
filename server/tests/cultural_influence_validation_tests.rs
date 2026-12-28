@@ -2,14 +2,13 @@ use serde_json::{Value, json};
 use server::action::{Action, execute_action, try_execute_action};
 use server::cache::Cache;
 use server::city_pieces::Building;
-use server::content::persistent_events::{EventResponse, SelectedStructure};
+use server::content::persistent_events::SelectedStructure;
 use server::cultural_influence::{InfluenceCultureAttempt, influence_culture_boost_cost};
 use server::game::{Game, GameContext};
 use server::game_data::GameData;
 use server::map::Terrain;
 use server::playing_actions::{PlayingAction, PlayingActionType};
 use server::position::Position;
-use server::resource_pile::ResourcePile;
 use server::structure::Structure;
 use server::web_view;
 use server::wonder::Wonder;
@@ -74,7 +73,6 @@ fn fixture(
 ) -> Game {
     let mut data: Value =
         serde_json::from_str(include_str!("test_games/base/recruit.json")).unwrap();
-    data["cultural_influence_validation_from"] = json!(0);
     data["round"] = json!(1);
     data["actions_left"] = json!(3);
     data["dice_roll_outcomes"] = json!([10]);
@@ -315,135 +313,4 @@ fn druidic_takeover_requires_a_spare_center_then_takes_city_instead_of_marking()
     assert_eq!(taken.get_any_city(target()).player_index, 0);
     assert_eq!(taken.player(0).cities.len(), 7);
     assert_eq!(taken.get_any_city(target()).influence_marker, None);
-}
-
-fn reload(value: Value, context: GameContext) -> Game {
-    let data: GameData = serde_json::from_value(value).unwrap();
-    let cache = Cache::new(&data.options);
-    Game::from_data(data, cache, context)
-}
-
-fn with_boundary(game: Game, boundary: Option<usize>, context: GameContext) -> Game {
-    let mut value = serde_json::to_value(game.cloned_data()).unwrap();
-    match boundary {
-        Some(at) => value["cultural_influence_validation_from"] = json!(at),
-        None => {
-            value
-                .as_object_mut()
-                .unwrap()
-                .remove("cultural_influence_validation_from");
-        }
-    }
-    reload(value, context)
-}
-
-#[test]
-fn recorded_influence_keeps_historical_supply_and_missing_building_rules() {
-    // These are pre-boundary historical actions, not legal new live actions.
-    let replay = with_boundary(
-        fixture(false, 1, false, 0, 1),
-        Some(usize::MAX),
-        GameContext::Replay,
-    );
-    assert!(cost(&replay, target(), Structure::Building(Building::Market), 1).is_ok());
-    let result = execute_action(
-        replay,
-        attempt(target(), Structure::Building(Building::Market)),
-        0,
-    );
-    assert_eq!(
-        result
-            .get_any_city(target())
-            .pieces
-            .building_owner(Building::Market),
-        Some(0)
-    );
-
-    let replay = with_boundary(
-        fixture(true, 2, false, 0, 7),
-        Some(usize::MAX),
-        GameContext::Replay,
-    );
-    // Historically the Druidic exemption allowed Cultural Takeover to take an
-    // eighth city. Retained recorded actions must continue to resolve as saved.
-    let pending = execute_action(replay, Action::Playing(PlayingAction::ActionCard(15)), 0);
-    assert!(cost(&pending, target(), Structure::CityCenter, 2).is_ok());
-    let result = execute_action(pending, attempt(target(), Structure::CityCenter), 0);
-    assert_eq!(result.player(0).cities.len(), 8);
-    assert_eq!(result.get_any_city(target()).player_index, 0);
-}
-
-#[test]
-fn pending_old_influence_payment_survives_reload_without_revalidation() {
-    let mut old = with_boundary(
-        fixture(false, 1, false, 0, 1),
-        Some(usize::MAX),
-        GameContext::Replay,
-    );
-    old.dice_roll_outcomes = vec![0]; // Roll 1: a range-free optional roll boost of 4.
-    let pending = execute_action(
-        old,
-        attempt(target(), Structure::Building(Building::Market)),
-        0,
-    );
-    assert!(pending.current_event_handler().is_some());
-    let mut saved = serde_json::to_value(pending.cloned_data()).unwrap();
-    assert_eq!(
-        saved["cultural_influence_validation_from"],
-        json!(usize::MAX)
-    );
-    // A resumed live branch must finish its already-accepted attempt, without
-    // rechecking the target at response time under the new rule.
-    saved["historical_actions"] = json!(false);
-    let resumed = reload(saved, GameContext::Play);
-    let result = execute_action(
-        resumed,
-        Action::Response(EventResponse::Payment(vec![ResourcePile::culture_tokens(
-            4,
-        )])),
-        0,
-    );
-    assert_eq!(
-        result
-            .get_any_city(target())
-            .pieces
-            .building_owner(Building::Market),
-        Some(0)
-    );
-    assert!(result.current_event_handler().is_none());
-}
-
-#[test]
-fn old_or_future_boundary_on_live_load_still_validates_new_actions() {
-    for boundary in [None, Some(usize::MAX)] {
-        let live = with_boundary(fixture(false, 1, false, 0, 1), boundary, GameContext::Play);
-        rejected(
-            &live,
-            target(),
-            Structure::Building(Building::Market),
-            1,
-            "Target building does not exist",
-        );
-        let full = with_boundary(fixture(true, 2, false, 0, 7), boundary, GameContext::Play);
-        assert!(
-            PlayingActionType::ActionCard(15)
-                .is_available(&full, 0)
-                .is_err()
-        );
-    }
-}
-
-#[test]
-fn boundary_survives_json_and_undo_redo() {
-    let game = fixture(false, 2, false, 0, 1);
-    let before = serde_json::to_value(game.cloned_data()).unwrap();
-    assert_eq!(before["cultural_influence_validation_from"], json!(0));
-    let reloaded = reload(before, GameContext::Play);
-    assert_eq!(reloaded.cultural_influence_validation_from, Some(0));
-    let done = execute_action(reloaded, Action::Playing(PlayingAction::ActionCard(15)), 0);
-    let undone = execute_action(done, Action::Undo, 0);
-    assert_eq!(undone.cultural_influence_validation_from, Some(0));
-    let redone = execute_action(undone, Action::Redo, 0);
-    assert_eq!(redone.cultural_influence_validation_from, Some(0));
-    assert!(redone.player(0).action_cards.is_empty());
 }

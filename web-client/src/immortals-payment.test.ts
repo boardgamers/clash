@@ -14,7 +14,7 @@ const items = (raw: string) => JSON.parse(raw).log.flatMap((a: any) =>
   a.rounds.flatMap((r: any) => r.turns.flatMap((t: any) =>
     (t.actions ?? []).flatMap((a: any) => a.items ?? []))));
 
-async function fixture(culture: number | undefined, persia: number, legacy = false) {
+async function fixture(culture: number | undefined, persia: number) {
   const game = JSON.parse(readFileSync(
     new URL('../../server/tests/test_games/civilizations/china/fast_war.json', import.meta.url), 'utf8'));
   const npcs = JSON.parse(await engine.init(2, [], {}, 'immortals-payment', {})).players.slice(2);
@@ -29,7 +29,6 @@ async function fixture(culture: number | undefined, persia: number, legacy = fal
   game.players[persia].resources.gold = 7;
   if (culture === undefined) delete game.players[persia].resources.culture_tokens;
   else game.players[persia].resources.culture_tokens = culture;
-  if (legacy) game.immortals_payment_from = 1_000_000;
   game.dice_roll_outcomes = [10, 10];
   return game;
 }
@@ -114,17 +113,5 @@ test('Immortals estimates compare all affordable amounts for either role without
       const after = move(pending, persia, paid.action);
       assert.equal(JSON.parse(after).players[persia].resources.culture_tokens ?? 0, culture - Math.min(culture, 4));
     }
-  }
-});
-
-test('a legacy zero-culture Immortals decision remains resumable after a save reload', async () => {
-  for (const persia of [0, 1]) {
-    const pending = attack(await fixture(0, persia, true));
-    assert.equal(view(pending, persia).decision.name, 'Immortals');
-    const saved = JSON.parse(pending);
-    saved.immortals_payment_from = 0;
-    const after = move(saved, persia, { Response: { Payment: [{}] } });
-    assert.equal(items(after).filter((item: any) => item.CombatRoll).length, 2);
-    assert.notEqual(view(after, persia).decision?.name, 'Immortals');
   }
 });

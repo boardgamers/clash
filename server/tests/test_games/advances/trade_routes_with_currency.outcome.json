@@ -160,7 +160,10 @@
         "TradeRoutes"
       ],
       "incident_tokens": 1,
-      "next_unit_id": 1
+      "next_unit_id": 1,
+      "event_info": {
+        "trade_route_pending_routes": "5:E7-D6,7:E7-C6"
+      }
     },
     {
       "id": 2,

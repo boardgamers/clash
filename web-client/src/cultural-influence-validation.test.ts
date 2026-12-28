@@ -46,8 +46,6 @@ function fixture(celts = false, centers = 1, markets = 0, targetBuilding = true)
   game.actions_left = 3;
   game.round = 1;
   game.dice_roll_outcomes = [10];
-  // Deliberately omit the new boundary: old live saves must be strict as well.
-  delete game.cultural_influence_validation_from;
   return game;
 }
 

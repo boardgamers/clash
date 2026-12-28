@@ -52,6 +52,8 @@ fn raids() {
         "raids",
         vec![
             TestAction::not_undoable(0, Action::Playing(EndTurn)).skip_json(),
+            TestAction::undoable(1, Action::Response(EventResponse::SelectPlayers(vec![0])))
+                .skip_json(),
             TestAction::not_undoable(1, Action::Playing(EndTurn)).skip_json(),
             TestAction::undoable(0, payment_response(ResourcePile::food(1))),
         ],

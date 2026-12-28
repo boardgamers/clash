@@ -59,19 +59,6 @@ fn deterministic_actions_undo_redo_and_reload_never_farm_credits() {
 }
 
 #[test]
-fn old_saves_and_migrations_begin_at_zero_without_changing_npc_or_dropped_seats() {
-    let mut value: Value =
-        serde_json::from_str(include_str!("fixtures/legacy_0_4_16/setup.json")).unwrap();
-    value["options"]["undo"] = json!("SamePlayer");
-    let mut game = load(&value.to_string());
-    assert_eq!(time_increments(&game), [0, 0]);
-    assert!(game.players.len() > time_increments(&game).len());
-    game.dropped_players.push(1);
-    assert_eq!(time_increments(&game), [0, 0]);
-    assert_eq!(time_increments(&game.clone()), [0, 0]);
-}
-
-#[test]
 fn spy_reveals_without_rng_changes_but_payment_declaration_and_decline_do_not() {
     let game = load(include_str!("test_games/action_cards/spy.json"));
     let rng = saved(&game)["rng"].clone();

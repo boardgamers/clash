@@ -7,7 +7,7 @@ use crate::city_pieces::Building::Market;
 use crate::content::ability::{AbilityBuilder, building_event_origin};
 use crate::content::advances::trade_routes::{
     TradeRoute, relevant_trade_route_market_players, trade_route_log,
-    trade_route_reward_with_markets, trade_route_uses_pygmalion, uses_trade_route_markets,
+    trade_route_reward_with_markets, trade_route_uses_pygmalion,
 };
 use crate::content::advances::{AdvanceGroup, AdvanceGroupInfo, advance_group_builder};
 use crate::content::civilizations::vikings::add_raid_bonus;
@@ -300,7 +300,7 @@ fn request_trade_route_markets(
     p: &crate::events::EventPlayer,
 ) -> Option<PlayersRequest> {
     clear_trade_route_state(p.get_mut(game));
-    if !uses_trade_route_markets(game) || !p.get(game).can_use_advance(Advance::TradeRoutes) {
+    if !p.get(game).can_use_advance(Advance::TradeRoutes) {
         return None;
     }
     let choices = relevant_trade_route_market_players(game, p.get(game));
@@ -331,16 +331,10 @@ fn request_trade_route_reward(
             p.log(game, "Skipped trade routes");
         }
         clear_trade_route_state(p.get_mut(game));
-        if uses_trade_route_markets(game) {
-            set_trade_route_pygmalion(p.get_mut(game), false);
-        }
+        set_trade_route_pygmalion(p.get_mut(game), false);
         return None;
     };
-    if uses_trade_route_markets(game) {
-        set_pending_trade_routes(p.get_mut(game), &routes);
-    } else {
-        gain_market_bonus(game, &routes);
-    }
+    set_pending_trade_routes(p.get_mut(game), &routes);
     Some(ResourceRewardRequest::new(
         reward,
         "Collect trade routes reward".to_string(),
@@ -373,9 +367,7 @@ fn handle_trade_route_response(
         add_raid_bonus(game, player_index, &routes);
     }
     let pygmalion = trade_route_uses_pygmalion(game.player(player_index), &routes);
-    if uses_trade_route_markets(game) {
-        set_trade_route_pygmalion(game.player_mut(player_index), pygmalion);
-    }
+    set_trade_route_pygmalion(game.player_mut(player_index), pygmalion);
     game.player_mut(player_index)
         .event_info
         .remove(TRADE_ROUTE_ALLOWED_MARKETS_KEY);

@@ -445,14 +445,14 @@
                     },
                     {
                       "player": 1,
-                      "Text": "ship at E7 traded with city C6",
+                      "Text": "settler at E7 traded with city D6",
                       "origin": {
                         "Advance": "TradeRoutes"
                       }
                     },
                     {
                       "player": 1,
-                      "Text": "settler at E7 traded with city E6",
+                      "Text": "ship at E7 traded with city C6",
                       "origin": {
                         "Advance": "TradeRoutes"
                       }

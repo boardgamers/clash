@@ -47,17 +47,3 @@ for (const card of [15, 16]) {
     assert.equal(game.players[0].units.filter((u: any) => u.position === 'B3').length, 1);
   });
 }
-
-test('previous published-engine saves: keep a proven pending A16 but drop the stale A15 passed to Egypt', () => {
-  const oldPending = JSON.stringify(read('fixtures/cultural_awe_legacy_pending.json'));
-  // Public save normalization uses the same loader as actual play.
-  const normalized = engine.stripSecret(oldPending, 0);
-  assert.equal(pending(normalized)?.player, 0);
-  assert.equal(pending(normalized)?.card, 16);
-  assert.equal(JSON.parse(engine.webView(normalized, 0)).activeEffects[0].source.id, 16);
-  const oldStale = JSON.stringify(read('fixtures/cultural_awe_legacy_stale.json'));
-  const stale = engine.stripSecret(oldStale, 1);
-  assert.equal(pending(stale), undefined);
-  assert.equal(JSON.parse(stale).permanent_effects?.length ?? 0, 0);
-  assert.throws(() => move(oldStale, attempt, 1), /City center can't be influenced/);
-});

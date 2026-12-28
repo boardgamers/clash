@@ -56,7 +56,6 @@ fn game(civilization: Civilization) -> Game {
             data["action_cards_discarded"] = serde_json::json!([]);
         }
     }
-    data["retreat_objectives_from"] = serde_json::json!(0);
     data["dice_roll_outcomes"] = serde_json::json!(vec![6; 8]);
     let data: GameData = serde_json::from_value(data).unwrap();
     let cache = Cache::new(&data.options);
@@ -362,70 +361,6 @@ fn forced_retreat_triggers_civilization_listeners_without_a_retreat_response() {
                         if request.choices == vec![HandCard::ActionCard(1)]
                 ));
             }
-        }
-    }
-}
-
-#[test]
-fn legacy_civilization_retreats_preserve_serialized_states() {
-    for civilization in [
-        Civilization::Egypt,
-        Civilization::Vikings,
-        Civilization::Japan,
-    ] {
-        let mut initial = game(civilization);
-        initial.retreat_objectives_from = Some(usize::MAX);
-        initial.historical_actions = true;
-        let initial_save = save(&initial);
-        let mut actions = vec![Action::Movement(MovementAction::Move(MoveUnits::new(
-            vec![0, 1, 2, 3],
-            Position::from_offset("C1"),
-            None,
-            ResourcePile::empty(),
-        )))];
-        if matches!(civilization, Civilization::Japan) {
-            actions.push(Action::Response(EventResponse::SelectUnits(vec![1, 2, 3])));
-        }
-        actions.push(Action::Response(EventResponse::Bool(true)));
-        let mut recorded = initial;
-        let mut states = Vec::new();
-        for (index, action) in actions.iter().enumerate() {
-            recorded = try_execute_action(recorded, action.clone(), 0).unwrap();
-            match index {
-                0 if matches!(civilization, Civilization::Japan) => {
-                    assert!(matches!(
-                        &recorded.current_event_handler().unwrap().request,
-                        PersistentEventRequest::SelectUnits(_)
-                    ));
-                }
-                0 => {
-                    assert!(matches!(
-                        &recorded.current_event_handler().unwrap().request,
-                        PersistentEventRequest::BoolRequest(text) if text == "Do you want to retreat?"
-                    ));
-                }
-                1 if matches!(civilization, Civilization::Japan) => {
-                    assert!(matches!(
-                        &recorded.current_event_handler().unwrap().request,
-                        PersistentEventRequest::BoolRequest(text) if text == "Do you want to retreat?"
-                    ));
-                }
-                _ => {
-                    assert!(
-                        recorded.events.is_empty(),
-                        "legacy civilization invented a prompt"
-                    );
-                }
-            }
-            states.push(save(&recorded));
-            recorded = reload(recorded);
-            recorded.historical_actions = true;
-        }
-        let mut historical = load(initial_save);
-        historical.historical_actions = true;
-        for (action, expected) in actions.iter().zip(states) {
-            historical = try_execute_action(historical, action.clone(), 0).unwrap();
-            assert_eq!(save(&historical), expected, "legacy {civilization:?}");
         }
     }
 }

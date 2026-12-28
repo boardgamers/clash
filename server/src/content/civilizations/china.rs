@@ -175,20 +175,15 @@ fn ignore_hit_ability<B: AbilityInitializerSetup>(
 
             let cost = p.payment_options().resources(player, pile.clone());
 
-            // Only ordinary combat-value hits can be canceled. For new battles,
-            // test the raw hit before the fighter cap: a 5th hit against four
-            // fighters still matters if it is the first of two cancellations.
-            let can_cancel = if combat.china_raw_hit_cancellation {
-                let hits = if combat.role(player_index).is_attacker() {
-                    &e.defender
-                } else {
-                    &e.attacker
-                };
-                cancellable_ordinary_hit(hits)
+            // Only ordinary combat-value hits can be canceled. Test the raw hit
+            // before the fighter cap: a 5th hit against four fighters still
+            // matters if it is the first of two cancellations.
+            let hits = if combat.role(player_index).is_attacker() {
+                &e.defender
             } else {
-                apply_ignore_hit(e, player_index, false)
+                &e.attacker
             };
-            if !can_cancel {
+            if !cancellable_ordinary_hit(hits) {
                 p.log(game, "Won't reduce the hits, no payment made.");
                 return None;
             }

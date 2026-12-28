@@ -220,7 +220,7 @@ fn jimmu() -> LeaderInfo {
                 |e| &mut e.combat_retreat,
                 -23,
                 |game, p, r| {
-                    if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+                    if is_final_retreat(r) {
                         mythical_request(game, p.index, &r.combat.stats)
                     } else {
                         None

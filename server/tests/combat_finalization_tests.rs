@@ -52,7 +52,7 @@ fn last_report(g: &Game, player: usize) -> Value {
     result
 }
 
-fn setup(legacy: bool) -> Game {
+fn setup() -> Game {
     let mut v: Value =
         serde_json::from_str(include_str!("test_games/combat/retreat.json")).unwrap();
     v["players"][0]["civilization"] = json!("India");
@@ -72,14 +72,11 @@ fn setup(legacy: bool) -> Game {
     v["players"][0]["action_cards"] = json!([31]); // Flanking
     v["players"][1]["action_cards"] = json!([9]); // High Ground
     v["dice_roll_outcomes"] = json!([10, 2, 9, 3, 9]); // 5 Inf, 2 Elephant, 5 Inf; 2 Cavalry, 6 Inf
-    if legacy {
-        v["finalized_combat_from"] = json!(10000);
-    }
     load(v)
 }
-fn horse_master(legacy: bool) -> Game {
+fn horse_master() -> Game {
     let g = play(
-        setup(legacy),
+        setup(),
         0,
         json!({"Movement":{"Move":{"units":[0,1],"destination":"C1","payment":{}}}}),
     );
@@ -107,7 +104,7 @@ fn horse_master(legacy: bool) -> Game {
 }
 #[test]
 fn defender_conversion_precedes_both_casualties_and_survivors_continue() {
-    let g = horse_master(false);
+    let g = horse_master();
     assert_eq!(
         g.player(0).units.len(),
         2,
@@ -144,32 +141,14 @@ fn defender_conversion_precedes_both_casualties_and_survivors_continue() {
 }
 #[test]
 fn decline_keeps_original_values_and_draw() {
-    let g = response(horse_master(false), json!({"Bool":false}));
-    assert!(g.player(0).units.is_empty());
-    assert!(g.player(1).units.is_empty());
-}
-#[test]
-fn legacy_pending_conversion_is_not_repaired_or_reinterpreted() {
-    let g = horse_master(true);
-    // Baseline bug reproduced using the preserved old execution mode. Changing
-    // this pending battle to the new phase cannot resurrect already killed units.
-    assert!(g.player(0).units.is_empty());
-    assert_eq!(end(&g)["phase"], json!(null)); // Default is omitted
-    let g = load(data(&g));
-    assert!(g.player(0).units.is_empty());
-    let accepted = response(load(data(&g)), json!({"Bool":true}));
-    assert!(
-        accepted.player(0).units.is_empty(),
-        "legacy acceptance must not silently resurrect attackers"
-    );
-    let g = response(g, json!({"Bool":false}));
+    let g = response(horse_master(), json!({"Bool":false}));
     assert!(g.player(0).units.is_empty());
     assert!(g.player(1).units.is_empty());
 }
 
 #[test]
 fn attacker_conversion_and_defender_paid_cancel_both_resolve_before_any_losses() {
-    let mut v = data(&setup(false));
+    let mut v = data(&setup());
     v["players"][0]["civilization"] = json!("Huns");
     v["players"][1]["civilization"] = json!("China");
     v["players"][0]["units"][0]["unit_type"] = json!({"Leader":"Attila"});
@@ -221,7 +200,7 @@ fn attacker_conversion_and_defender_paid_cancel_both_resolve_before_any_losses()
 
 #[test]
 fn later_round_activated_cavalry_does_not_offer_conversion() {
-    let mut g = setup(false);
+    let mut g = setup();
     g.dice_roll_outcomes = vec![10, 2, 3, 3, 3];
     let g = play(
         g,

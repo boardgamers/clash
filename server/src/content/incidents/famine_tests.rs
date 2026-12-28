@@ -18,7 +18,6 @@ fn setup(protected_drawer: bool) -> Game {
     .unwrap();
     let cache = Cache::new(&data.options);
     let mut game = Game::from_data(data, cache, GameContext::Play);
-    game.plague_rules_from = Some(0);
     if protected_drawer {
         game.player_mut(0).advances.insert(Advance::Sanitation);
     }
@@ -153,18 +152,12 @@ fn prophet_setup(protected: bool) -> Game {
 
 #[test]
 fn plague_also_blocks_great_prophets_direct_temple_construction() {
-    for (protected, legacy) in [(false, false), (true, false), (false, true)] {
+    for protected in [false, true] {
         let mut game = prophet_setup(protected);
-        if legacy {
-            game.historical_actions = true;
-            game.plague_rules_from = Some(usize::MAX);
-            game.permanent_effects.push(PermanentEffect::Pestilence);
-        } else {
-            game.permanent_effects
-                .push(PermanentEffect::PestilenceUntilNextIncident(1));
-        }
+        game.permanent_effects
+            .push(PermanentEffect::PestilenceUntilNextIncident(1));
         let game = execute_action(game, Action::Playing(PlayingAction::ActionCard(120)), 0);
-        assert_eq!(game.current_event_handler().is_some(), protected || legacy);
+        assert_eq!(game.current_event_handler().is_some(), protected);
         assert!(
             game.player(0)
                 .cities
@@ -204,83 +197,6 @@ fn plague_refunds_a_previously_saved_great_prophet_payment() {
             .all(|city| city.pieces.temple.is_none())
     );
     assert!(game.events.is_empty());
-}
-
-#[test]
-fn legacy_plague_variant_still_loads_without_inventing_an_expiry_owner() {
-    let mut game = setup(false);
-    game.permanent_effects
-        .push(serde_json::from_str("\"Pestilence\"").unwrap());
-    let mut game = restore(&game);
-    assert!(check_pestilence_construction(&game, game.player(0)).is_err());
-    expire_pestilence(&mut game, 0);
-    assert!(
-        game.permanent_effects
-            .contains(&PermanentEffect::Pestilence)
-    );
-}
-
-#[test]
-fn plague_installation_preserves_legacy_history_but_corrected_history_enforces_it() {
-    for (protected, corrected) in [(true, false), (false, false), (true, true), (false, true)] {
-        let mut game = setup(protected);
-        game.historical_actions = true;
-        game.plague_rules_from = Some(if corrected { 0 } else { usize::MAX });
-        let mut game = draw(game);
-        // Unprotected drawer first pays Myths and reduces the other city's mood.
-        if !protected {
-            game = execute_action(
-                game,
-                Action::Response(EventResponse::Payment(vec![ResourcePile::mood_tokens(1)])),
-                0,
-            );
-            game = execute_action(
-                game,
-                Action::Response(EventResponse::SelectPositions(vec![Position::from_offset(
-                    "A1",
-                )])),
-                0,
-            );
-        }
-        game = finish_protected_drawer_event(game);
-        assert_eq!(
-            game.permanent_effects
-                .contains(&PermanentEffect::Pestilence),
-            !corrected && !protected
-        );
-        assert_eq!(
-            game.permanent_effects
-                .contains(&PermanentEffect::PestilenceUntilNextIncident(0)),
-            corrected
-        );
-        assert_eq!(
-            check_pestilence_construction(&game, game.player(1)).is_ok(),
-            !corrected && protected
-        );
-    }
-}
-
-#[test]
-fn plague_boundary_survives_undo_redo_and_branching() {
-    let mut game = setup(true);
-    game.plague_rules_from = None;
-    game.player_mut(0).incident_tokens = 3;
-    let after = draw(game);
-    let boundary = after.plague_rules_from;
-    assert!(boundary.is_some());
-    let undone = execute_action(after, Action::Undo, 0);
-    assert_eq!(undone.plague_rules_from, boundary);
-    let redone = execute_action(undone.clone(), Action::Redo, 0);
-    assert_eq!(redone.plague_rules_from, boundary);
-    let branched = execute_action(
-        undone,
-        Action::Playing(PlayingAction::Advance(AdvanceAction::new(
-            Advance::Fishing,
-            ResourcePile::gold(2),
-        ))),
-        0,
-    );
-    assert_eq!(branched.plague_rules_from, boundary);
 }
 
 #[test]
@@ -386,7 +302,8 @@ fn sanitation_chat_requires_an_active_plague() {
         pestilence().listeners.init(&mut game, 1);
         game.messages.clear();
         if active {
-            game.permanent_effects.push(PermanentEffect::Pestilence);
+            game.permanent_effects
+                .push(PermanentEffect::PestilenceUntilNextIncident(0));
         }
         crate::log::add_log_action(
             &mut game,
@@ -407,20 +324,4 @@ fn sanitation_chat_requires_an_active_plague() {
             assert_eq!(text, "Pestilence ended: all players now have Sanitation.");
         }
     }
-}
-
-#[test]
-fn plague_replay_boundary_round_trips_and_old_history_defaults_after_its_end() {
-    let game = crate::game_api::init(2, "plague-replay-boundary".into(), Default::default());
-    let value = serde_json::to_value(game.cloned_data()).unwrap();
-    let replayed =
-        crate::replay::replay(serde_json::from_value(value.clone()).unwrap(), None).unwrap();
-    assert_eq!(replayed.plague_rules_from, Some(0));
-    let mut old = value;
-    old.as_object_mut().unwrap().remove("plague_rules_from");
-    let replayed = crate::replay::replay(serde_json::from_value(old).unwrap(), None).unwrap();
-    assert_eq!(
-        replayed.plague_rules_from,
-        Some(crate::game_api::log_length(&replayed) + 1)
-    );
 }

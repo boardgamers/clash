@@ -451,6 +451,16 @@
                       "origin": {
                         "Ability": "Combat"
                       }
+                    },
+                    {
+                      "player": 0,
+                      "MoodChange": {
+                        "city": "B2",
+                        "mood": "Neutral"
+                      },
+                      "origin": {
+                        "SpecialAdvance": "Provinces"
+                      }
                     }
                   ]
                 },

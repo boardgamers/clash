@@ -21,8 +21,6 @@ export function steelBattle(eclipse = false) {
     }));
     player.next_unit_id = 4;
   }
-  game.asynchronous_combat_from = 0;
-  game.finalized_combat_from = 0;
   game.permanent_effects = eclipse ? ['SolarEclipse'] : [];
   return engine.tryMove(
     JSON.stringify(game),

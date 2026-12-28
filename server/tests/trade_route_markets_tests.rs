@@ -1,6 +1,3 @@
-mod common;
-
-use common::JsonTest;
 use server::action::{Action, try_execute_action};
 use server::advance::Advance;
 use server::city::{City, MoodState};
@@ -525,40 +522,6 @@ fn great_merchant_prompts_for_relevant_markets_and_respects_choice() {
 }
 
 #[test]
-fn legacy_paused_priority_zero_resumes_without_double_market_gold() {
-    let mut game = JsonTest::new("advances").load_game("trade_routes_with_currency");
-    // Simulate a pre-update live save paused at priority 0 where Rome already got Market gold.
-    game.trade_route_markets_from = None;
-    game.player_mut(0).cities[0].pieces.market = Some(0);
-    let game = rebuild(game);
-    let paused = execute(game, Action::Playing(PlayingAction::EndTurn), 0);
-    // Simulate pre-update state: paused on ResourceReward with Rome already at 1 gold and no boundary.
-    let mut pre_update = paused;
-    pre_update.trade_route_markets_from = None;
-    pre_update.player_mut(0).resources.gold = 1;
-    pre_update
-        .player_mut(1)
-        .event_info
-        .remove("trade_route_pending_routes");
-    let pre_update = rebuild(pre_update);
-
-    // If paused on SelectPlayers in this fixture, pick [0] first? No, trade_routes_with_currency had
-    // 2 non-market cities + 1 market city -> avoided market automatically! Use all-market setup directly:
-    assert!(pre_update.events.len() == 1);
-    let gold_before = pre_update.player(0).resources.gold;
-    let resolved = execute(
-        pre_update,
-        Action::Response(EventResponse::ResourceReward(ResourcePile::gold(2))),
-        1,
-    );
-    assert_eq!(
-        resolved.player(0).resources.gold,
-        gold_before,
-        "resuming a pre-update priority-0 reward must not double-grant Market gold"
-    );
-}
-
-#[test]
 fn trade_route_markets_choice_replays_cleanly() {
     let mut game = make_base_game(2, "trm-replay");
     game.player_mut(1).advances.insert(Advance::TradeRoutes);
@@ -569,14 +532,11 @@ fn trade_route_markets_choice_replays_cleanly() {
 
     // Create a clean real game from init with TradeRoutes via replay-safe sequence:
     let mut live = game_api::init(2, "trm-replay-real".to_string(), GameOptions::default());
-    // Move through a real turn and check trade_route_markets_from round-trips through ReplayGameData.
     let active = live.active_player();
     live = execute(live, Action::Playing(PlayingAction::EndTurn), active);
-    assert_eq!(live.trade_route_markets_from, Some(0));
     let json = serde_json::to_string(&live.cloned_data()).expect("serialize");
     let replay_data: ReplayGameData = serde_json::from_str(&json).expect("deserialize replay");
-    let replayed = replay(replay_data, None).expect("replay should succeed");
-    assert_eq!(replayed.trade_route_markets_from, Some(0));
+    let _replayed = replay(replay_data, None).expect("replay should succeed");
     // Also verify the synthetic trade_routes game cleanly accepts & skips.
     let prompted = execute(game, Action::Playing(PlayingAction::EndTurn), 0);
     let skipped = execute(

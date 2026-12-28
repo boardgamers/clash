@@ -1,7 +1,5 @@
 use crate::ability_initializer::AbilityInitializerSetup;
-use crate::advance::Advance;
 use crate::card::{HandCard, HandCardLocation};
-use crate::content::advances::warfare::draft_cost;
 use crate::game::Game;
 use crate::log::{ActionLogAction, ActionLogEntry, ActionLogTurn, TurnType};
 use crate::map::capital_city_position;
@@ -16,15 +14,7 @@ pub(crate) fn draft() -> Objective {
             2,
             |game, player, r| {
                 let p = player.get_mut(game);
-                // New recruitments carry server-computed payment attribution.
-                // Preserve the old check for a saved recruitment already pending
-                // before that attribution was recorded.
-                let used_draft = r.used_draft.unwrap_or_else(|| {
-                    r.units.infantry > 0
-                        && r.payment.mood_tokens >= draft_cost(p)
-                        && p.can_use_advance(Advance::Draft)
-                });
-                if used_draft {
+                if r.used_draft {
                     if p.event_info.contains_key("Used Draft") {
                         objective_is_ready(p, name);
                     } else {
@@ -89,39 +79,10 @@ pub(crate) fn magnificent_culture() -> Objective {
             && builders.iter().all(|p| *p == player.index)
     })
     .status_phase_check(|game, player| {
-        let builders = if wonderful_corrected(game) {
-            wonder_builders(current_age_actions(game).into_iter())
-        } else {
-            wonder_builders(last_round(game).into_iter().flat_map(|turn| &turn.actions))
-        };
+        let builders = wonder_builders(current_age_actions(game).into_iter());
         !builders.is_empty() && builders.iter().all(|p| *p == player.index)
     })
-    .add_simple_persistent_event_listener(
-        |event| &mut event.play_wonder_card,
-        0,
-        |game, player, _| {
-            // New rules evaluate the ongoing condition after the entire action,
-            // including Great Statue's draw. Keep this listener for old history.
-            if crate::objective_card::current_condition_objectives_enabled(game) {
-                return;
-            }
-            let builders = wonder_builders(crate::log::linear_action_entries(game).into_iter());
-            let qualifies = if wonderful_corrected(game) {
-                !builders.is_empty() && builders.iter().all(|p| *p == player.index)
-            } else {
-                builders == [player.index]
-            };
-            if qualifies {
-                objective_is_ready(player.get_mut(game), name);
-            }
-        },
-    )
     .build()
-}
-
-fn wonderful_corrected(game: &Game) -> bool {
-    game.wonderful_eligibility_from
-        .is_some_and(|from| crate::game_api::log_length(game) >= from)
 }
 
 fn current_age_actions(game: &Game) -> Vec<&ActionLogAction> {

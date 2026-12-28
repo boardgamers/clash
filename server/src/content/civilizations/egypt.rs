@@ -92,7 +92,7 @@ fn embalming() -> SpecialAdvanceInfo {
         |e| &mut e.combat_retreat,
         -21,
         |game, p, r| {
-            if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+            if is_final_retreat(r) {
                 check_embalming(game, p, &r.combat.stats);
             }
         },

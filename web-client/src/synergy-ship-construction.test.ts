@@ -64,11 +64,3 @@ test('the newly unlocked discount is specific to Vikings and still requires an a
     }
   }
 });
-
-test('a playable branch offers the corrected card before its next action is recorded', () => {
-  const game = fixture(33, { food: 2 });
-  game.synergy_ship_construction_from = 1;
-  const card = view(game).actionCards.find((c: any) => c.id === 33);
-  assert.ok(card.action);
-  assert.deepEqual(card.researchAdvances, ['Fishing']);
-});

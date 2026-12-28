@@ -12,7 +12,7 @@ const LIVE_TRADE_PATHS: [&str; 4] = [
     "/trade_asks_this_turn",
 ];
 
-const IGNORE_PATHS: [&str; 41] = [
+const IGNORE_PATHS: [&str; 10] = [
     // Immutable setup geometry must not be changed by retained undo patches.
     "/six_player_layout",
     "/board_history",
@@ -24,40 +24,6 @@ const IGNORE_PATHS: [&str; 41] = [
     "/action_plan",
     "/time_increments",
     "/messages",
-    // A format boundary describes retained history, not reversible gameplay.
-    // Once a new branch replaces old actions, undo must not restore their switch
-    // point and accidentally make redo execute a newly recorded battle as legacy.
-    "/asynchronous_combat_from",
-    "/finalized_combat_from",
-    "/routing_casualties_from",
-    "/china_cancellation_from",
-    "/immortals_payment_from",
-    "/great_architect_action_cost_from",
-    "/aggressor_eligibility_from",
-    "/provinces_from",
-    "/barbarian_movement_from",
-    "/barbarian_reinforcement_from",
-    "/wonderful_eligibility_from",
-    "/wonderful_instant_from",
-    "/final_objectives_from",
-    "/battle_objectives_from",
-    "/great_battle_retreat_from",
-    "/retreat_objectives_from",
-    "/roads_retreat_from",
-    "/ship_conversion_movement_from",
-    "/synergy_ship_construction_from",
-    "/pandemics_contributions_from",
-    "/legacy_obelisk_color_from",
-    "/warmonger_eligibility_from",
-    "/brutus_rules_from",
-    "/action_modifier_scope_from",
-    "/cultural_influence_validation_from",
-    "/trade_route_markets_from",
-    "/plague_rules_from",
-    "/great_person_discard_from",
-    "/mausoleum_draws_from",
-    "/draft_objective_from",
-    "/map_regions_from",
 ];
 
 pub(crate) fn clean_patch(mut patch: Vec<PatchOperation>) -> Vec<PatchOperation> {
@@ -157,8 +123,6 @@ pub fn redo(game: &mut Game, player_index: usize) -> Result<(), String> {
     }
     game.historical_actions = historical;
     result?;
-    crate::content::action_cards::cultural_takeover::normalize_cultural_takeover(game);
-    crate::objective_card::revalidate_pending_warmonger(game);
     crate::objective_card::present_current_condition_objectives(game);
     Ok(())
 }

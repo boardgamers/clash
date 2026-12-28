@@ -100,10 +100,12 @@ fn influence(game: Game, building: bool) -> Game {
 }
 
 fn assert_consumed(game: &Game) {
-    assert!(!game.permanent_effects.iter().any(|e| matches!(
-        e,
-        PermanentEffect::CulturalTakeover | PermanentEffect::CulturalTakeoverPending(_)
-    )));
+    assert!(
+        !game
+            .permanent_effects
+            .iter()
+            .any(|e| matches!(e, PermanentEffect::CulturalTakeoverPending(_)))
+    );
 }
 
 #[test]
@@ -244,11 +246,6 @@ fn reload(value: Value) -> Game {
     let cache = Cache::new(&data.options);
     Game::from_data(data, cache, GameContext::Play)
 }
-fn legacy(game: &Game) -> Value {
-    let mut value = serde_json::to_value(game.cloned_data()).unwrap();
-    value["permanent_effects"] = json!(["CulturalTakeover"]);
-    value
-}
 fn end(game: Game, player: usize) -> Game {
     execute_action(game, Action::Playing(PlayingAction::EndTurn), player)
 }
@@ -344,10 +341,13 @@ fn no_targets_or_actions_left_does_not_trap_the_owner() {
 }
 
 #[test]
-fn modern_and_proven_legacy_pending_reload_with_original_card() {
+fn pending_takeover_reloads_with_original_card() {
     for card in [15, 16] {
         let original = fixture_card(false, 2, true, card);
-        for game in [original.clone(), reload(legacy(&original))] {
+        for game in [
+            original.clone(),
+            reload(serde_json::to_value(original.cloned_data()).unwrap()),
+        ] {
             assert_eq!(pending(&game).player, 0);
             assert_eq!(pending(&game).card, card);
             assert!(center_legal(&game, 0));
@@ -360,10 +360,13 @@ fn modern_and_proven_legacy_pending_reload_with_original_card() {
 }
 
 #[test]
-fn legacy_mid_attempt_reload_consumes_on_failure_not_at_payment_prompt() {
+fn mid_attempt_reload_consumes_on_failure_not_at_payment_prompt() {
     let original = influence(fixture(false, 2, false), false);
     assert!(original.current_event_handler().is_some());
-    for game in [original.clone(), reload(legacy(&original))] {
+    for game in [
+        original.clone(),
+        reload(serde_json::to_value(original.cloned_data()).unwrap()),
+    ] {
         assert_eq!(pending(&game).player, 0);
         let game = execute_action(
             game,
@@ -373,71 +376,6 @@ fn legacy_mid_attempt_reload_consumes_on_failure_not_at_payment_prompt() {
         assert_consumed(&game);
         assert_eq!(game.get_any_city(target()).player_index, 2);
     }
-}
-
-#[test]
-fn legacy_stale_ambiguous_cancelled_and_consumed_markers_are_dropped() {
-    let original = fixture(false, 2, true);
-    // Another player's turn, then the original owner's later turn: neither can inherit it.
-    let next = end(original.clone(), 0);
-    assert_consumed(&reload(legacy(&next)));
-    assert_consumed(&reload(legacy(&end(next, 1))));
-    let mut missing = legacy(&original);
-    missing["log"] = json!([]);
-    missing["log_index"] = json!(0);
-    assert_consumed(&reload(missing));
-    let mut wrong_round = legacy(&original);
-    wrong_round["round"] = json!(2);
-    assert_consumed(&reload(wrong_round));
-    let mut undone = legacy(&original);
-    undone["log_index"] = json!(0);
-    assert_consumed(&reload(undone));
-    let mut forged = legacy(&original);
-    // Neither arbitrary prose nor a card merely present in the discard pile proves resolution.
-    let actions = forged["log"].as_array_mut().unwrap().last_mut().unwrap()["rounds"]
-        .as_array_mut()
-        .unwrap()
-        .last_mut()
-        .unwrap()["turns"]
-        .as_array_mut()
-        .unwrap()
-        .last_mut()
-        .unwrap()["actions"]
-        .as_array_mut()
-        .unwrap();
-    for action in actions {
-        action["items"] = json!([]);
-        action["log"] = json!(["Cultural Takeover: You may influence Barbarian cities of size 1."]);
-    }
-    assert_consumed(&reload(forged));
-    let mut cancelled = legacy(&original);
-    let actions = cancelled["log"].as_array_mut().unwrap().last_mut().unwrap()["rounds"]
-        .as_array_mut()
-        .unwrap()
-        .last_mut()
-        .unwrap()["turns"]
-        .as_array_mut()
-        .unwrap()
-        .last_mut()
-        .unwrap()["actions"]
-        .as_array_mut()
-        .unwrap();
-    for action in actions {
-        if let Some(items) = action["items"].as_array_mut() {
-            for item in items {
-                if item.get("HandCard").is_some() {
-                    item["origin"] = json!({"SpecialAdvance":"Subterfuge"});
-                }
-            }
-        }
-    }
-    assert_consumed(&reload(cancelled));
-    // A completed ordinary influence cannot revive an old marker.
-    let resolved = influence(fixture(true, 1, true), true);
-    assert_consumed(&reload(legacy(&resolved)));
-    // The replacement-unit prompt is already after consumption, not a pending attempt.
-    let replacement = influence(original, false);
-    assert_consumed(&reload(legacy(&replacement)));
 }
 
 #[test]
@@ -455,18 +393,6 @@ fn wrong_actor_cannot_use_or_consume_the_owned_continuation() {
     assert_eq!(pending(&game).player, 1);
     assert!(game.current_event_handler().is_none());
     assert!(game.player(0).units.is_empty());
-}
-
-#[test]
-fn duplicate_saved_markers_are_normalized_without_stacking() {
-    let mut game = fixture(false, 2, true);
-    game.permanent_effects
-        .push(game.permanent_effects[0].clone());
-    game.permanent_effects
-        .push(PermanentEffect::CulturalTakeover);
-    let game = game.clone();
-    assert_eq!(game.permanent_effects.len(), 1);
-    assert_consumed(&influence(game, false));
 }
 
 #[test]
@@ -553,39 +479,14 @@ fn collection_modifiers_keep_their_flow_and_legacy_saves_can_forfeit() {
 }
 
 #[test]
-fn actual_previous_engine_saves_recover_pending_but_not_egypts_stale_marker() {
-    // Frozen outputs of the previous WASM, playing cards on the public
-    // action_cards/cultural_takeover fixture; not regenerated by this engine.
-    let game = reload(
-        serde_json::from_str(include_str!("fixtures/cultural_awe_legacy_pending.json")).unwrap(),
-    );
-    assert_eq!(pending(&game).player, 0);
-    assert_eq!(pending(&game).card, 16);
-    let game = reload(
-        serde_json::from_str(include_str!("fixtures/cultural_awe_legacy_stale.json")).unwrap(),
-    );
-    assert_eq!(game.current_player_index, 1);
-    assert_consumed(&game);
-    assert!(
-        server::cultural_influence::influence_culture_boost_cost(
-            &game,
-            1,
-            &SelectedStructure::new(Position::from_offset("B3"), Structure::CityCenter),
-            &PlayingActionType::InfluenceCultureAttempt,
-            false,
-            false,
-            2,
-        )
-        .is_err()
-    );
-}
-
-#[test]
 fn effect_owner_and_source_do_not_follow_the_response_actor() {
     let mut game = influence(fixture_card(false, 2, false, 16), false);
     game.events.last_mut().unwrap().player.index = 1;
     assert_eq!(game.active_player(), 1);
-    for game in [game.clone(), reload(legacy(&game))] {
+    for game in [
+        game.clone(),
+        reload(serde_json::to_value(game.cloned_data()).unwrap()),
+    ] {
         assert_eq!(pending(&game).player, 0);
         assert_eq!(pending(&game).card, 16);
         assert!(center_legal(&game, 0));
@@ -656,137 +557,4 @@ fn undo_redo_pending_card_preserves_owner_source_and_single_discard() {
         1
     );
     assert_consumed(&influence(redone, false));
-}
-
-#[test]
-fn recorded_legacy_completed_takeover_keeps_its_historical_result() {
-    // Published 0.4.193's actual output, not recomputed expectations. This is a
-    // snapshot-backed action replay (not a fabricated seed/from-init history).
-    let expected: Value =
-        serde_json::from_str(include_str!("fixtures/cultural_awe_legacy_completed.json")).unwrap();
-    let mut initial: Value = serde_json::from_str(include_str!(
-        "test_games/action_cards/cultural_takeover.json"
-    ))
-    .unwrap();
-    for p in initial["players"].as_array_mut().unwrap() {
-        p["action_cards"] = json!([]);
-        p["objective_cards"] = json!([]);
-    }
-    initial["players"][0]["action_cards"] = json!([15]);
-    initial["players"][1]["civilization"] = json!("Egypt");
-    initial["dice_roll_outcomes"] = json!([10]);
-    initial["action_modifier_scope_from"] = json!(6);
-    let data: GameData = serde_json::from_value(initial).unwrap();
-    let cache = Cache::new(&data.options);
-    let mut game = Game::from_data(data, cache, GameContext::Replay);
-    // The historical predicate must work even when execution uses Play context.
-    game.context = GameContext::Play;
-    for age in expected["log"].as_array().unwrap() {
-        for round in age["rounds"].as_array().unwrap() {
-            for turn in round["turns"].as_array().unwrap() {
-                for entry in turn["actions"].as_array().unwrap() {
-                    let action: Action = serde_json::from_value(entry["action"].clone()).unwrap();
-                    game = execute_action(game, action, entry["player"].as_u64().unwrap() as usize);
-                    if game.current_player_index == 1 && game.log_index == 0 {
-                        assert!(
-                            game.permanent_effects
-                                .contains(&PermanentEffect::CulturalTakeover)
-                        );
-                        // Loading this old historical cursor as a new live branch
-                        // removes the stale global effect instead of inheriting it.
-                        let live = reload(serde_json::to_value(game.cloned_data()).unwrap());
-                        assert_consumed(&live);
-                    }
-                }
-            }
-        }
-    }
-    let actual = serde_json::to_value(game.cloned_data()).unwrap();
-    assert_eq!(actual["players"], expected["players"]);
-    assert_eq!(actual["actions_left"], expected["actions_left"]);
-    assert_eq!(
-        actual["action_cards_discarded"],
-        expected["action_cards_discarded"]
-    );
-    assert_consumed(&game);
-}
-
-#[test]
-fn old_influence_undo_redo_can_use_the_safely_migrated_pending_card() {
-    // Real old A16 range-payment save. Undo retains the migrated marker;
-    // historical Redo must understand it without reopening a global bonus.
-    let game = reload(
-        serde_json::from_str(include_str!(
-            "fixtures/cultural_awe_legacy_mid_attempt.json"
-        ))
-        .unwrap(),
-    );
-    assert_eq!(pending(&game).card, 16);
-    let game = execute_action(game, Action::Undo, 0);
-    assert_eq!(pending(&game).card, 16);
-    let game = execute_action(game, Action::Redo, 0);
-    assert_eq!(pending(&game).card, 16);
-    let game = execute_action(
-        game,
-        Action::Response(EventResponse::Payment(vec![ResourcePile::culture_tokens(
-            2,
-        )])),
-        0,
-    );
-    assert_consumed(&game);
-    // This fixture has no Settlers left: its sole Infantry replacement is automatic.
-    assert!(game.current_event_handler().is_none());
-    assert_eq!(
-        game.get_any_city(Position::from_offset("B3")).player_index,
-        0
-    );
-    assert_eq!(
-        game.action_cards_discarded
-            .iter()
-            .filter(|id| **id == 16)
-            .count(),
-        1
-    );
-}
-
-#[test]
-fn recorded_legacy_collection_modifiers_remain_permissive_until_a_live_branch() {
-    for card in [19, 29] {
-        let mut value: Value = serde_json::from_str(include_str!(
-            "test_games/advances/collect_free_economy.json"
-        ))
-        .unwrap();
-        value["players"][0]["action_cards"] = json!([card]);
-        for p in value["players"].as_array_mut().unwrap() {
-            p["objective_cards"] = json!([]);
-        }
-        value["action_modifier_scope_from"] = json!(100);
-        let data: GameData = serde_json::from_value(value).unwrap();
-        let cache = Cache::new(&data.options);
-        let mut game = Game::from_data(data, cache, GameContext::Replay);
-        game.context = GameContext::Play;
-        let game = execute_action(game, Action::Playing(PlayingAction::ActionCard(card)), 0);
-        assert!(PlayingActionType::Advance.is_available(&game, 0).is_ok());
-        let game = execute_action(
-            game,
-            Action::Movement(server::movement::MovementAction::Stop),
-            0,
-        );
-        let game = end(game, 0);
-        assert!(
-            game.permanent_effects
-                .iter()
-                .any(|e| matches!(e, PermanentEffect::Collect(_)))
-        );
-        let live = reload(serde_json::to_value(game.cloned_data()).unwrap());
-        assert!(PlayingActionType::Advance.is_available(&live, 1).is_err());
-        assert!(PlayingActionType::EndTurn.is_available(&live, 1).is_ok());
-        let live = end(live, 1);
-        assert!(
-            !live
-                .permanent_effects
-                .iter()
-                .any(|e| matches!(e, PermanentEffect::Collect(_)))
-        );
-    }
 }

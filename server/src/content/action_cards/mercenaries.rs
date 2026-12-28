@@ -1,8 +1,6 @@
 use crate::ability_initializer::AbilityInitializerSetup;
 use crate::action_card::{ActionCard, ActionCardBuilder, ActionCardInfo};
-use crate::barbarians::{
-    barbarian_reinforcement, corrected_barbarian_movement, get_barbarians_player,
-};
+use crate::barbarians::{barbarian_reinforcement, get_barbarians_player};
 use crate::combat::move_with_possible_combat;
 use crate::consts::STACK_LIMIT;
 use crate::content::action_cards::inspiration::player_positions;
@@ -105,15 +103,12 @@ fn move_army(b: ActionCardBuilder, i: i32) -> ActionCardBuilder {
             src_prio,
             |game, _player, a| {
                 a.selected_position = None;
-                let choices = if corrected_barbarian_movement(game) {
-                    a.selected_positions
-                        .iter()
-                        .copied()
-                        .filter(|&pos| !unmoved_mercenary_units(game, a, pos).is_empty())
-                        .collect_vec()
-                } else {
-                    a.selected_positions.clone()
-                };
+                let choices = a
+                    .selected_positions
+                    .iter()
+                    .copied()
+                    .filter(|&pos| !unmoved_mercenary_units(game, a, pos).is_empty())
+                    .collect_vec();
 
                 Some(PositionRequest::new(
                     choices,
@@ -135,7 +130,7 @@ fn move_army(b: ActionCardBuilder, i: i32) -> ActionCardBuilder {
                 let from = a.selected_position?;
                 let barbarian = get_barbarians_player(game);
                 let units = unmoved_mercenary_units(game, a, from);
-                if corrected_barbarian_movement(game) && units.is_empty() {
+                if units.is_empty() {
                     return None;
                 }
 
@@ -163,9 +158,7 @@ fn move_army(b: ActionCardBuilder, i: i32) -> ActionCardBuilder {
 
                 let from = a.selected_position.expect("position not found");
                 let units = unmoved_mercenary_units(game, a, from);
-                if corrected_barbarian_movement(game) {
-                    a.moved_units.extend(units.iter().copied());
-                }
+                a.moved_units.extend(units.iter().copied());
                 let b = get_barbarians_player(game);
                 let barbarian = b.index;
 
@@ -192,11 +185,10 @@ fn move_army(b: ActionCardBuilder, i: i32) -> ActionCardBuilder {
 
 fn unmoved_mercenary_units(game: &Game, a: &ActionCardInfo, pos: Position) -> Vec<u32> {
     let barbarian = get_barbarians_player(game);
-    let corrected = corrected_barbarian_movement(game);
     barbarian
         .get_units(pos)
         .into_iter()
-        .filter(|u| !corrected || !a.moved_units.contains(&u.id))
+        .filter(|u| !a.moved_units.contains(&u.id))
         .map(|u| u.id)
         .collect_vec()
 }

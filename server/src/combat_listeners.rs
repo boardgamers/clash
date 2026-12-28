@@ -18,10 +18,6 @@ use itertools::Itertools;
 use num::Zero;
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-#[path = "battle_objective_timing_tests.rs"]
-mod timing_tests;
-
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct CombatStrength {
     #[serde(default)]
@@ -123,7 +119,8 @@ impl CombatRoundStart {
     #[must_use]
     pub fn new(combat: Combat) -> Self {
         Self {
-            preparation: (combat.asynchronous_preparation && combat.first_round())
+            preparation: combat
+                .first_round()
                 .then_some(PreparationStep::AttackerAbilities),
             combat,
             displaced_unit: None,
@@ -420,22 +417,6 @@ fn prepare_first_round(game: &mut Game, mut round: CombatRoundStart) -> Option<C
     Some(round)
 }
 
-const ROUND_END_TYPES: &[CombatEventPhase; 3] = &[
-    CombatEventPhase::TacticsCard,
-    CombatEventPhase::Default,
-    CombatEventPhase::Retreat,
-];
-
-// Round-end priorities above 10 are hit modifiers; priorities <= 10 consume
-// finalized hits (Solar Eclipse, pirate rewards, casualties, legacy retreat, Dido).
-// Keep the original event intact for old battles and their saved response cursors.
-const FINALIZED_ROUND_END_TYPES: &[CombatEventPhase] = &[
-    CombatEventPhase::TacticsCard,
-    CombatEventPhase::RoundEndModifiers,
-    CombatEventPhase::RoundEndFinalize,
-    CombatEventPhase::Retreat,
-];
-
 // Routing is printed as "After removing casualties". Its extra casualties must
 // also finish before surviving-leader effects (Dido) and the retreat decision.
 const ROUTING_ROUND_END_TYPES: &[CombatEventPhase] = &[
@@ -467,62 +448,29 @@ pub(crate) fn retreat_listener_enabled(
     if matches!(origin, EventOrigin::Ability(name) if name == "Retreat") {
         return true;
     }
-    if !is_final_retreat(round) || game.context == crate::game::GameContext::CombatPreview {
-        return false;
-    }
-    match origin {
-        EventOrigin::Objective(name) if name == "Great Battle" => {
-            crate::log::uses_great_battle_retreat(game)
-        }
-        EventOrigin::Objective(name)
-            if matches!(name.as_str(), "General" | "Aggressor" | "Resistance") =>
-        {
-            crate::log::uses_retreat_objectives(game)
-        }
-        EventOrigin::SpecialAdvance(crate::special_advance::SpecialAdvance::Embalming)
-        | EventOrigin::SpecialAdvance(crate::special_advance::SpecialAdvance::RuneStones) => {
-            crate::log::uses_retreat_objectives(game)
-        }
-        EventOrigin::LeaderAbility(name) if name == "Mythical" => {
-            crate::log::uses_retreat_objectives(game)
-        }
-        _ => true,
-    }
+    is_final_retreat(round) && game.context != crate::game::GameContext::CombatPreview
 }
 
 pub(crate) fn combat_round_end(game: &mut Game, r: CombatRoundEnd) -> Option<Combat> {
-    let phases = if r.combat.routing_after_casualties {
-        for player in r.combat.players() {
-            let events = &mut game.player_mut(player).events.persistent;
-            events.combat_round_end_modifiers = events.combat_round_end.priority_band(|p| p > 10);
-            events.combat_round_end_finalize = events
-                .combat_round_end
-                .priority_band(|p| (0..10).contains(&p));
-            // Reuse only casualty selection/reporting, never rewards or modifiers.
-            events.combat_routing_casualties =
-                events.combat_round_end.priority_band(|p| p == 1 || p == 9);
-            // Solar Eclipse's winner reward (10) also needs Routing's result.
-            events.combat_round_end_survivors =
-                events.combat_round_end.priority_band(|p| p < 0 || p == 10);
-        }
-        ROUTING_ROUND_END_TYPES
-    } else if r.combat.finalized_round_end {
-        for player in r.combat.players() {
-            let events = &mut game.player_mut(player).events.persistent;
-            events.combat_round_end_modifiers = events.combat_round_end.priority_band(|p| p > 10);
-            events.combat_round_end_finalize = events.combat_round_end.priority_band(|p| p <= 10);
-        }
-        FINALIZED_ROUND_END_TYPES
-    } else {
-        ROUND_END_TYPES
-    };
+    for player in r.combat.players() {
+        let events = &mut game.player_mut(player).events.persistent;
+        events.combat_round_end_modifiers = events.combat_round_end.priority_band(|p| p > 10);
+        events.combat_round_end_finalize = events
+            .combat_round_end
+            .priority_band(|p| (0..10).contains(&p));
+        // Reuse only casualty selection/reporting, never rewards or modifiers.
+        events.combat_routing_casualties =
+            events.combat_round_end.priority_band(|p| p == 1 || p == 9);
+        // Solar Eclipse's winner reward (10) also needs Routing's result.
+        events.combat_round_end_survivors =
+            events.combat_round_end.priority_band(|p| p < 0 || p == 10);
+    }
     let e = event_with_tactics(
         game,
         r,
         PersistentEventType::CombatRoundEnd,
-        phases,
+        ROUTING_ROUND_END_TYPES,
         |phase| match phase {
-            CombatEventPhase::Default => |e| &mut e.combat_round_end,
             CombatEventPhase::RoundEndModifiers => |e| &mut e.combat_round_end_modifiers,
             CombatEventPhase::RoundEndFinalize => |e| &mut e.combat_round_end_finalize,
             CombatEventPhase::Routing => |e| &mut e.combat_round_end_routing,
@@ -681,16 +629,7 @@ pub(crate) fn end_combat(game: &mut Game, s: CombatStats) {
     }
 }
 
-pub(crate) fn on_end_combat(game: &mut Game, mut stats: CombatStats) {
-    if !matches!(
-        game.events.last().map(|event| &event.event_type),
-        Some(PersistentEventType::CombatEnd(_))
-    ) {
-        stats.objectives_before_settler = !game.historical_actions
-            || game
-                .battle_objectives_from
-                .is_some_and(|from| crate::game_api::log_length(game) >= from);
-    }
+pub(crate) fn on_end_combat(game: &mut Game, stats: CombatStats) {
     let _ = game.trigger_persistent_event(
         &[stats.attacker.player, stats.defender.player],
         |events| &mut events.combat_end,
@@ -867,7 +806,7 @@ pub(crate) fn choose_fighter_casualties() -> Ability {
             |event| &mut event.combat_round_end,
             9,
             |game, player, r| {
-                if r.combat.finalized_round_end && r.role(player.index).is_attacker() {
+                if r.role(player.index).is_attacker() {
                     // Publish both ordinary totals before either casualty prompt.
                     // Routing publishes only changed totals, without duplicating
                     // the other side's unchanged report.
@@ -894,15 +833,6 @@ pub(crate) fn choose_fighter_casualties() -> Ability {
                 } else {
                     "defending"
                 };
-                // Preserve legacy reporting order for old saved battles. New
-                // battles published both totals before either casualty prompt.
-                if !r.combat.finalized_round_end {
-                    if role.is_attacker() {
-                        r.defender.report(game, r.combat.defender());
-                    } else {
-                        r.attacker.report(game, r.combat.attacker());
-                    }
-                }
                 let casualties = if r.phase == CombatEventPhase::RoutingCasualties {
                     if role.is_attacker() {
                         r.defender.extra_hits
@@ -964,14 +894,6 @@ pub(crate) fn choose_fighter_casualties() -> Ability {
 
 pub(crate) fn offer_retreat() -> Ability {
     Ability::builder("Retreat", "Do you want to retreat?")
-        // Accept an already saved retreat response from the old round-end phase,
-        // but never create new prompts before the defender's casualties.
-        .add_bool_request(
-            |event| &mut event.combat_round_end,
-            0,
-            |_, _, _| None,
-            resolve_retreat,
-        )
         .add_bool_request(
             |event| &mut event.combat_retreat,
             0,
@@ -1009,25 +931,11 @@ pub(crate) fn place_settler() -> Ability {
         "Place Settler",
         "After losing a city, place a settler in another city.",
     )
-    .add_position_request(
-        |event| &mut event.combat_end,
-        102,
-        |game, p, stats| {
-            if stats.objectives_before_settler {
-                None
-            } else {
-                replacement_settler_request(game, p.index, stats)
-            }
-        },
-        |game, s, _| gain_unit(game, &s.player(), s.choice[0], UnitType::Settler),
-    )
     .add_simple_persistent_event_listener(
         |event| &mut event.combat_end,
         BATTLE_OBJECTIVES_PRIORITY,
         |game, p, stats| {
-            if stats.objectives_before_settler
-                && replacement_settler_request(game, p.index, stats).is_some()
-            {
+            if replacement_settler_request(game, p.index, stats).is_some() {
                 // Only the losing defender can reach this checkpoint. The
                 // attacker's listeners and all the defender's rewards/checks
                 // have finished, so offer both sides exactly as at completion.
@@ -1041,13 +949,7 @@ pub(crate) fn place_settler() -> Ability {
     .add_position_request(
         |event| &mut event.combat_end,
         BATTLE_OBJECTIVES_PRIORITY - 1,
-        |game, p, stats| {
-            if stats.objectives_before_settler {
-                replacement_settler_request(game, p.index, stats)
-            } else {
-                None
-            }
-        },
+        |game, p, stats| replacement_settler_request(game, p.index, stats),
         |game, s, _| gain_unit(game, &s.player(), s.choice[0], UnitType::Settler),
     )
     .build()
@@ -1111,7 +1013,7 @@ pub(crate) fn kill_units_with_stats(
     // local stats value which will overwrite the stored copy. Count only the
     // passengers actually removed *synchronously* here; a pending explicit
     // passenger choice updates the saved round when its response is applied.
-    let carried = if stats.battleground.is_land() || !crate::log::uses_brutus_rules(game) {
+    let carried = if stats.battleground.is_land() {
         vec![]
     } else {
         let position = game.player(player).get_unit(killed_unit_ids[0]).position;

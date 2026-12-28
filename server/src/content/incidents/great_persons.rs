@@ -9,7 +9,7 @@ use crate::construct::{Construct, do_construct};
 use crate::consts::MAX_HUMAN_PLAYERS;
 use crate::content::advances::{AdvanceGroup, economy, get_governments_uncached};
 use crate::content::effects::{GreatSeerEffect, GreatSeerObjective, PermanentEffect};
-use crate::content::incidents::famine::{check_pestilence_construction, uses_plague_rules};
+use crate::content::incidents::famine::check_pestilence_construction;
 use crate::content::incidents::great_builders::{great_architect, great_engineer};
 use crate::content::incidents::great_diplomat::{choose_diplomat_partner, great_diplomat};
 use crate::content::incidents::great_explorer::great_explorer;
@@ -30,13 +30,6 @@ use std::vec;
 
 pub(crate) const GREAT_PERSON_OFFSET: u8 = 100;
 
-pub(crate) fn uses_event_discard(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .great_person_discard_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
-}
-
 /// The hand representation is still the same physical Event card.
 /// Consult the registered cards rather than treating every high ID as an event.
 pub(crate) fn incident_for_card(game: &Game, card: u8) -> Option<u8> {
@@ -47,73 +40,6 @@ pub(crate) fn incident_for_card(game: &Game, card: u8) -> Option<u8> {
             .filter(|action| action.id == card)
             .map(|_| incident.id)
     })
-}
-
-/// Repair saves made while Great People were sent to the action discard.
-/// Cross-pile chronology cannot be recovered: retain the known event top and
-/// put recovered cards underneath, preserving their relative discard order.
-pub(crate) fn normalize_great_person_discards(game: &mut Game) {
-    if !uses_event_discard(game) || game.secrets_stripped {
-        return;
-    }
-    let mut recovered = Vec::new();
-    let old = std::mem::take(&mut game.action_cards_discarded);
-    let mut changed = false;
-    for card in old {
-        if let Some(incident) = incident_for_card(game, card) {
-            changed = true;
-            if !game.players.iter().any(|p| p.action_cards.contains(&card))
-                && !game.incidents_left.contains(&incident)
-                && !game.incidents_discarded.contains(&incident)
-                && !recovered.contains(&incident)
-            {
-                recovered.push(incident);
-            }
-        } else {
-            game.action_cards_discarded.push(card);
-        }
-    }
-    if !changed {
-        return;
-    }
-    recovered.append(&mut game.incidents_discarded);
-    game.incidents_discarded = recovered;
-
-    // A persisted Mausoleum prompt may have named the misplaced card. Keep its
-    // continuation valid, but never let accepting it grant a Great Person as an
-    // action draw. With no action discards left, either response draws normally.
-    let prompt = game.action_cards_discarded.last().map_or_else(
-        || "Draw from deck".to_string(),
-        |id| {
-            format!(
-                "Do you want to draw {} from the discard pile?",
-                game.cache.get_action_card(*id).name()
-            )
-        },
-    );
-    for event in &mut game.events {
-        if matches!(
-            event.event_type,
-            crate::content::persistent_events::PersistentEventType::ChooseActionCard
-        ) && let Some(handler) = &mut event.player.handler
-            && handler.origin == crate::events::EventOrigin::Ability("Great Mausoleum".to_string())
-            && matches!(
-                handler.request,
-                crate::content::persistent_events::PersistentEventRequest::BoolRequest(_)
-            )
-        {
-            handler.request =
-                crate::content::persistent_events::PersistentEventRequest::BoolRequest(
-                    prompt.clone(),
-                );
-        }
-    }
-    // Old patches address the old pile layout and old prompts. Do not apply
-    // those patches or stale queued responses to the repaired live position.
-    if !game.log.is_empty() {
-        game.lock_undo();
-        crate::log::discard_incompatible_redo(game);
-    }
 }
 
 pub(crate) const GREAT_PERSON_DESCRIPTION: &str = "You may take the Event Card to your \
@@ -344,9 +270,7 @@ fn great_prophet() -> ActionCard {
         1,
         |game, p, _| {
             let player = p.get(game);
-            if uses_plague_rules(game)
-                && let Err(reason) = check_pestilence_construction(game, player)
-            {
+            if let Err(reason) = check_pestilence_construction(game, player) {
                 p.log(game, &reason);
                 return None;
             }
@@ -389,9 +313,7 @@ fn great_prophet() -> ActionCard {
         0,
         |game, player, a| {
             a.selected_position?;
-            if uses_plague_rules(game)
-                && let Err(reason) = check_pestilence_construction(game, player.get(game))
-            {
+            if let Err(reason) = check_pestilence_construction(game, player.get(game)) {
                 player.log(game, &reason);
                 return None;
             }
@@ -407,11 +329,8 @@ fn great_prophet() -> ActionCard {
                 return;
             }
 
-            // Old saves may already be waiting for this payment. Preserve the
-            // response but refund it rather than constructing through Plague.
-            if uses_plague_rules(game)
-                && let Err(reason) = check_pestilence_construction(game, s.player().get(game))
-            {
+            // Refund if Plague became active before this payment resolved.
+            if let Err(reason) = check_pestilence_construction(game, s.player().get(game)) {
                 s.player().gain_resources(game, pile);
                 s.log(game, &reason);
                 return;

@@ -25,10 +25,9 @@ fn response(g: Game, a: Value) -> Game {
 fn request(g: &Game) -> Value {
     serde_json::to_value(&g.current_event_handler().unwrap().request).unwrap()
 }
-fn fixture(role: usize, culture: u8, boundary: Value) -> Game {
+fn fixture(role: usize, culture: u8) -> Game {
     let mut v: Value =
         serde_json::from_str(include_str!("test_games/combat/retreat.json")).unwrap();
-    v["immortals_payment_from"] = boundary;
     v["players"][role]["civilization"] = json!("Persia");
     v["players"][1 - role]["civilization"] = json!("India");
     v["players"][role]["advances"] = json!(["Farming", "Mining", "Tactics", "Draft"]);
@@ -79,14 +78,7 @@ fn advance_to_persia(g: Game) -> Game {
 #[test]
 fn no_culture_skips_immortals_for_both_roles_even_with_gold() {
     for role in [0, 1] {
-        let g = start(fixture(role, 0, json!(0)));
-        assert!(
-            data(&g)["events"][0]["event_type"]
-                .to_string()
-                .contains("\"skip_empty_immortals\":true"),
-            "role={role}, events={}",
-            data(&g)["events"]
-        );
+        let g = start(fixture(role, 0));
         if role == 0 {
             assert_ne!(request(&g).get("Payment").is_some(), true);
         } else {
@@ -98,7 +90,7 @@ fn no_culture_skips_immortals_for_both_roles_even_with_gold() {
 #[test]
 fn culture_offers_optional_bounded_payment_and_decline() {
     for culture in [1, 4, 7] {
-        let g = start(fixture(0, culture, json!(0)));
+        let g = start(fixture(0, culture));
         let r = request(&g);
         assert!(r.get("Payment").is_some(), "{r}");
         let max = culture.min(4);
@@ -113,7 +105,7 @@ fn culture_offers_optional_bounded_payment_and_decline() {
         );
         let g = response(g, json!({"Payment":[{}]}));
         assert_eq!(g.player(0).resources.culture_tokens, culture);
-        let g = start(fixture(0, culture, json!(0)));
+        let g = start(fixture(0, culture));
         let g = response(g, json!({"Payment":[{"culture_tokens":max}]}));
         assert_eq!(g.player(0).resources.culture_tokens, culture - max);
         assert!(
@@ -130,36 +122,10 @@ fn culture_offers_optional_bounded_payment_and_decline() {
         }
     }
 }
-#[test]
-fn old_pending_zero_prompt_remains_respondable_after_reload_and_boundary_change() {
-    let g = start(fixture(0, 0, json!(10000)));
-    assert!(request(&g).get("Payment").is_some());
-    let mut saved = data(&g);
-    assert!(
-        saved["events"][0]["event_type"]["CombatRoundStart"]["combat"]
-            .get("skip_empty_immortals")
-            .is_none()
-    );
-    saved["immortals_payment_from"] = json!(0);
-    let g = load(saved);
-    assert!(request(&g).get("Payment").is_some());
-    let g = response(g, json!({"Payment":[{}]}));
-    assert_eq!(g.player(0).resources.culture_tokens, 0);
-    assert_eq!(request(&g)["BoolRequest"], "Do you want to retreat?");
-    let next = response(g, json!({"Bool":false}));
-    assert!(
-        request(&next).get("Payment").is_some(),
-        "legacy second round retains the zero-culture prompt"
-    );
-    assert_eq!(
-        data(&next)["events"][0]["event_type"]["CombatRoundStart"]["combat"]["stats"]["round"],
-        2
-    );
-}
 
 #[test]
 fn five_culture_and_gold_are_not_valid_immortals_payments() {
-    let g = start(fixture(0, 7, json!(0)));
+    let g = start(fixture(0, 7));
     for payment in [json!({"culture_tokens":5}), json!({"gold":1})] {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             board_history::execute(
@@ -177,7 +143,7 @@ fn five_culture_and_gold_are_not_valid_immortals_payments() {
 
 #[test]
 fn defender_with_culture_can_pay_or_decline() {
-    let g = advance_to_persia(start(fixture(1, 4, json!(0))));
+    let g = advance_to_persia(start(fixture(1, 4)));
     assert_eq!(g.active_player(), 1);
     assert!(request(&g).get("Payment").is_some());
     let paid = response(load(data(&g)), json!({"Payment":[{"culture_tokens":4}]}));

@@ -255,15 +255,11 @@ pub(crate) fn play_action_card(game: &mut Game, player_index: usize, id: u8) {
             .claimed_action_cards
             .push(id);
     }
-    let mut info = ActionCardInfo::new(
+    let info = ActionCardInfo::new(
         id,
         satisfying_action,
         (civil_card_target == CivilCardTarget::AllPlayers).then_some(player_index),
     );
-    if matches!(id, 33 | 34) {
-        info.synergy_ship_construction =
-            Some(crate::content::action_cards::synergies::uses_ship_construction_eligibility(game));
-    }
     on_play_action_card(game, player_index, info);
 }
 
@@ -348,9 +344,7 @@ pub(crate) fn discard_action_card(
 ) {
     let card = remove_element_by(&mut game.player_mut(player).action_cards, |&id| id == card)
         .unwrap_or_else(|| panic!("action card not found {card}"));
-    if crate::content::incidents::great_persons::uses_event_discard(game)
-        && let Some(incident) =
-            crate::content::incidents::great_persons::incident_for_card(game, card)
+    if let Some(incident) = crate::content::incidents::great_persons::incident_for_card(game, card)
     {
         discard_card(|g| &mut g.incidents_discarded, incident, player, game);
     } else {
@@ -374,9 +368,7 @@ pub struct ActionCardInfo {
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selected_advance: Option<Advance>,
-    /// Freeze Synergies first-choice rules when the card is played, even across a live load.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub synergy_ship_construction: Option<bool>,
+
     #[serde(default)]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub selected_positions: Vec<Position>,
@@ -407,7 +399,6 @@ impl ActionCardInfo {
             moved_units: Vec::new(),
             selected_player: None,
             selected_advance: None,
-            synergy_ship_construction: None,
             answer: None,
             satisfying_action,
             active_player,

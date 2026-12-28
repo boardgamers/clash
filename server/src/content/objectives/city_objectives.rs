@@ -35,23 +35,13 @@ pub(crate) fn legacy() -> Objective {
         "You have more Obelisks in your color on the board than any other player.",
     )
     .status_phase_progress(|game, player| {
-        if crate::log::uses_legacy_obelisk_color(game) {
-            vec![leading_progress(
-                "Obelisks in your color · lead by 1",
-                game,
-                player,
-                1,
-                owned_obelisks,
-            )]
-        } else {
-            vec![leading_progress(
-                &format!("Cities with {} · lead by 1", Building::Obelisk),
-                game,
-                player,
-                1,
-                |p, _| buildings(p, Building::Obelisk),
-            )]
-        }
+        vec![leading_progress(
+            "Obelisks in your color · lead by 1",
+            game,
+            player,
+            1,
+            owned_obelisks,
+        )]
     })
     .build()
 }
@@ -291,17 +281,5 @@ mod tests {
         let traders_check = traders_obj.status_phase_check.as_ref().unwrap();
         assert!(!traders_check(&game, &game.players[0]));
         assert!(traders_check(&game, &game.players[1]));
-
-        // Pre-boundary historical replay preserves the legacy city-based count (1 vs 1, tied).
-        game.historical_actions = true;
-        game.legacy_obelisk_color_from = None;
-        let old_p0 = legacy_progress(&game, &game.players[0]);
-        let old_p1 = legacy_progress(&game, &game.players[1]);
-        assert_eq!(old_p0[0].current, 1);
-        assert_eq!(old_p0[0].target, 2);
-        assert!(!legacy_check(&game, &game.players[0]));
-        assert_eq!(old_p1[0].current, 1);
-        assert_eq!(old_p1[0].target, 2);
-        assert!(!legacy_check(&game, &game.players[1]));
     }
 }

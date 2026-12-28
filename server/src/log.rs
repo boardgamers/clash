@@ -5,7 +5,7 @@ use crate::combat_roll::UnitCombatRoll;
 use crate::combat_stats::CombatStats;
 use crate::cultural_influence::InfluenceCultureAttemptInfo;
 use crate::events::EventOrigin;
-use crate::game::GameContext;
+
 use crate::map::Terrain;
 use crate::movement::{MoveUnits, move_event_origin};
 use crate::player::Player;
@@ -456,196 +456,15 @@ pub(crate) fn linear_action_log(game: &Game) -> Vec<Action> {
         .collect()
 }
 
-/// Corrected action modifiers apply to every live load/action. Only explicit
-/// historical reconstruction/redo may use the saved pre-correction behavior.
-pub(crate) fn uses_scoped_action_modifiers(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .action_modifier_scope_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
-}
-
-/// Live influence declarations always validate the target and replacement supply.
-/// Retained history keeps the validation rules under which it was recorded.
-pub(crate) fn uses_cultural_influence_validation(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .cultural_influence_validation_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
-}
-
-// Preserve pre-fix naval loss accounting and Brutus prompts while replaying
-// recorded actions. A live continuation uses the corrected rules immediately.
-pub(crate) fn uses_brutus_rules(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .brutus_rules_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
-}
-
-pub(crate) fn uses_great_battle_retreat(game: &Game) -> bool {
-    game.context != GameContext::CombatPreview
-        && (!game.historical_actions
-            || game
-                .great_battle_retreat_from
-                .is_some_and(|from| crate::game_api::log_length(game) >= from))
-}
-
-pub(crate) fn uses_retreat_objectives(game: &Game) -> bool {
-    game.context != GameContext::CombatPreview
-        && (!game.historical_actions
-            || game
-                .retreat_objectives_from
-                .is_some_and(|from| crate::game_api::log_length(game) >= from))
-}
-
-pub(crate) fn uses_draft_objective_rules(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .draft_objective_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
-}
-
-pub(crate) fn uses_pandemics_contributions(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .pandemics_contributions_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
-}
-
-pub(crate) fn uses_legacy_obelisk_color(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .legacy_obelisk_color_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
-}
-
-/// Retained actions use their saved Mausoleum draw behavior; new branches
-/// immediately enable complete, durable draw queues.
-pub(crate) fn uses_mausoleum_draws(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .mausoleum_draws_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
-}
-
 pub(crate) fn add_log_action(game: &mut Game, item: Action) {
-    let next = crate::game_api::log_length(game).saturating_add(1);
-    if matches!(
-        item,
-        Action::Playing(crate::playing_actions::PlayingAction::ActionCard(155))
-    ) {
-        game.great_architect_action_cost_from.get_or_insert(next);
-    }
-    game.aggressor_eligibility_from.get_or_insert(next);
-    game.provinces_from.get_or_insert(next);
-    game.barbarian_movement_from.get_or_insert(next);
-    // A pre-boundary reinforcement already waiting for a response keeps its
-    // original city-choice flow until that event completes.
-    if game
-        .barbarian_reinforcement_from
-        .is_none_or(|from| crate::game_api::log_length(game) < from)
-    {
-        for state in &mut game.events {
-            if matches!(
-                state.event_type,
-                crate::content::persistent_events::PersistentEventType::ReinforceBarbarians(_)
-            ) && state.barbarian_reinforcement_legacy.is_none()
-            {
-                state.barbarian_reinforcement_legacy = Some(true);
-            }
-        }
-    }
-    game.barbarian_reinforcement_from.get_or_insert(next);
-    game.wonderful_eligibility_from.get_or_insert(next);
-    game.wonderful_instant_from.get_or_insert(next);
-    game.final_objectives_from.get_or_insert(next);
-    game.battle_objectives_from.get_or_insert(next);
-    game.great_battle_retreat_from.get_or_insert(next);
-    game.retreat_objectives_from.get_or_insert(next);
-    game.roads_retreat_from.get_or_insert(next);
-    game.ship_conversion_movement_from.get_or_insert(next);
-    game.synergy_ship_construction_from.get_or_insert(next);
-    game.pandemics_contributions_from.get_or_insert(next);
-    game.legacy_obelisk_color_from.get_or_insert(next);
-    game.warmonger_eligibility_from.get_or_insert(next);
-    game.brutus_rules_from.get_or_insert(next);
-    game.action_modifier_scope_from.get_or_insert(next);
-    game.cultural_influence_validation_from.get_or_insert(next);
-    game.trade_route_markets_from.get_or_insert(next);
-    game.plague_rules_from.get_or_insert(next);
-    game.great_person_discard_from.get_or_insert(next);
-    game.mausoleum_draws_from.get_or_insert(next);
-    game.draft_objective_from.get_or_insert(next);
-    game.map_regions_from.get_or_insert(next);
     let active_events = game.events.len();
     let player = game.active_player();
     let origin = action_origin(&item, game.player(player)).clone();
     let i = game.log_index;
-    if current_turn_log(game).actions.len() > i {
-        // A fresh action replaces the undone future. Redo bypasses this path and
-        // must retain the recorded format boundary for deterministic history.
-        clamp_format_boundaries(game, next);
-    }
     let l = &mut current_turn_log_mut(game).actions;
     remove_redo_actions(l, i);
     l.push(ActionLogAction::new(item, player, origin, active_events));
     game.log_index += 1;
-}
-
-/// Discard continuations whose saved prompt was removed by a live-load repair.
-/// Keeping them enabled would let Redo address a missing or different handler.
-pub(crate) fn discard_incompatible_redo(game: &mut Game) {
-    let cursor = game.log_index;
-    if current_turn_log(game).actions.len() > cursor {
-        let next = crate::game_api::log_length(game).saturating_add(1);
-        clamp_format_boundaries(game, next);
-        current_turn_log_mut(game).actions.truncate(cursor);
-    }
-}
-
-fn clamp_format_boundaries(game: &mut Game, next: usize) {
-    game.asynchronous_combat_from = game.asynchronous_combat_from.map(|from| from.min(next));
-    game.finalized_combat_from = game.finalized_combat_from.map(|from| from.min(next));
-    game.routing_casualties_from = game.routing_casualties_from.map(|from| from.min(next));
-    game.china_cancellation_from = game.china_cancellation_from.map(|from| from.min(next));
-    game.immortals_payment_from = game.immortals_payment_from.map(|from| from.min(next));
-    game.great_architect_action_cost_from = game
-        .great_architect_action_cost_from
-        .map(|from| from.min(next));
-    game.aggressor_eligibility_from = game.aggressor_eligibility_from.map(|from| from.min(next));
-    game.provinces_from = game.provinces_from.map(|from| from.min(next));
-    game.barbarian_movement_from = game.barbarian_movement_from.map(|from| from.min(next));
-    game.barbarian_reinforcement_from =
-        game.barbarian_reinforcement_from.map(|from| from.min(next));
-    game.wonderful_eligibility_from = game.wonderful_eligibility_from.map(|from| from.min(next));
-    game.wonderful_instant_from = game.wonderful_instant_from.map(|from| from.min(next));
-    game.final_objectives_from = game.final_objectives_from.map(|from| from.min(next));
-    game.battle_objectives_from = game.battle_objectives_from.map(|from| from.min(next));
-    game.great_battle_retreat_from = game.great_battle_retreat_from.map(|from| from.min(next));
-    game.retreat_objectives_from = game.retreat_objectives_from.map(|from| from.min(next));
-    game.roads_retreat_from = game.roads_retreat_from.map(|from| from.min(next));
-    game.ship_conversion_movement_from = game
-        .ship_conversion_movement_from
-        .map(|from| from.min(next));
-    game.synergy_ship_construction_from = game
-        .synergy_ship_construction_from
-        .map(|from| from.min(next));
-    game.pandemics_contributions_from =
-        game.pandemics_contributions_from.map(|from| from.min(next));
-    game.legacy_obelisk_color_from = game.legacy_obelisk_color_from.map(|from| from.min(next));
-    game.warmonger_eligibility_from = game.warmonger_eligibility_from.map(|from| from.min(next));
-    game.brutus_rules_from = game.brutus_rules_from.map(|from| from.min(next));
-    game.action_modifier_scope_from = game.action_modifier_scope_from.map(|from| from.min(next));
-    game.cultural_influence_validation_from = game
-        .cultural_influence_validation_from
-        .map(|from| from.min(next));
-    game.trade_route_markets_from = game.trade_route_markets_from.map(|from| from.min(next));
-    game.plague_rules_from = game.plague_rules_from.map(|from| from.min(next));
-    game.great_person_discard_from = game.great_person_discard_from.map(|from| from.min(next));
-    game.mausoleum_draws_from = game.mausoleum_draws_from.map(|from| from.min(next));
-    game.draft_objective_from = game.draft_objective_from.map(|from| from.min(next));
-    game.map_regions_from = game.map_regions_from.map(|from| from.min(next));
 }
 
 fn action_origin(a: &Action, player: &Player) -> Option<EventOrigin> {

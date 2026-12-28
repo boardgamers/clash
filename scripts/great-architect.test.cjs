@@ -43,18 +43,6 @@ test('zero actions, missing Engineering, and no happy cities never expose playab
     assert.ok(g.players[0].action_cards.includes(155));
   }
 });
-test('frozen published-engine 0.4.170 full replay preserves free wonder and all three following actions', () => {
-  const f = read('fixtures/legacy_architect_170.json');
-  const full = JSON.parse(engine.replay(JSON.stringify(f.history), {}));
-  assert.equal(full.actions_left, 0);
-  assert.ok(full.players[1].wonders_built.includes('GreatWall'));
-  const before = JSON.parse(engine.replay(JSON.stringify(f.history), { to: f.before }));
-  const newPlay = move(before, { Playing: { ActionCard: 155 } }, 1);
-  assert.equal(newPlay.actions_left, 2);
-  const pending = JSON.parse(engine.replay(JSON.stringify(f.history), { to: f.pending }));
-  const resumed = move(pending, { Response: { Payment: [{ food: 3, wood: 2, ore: 7, culture_tokens: 2 }] } }, 1);
-  assert.equal(resumed.actions_left, 3);
-});
 test('Nebuchadnezzar and Qin keep free wonders only in their own city', () => {
   for (const [civilization, leader] of [['Babylonia', 'Nebuchadnezzar'], ['China', 'Qin']]) {
     const g = game();
@@ -87,30 +75,4 @@ test('Great Engineer still pays for the card, offsets construction and does not 
   assert.equal(cityAfter.mood_state, cityBefore.mood_state);
   assert.equal(cityAfter.activations, cityBefore.activations);
   assert.equal(cityAfter.angry_activation, cityBefore.angry_activation);
-});
-test('legacy Architect discard migration seals obsolete undo patches at the live cursor', () => {
-  const f = read('fixtures/legacy_architect_170.json');
-  const pending = JSON.parse(engine.replay(JSON.stringify(f.history), { to: f.pending }));
-  assert.ok(!pending.action_cards_discarded?.includes(155));
-  assert.ok(pending.incidents_discarded?.includes(55));
-  assert.equal(view(pending, 1).canUndo, false);
-});
-test('Architect undo/redo retains old free play while replacing its future charges once', () => {
-  const f = read('fixtures/legacy_architect_170.json');
-  // Isolate cost-policy Undo from the independent old-discard migration lock.
-  f.history.great_person_discard_from = 0;
-  for (const legacy of [false, true]) {
-    let pending = JSON.parse(engine.replay(JSON.stringify(f.history), { to: f[legacy ? 'pending' : 'before'] }));
-    if (!legacy) pending = move(pending, { Playing: { ActionCard: 155 } }, 1);
-    const boundary = pending.great_architect_action_cost_from;
-    const undone = move(pending, 'Undo', 1);
-    assert.equal(undone.actions_left, 3);
-    assert.equal(undone.great_architect_action_cost_from, boundary);
-    const redone = move(undone, 'Redo', 1);
-    assert.equal(redone.actions_left, legacy ? 3 : 2);
-    assert.equal(redone.great_architect_action_cost_from, boundary);
-    const branch = move(undone, { Playing: { ActionCard: 155 } }, 1);
-    assert.equal(branch.actions_left, 2);
-    assert.equal(branch.great_architect_action_cost_from, f.pending);
-  }
 });

@@ -127,43 +127,25 @@ fn provinces() -> SpecialAdvanceInfo {
             {
                 return None;
             }
-            // The mandatory benefit must run before the optional-payment helper
-            // filters unaffordable requests. Preserve historical captures on replay.
-            if game.provinces_from.is_some_and(|from| crate::game_api::log_length(game) >= from) {
-                set_city_mood(game, s.defender.position, &player.origin, MoodState::Neutral);
-            }
+            // The mandatory benefit runs before the optional-payment helper
+            // filters unaffordable requests.
+            set_city_mood(game, s.defender.position, &player.origin, MoodState::Neutral);
             Some(vec![PaymentRequest::optional(
-                    player
-                        .payment_options()
-                        .resources(player.get(game), ResourcePile::culture_tokens(1)),
-                    "Pay 1 culture token to make the city happy",
-                )])
+                player
+                    .payment_options()
+                    .resources(player.get(game), ResourcePile::culture_tokens(1)),
+                "Pay 1 culture token to make the city happy",
+            )])
         },
         |game, c, s| {
-            // Older saved games may already be waiting for Provinces after the
-            // city was automatically razed at the city limit. Refund any payment
-            // and finish that obsolete choice without touching a missing city.
-            if game.player(c.player_index).try_get_city(s.defender.position).is_none() {
-                c.player().gain_resources(game, c.choice[0].clone());
-                return;
+            if !c.choice[0].is_empty() {
+                set_city_mood(
+                    game,
+                    s.defender.position,
+                    &c.origin,
+                    MoodState::Happy,
+                );
             }
-            // A legacy pending prompt can still need its Neutral fallback, but
-            // declining an outdated prompt must not downgrade an already Happy city.
-            if c.choice[0].is_empty()
-                && game.player(c.player_index).get_city(s.defender.position).mood_state == MoodState::Happy
-            {
-                return;
-            }
-            set_city_mood(
-                game,
-                s.defender.position,
-                &c.origin,
-                if c.choice[0].is_empty() {
-                    MoodState::Neutral
-                } else {
-                    MoodState::Happy
-                },
-            );
         },
     )
     .build()

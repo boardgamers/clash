@@ -306,45 +306,6 @@ pub struct Game {
     pub cache: Cache,
     pub context: GameContext, // transient
     pub options: GameOptions,
-    pub asynchronous_combat_from: Option<usize>,
-    pub finalized_combat_from: Option<usize>,
-    /// First action whose battles resolve Routing after casualties (including Protector).
-    pub routing_casualties_from: Option<usize>,
-    pub china_cancellation_from: Option<usize>,
-    pub immortals_payment_from: Option<usize>,
-    pub great_architect_action_cost_from: Option<usize>,
-    pub aggressor_eligibility_from: Option<usize>,
-    pub provinces_from: Option<usize>,
-    pub barbarian_movement_from: Option<usize>,
-    pub barbarian_reinforcement_from: Option<usize>,
-    pub wonderful_eligibility_from: Option<usize>,
-    pub wonderful_instant_from: Option<usize>,
-    pub final_objectives_from: Option<usize>,
-    pub battle_objectives_from: Option<usize>,
-    /// First action whose retreat-ended battles can offer Great Battle.
-    pub great_battle_retreat_from: Option<usize>,
-    /// First action whose retreat-ended battles trigger the other scoped listeners.
-    pub retreat_objectives_from: Option<usize>,
-    pub roads_retreat_from: Option<usize>,
-    /// First action with corrected Viking ship landing terrain and unloaded-cargo movement.
-    pub ship_conversion_movement_from: Option<usize>,
-    pub synergy_ship_construction_from: Option<usize>,
-    pub pandemics_contributions_from: Option<usize>,
-    pub legacy_obelisk_color_from: Option<usize>,
-    pub warmonger_eligibility_from: Option<usize>,
-    pub brutus_rules_from: Option<usize>,
-    pub action_modifier_scope_from: Option<usize>,
-    /// Target existence and piece-supply validation for newly declared influence attempts.
-    pub cultural_influence_validation_from: Option<usize>,
-    pub trade_route_markets_from: Option<usize>,
-    pub plague_rules_from: Option<usize>,
-    /// Great People return to the event discard; preserves pre-fix card history.
-    pub great_person_discard_from: Option<usize>,
-    /// First action whose Mausoleum queues and resolves every draw.
-    pub mausoleum_draws_from: Option<usize>,
-    pub draft_objective_from: Option<usize>,
-    /// Original-seat region lookup for Alexander; preserves pre-fix Standard history.
-    pub map_regions_from: Option<usize>,
     /// Executing retained history, never supplied by a serialized live save.
     pub(crate) historical_actions: bool,
     pub home_layout: crate::map::HomeLayout,
@@ -881,18 +842,13 @@ impl Game {
     }
 
     pub fn next_turn(&mut self) {
-        // End Turn is the safe forfeit path for pending influence/collection,
-        // including legacy saves with no legal continuation remaining.
-        if crate::log::uses_scoped_action_modifiers(self) {
-            self.permanent_effects.retain(|effect| {
-                !matches!(
-                    effect,
-                    PermanentEffect::CulturalTakeover
-                        | PermanentEffect::CulturalTakeoverPending(_)
-                        | PermanentEffect::Collect(_)
-                )
-            });
-        }
+        // End Turn is the safe forfeit path for pending influence/collection.
+        self.permanent_effects.retain(|effect| {
+            !matches!(
+                effect,
+                PermanentEffect::CulturalTakeoverPending(_) | PermanentEffect::Collect(_)
+            )
+        });
         end_turn(self, self.current_player_index);
         for i in &mut current_turn_log_mut(self).actions {
             i.undo.clear();

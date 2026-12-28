@@ -21,9 +21,6 @@ function attack(sea = false, adjacent = false, middle = 'Mountain') {
     game.players[0].next_unit_id = 2;
   }
   game.players.push(...structuredClone(npcs));
-  game.asynchronous_combat_from = 0;
-  game.finalized_combat_from = 0;
-  game.roads_retreat_from = 0;
   game.dice_roll_outcomes = [0, 0];
   return JSON.parse(engine.tryMove(JSON.stringify(game), JSON.stringify({ Movement: { Move: {
     units: [0], destination, payment: sea ? {} : { food: 1, ore: 1 },
@@ -41,7 +38,6 @@ for (const terrain of ['Mountain', 'Forest']) {
       assert.equal(game.players[0].units[0].position, 'B1');
       assert.deepEqual(game.players[0].units[0].movement_restrictions, ['Battle']);
       assert.equal(game.events?.length ?? 0, 0);
-      assert.equal(game.roads_retreat_from, 0);
     }
     assert.deepEqual(ended.players[0].resources, pending.players[0].resources);
     assert.deepEqual(ended.state, pending.state);
@@ -65,9 +61,8 @@ test('multi-space ship attacks retreat all the way with their cargo, despite own
   );
 });
 
-test('an already-pending legacy Roads battle retains its saved origin on retreat', () => {
+test('a Roads battle without a recorded retreat position retains its saved origin on retreat', () => {
   const pending = attack();
   delete pending.events.at(-1).event_type.CombatRoundEnd.combat.roads_retreat_position;
-  delete pending.roads_retreat_from;
   assert.equal(retreat(pending).players[0].units[0].position, 'A1');
 });

@@ -18,9 +18,7 @@ use crate::leader::{Leader, LeaderInfo, leader_position};
 use crate::leader_ability::{LeaderAbility, activate_leader_city, can_activate_leader_city};
 use crate::log::{ActionLogEntry, add_start_turn_action_if_needed};
 use crate::map::{Block, Terrain, block_for_position, capital_city_position};
-use crate::movement::{
-    MoveUnits, complete_ship_construction_landing, uses_ship_conversion_movement_rules,
-};
+use crate::movement::{MoveUnits, complete_ship_construction_landing};
 use crate::player::{Data, Player};
 use crate::position::Position;
 use crate::resource::ResourceType;
@@ -79,7 +77,7 @@ fn ship_construction() -> SpecialAdvanceInfo {
             .expect("Ship construction should always have a valid range");
             // Generic optional selections skip their callback when max == 0.
             // Here an empty selection means mandatory conversion to Infantry.
-            if *range.end() == 0 && uses_ship_conversion_movement_rules(game) {
+            if *range.end() == 0 {
                 convert_ships(
                     game,
                     &SelectedMultiChoice::new(p, false, units.clone(), vec![]),
@@ -302,7 +300,7 @@ fn runes() -> SpecialAdvanceInfo {
         |event| &mut event.combat_retreat,
         -22,
         |game, p, r| {
-            if crate::log::uses_retreat_objectives(game) && is_final_retreat(r) {
+            if is_final_retreat(r) {
                 rune_stone_request(game, p.index, &r.combat.stats)
             } else {
                 None

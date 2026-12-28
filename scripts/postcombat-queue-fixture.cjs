@@ -20,8 +20,6 @@ function battle(result = 'win', extraObjectives = false, configure = () => {}) {
   if (result === 'loss' || extraObjectives) game.players[1].units.push({ id: 20, position: 'C1', unit_type: 'Infantry' });
   for (const position of ['B1', 'B3']) game.players[1].cities.push({ position, mood_state: 'Neutral' });
   game.dice_roll_outcomes = Array(10).fill(11);
-  // Synthetic battle is on the new side of the historical objective/Settler boundary.
-  game.battle_objectives_from = 0;
   configure(game);
   return move(game, { Movement: { Move: { units: Array.from({ length: count }, (_, id) => id), destination: 'C1', payment: {} } } }, 0);
 }

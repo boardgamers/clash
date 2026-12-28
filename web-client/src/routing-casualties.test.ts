@@ -20,8 +20,6 @@ test('Routing waits for Protector and publishes its uncancellable extra casualty
     for (const npc of npcs)
       if (!game.players.some((p: any) => p.civilization === npc.civilization))
         game.players.push(structuredClone(npc));
-    game.routing_casualties_from = 0;
-    game.finalized_combat_from = 0;
     game.players[0].civilization = 'India';
     game.players[1].civilization = 'Phoenicia';
     for (const p of game.players.slice(0, 2)) p.advances = ['Farming', 'Mining', 'Tactics'];

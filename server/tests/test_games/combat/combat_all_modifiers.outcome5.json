@@ -349,33 +349,6 @@
                 {
                   "action": {
                     "Response": {
-                      "Payment": [
-                        {
-                          "ore": 1
-                        }
-                      ]
-                    }
-                  },
-                  "player": 1,
-                  "items": [
-                    {
-                      "player": 1,
-                      "Resources": {
-                        "resources": {
-                          "ore": 1
-                        },
-                        "balance": "Pay"
-                      },
-                      "origin": {
-                        "Advance": "SteelWeapons"
-                      }
-                    }
-                  ],
-                  "active_events": 1
-                },
-                {
-                  "action": {
-                    "Response": {
                       "SelectHandCards": [
                         {
                           "ActionCard": 1
@@ -398,6 +371,33 @@
                       },
                       "origin": {
                         "Advance": "Tactics"
+                      }
+                    }
+                  ],
+                  "active_events": 1
+                },
+                {
+                  "action": {
+                    "Response": {
+                      "Payment": [
+                        {
+                          "ore": 1
+                        }
+                      ]
+                    }
+                  },
+                  "player": 1,
+                  "items": [
+                    {
+                      "player": 1,
+                      "Resources": {
+                        "resources": {
+                          "ore": 1
+                        },
+                        "balance": "Pay"
+                      },
+                      "origin": {
+                        "Advance": "SteelWeapons"
                       }
                     }
                   ],
@@ -509,6 +509,18 @@
                       }
                     },
                     {
+                      "player": 0,
+                      "CombatHitReport": {
+                        "combat_value": 22,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 2
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
                       "player": 1,
                       "CombatRoll": {
                         "rolls": [
@@ -547,9 +559,38 @@
                     },
                     {
                       "player": 1,
-                      "Text": "Cannot do damage - opponent has fewer losses",
+                      "CombatHitReport": {
+                        "combat_value": 4,
+                        "hit_cancels": 1,
+                        "extra_hits": 0,
+                        "casualties": 0
+                      },
                       "origin": {
-                        "TacticsCard": 2
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 0,
+                      "CombatHitReport": {
+                        "combat_value": 22,
+                        "hit_cancels": 0,
+                        "extra_hits": 0,
+                        "casualties": 2
+                      },
+                      "origin": {
+                        "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 1,
+                      "CombatHitReport": {
+                        "combat_value": 4,
+                        "hit_cancels": 1,
+                        "extra_hits": 0,
+                        "casualties": 0
+                      },
+                      "origin": {
+                        "Ability": "Combat"
                       }
                     },
                     {
@@ -570,6 +611,13 @@
                       },
                       "origin": {
                         "Ability": "Combat"
+                      }
+                    },
+                    {
+                      "player": 1,
+                      "Text": "Cannot do damage - opponent has fewer losses",
+                      "origin": {
+                        "TacticsCard": 2
                       }
                     },
                     {

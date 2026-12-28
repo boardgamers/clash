@@ -28,11 +28,6 @@ struct RouteBenefit {
     raids: usize,
 }
 
-pub(crate) fn uses_trade_route_markets(game: &Game) -> bool {
-    game.trade_route_markets_from
-        .is_some_and(|from| crate::game_api::log_length(game) >= from)
-}
-
 fn market_gains_gold(game: &Game, city: &City) -> bool {
     city.pieces.market.is_some()
         && game.player(city.player_index).is_human()
@@ -466,11 +461,6 @@ pub(crate) fn find_trade_routes_with_markets(
     if all.is_empty() {
         return vec![];
     }
-    if allowed_markets.is_none() && !uses_trade_route_markets(game) {
-        let free_routes = hiram_sources(player);
-        let preferred = preferred_targets(game, player);
-        return best_routes(&all, 0, &[], &preferred, &free_routes, false);
-    }
     best_routes_with_markets(game, player, &all, allowed_markets)
 }
 
@@ -575,54 +565,26 @@ fn search_best_routes<K: Ord>(
 }
 
 #[cfg(test)]
-fn find_most_trade_routes(
-    all: &[Vec<TradeRoute>],
-    index: usize,
-    used: &[Position],
-    preferred: &[Position],
-) -> Vec<TradeRoute> {
-    best_routes(all, index, used, preferred, &[], false)
-}
-
-fn best_routes(
-    all: &[Vec<TradeRoute>],
-    index: usize,
-    used: &[Position],
-    preferred: &[Position],
-    free_sources: &[u32],
-    used_free: bool,
-) -> Vec<TradeRoute> {
-    if index == all.len() || used.len() == 5 {
-        return vec![];
-    }
-    let mut options = vec![best_routes(
+fn find_most_trade_routes(all: &[Vec<TradeRoute>], preferred: &[Position]) -> Vec<TradeRoute> {
+    let mut current = Vec::new();
+    let mut best = Vec::new();
+    let mut best_key = None;
+    search_best_routes(
         all,
-        index + 1,
-        used,
-        preferred,
-        free_sources,
-        used_free,
-    )];
-    for route in &all[index] {
-        let free = used_free || route.unit_id.is_some_and(|id| free_sources.contains(&id));
-        if used.contains(&route.to) || used.len() >= 4 + usize::from(free) {
-            continue;
-        }
-        let mut next_used = used.to_vec();
-        next_used.push(route.to);
-        let mut routes = best_routes(all, index + 1, &next_used, preferred, free_sources, free);
-        routes.push(*route);
-        options.push(routes);
-    }
-    options
-        .into_iter()
-        .max_by_key(|routes| {
+        0,
+        &mut current,
+        &[],
+        false,
+        &mut best,
+        &mut best_key,
+        &|routes| {
             (
                 routes.len(),
                 routes.iter().filter(|r| preferred.contains(&r.to)).count(),
             )
-        })
-        .unwrap_or_default()
+        },
+    );
+    best
 }
 
 fn target_cities<'a>(game: &'a Game, player: &Player) -> impl Iterator<Item = &'a City> {
@@ -759,7 +721,7 @@ mod tests {
             vec![route(1, "A2")],
             vec![route(2, "B2")],
         ];
-        let routes = find_most_trade_routes(&all, 0, &[], &[]);
+        let routes = find_most_trade_routes(&all, &[]);
         assert_eq!(routes.len(), 2);
         assert!(routes.iter().any(|r| r.to == Position::from_offset("B2")));
     }
@@ -772,7 +734,7 @@ mod tests {
             .map(|(id, target)| vec![route(id as u32, target)])
             .collect::<Vec<_>>();
         let preferred = Position::from_offset("C2");
-        let routes = find_most_trade_routes(&all, 0, &[], &[preferred]);
+        let routes = find_most_trade_routes(&all, &[preferred]);
         assert_eq!(routes.len(), 4);
         assert!(routes.iter().any(|r| r.to == preferred));
     }

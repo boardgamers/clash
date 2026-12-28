@@ -233,45 +233,8 @@ export function predictUndo(previous: string, current: string): string | null {
   delete undone.combat_stats;
   delete undone.undo;
   before.log = log;
-  // Rule-version boundaries are excluded from native undo patches too. Keep
-  // the current boundary when undoing the first action of an upgraded save.
-  for (const field of [
-    'asynchronous_combat_from',
-    'finalized_combat_from',
-    'routing_casualties_from',
-    'china_cancellation_from',
-    'immortals_payment_from',
-    'great_architect_action_cost_from',
-    'aggressor_eligibility_from',
-    'provinces_from',
-    'barbarian_movement_from',
-    'barbarian_reinforcement_from',
-    'wonderful_eligibility_from',
-    'wonderful_instant_from',
-    'final_objectives_from',
-    'battle_objectives_from',
-    'great_battle_retreat_from',
-    'retreat_objectives_from',
-    'roads_retreat_from',
-    'ship_conversion_movement_from',
-    'synergy_ship_construction_from',
-    'pandemics_contributions_from',
-    'legacy_obelisk_color_from',
-    'warmonger_eligibility_from',
-    'brutus_rules_from',
-    'action_modifier_scope_from',
-    'cultural_influence_validation_from',
-    'trade_route_markets_from',
-    'plague_rules_from',
-    'great_person_discard_from',
-    'draft_objective_from',
-    'map_regions_from',
-    'mausoleum_draws_from',
-    'six_player_layout',
-  ]) {
-    if (after[field] !== undefined) before[field] = after[field];
-    else delete before[field];
-  }
+  if (after.six_player_layout !== undefined) before.six_player_layout = after.six_player_layout;
+  else delete before.six_player_layout;
   delete before.early_choice_update;
   // Calendar may let the triggering action be undone while sealing everything
   // before it, as if the owner had peeked first. Knowledge is not rewound.

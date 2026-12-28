@@ -133,22 +133,16 @@ struct PandemicsContributions {
 
 impl PandemicsContributions {
     pub fn new(game: &Game, player: &Player) -> Self {
-        let (cards, resources) = if crate::log::uses_pandemics_contributions(game) {
-            (
-                hand_cards(
-                    player,
-                    &[HandCardType::Action, HandCardType::Objective],
-                    game,
-                )
-                .len() as u8,
-                player
-                    .resources
-                    .amount()
-                    .saturating_sub(player.resources.captives),
-            )
-        } else {
-            (player.action_cards.len() as u8, player.resources.amount())
-        };
+        let cards = hand_cards(
+            player,
+            &[HandCardType::Action, HandCardType::Objective],
+            game,
+        )
+        .len() as u8;
+        let resources = player
+            .resources
+            .amount()
+            .saturating_sub(player.resources.captives);
         Self {
             max: vec![player.units.len() as u8, cards, resources],
         }
@@ -394,18 +388,6 @@ pub mod tests {
         assert_eq!(
             pandemics::PandemicsContributions::range(&game, &game.players[0], &info, 1),
             0..=0
-        );
-
-        // Legacy historical replay without boundary preserves pre-fix counts.
-        game.historical_actions = true;
-        game.pandemics_contributions_from = None;
-        assert_eq!(
-            pandemics::PandemicsContributions::range(&game, &game.players[0], &info, 0),
-            0..=1
-        );
-        assert_eq!(
-            pandemics::PandemicsContributions::range(&game, &game.players[0], &info, 1),
-            0..=1
         );
     }
 }

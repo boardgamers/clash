@@ -114,34 +114,3 @@ for (const [leader, cavalry] of [
     const g = JSON.parse(battle(leader, cavalry));
     assert.ok(!g.events?.some((e: any) => e.handler?.request.BoolRequest?.startsWith('Horse Master')));
   });
-
-test('published engine 0.4.165 pending Horse Master preserves its original outcome', () => {
-  const frozen = JSON.parse(
-    readFileSync(
-      new URL('../../server/tests/fixtures/legacy_horse_master_165.json', import.meta.url),
-      'utf8',
-    ),
-  );
-  assert.equal(frozen.engine, '0.4.165');
-  assert.equal(frozen.pending.players[0].units?.length ?? 0, 0);
-  const resumed = JSON.parse(respond(JSON.stringify(frozen.pending), { Bool: true }));
-  for (const key of ['players', 'events', 'state', 'rng', 'dice_roll_outcomes', 'log', 'log_index']) {
-    assert.deepEqual(resumed[key], frozen.accepted[key], `old pending battle preserves ${key}`);
-  }
-});
-
-test('published 0.4.165 legal history replays full and partial cursors with a new-battle boundary', () => {
-  const frozen = JSON.parse(
-    readFileSync(
-      new URL('../../server/tests/fixtures/legacy_horse_master_165.json', import.meta.url),
-      'utf8',
-    ),
-  );
-  for (const { to, state } of frozen.cursors) {
-    const replay = JSON.parse(engine.replay(JSON.stringify(frozen.history), { to }));
-    for (const key of ['players', 'events', 'state', 'rng', 'log_index']) {
-      assert.deepEqual(replay[key], state[key], `old legal cursor ${to} preserves ${key}`);
-    }
-    assert.equal(replay.finalized_combat_from, to + 1);
-  }
-});

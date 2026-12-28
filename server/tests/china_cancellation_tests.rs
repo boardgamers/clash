@@ -28,11 +28,9 @@ fn end(g: &Game) -> Value {
 fn request(g: &Game) -> Value {
     serde_json::to_value(&g.current_event_handler().unwrap().request).unwrap()
 }
-fn fixture(boundary: Value) -> Game {
+fn fixture() -> Game {
     let mut v: Value =
         serde_json::from_str(include_str!("test_games/combat/retreat.json")).unwrap();
-    v["china_cancellation_from"] = boundary;
-    v["finalized_combat_from"] = json!(0);
     v["players"][0]["civilization"] = json!("India");
     v["players"][1]["civilization"] = json!("China");
     v["players"][0]["advances"] = json!(["Farming", "Mining", "Tactics"]);
@@ -68,13 +66,12 @@ fn start(g: Game) -> Game {
     let g = response(g, json!({"SelectHandCards":[{"ActionCard":31}]}));
     g
 }
-fn pending(boundary: Value) -> Game {
-    start(fixture(boundary))
+fn pending() -> Game {
+    start(fixture())
 }
 #[test]
 fn two_paid_cancellations_convert_capped_draw_to_defender_win() {
-    let g = pending(json!(0));
-    assert_eq!(end(&g)["combat"]["china_raw_hit_cancellation"], true);
+    let g = pending();
     assert_eq!(g.active_player(), 1);
     assert!(request(&g).get("Payment").is_some());
     let g = response(g, json!({"Payment":[{"culture_tokens":2}]}));
@@ -98,7 +95,7 @@ fn two_paid_cancellations_convert_capped_draw_to_defender_win() {
 #[test]
 fn declining_either_payment_preserves_four_casualties_and_draw() {
     for first in [false, true] {
-        let g = pending(json!(0));
+        let g = pending();
         let g = response(
             g,
             if first {
@@ -124,19 +121,13 @@ fn declining_either_payment_preserves_four_casualties_and_draw() {
         assert!(g.player(0).units.is_empty());
     }
 }
-#[test]
-fn legacy_battle_still_skips_both_capped_cancellations_on_json_resume() {
-    let g = pending(json!(10000));
-    assert!(data(&g)["events"].as_array().is_none_or(Vec::is_empty));
-    assert!(load(data(&g)).player(1).units.is_empty());
-}
 
 #[test]
 fn unaffordable_choices_do_not_block_affordable_ones() {
     for (culture, wood, ore, gold, first_offer, next_offer) in
         [(0, 2, 0, 5, true, false), (4, 0, 0, 0, true, false)]
     {
-        let mut v = data(&fixture(json!(0)));
+        let mut v = data(&fixture());
         v["players"][1]["resources"]["culture_tokens"] = json!(culture);
         v["players"][1]["resources"]["wood"] = json!(wood);
         v["players"][1]["resources"]["ore"] = json!(ore);
@@ -161,32 +152,8 @@ fn unaffordable_choices_do_not_block_affordable_ones() {
 }
 
 #[test]
-fn old_in_flight_battle_keeps_legacy_mode_even_after_boundary_is_clamped() {
-    let g = play(
-        fixture(json!(10000)),
-        0,
-        json!({"Movement":{"Move":{"units":[0,1,2,3],"destination":"C1","payment":{}}}}),
-    );
-    let saved = data(&g);
-    assert!(saved["events"].to_string().contains("CombatRoundStart"));
-    assert!(
-        !saved["events"]
-            .to_string()
-            .contains("china_raw_hit_cancellation")
-    );
-    let mut branched = saved;
-    branched["china_cancellation_from"] = json!(0);
-    let g = response(
-        load(branched),
-        json!({"SelectHandCards":[{"ActionCard":31}]}),
-    );
-    assert!(data(&g)["events"].as_array().is_none_or(Vec::is_empty));
-    assert!(g.player(1).units.is_empty());
-}
-
-#[test]
 fn attacker_china_can_cancel_capped_hits_too() {
-    let mut v = data(&fixture(json!(0)));
+    let mut v = data(&fixture());
     v["players"][0]["civilization"] = json!("China");
     v["players"][0]["advances"] = json!(["Farming", "Mining", "Tactics", "Metallurgy"]);
     v["players"][1]["civilization"] = json!("India");

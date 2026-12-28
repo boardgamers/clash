@@ -62,34 +62,15 @@ fn pestilence() -> Incident {
             // Sanitation protects this player, not the other civilizations.
             // Only the global lasting effect bypasses the protection filter;
             // cancelled or replaced incidents must still do nothing.
-            if uses_plague_rules(game) {
-                if i.is_active_ignoring_protection(IncidentTarget::ActivePlayer, p.index) {
-                    game.permanent_effects
-                        .push(PermanentEffect::PestilenceUntilNextIncident(
-                            i.active_player,
-                        ));
-                    game.add_effect_message(
-                        &format!("pestilence-start-{}", i.active_player),
-                        &format!(
-                            "{} drew Pestilence: players without Sanitation cannot construct buildings or wonders until that player draws another event.",
-                            game.player_name(i.active_player),
-                        ),
-                    );
-                }
-            } else if crate::incident::is_active(
-                &Some(Advance::Sanitation),
-                &None,
-                0,
-                game,
-                i,
-                IncidentTarget::ActivePlayer,
-                p.index,
-            ) {
-                game.permanent_effects.push(PermanentEffect::Pestilence);
+            if i.is_active_ignoring_protection(IncidentTarget::ActivePlayer, p.index) {
+                game.permanent_effects
+                    .push(PermanentEffect::PestilenceUntilNextIncident(
+                        i.active_player,
+                    ));
                 game.add_effect_message(
                     &format!("pestilence-start-{}", i.active_player),
                     &format!(
-                        "{} drew Pestilence: players without Sanitation cannot construct buildings or wonders.",
+                        "{} drew Pestilence: players without Sanitation cannot construct buildings or wonders until that player draws another event.",
                         game.player_name(i.active_player),
                     ),
                 );
@@ -131,36 +112,24 @@ pub(crate) fn additional_sanitation_damage(p: &Player) -> bool {
         || p.can_use_advance(Advance::TradeRoutes)
 }
 
-pub(crate) fn uses_plague_rules(game: &Game) -> bool {
-    !game.historical_actions
-        || game
-            .plague_rules_from
-            .is_some_and(|from| crate::game_api::log_length(game) >= from)
-}
-
 fn is_pestilence(effect: &PermanentEffect) -> bool {
-    matches!(
-        effect,
-        PermanentEffect::Pestilence | PermanentEffect::PestilenceUntilNextIncident(_)
-    )
+    matches!(effect, PermanentEffect::PestilenceUntilNextIncident(_))
 }
 
 pub(crate) fn expire_pestilence(game: &mut Game, drawing_player: usize) {
-    if uses_plague_rules(game) {
-        let before = game.permanent_effects.len();
-        game.permanent_effects.retain(|effect| {
-            !matches!(effect, PermanentEffect::PestilenceUntilNextIncident(player) if *player == drawing_player)
-        });
-        if game.permanent_effects.len() != before {
-            // Another player's Pestilence can still be active; name this instance.
-            game.add_effect_message(
-                &format!("pestilence-end-{drawing_player}"),
-                &format!(
-                    "The Pestilence drawn by {} ended as they drew another event.",
-                    game.player_name(drawing_player),
-                ),
-            );
-        }
+    let before = game.permanent_effects.len();
+    game.permanent_effects.retain(|effect| {
+        !matches!(effect, PermanentEffect::PestilenceUntilNextIncident(player) if *player == drawing_player)
+    });
+    if game.permanent_effects.len() != before {
+        // Another player's Pestilence can still be active; name this instance.
+        game.add_effect_message(
+            &format!("pestilence-end-{drawing_player}"),
+            &format!(
+                "The Pestilence drawn by {} ended as they drew another event.",
+                game.player_name(drawing_player),
+            ),
+        );
     }
 }
 
@@ -170,16 +139,7 @@ pub(crate) fn check_pestilence_construction(game: &Game, player: &Player) -> Res
     if game.permanent_effects.iter().any(is_pestilence)
         && !player.can_use_advance(Advance::Sanitation)
     {
-        Err(if game
-            .permanent_effects
-            .contains(&PermanentEffect::Pestilence)
-        {
-            // Legacy effects have no recorded expiry owner.
-            "Cannot construct buildings or wonders until you research Sanitation."
-        } else {
-            PESTILENCE_RULES
-        }
-        .to_string())
+        Err(PESTILENCE_RULES.to_string())
     } else {
         Ok(())
     }
@@ -191,9 +151,10 @@ pub(crate) fn pestilence_permanent_effect() -> Ability {
             |event| &mut event.is_playing_action_available,
             1,
             |available, game, t, p| {
-                if (t == &PlayingActionType::Construct
-                    || (uses_plague_rules(game) && matches!(t, PlayingActionType::WonderCard(_))))
-                    && let Err(reason) = check_pestilence_construction(game, p.get(game))
+                if matches!(
+                    t,
+                    PlayingActionType::Construct | PlayingActionType::WonderCard(_)
+                ) && let Err(reason) = check_pestilence_construction(game, p.get(game))
                 {
                     *available = Err(reason);
                 }

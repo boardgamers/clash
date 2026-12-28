@@ -384,9 +384,7 @@ pub(crate) fn can_construct_wonder(
     mut cost: CostInfo,
     trigger: CostTrigger,
 ) -> Result<CostInfo, String> {
-    if crate::content::incidents::famine::uses_plague_rules(game) {
-        crate::content::incidents::famine::check_pestilence_construction(game, player)?;
-    }
+    crate::content::incidents::famine::check_pestilence_construction(game, player)?;
     can_construct_anything(city, player, true)?;
 
     if !player.wonder_cards.contains(&wonder) {

@@ -151,13 +151,11 @@ test('attacker Warlord resolves before replacement Settler; queued Stop waits fo
   base.players[1].next_unit_id = 10;
   for (const position of ['B1', 'B3']) base.players[1].cities.push({ position, mood_state: 'Neutral' });
   base.dice_roll_outcomes = [5, 5, 5, 11, 11, 11];
-  base.battle_objectives_from = 0;
   let game = move(base, { Movement: { Move: { units: [0, 1, 2, 3], destination: 'C1', payment: {} } } }, 0);
 
   // Seat 0 answers its own first opportunity before the defender's nested
   // objective; no off-turn queue is offered while the attacker must choose.
   assert.equal(game.events.length, 2);
-  assert.equal(game.events[0].event_type.CombatEnd.objectives_before_settler, true);
   assert.equal(game.events.at(-1).event_type.SelectObjectives.shown_objective, 'General');
   assert.equal(planning(game), null);
   assert.equal((game.players[1].units ?? []).some(unit => unit.position === 'B1' && unit.unit_type === 'Settler'), false);

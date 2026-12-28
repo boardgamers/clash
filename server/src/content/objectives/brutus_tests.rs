@@ -8,7 +8,7 @@ use crate::log::{ActionLogAction, current_turn_log_mut};
 use crate::position::Position;
 use crate::unit::{UnitType, Units};
 
-fn offered(stats: CombatStats, claimant: usize, historical_boundary: Option<usize>) -> bool {
+fn offered(stats: CombatStats, claimant: usize) -> bool {
     let mut value: serde_json::Value = serde_json::from_str(include_str!(
         "../../../tests/test_games/combat/ship_combat.json"
     ))
@@ -19,10 +19,6 @@ fn offered(stats: CombatStats, claimant: usize, historical_boundary: Option<usiz
     let data: GameData = serde_json::from_value(value).unwrap();
     let cache = crate::cache::Cache::new(&data.options);
     let mut game = Game::from_data(data, cache, GameContext::Play);
-    if let Some(boundary) = historical_boundary {
-        game.historical_actions = true;
-        game.brutus_rules_from = (boundary != usize::MAX).then_some(boundary);
-    }
     current_turn_log_mut(&mut game)
         .actions
         .push(ActionLogAction::new(Action::StartTurn, 0, None, 0));
@@ -64,44 +60,21 @@ fn king_slayer_requires_victory_and_the_correct_fighter_type() {
         assert!(offered(
             stats(sea, CombatResult::AttackerWins, &qualifies),
             0,
-            None
         ));
         assert!(!offered(
             stats(sea, CombatResult::DefenderWins, &qualifies),
             0,
-            None
         ));
-        assert!(!offered(
-            stats(sea, CombatResult::Draw, &qualifies),
-            0,
-            None
-        ));
+        assert!(!offered(stats(sea, CombatResult::Draw, &qualifies), 0));
         assert!(!offered(
             stats(sea, CombatResult::AttackerWins, &qualifies[..2]),
             0,
-            None
         ));
     }
     let mixed = [leader, UnitType::Ship, UnitType::Elephant];
-    assert!(!offered(
-        stats(true, CombatResult::AttackerWins, &mixed),
-        0,
-        None
-    ));
+    assert!(!offered(stats(true, CombatResult::AttackerWins, &mixed), 0,));
     assert!(!offered(
         stats(false, CombatResult::AttackerWins, &mixed),
         0,
-        None
-    ));
-    // Old history keeps both its eligibility and response cursor unchanged.
-    assert!(offered(
-        stats(true, CombatResult::DefenderWins, &mixed),
-        0,
-        Some(usize::MAX)
-    ));
-    assert!(!offered(
-        stats(true, CombatResult::DefenderWins, &mixed),
-        0,
-        Some(0)
     ));
 }

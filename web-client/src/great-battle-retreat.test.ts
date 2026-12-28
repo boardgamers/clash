@@ -75,16 +75,6 @@ for (const card of [6, 19]) {
   });
 }
 
-test('Great Battle retreat boundary is serialized with the save', async () => {
-  const offered = move(await battle(6), { Response: { Bool: true } }, 0);
-  assert.ok(objective(offered, 0));
-  const state = JSON.parse(offered);
-  assert.equal(state.great_battle_retreat_from, 0);
-  const reloaded = JSON.parse(engine.stripSecret(offered, 0));
-  assert.equal(reloaded.great_battle_retreat_from, 0);
-  assert.ok(objective(JSON.stringify(reloaded), 0));
-});
-
 test('Great Battle and Legend can share a hand without listener collisions', async () => {
   const game = JSON.parse(await engine.init(2, [], {}, 'great-battle-retreat-replay-1', {}));
   game.players[0].objective_cards = [6, 18];

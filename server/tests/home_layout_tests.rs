@@ -84,19 +84,6 @@ fn new_and_legacy_layout_survive_save_replay_and_playable_branch() {
 }
 
 #[test]
-fn old_production_history_without_layout_replays_unchanged() {
-    let fixture: Value =
-        serde_json::from_str(include_str!("fixtures/legacy_ballcourts_history.json")).unwrap();
-    assert!(fixture.get("home_layout").is_none());
-    let game = replay(fixture, None);
-    assert_eq!(game.home_layout, HomeLayout::Legacy);
-    assert_eq!(homes(&game), ["D2", "D7"]);
-    let again = reload(saved(&game));
-    assert_eq!(homes(&again), homes(&game));
-    assert_eq!(regions(&again), regions(&game));
-}
-
-#[test]
 fn default_new_game_is_clockwise_and_custom_map_reload_is_not_inferred() {
     let game = setup_game(&GameSetupBuilder::new(4).seed("custom".into()).build());
     assert_eq!(game.home_layout, HomeLayout::ClockwiseV1);
