@@ -91,6 +91,16 @@ async function refresh(force = false) {
     if (force || data.revision !== revision || data.seat !== seat) {
       revision = data.revision;
       seat = data.seat;
+      if (seat !== undefined && (seatSelect.value === 'auto' || botP2.checked || suppressRecapForBot)) {
+        try {
+          const parsed = typeof data.state === 'string' ? JSON.parse(data.state) : data.state;
+          const bh = parsed?.board_history;
+          const cursor = bh?.deltas?.at(-1)?.cursor;
+          if (bh?.id && typeof cursor === 'number') {
+            localStorage.setItem(`clash:board-seen:${bh.id}:${seat}`, String(cursor));
+          }
+        } catch {}
+      }
       send('player', { index: seat });
       send('state', data.state);
       send('settings', data.settings);
