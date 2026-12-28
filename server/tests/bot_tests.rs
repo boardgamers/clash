@@ -2143,3 +2143,69 @@ fn bot_handles_objective_progress_safe_fortress_diminishing_returns_and_sea_emba
         "bot must generate Disembark candidate for carried Settler onto adjacent island tile"
     );
 }
+
+#[test]
+fn bot_avoids_walking_army_with_leader_into_stronger_adjacent_human_stack() {
+    use server::action::Action;
+    use server::bot::eval::evaluate_state;
+    use server::map::Terrain;
+    use server::unit::{Unit, UnitType};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-no-leader-ambush".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Babylonia".into()), first)
+            .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+    let opp = 1 - seat;
+    let cap = game.player(seat).cities[0].position;
+    let open_hex = cap.neighbors()[0];
+    let enemy_hex = open_hex
+        .neighbors()
+        .into_iter()
+        .find(|&n| n != cap && !cap.is_neighbor(n))
+        .unwrap();
+    game.map.tiles.insert(open_hex, Terrain::Fertile);
+    game.map.tiles.insert(enemy_hex, Terrain::Fertile);
+
+    // Enemy has a 4-unit stack (2 Infantry + 2 Cavalry) adjacent to `open_hex`!
+    game.player_mut(opp).units = vec![
+        Unit::new(opp, enemy_hex, UnitType::Infantry, 50),
+        Unit::new(opp, enemy_hex, UnitType::Infantry, 51),
+        Unit::new(opp, enemy_hex, UnitType::Cavalry, 52),
+        Unit::new(opp, enemy_hex, UnitType::Cavalry, 53),
+    ];
+
+    // Safe state: Babylonia keeps Leader + Infantry inside its Fortress city `cap`.
+    let leader = game.player(seat).available_leaders[0];
+    game.player_mut(seat).cities[0].pieces.fortress = Some(seat);
+    game.player_mut(seat).units = vec![
+        Unit::new(seat, cap, UnitType::Leader(leader), 10),
+        Unit::new(seat, cap, UnitType::Infantry, 11),
+    ];
+    let safe_val = evaluate_state(&game, seat, &params);
+
+    // Ambush trap state: Babylonia walks Leader + Infantry out into `open_hex` right next to 4 Vikings!
+    let mut exposed = game.clone();
+    exposed.player_mut(seat).units[0].position = open_hex;
+    exposed.player_mut(seat).units[1].position = open_hex;
+    let exposed_val = evaluate_state(&exposed, seat, &params);
+
+    assert!(
+        safe_val > exposed_val + 15.0,
+        "bot must heavily penalize walking Leader+Infantry into an open hex adjacent to a 4-unit human stack ({safe_val:.2} vs {exposed_val:.2})"
+    );
+}

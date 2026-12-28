@@ -458,9 +458,62 @@ pub fn evaluate_state_with_context(
         }
     }
 
+    // 4b. Exposed-army ambush penalty: never walk an army (especially with a Leader!)
+    //     onto an open tile right in front of a strictly stronger human enemy stack that
+    //     can wipe it next turn (or abandon a Fortress city into a trap)!
+    {
+        let mut army_stacks: std::collections::BTreeMap<
+            crate::position::Position,
+            (usize, f64, bool),
+        > = std::collections::BTreeMap::new();
+        for u in &player.units {
+            if !u.is_transported() && u.unit_type.is_army_unit() {
+                let entry = army_stacks.entry(u.position).or_insert((0, 0.0, false));
+                entry.0 += 1;
+                entry.1 += unit_combat_strength(u.unit_type);
+                if u.is_leader() {
+                    entry.2 = true;
+                }
+            }
+        }
+        for (pos, (count, own_str, has_leader)) in army_stacks {
+            let own_city = player.try_get_city(pos);
+            let effective_own = own_str
+                + if own_city.is_some_and(|c| c.pieces.fortress.is_some()) {
+                    1.5
+                } else {
+                    0.0
+                };
+            let max_adj_human = ctx
+                .enemy_stacks
+                .iter()
+                .filter(|(ep, is_npc, _)| !*is_npc && ep.distance(pos) <= 1)
+                .map(|(_, _, s)| *s)
+                .fold(0.0_f64, f64::max);
+            if max_adj_human > effective_own * 1.15 && own_city.is_none() {
+                score -= (count as f64) * 5.0;
+                if has_leader {
+                    // Losing a Leader to a human enemy hands them +2 VP!
+                    score -= 12.0;
+                }
+            } else if own_city.is_none() {
+                // In open field at distance 2 from a much stronger human stack (e.g. Cavalry/Roads):
+                // mild caution so leaders/armies don't stroll into obvious ambush range.
+                let max_d2_human = ctx
+                    .enemy_stacks
+                    .iter()
+                    .filter(|(ep, is_npc, _)| !*is_npc && ep.distance(pos) == 2)
+                    .map(|(_, _, s)| *s)
+                    .fold(0.0_f64, f64::max);
+                if max_d2_human > effective_own * 1.4 {
+                    score -= (count as f64) * 2.0 + if has_leader { 4.5 } else { 0.0 };
+                }
+            }
+        }
+    }
+
     // 5. Continuous city-defense deficit penalty: every unit of unmitigated nearby threat
-    //    hurts state value, so recruiting even 1 defender or building a Fortress immediately
-    //    yields a smooth positive payoff instead of an all-or-nothing cliff!
+    //    hurts state value — with urgent escalation when a HUMAN army is invading our border!
     for city in &player.cities {
         let mut defenders: f64 = player
             .units
@@ -471,37 +524,37 @@ pub fn evaluate_state_with_context(
         if city.pieces.fortress.is_some() {
             defenders += 1.4;
         }
-        let stack_threat: f64 = ctx
-            .enemy_stacks
-            .iter()
-            .filter(|(pos, _, _)| pos.distance(city.position) <= 2)
-            .map(|(pos, is_npc, s)| {
-                let dist_factor = if pos.distance(city.position) <= 1 {
-                    1.35
-                } else {
-                    0.75
-                };
-                let urgency = if *is_npc {
-                    ctx.barbarian_immediacy.max(0.25)
-                } else {
-                    1.0
-                };
-                *s * dist_factor * urgency
-            })
-            .sum();
-        let barb_city_threat = if ctx
+        let mut human_threat = 0.0;
+        let mut npc_threat = 0.0;
+        for (pos, is_npc, s) in &ctx.enemy_stacks {
+            let d = pos.distance(city.position);
+            if d > 2 {
+                continue;
+            }
+            if *is_npc {
+                let dist_factor = if d <= 1 { 1.35 } else { 0.75 };
+                npc_threat += *s * dist_factor * ctx.barbarian_immediacy.max(0.25);
+            } else {
+                let dist_factor = if d <= 1 { 1.55 } else { 0.95 };
+                human_threat += *s * dist_factor;
+            }
+        }
+        if ctx
             .nearby_barbarian_cities
             .iter()
             .any(|pos| pos.distance(city.position) <= params.barbarian_city_threat_distance)
         {
-            1.2 * ctx.barbarian_immediacy.max(0.25)
-        } else {
-            0.0
-        };
-        let total_threat = stack_threat + barb_city_threat;
-        let deficit = (total_threat - defenders).max(0.0);
-        if deficit > 0.0 {
-            score -= deficit * (params.defend_threatened_city_bonus * 0.55);
+            npc_threat += 1.2 * ctx.barbarian_immediacy.max(0.25);
+        }
+        let city_importance = 0.8 + (city.size().min(4) as f64) * 0.25;
+        let human_deficit = (human_threat - defenders).max(0.0);
+        if human_deficit > 0.0 {
+            score -= human_deficit * (params.defend_threatened_city_bonus * 1.25) * city_importance;
+        }
+        let remaining_def = (defenders - human_threat).max(0.0);
+        let npc_deficit = (npc_threat - remaining_def).max(0.0);
+        if npc_deficit > 0.0 {
+            score -= npc_deficit * (params.defend_threatened_city_bonus * 0.55);
         }
     }
 

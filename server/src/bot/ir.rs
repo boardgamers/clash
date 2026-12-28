@@ -1629,13 +1629,13 @@ fn extract_response_ir(
                     ir.tag(StrategicTag::Tactics);
                 }
             } else if is_discard {
-                // Prefer discarding fewer cards or non-wonder/non-objective cards.
+                // Strongly protect Objective & Wonder cards from being burned via Bartering!
                 let discard_cost: f64 = cards
                     .iter()
                     .map(|c| match c {
-                        HandCard::Wonder(_) => 5.0,
-                        HandCard::ObjectiveCard(_) => 3.5,
-                        HandCard::ActionCard(id) if *id >= 100 => 4.0,
+                        HandCard::Wonder(_) => 8.0,
+                        HandCard::ObjectiveCard(_) => 7.5,
+                        HandCard::ActionCard(id) if *id >= 100 => 4.5,
                         HandCard::ActionCard(_) => 1.5,
                     })
                     .sum();
@@ -1962,9 +1962,15 @@ fn score_advance_context(
         econ += params.advance_special_prereq_bonus;
     }
 
-    // 2. Government unlock (boosted further if a locked civ special requires AnyGovernment).
+    // 2. Government unlock (escalates in Age 3+ so the bot doesn't go the whole game without
+    //    a government, and boosted further if a locked civ special requires AnyGovernment).
     if !ctx.has_government && is_government_lead(game, advance) {
-        econ += params.advance_government_bonus;
+        let age_mult = match ctx.age {
+            0..=2 => 1.0,
+            3 => 1.45,
+            _ => 1.9,
+        };
+        econ += params.advance_government_bonus * age_mult;
         if ctx.civ_wants_government {
             econ += params.advance_special_bonus;
         }
