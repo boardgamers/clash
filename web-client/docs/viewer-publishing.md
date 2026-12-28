@@ -3768,6 +3768,34 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.0 / engine 2.0.0 — Clash of Cultures v2 public release
+
+Major version 2 (`clash/2`) published as the default public version on Boardgamers Space
+while leaving `clash/1` untouched and unarchived for ongoing v1 games:
+
+- **Delta-encoded full-game `board_history`**: removes the 192-frame cap so journal
+  *Replay from here* works back to turn 1, and populates `board_history` during
+  `engine.replay` so BGS Undo / rewinds retain full visual playback.
+- **Flattened `UnitData` (`carrier_id`) & v1 legacy removal**: removes nested
+  `carried_units`, all historical `*_from` compatibility rule boundaries, legacy layouts,
+  serde shims, prose log fallbacks, and the legacy Macroquad `client/` crate.
+- **Unified combat retreats (`CombatResult::Retreat`)**: eliminates duplicate
+  `combat_retreat` listeners and fixes Warmonger and Phoenicia retreat handling.
+- **WASM heuristic bot (`moveAI`) & dropped-player takeover**: exports `moveAI` with
+  tweakable `BotParams`, unified `GameContextIR`/`ActionIR`, civilization- and
+  terrain-aware research, within-turn lookahead with fair exploration sampling, batch
+  multi-unit recruitment, dice-advantage / Leader-capture risk evaluation, and automatic
+  bot takeover for dropped players in Age II+ 3/4/6-player games. Exposed publicly via
+  `meta.botsPublic: true`.
+- **Generalized v2 queuing**: dry-run off-turn incident pre-choices with multi-step
+  chaining & pruning (Epidemics, Black Death, Pandemics, Pirate Raid, Pestilence, Heavy
+  Earthquake, etc.) and broadened safe turn-owner incident action queuing.
+- **Exact analytical combat estimator**: absorbing Markov-chain solver for deterministic
+  zero-dice captures, standard naval battles (including Pirates, WarShips, Biremes), and
+  standard land/Fortress battles with instant UI resolution and fail-closed Monte Carlo
+  fallback.
+- **Floating advance badges**: displays researched advance names on board gain badges.
+
 # Viewer 0.1.332 — Immortals culture-payment estimates
 
 The Immortals payment window compares estimated battle win percentages for every
