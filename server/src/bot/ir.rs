@@ -773,15 +773,24 @@ fn extract_playing_ir(
             let mut value = params.recruit_base;
             let mut military = 0.0;
             if r.units.settlers > 0 {
-                let want_settler = ctx.cities_count + ctx.settlers_count < ctx.target_cities;
-                let per_settler = if want_settler {
-                    params.settler_unit_value + params.settler_early_bonus
-                } else {
-                    params.settler_unit_value * 0.25
-                };
-                value += f64::from(r.units.settlers) * per_settler;
-                if want_settler {
+                let slots_needed = ctx
+                    .target_cities
+                    .saturating_sub(ctx.cities_count + ctx.settlers_count);
+                let wanted = (r.units.settlers as usize).min(slots_needed) as f64;
+                let surplus = f64::from(r.units.settlers) - wanted;
+                if wanted > 0.0 {
+                    value += wanted * (params.settler_unit_value + params.settler_early_bonus);
                     ir.tag(StrategicTag::EarlyExpansion);
+                }
+                if surplus > 0.0 {
+                    // Don't waste activations/mood recruiting surplus Settlers we don't need
+                    // (especially when under Barbarian/enemy threat!).
+                    let surplus_penalty = if ctx.threatened_cities.is_empty() {
+                        -2.0
+                    } else {
+                        -6.0
+                    };
+                    value += surplus * surplus_penalty;
                 }
             }
             let army_need = ((ctx.target_army - ctx.army_count as f64) / ctx.target_army.max(1.0))

@@ -214,9 +214,35 @@ pub fn evaluate_state_with_context(
                 let base_settler = if useful {
                     params.settler_unit_value + params.settler_early_bonus * 0.45
                 } else {
-                    params.settler_unit_value * 0.25
+                    // Surplus Settler beyond target_cities: avoid wasting mood/food/activations.
+                    0.2
                 };
                 score += base_settler;
+
+                // Exposed unguarded Settler check: a lone Settler outside a city next to an
+                // enemy or Barbarian army is in immediate danger of being killed for free!
+                let on_own_city = player.try_get_city(unit.position).is_some();
+                let escorted = player.units.iter().any(|other| {
+                    other.id != unit.id
+                        && other.position == unit.position
+                        && other.unit_type.is_army_unit()
+                });
+                if !on_own_city && !escorted {
+                    let adjacent_hostile = ctx
+                        .enemy_stacks
+                        .iter()
+                        .any(|(pos, _, _)| pos.distance(unit.position) <= 1);
+                    let nearby_hostile = !adjacent_hostile
+                        && ctx
+                            .enemy_stacks
+                            .iter()
+                            .any(|(pos, _, _)| pos.distance(unit.position) == 2);
+                    if adjacent_hostile {
+                        score -= 8.5;
+                    } else if nearby_hostile {
+                        score -= 2.0;
+                    }
+                }
 
                 // Positional payoff when a Settler is standing on a valid founding site
                 // (strictly below an actual Founded City so FoundCity is always a big upgrade!).
@@ -288,9 +314,46 @@ pub fn evaluate_state_with_context(
         }
     }
 
-    // 5. Threat exposure penalty (having undefended threatened cities reduces state value;
-    //    garrisoning them or clearing nearby enemy/Barbarian threats raises state value!).
-    score -= (ctx.threatened_cities.len() as f64) * (params.defend_threatened_city_bonus * 0.65);
+    // 5. Continuous city-defense deficit penalty: every unit of unmitigated nearby threat
+    //    hurts state value, so recruiting even 1 defender or building a Fortress immediately
+    //    yields a smooth positive payoff instead of an all-or-nothing cliff!
+    for city in &player.cities {
+        let mut defenders: f64 = player
+            .units
+            .iter()
+            .filter(|u| u.position == city.position && u.unit_type.is_army_unit())
+            .map(|u| unit_combat_strength(u.unit_type))
+            .sum();
+        if city.pieces.fortress.is_some() {
+            defenders += 1.4;
+        }
+        let stack_threat: f64 = ctx
+            .enemy_stacks
+            .iter()
+            .filter(|(pos, _, _)| pos.distance(city.position) <= 2)
+            .map(|(pos, _, s)| {
+                if pos.distance(city.position) <= 1 {
+                    *s * 1.35
+                } else {
+                    *s * 0.75
+                }
+            })
+            .sum();
+        let barb_city_threat = if ctx
+            .nearby_barbarian_cities
+            .iter()
+            .any(|pos| pos.distance(city.position) <= params.barbarian_city_threat_distance)
+        {
+            1.2
+        } else {
+            0.0
+        };
+        let total_threat = stack_threat + barb_city_threat;
+        let deficit = (total_threat - defenders).max(0.0);
+        if deficit > 0.0 {
+            score -= deficit * (params.defend_threatened_city_bonus * 0.55);
+        }
+    }
 
     // 6. Resources on hand (valued strongly enough that Collecting is rewarding, while
     //    converting resources into cities/buildings/advances/settlers remains net positive)

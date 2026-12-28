@@ -1281,3 +1281,85 @@ fn bot_spaces_cities_avoids_port_spam_values_academy_synergy_and_event_barbarian
         "defending against adjacent Barbarian should remove the risky event-trigger penalty ({safe_adv:.2} vs {risky_adv:.2})"
     );
 }
+
+#[test]
+fn bot_does_not_recruit_surplus_settler_and_protects_exposed_settler_near_barbarians() {
+    use server::action::Action;
+    use server::advance::{Advance, AdvanceAction};
+    use server::city::City;
+    use server::map::Terrain;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+    use server::unit::{Unit, UnitType};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-exposed-settler-barbarian".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Phoenicia".into()), first)
+            .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+
+    // Install Sanitation so 1-mood Settler recruitment is available.
+    game.player_mut(seat).resources = ResourcePile::food(2);
+    game = server::board_history::execute(
+        game,
+        Action::Playing(PlayingAction::Advance(AdvanceAction::new(
+            Advance::Sanitation,
+            ResourcePile::food(2),
+        ))),
+        seat,
+    )
+    .unwrap();
+
+    // Player already has 2 cities + 1 Settler (already at target_cities_early = 3!),
+    // AND a Barbarian army sits directly adjacent to the unguarded Settler!
+    let cap = game.player(seat).cities[0].position;
+    let city2 = cap.neighbors()[0].neighbors()[0];
+    let settler_pos = cap.neighbors()[2];
+    let barb_pos = settler_pos
+        .neighbors()
+        .into_iter()
+        .find(|&p| p != cap && p != city2)
+        .expect("adjacent barb hex");
+    for p in [city2, settler_pos, barb_pos] {
+        game.map.tiles.insert(p, Terrain::Fertile);
+    }
+    game.player_mut(seat).cities.push(City::new(seat, city2));
+    game.player_mut(seat).units[0].position = settler_pos;
+    game.player_mut(seat).resources =
+        ResourcePile::mood_tokens(1) + ResourcePile::food(1) + ResourcePile::ore(1);
+    game.actions_left = 2;
+
+    let barb_idx = game
+        .players
+        .iter()
+        .position(|p| p.civilization.is_barbarian())
+        .expect("barbarian seat");
+    let barb_id = game.players[barb_idx].next_unit_id;
+    game.players[barb_idx]
+        .units
+        .push(Unit::new(barb_idx, barb_pos, UnitType::Infantry, barb_id));
+    game.players[barb_idx].next_unit_id += 1;
+
+    let choice = choose_action(&game, seat, &params).unwrap();
+    assert!(
+        !matches!(
+            &choice,
+            Action::Playing(PlayingAction::Recruit(r)) if r.units.settlers > 0
+        ),
+        "with 2 cities + 1 Settler already on board and a Barbarian adjacent to the Settler, bot must NOT recruit a surplus Settler, got {choice:?}"
+    );
+}
