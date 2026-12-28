@@ -183,8 +183,13 @@ pub fn evaluate_state_with_context(
     let has_naval_infra = ctx.ships_count > 0 || ctx.ports_count > 0;
     let infra_cap = 4 + owned_buildings * 2;
     for (adv_idx, adv) in player.advances.iter().enumerate() {
-        if matches!(adv, Advance::WarShips | Advance::Cartography) && !has_naval_infra {
-            // Unusable naval tech before any Port or Ship: minimal engine value.
+        let unusable_irrigation = adv == Advance::Irrigation
+            && ctx.barren_adjacent == 0
+            && !ctx.civ_special_unlocks.contains(&Advance::Irrigation);
+        if (matches!(adv, Advance::WarShips | Advance::Cartography) && !has_naval_infra)
+            || unusable_irrigation
+        {
+            // Unusable naval tech before Port/Ship or Irrigation with 0 Barren tiles: minimal value.
             score += params.advance_base * 0.2;
         } else {
             let marginal_scale = if adv_idx >= infra_cap { 0.55 } else { 1.0 };
@@ -237,6 +242,7 @@ pub fn evaluate_state_with_context(
 
     // 4. Units & board positioning (Settlers on founding sites, garrisoned armies, ships).
     let mut army_counted = 0usize;
+    let mut settlers_counted = 0usize;
     let mut settler_slots_left = ctx.target_cities.saturating_sub(ctx.cities_count);
     for unit in &player.units {
         match unit.unit_type {
@@ -245,8 +251,16 @@ pub fn evaluate_state_with_context(
                 if useful {
                     settler_slots_left -= 1;
                 }
+                settlers_counted += 1;
                 let base_settler = if useful {
-                    params.settler_unit_value + params.settler_early_bonus * 0.45
+                    let raw = params.settler_unit_value + params.settler_early_bonus * 0.45;
+                    // Discount a 2nd concurrent un-founded Settler so the bot founds or moves
+                    // existing units instead of piling up idle Settlers!
+                    if settlers_counted >= 2 {
+                        raw * 0.45
+                    } else {
+                        raw
+                    }
                 } else {
                     // Surplus Settler beyond target_cities: avoid wasting mood/food/activations.
                     0.2

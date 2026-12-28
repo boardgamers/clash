@@ -1772,3 +1772,151 @@ fn bot_prefers_batch_multi_unit_recruit_and_refuses_solo_leader_1v1_in_favor_of_
         "solo Leader 1v1 vs human must be heavily rejected ({solo_score:.2}) while 3v1 stack with dice advantage is favored ({stack_score:.2})"
     );
 }
+
+#[test]
+fn bot_skips_irrigation_without_barren_tiles_and_prefers_two_ships_over_redundant_settler() {
+    use server::action::Action;
+    use server::advance::{Advance, AdvanceAction};
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::city::MoodState;
+    use server::map::Terrain;
+    use server::playing_actions::PlayingAction;
+    use server::recruit::Recruit;
+    use server::resource_pile::ResourcePile;
+    use server::unit::{Unit, UnitType, Units};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-irrigation-and-pirate-ships".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), first)
+            .unwrap();
+    game = server::board_history::execute(
+        game,
+        Action::ChooseCivilization("Phoenicia".into()),
+        second,
+    )
+    .unwrap();
+    let seat = game.active_player();
+    let cap = game.player(seat).cities[0].position;
+
+    // 1. Surround capital with Fertile + Water + Forest (0 Barren tiles!).
+    let neighbors = cap.neighbors();
+    game.map.tiles.insert(cap, Terrain::Fertile);
+    game.map.tiles.insert(neighbors[0], Terrain::Water);
+    for &n in &neighbors[1..] {
+        game.map.tiles.insert(n, Terrain::Fertile);
+    }
+    game.player_mut(seat).advances.insert(Advance::Farming);
+    game.player_mut(seat).resources = ResourcePile::food(4) + ResourcePile::wood(4);
+
+    let no_barren_ctx = analyze_game(&game, seat, &params);
+    assert_eq!(no_barren_ctx.barren_adjacent, 0);
+    let irr_action = Action::Playing(PlayingAction::Advance(AdvanceAction::new(
+        Advance::Irrigation,
+        ResourcePile::food(2),
+    )));
+    let storage_action = Action::Playing(PlayingAction::Advance(AdvanceAction::new(
+        Advance::Storage,
+        ResourcePile::food(2),
+    )));
+    let irr_zero = score_action(
+        &extract_ir(&game, seat, &irr_action, &no_barren_ctx, &params),
+        &no_barren_ctx,
+        &params,
+    );
+    let storage_score = score_action(
+        &extract_ir(&game, seat, &storage_action, &no_barren_ctx, &params),
+        &no_barren_ctx,
+        &params,
+    );
+    assert!(
+        storage_score > irr_zero + 5.0,
+        "Vikings with 0 Barren tiles must prefer useful Mood advance Storage ({storage_score:.2}) over dead Irrigation ({irr_zero:.2})"
+    );
+
+    // Once 2 Barren tiles border the city, Irrigation becomes genuinely attractive!
+    let mut with_barren = game.clone();
+    with_barren.map.tiles.insert(neighbors[1], Terrain::Barren);
+    with_barren.map.tiles.insert(neighbors[2], Terrain::Barren);
+    let barren_ctx = analyze_game(&with_barren, seat, &params);
+    assert_eq!(barren_ctx.barren_adjacent, 2);
+    let irr_barren = score_action(
+        &extract_ir(&with_barren, seat, &irr_action, &barren_ctx, &params),
+        &barren_ctx,
+        &params,
+    );
+    assert!(
+        irr_barren > irr_zero + 6.0,
+        "Irrigation value should jump sharply when adjacent to Barren tiles ({irr_barren:.2} vs {irr_zero:.2})"
+    );
+
+    // 2. With 1 active Settler already on the board and a Pirate blocking our Port,
+    //    recruiting 2 Ships beats BOTH a 2nd lone Settler AND throwing 1 lone Ship at the Pirate!
+    game.player_mut(seat).cities[0].mood_state = MoodState::Happy;
+    game.player_mut(seat).cities[0].pieces.port = Some(seat);
+    game.player_mut(seat).cities[0].port_position = Some(neighbors[0]);
+    game.player_mut(seat).units = vec![Unit::new(seat, neighbors[1], UnitType::Settler, 1)];
+    if let Some(pirates) = game
+        .players
+        .iter_mut()
+        .find(|p| p.civilization.is_pirates())
+    {
+        let pid = pirates.index;
+        pirates
+            .units
+            .push(Unit::new(pid, neighbors[0], UnitType::Ship, 77));
+    }
+    let pirate_ctx = analyze_game(&game, seat, &params);
+    let mut lone_settler = Units::empty();
+    lone_settler += &UnitType::Settler;
+    let mut one_ship = Units::empty();
+    one_ship += &UnitType::Ship;
+    let mut two_ships = Units::empty();
+    two_ships += &UnitType::Ship;
+    two_ships += &UnitType::Ship;
+
+    let r_settler = Action::Playing(PlayingAction::Recruit(Recruit::new(
+        &lone_settler,
+        cap,
+        ResourcePile::food(2),
+    )));
+    let r_one_ship = Action::Playing(PlayingAction::Recruit(Recruit::new(
+        &one_ship,
+        cap,
+        ResourcePile::wood(2),
+    )));
+    let r_two_ships = Action::Playing(PlayingAction::Recruit(Recruit::new(
+        &two_ships,
+        cap,
+        ResourcePile::wood(4),
+    )));
+    let s_settler = score_action(
+        &extract_ir(&game, seat, &r_settler, &pirate_ctx, &params),
+        &pirate_ctx,
+        &params,
+    );
+    let s_one_ship = score_action(
+        &extract_ir(&game, seat, &r_one_ship, &pirate_ctx, &params),
+        &pirate_ctx,
+        &params,
+    );
+    let s_two_ships = score_action(
+        &extract_ir(&game, seat, &r_two_ships, &pirate_ctx, &params),
+        &pirate_ctx,
+        &params,
+    );
+    assert!(
+        s_two_ships > s_settler + 5.0 && s_two_ships > s_one_ship + 8.0,
+        "2 Ships onto a Pirate-blocked Port ({s_two_ships:.2}) must decisively beat a redundant 2nd lone Settler ({s_settler:.2}) and 1 lone Ship ({s_one_ship:.2})"
+    );
+}

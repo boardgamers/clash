@@ -96,6 +96,7 @@ pub struct GameContextIR {
     pub has_tactics: bool,
     pub coastal_cities: usize,
     pub fertile_adjacent: usize,
+    pub barren_adjacent: usize,
     pub mountain_forest_adjacent: usize,
     pub near_resource_cap: bool,
     pub resources: ResourcePile,
@@ -417,9 +418,10 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
     let has_tactics = player.can_use_advance(Advance::Tactics);
     let target_army = (cities_count.max(1) as f64) * params.target_army_per_city;
 
-    // Terrain context around own cities (drives Fishing/Navigation/Ports, Farming/Irrigation, Mining).
+    // Terrain context around own cities (drives Fishing/Navigation/Ports, Farming, Irrigation, Mining).
     let mut coastal_cities = 0usize;
     let mut fertile_adjacent = 0usize;
+    let mut barren_adjacent = 0usize;
     let mut mountain_forest_adjacent = 0usize;
     for city in &player.cities {
         let mut is_coastal = false;
@@ -427,6 +429,7 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
             match game.map.get(tile_pos) {
                 Some(Terrain::Water) => is_coastal = true,
                 Some(Terrain::Fertile) => fertile_adjacent += 1,
+                Some(Terrain::Barren) => barren_adjacent += 1,
                 Some(Terrain::Mountain | Terrain::Forest) => mountain_forest_adjacent += 1,
                 _ => {}
             }
@@ -673,6 +676,7 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         has_tactics,
         coastal_cities,
         fertile_adjacent,
+        barren_adjacent,
         mountain_forest_adjacent,
         near_resource_cap,
         resources: player.resources.clone(),
@@ -872,7 +876,17 @@ fn extract_playing_ir(
                 let wanted = (r.units.settlers as usize).min(slots_needed) as f64;
                 let surplus = f64::from(r.units.settlers) - wanted;
                 if wanted > 0.0 {
-                    value += wanted * (params.settler_unit_value + params.settler_early_bonus);
+                    // If we already have an active un-founded Settler on the map, strongly
+                    // prefer founding/moving existing units instead of recruiting a lone 2nd Settler!
+                    let concurrent_scale =
+                        if ctx.settlers_count >= 1 && r.units.amount() == r.units.settlers {
+                            0.4
+                        } else {
+                            1.0
+                        };
+                    value += wanted
+                        * (params.settler_unit_value + params.settler_early_bonus)
+                        * concurrent_scale;
                     ir.tag(StrategicTag::EarlyExpansion);
                 }
                 if surplus > 0.0 {
@@ -909,7 +923,31 @@ fn extract_playing_ir(
             if r.units.ships > 0 {
                 let ship_need = if ctx.ships_count < 2 { 1.1 } else { 0.45 };
                 military += f64::from(r.units.ships) * params.ship_unit_value * ship_need;
-                if ctx.nearby_pirate_ships > 0 && ctx.ships_count < 2 {
+                let port_blocked_by_pirate = player
+                    .try_get_city(r.city_position)
+                    .and_then(|c| c.port_position)
+                    .is_some_and(|port_pos| {
+                        game.players.iter().any(|other| {
+                            other.civilization.is_pirates()
+                                && other
+                                    .units
+                                    .iter()
+                                    .any(|u| u.position == port_pos && u.is_ship())
+                        })
+                    });
+                if port_blocked_by_pirate {
+                    if r.units.ships >= 2 {
+                        // Recruiting 2 Ships directly onto a Harbor-blocking Pirate gives ~84%
+                        // dice-advantage win, clears the Port, and earns Pirate Gold!
+                        military += 7.5;
+                    } else if player.can_use_advance(Advance::WarShips) {
+                        military += 3.5;
+                    } else {
+                        // Avoid throwing 1 lone Ship into a risky 40/20/40 coin-flip vs a Pirate;
+                        // save up for 2 Ships (or WarShips)!
+                        military -= 2.5;
+                    }
+                } else if ctx.nearby_pirate_ships > 0 && ctx.ships_count < 2 {
                     // Farming nearby Pirates yields free tokens and stops raid bribes!
                     military += 3.5;
                 }
@@ -1783,9 +1821,23 @@ fn score_advance_context(
         econ += params.advance_coastal_fishing_bonus * coast_scale * 0.7;
     }
 
-    // 5. Land terrain synergy for `Farming`/`Irrigation` (Fertile) and `Mining` (Mountain/Forest).
-    if matches!(advance, Advance::Farming | Advance::Irrigation) && ctx.fertile_adjacent >= 2 {
+    // 5. Land terrain synergy:
+    //    - `Farming` collects Food from Fertile tiles.
+    //    - `Irrigation` collects Food from BARREN tiles — penalize when we have 0 Barren tiles
+    //      adjacent to our cities and no civ special advance requires it!
+    //    - `Mining` collects Ore/Wood from Mountain/Forest tiles.
+    if advance == Advance::Farming && ctx.fertile_adjacent >= 2 {
         econ += (ctx.fertile_adjacent.min(5) as f64) * 0.55;
+    }
+    if advance == Advance::Irrigation {
+        if ctx.barren_adjacent >= 1 {
+            econ += 2.0 + (ctx.barren_adjacent.min(4) as f64) * 1.1;
+            if ctx.phase == GamePhaseIR::Early {
+                tag = Some(StrategicTag::CoreEconomy);
+            }
+        } else if !ctx.civ_special_unlocks.contains(&Advance::Irrigation) {
+            econ -= 3.8;
+        }
     }
     if advance == Advance::Mining && ctx.mountain_forest_adjacent >= 2 {
         econ += (ctx.mountain_forest_adjacent.min(5) as f64) * 0.5;

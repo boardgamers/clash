@@ -139,6 +139,13 @@ fn focused_recruit_candidates(ai: &mut AiActions, game: &Game, player_index: usi
             set_inf += &UnitType::Settler;
             set_inf += &UnitType::Infantry;
             combos.push(set_inf);
+
+            if city.pieces.port.is_some() {
+                let mut two_ships = Units::empty();
+                two_ships += &UnitType::Ship;
+                two_ships += &UnitType::Ship;
+                combos.push(two_ships);
+            }
         }
         if let Some(leader) = player.available_leaders.first() {
             let mut single_leader = Units::empty();

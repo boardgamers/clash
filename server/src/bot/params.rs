@@ -438,7 +438,6 @@ impl BotParams {
         match advance {
             // Core early economy & expansion engines
             Advance::Farming
-            | Advance::Irrigation
             | Advance::Storage
             | Advance::Mining
             | Advance::Writing
