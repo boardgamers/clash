@@ -61,6 +61,7 @@ export const viewer = registerViewer<string, string>(
     const stopUndoMessages = listenPlatformUndoMessages(window, (available, expiresAt) => {
       controller.setPlatformUndo(available, expiresAt);
     });
+    let rendered = false;
     return {
       chat: controller.chat,
       async onState(state) {
@@ -68,6 +69,7 @@ export const viewer = registerViewer<string, string>(
         // Public thumbnail hosts decode the snapshot JSON; regular game hosts send the serialized string.
         await controller.load(typeof state === 'string' ? state : JSON.stringify(state));
         await tick();
+        rendered = true;
       },
       async onThumbnail({ width, height }) {
         await tick();
@@ -112,6 +114,28 @@ export const viewer = registerViewer<string, string>(
       },
       onError(error) {
         controller.handleError(error);
+        if (!rendered) {
+          console.error(error);
+          const report = (
+            window as Window & {
+              __bgsReportViewerError?: (error: unknown, asset?: string) => void;
+            }
+          ).__bgsReportViewerError;
+          if (typeof report === 'function') {
+            report(error);
+          } else if (window.parent !== window) {
+            const err = error instanceof Error ? error : null;
+            window.parent.postMessage(
+              {
+                type: 'viewerError',
+                name: err?.name || 'Error',
+                message: err?.message ?? String(error),
+                stack: err?.stack,
+              },
+              '*',
+            );
+          }
+        }
       },
       destroy() {
         thumbnail?.remove();

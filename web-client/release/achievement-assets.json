@@ -13,7 +13,7 @@
     "web-client/src/civilization-emblems.ts": "ce6c517bf74ab1110f786b8f1428a40954d5616e9d0c3d1083c5f56aa0b0286e",
     "web-client/src/civilization-flags.ts": "cd176076bfe05b3059093b80c88596b7ae46b77898695c6c7406cbe1a3a0f78b",
     "server/src/content/civilizations.rs": "73602f3db506f3dc2dbc6de43d01179440fd3bb034c997ff209336faaef2a332",
-    "web-client/package-lock.json": "3126aa7b2b05c16e1af16870ecbe60979fd9d26f294752f7c8ff47f3474ffb20",
+    "web-client/package-lock.json": "831f1d066f75dcf7c4697b4797e157e225db5a0631b98972c1c5a794a0dc7572",
     "web-client/node_modules/lucide-svelte/dist/Icon.svelte": "f7b49ab842c143fa680fa8bd9a54a9efdc48c2e2d49fa574bd5ccf8f6cfca5be",
     "web-client/node_modules/lucide-svelte/dist/defaultAttributes.js": "5b8981c6e3434ae6538716af9e0403554e7708c4087f18d060950a7bef00d96a",
     "web-client/node_modules/lucide-svelte/LICENSE": "668dcc52803480e0a026b31140a4cae668772663cd764e5991d252eef03f98db"

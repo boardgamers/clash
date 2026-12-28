@@ -3768,6 +3768,45 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.1 / engine unchanged (2.0.0) — WASM loading resilience and pre-ready error reporting
+
+Hardens WASM initialization and startup error reporting for `clash/2` so players
+behind strict proxies or antivirus filters (notably Windows Chrome/Edge) do not
+hang indefinitely on BGS's "Starting the board…" screen:
+
+- **Host-assisted WASM streaming (`__bgsFetchAsset`)**: `web-client/src/bridge.ts`
+  uses `globalThis.__bgsFetchAsset(wasm, { progress: true })` when exposed by BGS's
+  `viewer-bootstrap`, inheriting chunked progress reporting, idle-stall detection,
+  and `/viewer-assets/` proxy fallback before calling `initWasm({ module_or_path: bytes })`.
+- **MIME & `arrayBuffer()` fallback**: when `__bgsFetchAsset` is absent (local dev,
+  tests, or older hosts), checks `Content-Type` for `application/wasm`, attempts
+  streaming instantiation on `response.clone()`, and falls back to `response.arrayBuffer()`
+  if streaming fails or `Content-Type` was stripped.
+- **Retryable bridge initialization**: `loadBridge()` clears its cached `ready`
+  promise on rejection instead of permanently poisoning retries.
+- **Pre-ready error reporting**: `web-client/src/viewer.ts` tracks `rendered`
+  (set after the first successful `onState` + `tick()`) and logs + reports pre-ready
+  `onError` failures via `window.__bgsReportViewerError` (or `viewerError`
+  `postMessage` to `window.parent`).
+
+Viewer-only release (`clash/2`); engine `2.0.0` and all non-viewer metadata are
+unchanged. The version-only `package-lock.json` update refreshes the achievement
+asset input checksum without changing or republishing artwork.
+
+### Publication receipt
+
+- Viewer (`0.2.1`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-0037b47953f792c971dd/viewer.js`
+  — 1,973,904 bytes; SHA-256 `c37709c383517e31e6c6ccb4cc6e7138d7307412ffdad65cbe944cd7a9a0114e`.
+- Matching sibling `server_bg.wasm`: 10,170,362 bytes; SHA-256
+  `8965bec4c85f5f6cf0675987c4e6e61bbf92e7dfb667456daa2bf78dca9a4ded`.
+- Engine unchanged (`2.0.0`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/e88618d6767be8e8/boardgamers-clash-server-2.0.0.tgz`.
+
+Hosted `viewer.js` and `server_bg.wasm` were downloaded anonymously and verified
+byte-for-byte against the tested local build. Validation passed: `svelte-check`
+(0 errors/warnings), 14 Vitest tests, full `npm test` (including 7 new unit tests
+in `src/bridge.test.ts`, community maps, achievement assets, all 17 locales, and
+all 15 `../scripts/*.test.cjs` suites), and `vite build`.
+
 # Viewer 0.2.0 / engine 2.0.0 — Clash of Cultures v2 public release
 
 Major version 2 (`clash/2`) published as the default public version on Boardgamers Space
