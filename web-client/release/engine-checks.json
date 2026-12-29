@@ -8,9 +8,9 @@
       "missing": []
     },
     "optional": {
-      "completed": 18,
+      "completed": 19,
       "total": 30,
-      "percent": 60,
+      "percent": 63,
       "missing": [
         "presenceChanged",
         "phase",
@@ -18,7 +18,6 @@
         "migrateTableProgress",
         "advanceTime",
         "nextWakeup",
-        "moveAI",
         "toSave",
         "stats",
         "analysisUsesSimulation",

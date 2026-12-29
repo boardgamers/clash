@@ -952,6 +952,45 @@ test('Tribute Empire offers enemy cities at range two without Husbandry and take
   assert.equal(after.players[barb.id].units?.length ?? 0, 0);
   assert.equal(after.players[barb.id].held_units.infantry, 1);
 });
+for (const [terrain, resource] of [['Fertile', 'food'], ['Mountain', 'ore'], ['Forest', 'wood']]) {
+  for (const roads of [false, true]) {
+    test(`Tribute Empire retains captives with Husbandry on ${terrain}, Roads=${roads}`, async () => {
+      const g = await fixture('base/cultural_influence_instant', 'Aztecs');
+      g.current_player_index = 0;
+      const p = g.players[0];
+      addAdvance(p, 'Tactics', 'Voting', 'Husbandry');
+      if (roads) addAdvance(p, 'Roads');
+      p.cities = [{ position: 'C2', mood_state: 'Happy' }];
+      for (const t of g.map.tiles) t[1] = 'Fertile';
+      for (const position of ['C3', 'C4']) {
+        if (!g.map.tiles.some(([pos]: string[]) => pos === position)) g.map.tiles.push([position, 'Fertile']);
+      }
+      g.map.tiles.find(([pos]: string[]) => pos === 'C4')[1] = terrain;
+      const barb = g.players.find((player: any) => player.civilization === 'Barbarians');
+      barb.cities = [{ position: 'C4', mood_state: 'Angry' }];
+      barb.units = [{ id: 0, position: 'C4', unit_type: 'Infantry' }];
+      barb.next_unit_id = 1;
+
+      const choices = view(g).cities.find((city: any) => city.position === 'C2').choices
+        .filter((choice: any) => choice.position === 'C4');
+      assert(choices.some((choice: any) => choice.pile.captives === 1), 'viewer offers the captive');
+      assert(choices.some((choice: any) => choice.pile[resource] === 1), 'terrain resource remains available');
+      const after = move(g, {
+        Playing: {
+          Collect: {
+            city_position: 'C2',
+            collections: [{ position: 'C4', pile: { captives: 1 }, times: 1 }],
+            action_type: 'Collect',
+          },
+        },
+      });
+      assert.deepEqual(after.players[0].captives, [{ owner: barb.id, unit_type: 'Infantry', id: 0 }]);
+      assert.equal(after.players[barb.id].units?.length ?? 0, 0);
+      assert.equal(after.players[barb.id].held_units.infantry, 1);
+    });
+  }
+}
+
 test('Growth can spend a captive as two construction resources', async () => {
   const g = await setup('Aztecs', 'Acamapichtli'),
     index = seat(g),

@@ -99,10 +99,13 @@ fn husbandry_collect(i: &mut CollectInfo, c: &CollectContext, game: &Game, p: &E
                     .any(|via| game.map.is_land(*via) && via.is_neighbor(**pos))
         })
         .for_each(|(pos, t)| {
-            let option = c.terrain_options.get(t);
-            if option.is_none() {
-                return;
+            if let Some(options) = c.terrain_options.get(t) {
+                // Other abilities can already offer choices here (Tribute Empire captives).
+                // Extending collection range must not replace those choices.
+                i.choices
+                    .entry(*pos)
+                    .or_default()
+                    .extend(options.iter().cloned());
             }
-            i.choices.insert(*pos, option.cloned().unwrap_or_default());
         });
 }

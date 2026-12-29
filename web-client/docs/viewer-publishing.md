@@ -3768,6 +3768,21 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.4 / engine 2.0.3 — Tribute Empire with Husbandry
+
+Husbandry now merges its range-two terrain resource choices with existing choices
+instead of replacing them. This preserves Tribute Empire's Barbarian captive
+option; both the captive and the normal terrain resource remain available.
+The defect was not terrain-specific: the reported plains collections happened
+before Husbandry was acquired.
+
+Six WASM regressions cover plains, mountains, and forests with Husbandry, both
+with and without Roads, checking viewer choices and authoritative collection.
+The reported Fleet-airship-5640 save was reproduced at cursor 264: collecting
+from E3 now offers and successfully takes the Infantry captive at F4. Its full
+recorded history still replays. Only local copies of the public save were used;
+no live moves or historical outcomes were changed.
+
 # Viewer 0.2.3 / engine 2.0.2 — Bot military initiative, 3-unit recruits, Influence & card discipline
 
 Follow-up `clash/2` bot update informed by analysis of the first 13 finished v2 BGS bot games:
