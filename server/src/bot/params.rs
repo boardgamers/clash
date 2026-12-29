@@ -164,6 +164,10 @@ pub struct BotParams {
     pub settler_move_toward_site_weight: f64,
     /// Minimum attacker/defender strength ratio to treat an attack as favorable.
     pub attack_min_strength_ratio: f64,
+    /// Minimum Gold stock (when not near storage cap) before `smart_payment` substitutes Gold.
+    pub gold_spend_threshold: u8,
+    /// Relative spend-cost multiplier for narrow-purpose `Ideas` vs multi-purpose resources.
+    pub ideas_spend_discount: f64,
     /// Minimum Monte Carlo win probability (`quick_attack_odds`) to commit to an attack.
     pub attack_min_win_prob: f64,
     /// Bonus per extra fighting die over defender (2v1, 3v1, 3v2, etc.).
@@ -258,9 +262,9 @@ impl BotParams {
             target_cities_late: 4,
             target_army_per_city: 1.8,
             late_vp_age: 4,
-            vp_weight: 4.5,
+            vp_weight: 4.2,
             early_vp_multiplier: 0.25,
-            late_vp_multiplier: 1.8,
+            late_vp_multiplier: 2.6,
 
             found_city_base: 14.0,
             found_city_early_bonus: 10.0,
@@ -285,7 +289,7 @@ impl BotParams {
             observatory_weight: 4.5,
             obelisk_weight: 3.2,
 
-            advance_base: 5.5,
+            advance_base: 6.4,
             advance_core_econ_bonus: 4.5,
             advance_utility_bonus: 2.5,
             advance_government_bonus: 4.0,
@@ -319,6 +323,8 @@ impl BotParams {
             explore_base: 5.5,
             explore_early_bonus: 5.0,
             settler_move_toward_site_weight: 4.2,
+            gold_spend_threshold: 6,
+            ideas_spend_discount: 0.68,
             attack_min_strength_ratio: 1.25,
             attack_min_win_prob: 0.62,
             attack_dice_advantage_bonus: 3.5,

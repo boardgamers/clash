@@ -104,7 +104,11 @@ fn payment_spend_cost(
         };
         let need = ctx.resource_need.get(&r).copied().unwrap_or(1.0);
         let base_unit = params.resource_weight(r) * need;
-        let purpose_mult = if r == ResourceType::Ideas { 0.78 } else { 1.0 };
+        let purpose_mult = if r == ResourceType::Ideas {
+            params.ideas_spend_discount
+        } else {
+            1.0
+        };
 
         // Evaluate each unit spent marginally so spending units at/near storage cap is
         // strongly favored (e.g., spending 1-2 Gold out of 7/7 Gold before incoming battle Gold!).
@@ -184,7 +188,10 @@ pub(crate) fn smart_payment(
     // for scarce non-Gold resources in `base`.
     let gold_spare = available.gold.saturating_sub(base.gold);
     let gold_limit = player.resource_limit.gold;
-    if gold_spare > 0 && (player.resources.gold + 1 >= gold_limit || player.resources.gold >= 4) {
+    if gold_spare > 0
+        && (player.resources.gold + 1 >= gold_limit
+            || player.resources.gold >= params.gold_spend_threshold)
+    {
         let swap_sources = [
             ResourceType::Food,
             ResourceType::Wood,
