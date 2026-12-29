@@ -3783,6 +3783,37 @@ from E3 now offers and successfully takes the Infantry captive at F4. Its full
 recorded history still replays. Only local copies of the public save were used;
 no live moves or historical outcomes were changed.
 
+### Publication receipt
+
+Published source: `238757f6e881aa0a8a21c9ede5b248234b3592d7`, pushed without
+force to `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/52540621803) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/52540621820)
+passed, including all five browser smoke shards.
+
+Local verification passed: 1,009 native tests (2 skipped), Rust formatting,
+Svelte checks, 14 Vitest tests, the full web suite, achievement asset validation,
+production build and engine release diagnostics. The final bridge was rebuilt
+with Rust 1.94.1 and the full web suite rerun against it. The package's declared
+files were byte-compared with the tested Node bridge; the viewer WASM matches
+the browser bridge. Clippy without warnings-as-errors completed with existing
+warnings; the canonical GitHub Check passed.
+
+- Viewer (`0.2.4`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-6efd0f4f34fc6aa66079/viewer.js`
+  — 1,973,904 bytes; SHA-256 `08039f7dd77d9d4592aa717753586c64ee65952eec5925b292f8132b207bbd8b`.
+- Matching sibling `server_bg.wasm`: 10,190,715 bytes; SHA-256
+  `072dfaa4e5259289278688d18c03809982ef9a584e91c27e7fdca7b09dfd587c`.
+- Engine (`2.0.3`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/86b0010b3d34b6e7/boardgamers-clash-server-2.0.3.tgz`
+  — 2,134,822 bytes; SHA-256 `86b0010b3d34b6e79b62214fad1be92c6c254f23728cd97849985132df48931d`.
+
+The supported publisher verified every uploaded viewer asset. All three primary
+hosted artifacts were also downloaded anonymously and byte-compared with the
+tested builds. The downloaded engine passed all seven focused Tribute Empire
+tests plus the reported-save captive collection and full-history replay checks.
+Live metadata confirms public `clash/2` engine 2.0.3; bot/replay flags, supported
+player counts, lobby options, preferences, settings and tutorial are unchanged.
+No `clash/1` metadata or live game state was modified.
+
 # Viewer 0.2.3 / engine 2.0.2 — Bot military initiative, 3-unit recruits, Influence & card discipline
 
 Follow-up `clash/2` bot update informed by analysis of the first 13 finished v2 BGS bot games:
