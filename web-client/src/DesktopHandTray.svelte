@@ -214,7 +214,8 @@
 </section>
 
 <style>
-  .desktop-hand-tray { position: absolute; z-index: 8; display: flex; justify-content: center; align-items: center; gap: 8px; padding: 0; background: transparent; pointer-events: none; }
+  /* Browsing must never cover action/decision panels (floating-panel layer 7). */
+  .desktop-hand-tray { position: absolute; z-index: 6; display: flex; justify-content: center; align-items: center; gap: 8px; padding: 0; background: transparent; pointer-events: none; }
   .hand-toggle { flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 2px 8px #132f3930; pointer-events: auto; }
   .hand-chips { display: flex; align-items: center; min-width: 0; padding: 4px 2px; pointer-events: auto; }
   .hand-chip { position: relative; flex: 0 0 180px; width: 180px; box-sizing: border-box; text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper2); display: grid; gap: 5px; box-shadow: 0 2px 8px #132f3928; }

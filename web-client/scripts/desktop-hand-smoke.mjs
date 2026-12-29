@@ -168,6 +168,10 @@ try {
   });
   assert.equal(layout.background, 'rgba(0, 0, 0, 0)', 'no opaque tray backing');
   assert.equal(layout.padding, '0px');
+  assert.ok(await tray.evaluate(node => {
+    const panel = node.parentElement.querySelector('.floating-panel');
+    return panel && Number(getComputedStyle(node).zIndex) < Number(getComputedStyle(panel).zIndex);
+  }), 'browsing tray stays below floating action/decision panels');
   assert.ok(Math.abs((layout.groupLeft + layout.groupRight) / 2 - (layout.left + layout.right) / 2) <= 2, 'hand centered in available map lane');
   assert.ok(layout.widths.every(width => Math.abs(width - 180) < 1), 'cards retain fixed width');
   assert.ok(layout.overlap > 6, 'hand overlaps rather than shrinking cards');
