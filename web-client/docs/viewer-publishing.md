@@ -3791,6 +3791,37 @@ card smokes, and interactive Architect construction on desktop/mobile.
 The French mobile Calendar smoke's initial-visibility assertion also fails on
 the unchanged UI baseline locally; its English variants and French desktop pass.
 
+### Publication receipt
+
+Published source: `4780a9d7efc5a489d8b3b1c3e23f7b711db084d9`, pushed without
+force to `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/52569764531) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/52569764631)
+passed, including all five browser smoke groups and the new card styling smoke.
+
+The final release passed Svelte checks, Vitest, the full web suite, achievement
+asset validation, engine release diagnostics, and packaging byte comparisons.
+Clippy completed with the repository's existing warnings. The BGS dry run and
+pre-publication metadata comparison passed before uploading to `clash/2`.
+
+- Viewer (`0.2.6`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-9ee018168f47956e1a1c/viewer.js`
+  — 1,987,464 bytes; SHA-256 `e88b03cefd099af5e8f331af9ea65e90dde50ef8b80b4d9ecb017ec7699acb7d`.
+- Matching sibling `server_bg.wasm`: 10,203,040 bytes; SHA-256
+  `fcfcbe9fd1173a07f759e520878246bb01ed9ee6999230aca089927f1d71074f`.
+- Engine (`2.0.5`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/4425e9a8cebf604f/boardgamers-clash-server-2.0.5.tgz`
+  — 2,136,302 bytes; SHA-256 `4425e9a8cebf604fc910c6fd927e813e2e6a94e24688408d096dd150686ecef7`.
+
+The publisher verified every uploaded viewer asset. All three primary hosted
+artifacts were independently downloaded anonymously and byte-compared with the
+tested builds; every declared hosted engine file matches the tested Node bridge.
+The hosted engine passed all four card-metadata and Architect-discard regressions,
+including serialized pending saves, public pile order, and Undo/Redo. The reported
+369-action Mausoleum history also replayed completely, with the corrected E55
+bottom discard after construction and unchanged final players and map.
+Live metadata confirms engine `2.0.5`; supported player counts, lobby options,
+preferences, settings, and tutorial are unchanged. No `clash/1` metadata or live
+game state was modified.
+
 # Viewer 0.2.5 / engine 2.0.4 — Subterfuge UI clarity
 
 Subterfuge prompts now frame the publicly declared incoming action card with a
