@@ -3781,6 +3781,31 @@ card** actions with a selection confirmation banner. Other players see
 `Decide whether to cancel the card` in the waiting status. All 17 locales are
 updated and validated.
 
+### Publication receipt
+
+Published source: `41bb509a7295e65e2eff99fe25e93784a1b6bd51`, pushed without
+force to `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/52548908074) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/52548907982)
+triggered on `origin/main`.
+
+Local verification passed: `cargo fmt --check`, 267 Rust library unit tests,
+`svelte-check` (0 errors, 0 warnings), 14 Vitest tests, the full web suite
+including 17-locale validation and achievement asset checks, 151 CJS WASM tests,
+and the Subterfuge, mobile turn-actions, and Cultural Awe browser smokes.
+
+- Viewer (`0.2.5`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-a7238d3484c926a9c043/viewer.js`
+  — 1,982,585 bytes; SHA-256 `efcd4302a9393747b1535bcccd8816aab9691091f337c9afb988f4ed8b447d14`.
+- Matching sibling `server_bg.wasm`: 10,182,550 bytes; SHA-256
+  `480b87daf7884f282c82d5a4787bf0f12727c1498892dcc6b96d24ac8d5f3d4d`.
+- Engine (`2.0.4`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/559ed545663795af/boardgamers-clash-server-2.0.4.tgz`
+  — 2,131,609 bytes; SHA-256 `559ed545663795af83914bfc36c45a5ed8be081d02cffebf81e2d089f3efb262`.
+
+All three hosted artifacts were downloaded anonymously and byte-compared with the
+tested local builds. Live `clash/2` metadata confirms viewer `assets-a7238d3484c926a9c043`
+and engine `2.0.4`; supported player counts, lobby options, preferences, settings
+and tutorial are unchanged. No `clash/1` metadata or live game state was modified.
+
 # Viewer 0.2.4 / engine 2.0.3 — Tribute Empire with Husbandry
 
 Husbandry now merges its range-two terrain resource choices with existing choices
