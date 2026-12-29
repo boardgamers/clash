@@ -3768,6 +3768,45 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.3 / engine 2.0.2 — Bot military initiative, 3-unit recruits, Influence & card discipline
+
+Follow-up `clash/2` bot update informed by analysis of the first 13 finished v2 BGS bot games:
+
+- **Barbarian-city conquest & safe 1v1 offensive pressure**: stops trapping `2+`-unit
+  armies inside nearby cities when marching out to conquer Barbarian cities (while
+  still protecting cities under imminent human threat), adds player-count-aware offensive
+  staging toward vulnerable opponent cities in zero-sum 1v1, and raises city-capture
+  combat EV.
+- **3-unit batch recruitment**: adds 3-unit recruit mixes (`3 Infantry`, `2 Inf + 1 Cav`,
+  `1 Inf + 2 Cav`, `Settler + 2 Inf`, `Leader + 2 Inf`) for cities with capacity `>= 3`.
+- **Cultural Influence valuation**: scores owned influenced foreign buildings inside
+  other players' cities in `eval.rs` (`+5.8` in 1v1, `+4.4` in multiplayer) and boosts
+  human-city Influence targets in Ages 3+ with spare Culture tokens.
+- **Card tempo & Bartering restraint**: raises hand and play value of high-tempo civil
+  Action Cards (`City Development`, `Production Focus`, `Mass Production`, `Synergies`,
+  `Great Ideas`, `Ideas`, `New Ideas`, `Explorer`, `Inspiration`) and damps proactive
+  `Bartering` unless hand size `>= 6`.
+
+### Publication receipt
+
+Published on `main` (pushed without force to `origin/main` and `coyogit/main`). Local
+verification passed: 1,009/1,009 Rust `cargo nextest run` tests, `cargo fmt --check`,
+WASM bridge rebuild, `svelte-check` (0 errors/warnings), 14 Vitest tests, 17 × 5,581
+locale checks, 21/21 achievement-asset checks, 52/52 WASM bot / bridge / combat-estimate
+/ queue tests, and `vite build`.
+
+- Viewer (`0.2.3`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-06a2e22dcebfd2bbd759/viewer.js`
+  — 1,973,904 bytes; SHA-256 `ab95f31021e53ceb98f69662e71998c4b2e03edbc975a7c3346eecd813c20ff2`.
+- Matching sibling `server_bg.wasm`: 10,197,964 bytes; SHA-256
+  `bf013d23ff36ab244ecf9c4b622f573b301655582cb292400987083a2e572671`.
+- Engine (`2.0.2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/ab1d4abc1c789650/boardgamers-clash-server-2.0.2.tgz`
+  — 2,136,250 bytes; SHA-256 `ab1d4abc1c7896509c03abd30e98595a60ea07ff7e0ca457e25f31d72039a063`.
+
+All three hosted artifacts were downloaded anonymously and byte-compared with the tested
+local builds. Live `clash/2` metadata confirms `public: true`, `engine: 2.0.2`,
+`meta: { bots: true, botsPublic: true, replay: true, multiplayerUndo: true }`, and 48
+achievements.
+
 # Viewer 0.2.2 / engine 2.0.1 — Clash v2 bot structural upgrades
 
 Follow-up `clash/2` release improving bot strategic & tactical play based on live v2 games
