@@ -3768,6 +3768,43 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.8 / engine 2.0.6 — Cap-aware smart payments and A/B-tuned bot parameters
+
+Follow-up `clash/2` bot release adding cap-aware payment selection and multi-threaded
+paired-mirror A/B-tuned parameters (`8W–1L–1D`, `+7.6 VP` average margin vs. `2.0.5`
+across 10 fresh paired mirror games):
+
+- **Cap-aware & need-aware `smart_payment` (`server/src/bot/candidates.rs`)**: replaces
+  rigid `first_valid_payment` across Advance, Construct, Recruit, Move, and Payment
+  responses — prefers spending narrow-purpose `Ideas` (`0.68×`) over multi-purpose `Food`
+  on Advances, spends storage-capped resources (including `7/7` or `6/7` Gold during
+  Recruit/Construct before incoming battle/trade Gold), protects scarce last units, and
+  probes flexible alternative conversions.
+- **A/B-tuned `BotParams::balanced()` (`server/src/bot/params.rs`)**: tightened proactive
+  Gold substitution (`gold_spend_threshold: 6`), `ideas_spend_discount: 0.68`,
+  `advance_base: 6.4`, `vp_weight: 4.2`, and `late_vp_multiplier: 2.6`, validated via
+  the new multi-threaded paired-mirror benchmark harness (`server/examples/bot_ab.rs`).
+
+### Publication receipt
+
+Published on `main` (pushed without force to `origin/main` and `coyogit/main`). Local
+verification passed: 1,014/1,014 Rust `cargo nextest run` tests, `cargo fmt --check`,
+WASM bridge rebuild, `svelte-check` (0 errors/warnings), 14 Vitest tests, 17 × 5,589
+locale checks, 21/21 achievement-asset checks, 52/52 WASM bot / bridge / combat-estimate
+/ queue tests, and `vite build`.
+
+- Viewer (`0.2.8`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-df6e418162f5ceb0bafb/viewer.js`
+  — 1,982,585 bytes; SHA-256 `6f881ab07b68b51cee2e9194c57ba6bc28ae99b25c41b261aff4359c1dcf97d2`.
+- Matching sibling `server_bg.wasm`: 10,201,623 bytes; SHA-256
+  `223baeabd04bf8759125eec03b59c3fdc02996b1f2b3cea6bda07d5c4d737b5c`.
+- Engine (`2.0.6`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/69ea03217b63b207/boardgamers-clash-server-2.0.6.tgz`
+  — 2,143,171 bytes; SHA-256 `69ea03217b63b2076a1c331293d4faf602d25faac81ddf11c60a5cdda8c64371`.
+
+All three hosted artifacts were downloaded anonymously and byte-compared with the tested
+local builds. Live `clash/2` metadata confirms `public: true`, `engine: 2.0.6`,
+`meta: { bots: true, botsPublic: true, replay: true, multiplayerUndo: true }`, and 48
+achievements.
+
 # Viewer 0.2.7 — Restore the previous card UI
 
 At the user's request, revert the illustrated card presentation from viewer
