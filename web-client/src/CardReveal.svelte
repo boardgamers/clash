@@ -4,6 +4,7 @@
   import { handCardDescription } from './card-text';
   import ResourceText from './ResourceText.svelte';
   import WonderCard from './WonderCard.svelte';
+  import CardFace from './CardFace.svelte';
   import ObjectiveCondition from './ObjectiveCondition.svelte';
   import type { Controller } from './controller';
   let { controller }: { controller: Controller } = $props();
@@ -38,7 +39,7 @@
         >
       </div>
       {#if draw.kind === 'wonder'}<WonderCard card={draw.card} />{:else if draw.kind === 'action'}
-        <article class="drawn-objective">
+        <CardFace event={draw.card.event}>
           <h3>{printedCardName(draw.card.name)}</h3>
           <p class="card-use-rule"><Zap size={14} />{draw.card.free ? 'Free action' : 'Costs 1 action'}</p>
           <p><ResourceText text={handCardDescription(draw.card.description)} /></p>
@@ -47,7 +48,7 @@
               <h4>{printedCardName(draw.card.tactics.name)}</h4>
               <p><ResourceText text={draw.card.tactics.description} /></p>
             </section>{/if}
-        </article>
+        </CardFace>
       {:else}
         <div class="drawn-objective">
           {#each draw.card.objectives as objective, i}{#if i}<span class="objective-divider">or</span>{/if}

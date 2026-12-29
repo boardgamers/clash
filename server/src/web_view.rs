@@ -130,7 +130,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
     let card_catalog = game.cache.get_action_cards().iter()
         .chain(game.cache.get_incidents().iter().filter_map(|i| i.action_card.as_ref()))
         .map(|c| json!({"id":c.id,"name":c.civil_card.name,"description":c.civil_card.description,
-            "free":c.civil_card.action_type.free,
+            "free":c.civil_card.action_type.free,"event":journal::action_card_event(game,c.id),
             "tactics":c.tactics_card.as_ref().map(|t|json!({"name":t.name,"description":t.description}))}))
         .collect::<Vec<_>>();
     let objective_catalog = game.cache.get_objective_cards().iter().map(|card| json!({
@@ -339,6 +339,7 @@ pub fn view(game: &Game, seat: Option<usize>) -> Value {
                 let c = game.cache.get_action_card(*id);
                 json!({"id":id,"name":c.civil_card.name,"description":c.civil_card.description,
                     "free":c.civil_card.action_type.free,"cost":ResourcePile::empty(),
+                    "event":journal::action_card_event(game,c.id),
                     "researchAdvances":[],"freeResearch":research::card_is_free_research(*id),
                     "tactics":c.tactics_card.as_ref().map(|t|json!({"name":t.name,"description":t.description})),
                     "reason":"Teammate's card · Read only","action":null})

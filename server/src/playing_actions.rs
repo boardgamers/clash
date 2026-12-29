@@ -238,8 +238,12 @@ impl PlayingAction {
                 return Err("Not enough mood for this action and Ballcourts".into());
             }
         }
-        // log these before the payment for clarity
-        if let PlayingAction::ActionCard(id) = &self {
+        // Log ordinary cards before payment for clarity. Great Architect stays
+        // in hand until its nested wonder construction resolves; its own final
+        // listener discards it using the newly constructed wonder's effects.
+        if let PlayingAction::ActionCard(id) = &self
+            && *id != 155
+        {
             discard_action_card(
                 game,
                 player_index,

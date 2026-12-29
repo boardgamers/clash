@@ -9,6 +9,7 @@
   import type { Controller } from './controller';
   import { cardMarked, handTradeCard } from './team-trade';
   import CardTradeControls from './CardTradeControls.svelte';
+  import CardFace from './CardFace.svelte';
 
   let { teammates = [], kind, controller }: {
     teammates?: View['teammateCards'];
@@ -35,7 +36,7 @@
     <p class="teammate-note">{hasMarked(teammate) ? 'Shared hand · Marked cards can be swapped on your turn' : 'Shared hand · Read-only'}</p>
     {#if kind === 'action'}
       {#each teammate.actionCards as card (card.id)}
-        <article class="play-card">
+        <CardFace event={card.event}>
           <header class="play-card-header"><h3>{printedCardName(card.name)}</h3></header>
           <CardTradeControls {controller} kind="action" id={card.id} owner={teammate.playerIndex} />
           <p><ResourceText text={handCardDescription(card.description)} /></p>
@@ -46,7 +47,7 @@
               <p><ResourceText text={card.tactics.description} /></p>
             </section>
           {/if}
-        </article>
+        </CardFace>
       {:else}<p>No action cards in hand.</p>{/each}
     {:else if kind === 'objective'}
       <p class="teammate-note">Compare current progress before trading. Only the owner can claim a card. Trading does not count past events toward instant objectives.</p>

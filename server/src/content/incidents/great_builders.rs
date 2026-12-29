@@ -1,7 +1,7 @@
 use crate::ability_initializer::AbilityInitializerSetup;
 use crate::action::gain_action;
-use crate::action_card::ActionCard;
-use crate::card::HandCard;
+use crate::action_card::{ActionCard, discard_action_card};
+use crate::card::{HandCard, HandCardLocation};
 use crate::construct::{ConstructDiscount, available_buildings};
 use crate::content::ability::Ability;
 use crate::content::advances::AdvanceGroup;
@@ -165,6 +165,25 @@ pub(crate) fn great_architect() -> ActionCard {
             );
         },
     )
+    .add_simple_persistent_event_listener(
+        |e| &mut e.play_action_card,
+        -1,
+        |game, p, card| {
+            // The nested wonder event must finish first: a newly built Great
+            // Mausoleum already applies its bottom-of-discard-pile rule here.
+            // Keeping the card in hand until then also survives pending saves.
+            // Older saves already discarded it on play; do not duplicate it.
+            if p.get(game).action_cards.contains(&card.id) {
+                discard_action_card(
+                    game,
+                    p.index,
+                    card.id,
+                    &p.origin,
+                    HandCardLocation::PlayToDiscard,
+                );
+            }
+        },
+    )
     .build()
 }
 
@@ -249,6 +268,183 @@ mod architect_tests {
         assert_eq!(game.actions_left, 2);
         assert!(game.players[0].wonders_built.contains(&Wonder::Pyramids));
         assert!(!game.players[0].action_cards.contains(&155));
+    }
+
+    fn reload(game: &Game) -> Game {
+        let data =
+            serde_json::from_str(&serde_json::to_string(&game.cloned_data()).unwrap()).unwrap();
+        Game::from_data(data, game.cache.clone(), GameContext::Play)
+    }
+
+    fn assert_same_gameplay(actual: &Game, expected: &Game) {
+        let mut actual = serde_json::to_value(actual.cloned_data()).unwrap();
+        let mut expected = serde_json::to_value(expected.cloned_data()).unwrap();
+        // Notifications are not rolled back by Undo.
+        actual.as_object_mut().unwrap().remove("messages");
+        expected.as_object_mut().unwrap().remove("messages");
+        assert_eq!(actual, expected);
+    }
+
+    fn assert_architect_pending(game: &Game) {
+        assert_eq!(game.players[0].action_cards, vec![155]);
+        assert_eq!(game.incidents_discarded, vec![1, 2]);
+        assert!(!game.action_cards_discarded.contains(&155));
+        assert!(game.players[0].wonders_built.is_empty());
+        assert!(!game.events.is_empty());
+    }
+
+    #[test]
+    fn architect_discards_after_construction_across_reload_undo_and_replay() {
+        for wonder in [Wonder::GreatMausoleum, Wonder::Pyramids] {
+            let mut initial = game();
+            initial.players[0].wonder_cards = vec![Wonder::GreatMausoleum, Wonder::Pyramids];
+            initial.players[0].resources = ResourcePile::new(7, 7, 7, 7, 7, 7, 7);
+            initial.players[0].resource_limit = initial.players[0].resources.clone();
+            initial.incidents_left.retain(|id| ![1, 2, 55].contains(id));
+            initial.incidents_discarded = vec![1, 2];
+            let payment = architect_wonder_cost(&initial, initial.player(0), wonder)
+                .cost
+                .default;
+            let choices = [
+                Action::Playing(PlayingAction::ActionCard(155)),
+                Action::Response(EventResponse::SelectHandCards(vec![HandCard::Wonder(
+                    wonder,
+                )])),
+                Action::Response(EventResponse::SelectPositions(vec![Position::from_offset(
+                    "A1",
+                )])),
+                Action::Response(EventResponse::Payment(vec![payment])),
+            ];
+            let mut game = reload(&initial);
+            for (index, action) in choices.iter().cloned().enumerate() {
+                let before = reload(&game);
+                let after = crate::game_api::execute(game, action.clone(), 0);
+                // Undo after saving must restore the card, discard order, and
+                // pending event without needing to reconstruct the action log.
+                let undone = crate::game_api::execute(reload(&after), Action::Undo, 0);
+                assert_eq!(
+                    undone.players[0].action_cards,
+                    before.players[0].action_cards
+                );
+                assert_eq!(undone.incidents_discarded, before.incidents_discarded);
+                assert_eq!(
+                    undone.players[0].wonders_built,
+                    before.players[0].wonders_built
+                );
+                assert_eq!(undone.events, before.events);
+                assert_eq!(undone.actions_left, before.actions_left);
+                let redone = crate::game_api::execute(reload(&undone), Action::Redo, 0);
+                assert_same_gameplay(&redone, &after);
+                let replayed = crate::game_api::execute(reload(&undone), action, 0);
+                assert_same_gameplay(&replayed, &after);
+                game = reload(&replayed);
+                if index < 3 {
+                    assert_architect_pending(&game);
+                }
+            }
+            assert!(game.events.is_empty());
+            assert_eq!(game.actions_left, 2);
+            assert!(game.players[0].action_cards.is_empty());
+            assert_eq!(game.players[0].wonders_built, vec![wonder]);
+            assert!(game.players[0].wonders_owned.contains(wonder));
+            assert_eq!(
+                game.incidents_discarded,
+                if wonder == Wonder::GreatMausoleum {
+                    vec![55, 1, 2]
+                } else {
+                    vec![1, 2, 55]
+                },
+            );
+            assert!(!game.action_cards_discarded.contains(&155));
+
+            // Replay the complete recorded suffix from its starting snapshot,
+            // not just the final payment. Historical execution must preserve the
+            // same timing even when no reload occurs between the choices.
+            let mut replayed = initial;
+            replayed.historical_actions = true;
+            for action in choices {
+                replayed = crate::game_api::execute(replayed, action, 0);
+            }
+            assert_same_gameplay(&replayed, &game);
+        }
+    }
+
+    #[test]
+    fn architect_rejects_reuse_and_end_turn_while_construction_is_pending() {
+        let pending = select(play(game()));
+        assert_eq!(pending.players[0].action_cards, vec![155]);
+        assert!(!pending.incidents_discarded.contains(&55));
+        for action in [
+            Action::Playing(PlayingAction::ActionCard(155)),
+            Action::Playing(PlayingAction::EndTurn),
+        ] {
+            assert!(try_execute_action(reload(&pending), action, 0).is_err());
+        }
+        let completed = crate::game_api::execute(
+            reload(&pending),
+            Action::Response(EventResponse::Payment(vec![ResourcePile::new(
+                2, 3, 6, 0, 1, 0, 2,
+            )])),
+            0,
+        );
+        assert!(completed.events.is_empty());
+        assert!(!completed.players[0].action_cards.contains(&155));
+        assert_eq!(completed.incidents_discarded, vec![55]);
+        assert!(!completed.action_cards_discarded.contains(&155));
+    }
+
+    #[test]
+    fn architect_auto_selected_wonder_and_city_still_discard_after_construction() {
+        let mut game = game();
+        game.players[0].wonder_cards = vec![Wonder::GreatMausoleum];
+        game.players[0].cities[1].mood_state = crate::city::MoodState::Angry;
+        game.players[0].resources = ResourcePile::new(7, 7, 7, 7, 7, 7, 7);
+        game.players[0].resource_limit = game.players[0].resources.clone();
+        game.incidents_left.retain(|id| ![1, 2, 55].contains(id));
+        game.incidents_discarded = vec![1, 2];
+        let payment = architect_wonder_cost(&game, game.player(0), Wonder::GreatMausoleum)
+            .cost
+            .default;
+        let pending = play(game);
+        assert_architect_pending(&pending);
+        assert_eq!(pending.actions_left, 2);
+        let completed = crate::game_api::execute(
+            reload(&pending),
+            Action::Response(EventResponse::Payment(vec![payment])),
+            0,
+        );
+        assert!(completed.events.is_empty());
+        assert!(completed.players[0].action_cards.is_empty());
+        assert_eq!(completed.incidents_discarded, vec![55, 1, 2]);
+        assert!(!completed.action_cards_discarded.contains(&155));
+        let undone = crate::game_api::execute(reload(&completed), Action::Undo, 0);
+        assert_architect_pending(&undone);
+        let redone = crate::game_api::execute(reload(&undone), Action::Redo, 0);
+        assert_same_gameplay(&redone, &completed);
+    }
+
+    #[test]
+    fn architect_legacy_pending_save_does_not_duplicate_already_discarded_card() {
+        let mut game = select(play(game()));
+        // Pre-fix saves have already put E55 in the Event discard pile.
+        game.players[0].action_cards.clear();
+        game.incidents_discarded.push(55);
+        let game = crate::game_api::execute(
+            reload(&game),
+            Action::Response(EventResponse::Payment(vec![ResourcePile::new(
+                2, 3, 6, 0, 1, 0, 2,
+            )])),
+            0,
+        );
+        assert!(game.events.is_empty());
+        assert!(game.players[0].action_cards.is_empty());
+        assert_eq!(
+            game.incidents_discarded
+                .iter()
+                .filter(|id| **id == 55)
+                .count(),
+            1
+        );
     }
 
     #[test]

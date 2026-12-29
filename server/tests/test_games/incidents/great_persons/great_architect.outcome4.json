@@ -345,24 +345,7 @@
                   "player": 0,
                   "origin": {
                     "CivilCard": 155
-                  },
-                  "items": [
-                    {
-                      "player": 0,
-                      "HandCard": {
-                        "card": {
-                          "ActionCard": 155
-                        },
-                        "from": {
-                          "Hand": 0
-                        },
-                        "to": "PlayToDiscard"
-                      },
-                      "origin": {
-                        "Ability": "Action Card"
-                      }
-                    }
-                  ]
+                  }
                 },
                 {
                   "action": {
@@ -442,6 +425,21 @@
                         "balance": "Gain",
                         "position": "A1",
                         "port_position": null
+                      },
+                      "origin": {
+                        "CivilCard": 155
+                      }
+                    },
+                    {
+                      "player": 0,
+                      "HandCard": {
+                        "card": {
+                          "ActionCard": 155
+                        },
+                        "from": {
+                          "Hand": 0
+                        },
+                        "to": "PlayToDiscard"
                       },
                       "origin": {
                         "CivilCard": 155

@@ -1,5 +1,5 @@
 import type { ActionCard, Decision, Pile, PlayerView, View } from './types.ts';
-export type CardRule = Pick<ActionCard, 'id' | 'name' | 'description' | 'free' | 'tactics'>;
+export type CardRule = Pick<ActionCard, 'id' | 'name' | 'description' | 'free' | 'tactics' | 'event'>;
 export interface PendingActionCardContext {
   card: CardRule;
   player: PlayerView | null;

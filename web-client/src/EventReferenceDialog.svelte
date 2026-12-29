@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ScrollText, X } from 'lucide-svelte';
+  import { X } from 'lucide-svelte';
+  import CardFace from './CardFace.svelte';
   import { printedCardName } from './card-names';
   import type { EventInfo } from './types';
   import ResourceText from './ResourceText.svelte';
@@ -24,7 +25,8 @@
   <button class="close-guide icon-button" data-panel-close aria-label="Close card rules" onclick={onClose}
     ><X size={20} /></button
   >
-  <h2><ScrollText size={23} />{printedCardName(event.name)}</h2>
-  <p class="tiny-label">Event · E{event.id}</p>
-  {#each event.rules as rule}<p><ResourceText text={rule} /></p>{/each}
+  <CardFace event={event}>
+    <h2>{printedCardName(event.name)}</h2>
+    {#each event.rules as rule}<p><ResourceText text={rule} /></p>{/each}
+  </CardFace>
 </dialog>

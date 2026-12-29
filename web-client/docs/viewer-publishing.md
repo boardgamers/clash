@@ -3768,6 +3768,29 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.6 / engine 2.0.5 — Great Architect timing and illustrated cards
+
+Great Architect now discards after its wonder construction completes, as stated
+on physical E55. A newly constructed Great Mausoleum therefore sends Architect
+to the bottom of the Event discard pile. Pending construction retains the card
+without allowing reuse; serialized saves, Undo/Redo, automatic selections, and
+legacy pending saves that already discarded it are covered by regressions.
+The reported Vast-ninja-2562-2 game replays through all 369 actions; final players
+and map match the saved game. No live game or historical outcome is repaired.
+
+Cards gain framed titles, separate battle-use styling, and labeled event icons
+for pirates, Barbarian spawning/movement, exhausted land, and gold deposits.
+Icons come from static engine metadata, not localized names or hidden hands.
+Hand cards, teammate cards, queued offers, drawn cards, rules references, and
+expanded event discards share the presentation. Compact decision prompts remain
+unchanged.
+
+Local validation passed 1,013 native tests (2 skipped), the full web suite,
+Svelte/localization checks, 14 Vitest tests, the four desktop/mobile light/dark
+card smokes, and interactive Architect construction on desktop/mobile.
+The French mobile Calendar smoke's initial-visibility assertion also fails on
+the unchanged UI baseline locally; its English variants and French desktop pass.
+
 # Viewer 0.2.5 / engine 2.0.4 — Subterfuge UI clarity
 
 Subterfuge prompts now frame the publicly declared incoming action card with a

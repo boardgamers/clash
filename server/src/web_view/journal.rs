@@ -92,9 +92,34 @@ pub(super) fn calendar_preview(game: &Game, seat: usize) -> Option<Value> {
             "free":card.civil_card.action_type.free}}))
 }
 
+fn base_effect_kind(effect: &IncidentBaseEffect) -> Option<&'static str> {
+    match effect {
+        IncidentBaseEffect::None => None,
+        IncidentBaseEffect::BarbariansSpawn => Some("BarbariansSpawn"),
+        IncidentBaseEffect::BarbariansMove => Some("BarbariansMove"),
+        IncidentBaseEffect::PiratesSpawnAndRaid => Some("PiratesSpawnAndRaid"),
+        IncidentBaseEffect::ExhaustedLand => Some("ExhaustedLand"),
+        IncidentBaseEffect::GoldDeposits => Some("GoldDeposits"),
+    }
+}
+
+// Static printed-card metadata only; never inspect a hand or the Event deck.
+pub(super) fn action_card_event(game: &Game, card_id: u8) -> Option<Value> {
+    game.cache.get_incidents().iter().find_map(|incident| {
+        incident
+            .action_card
+            .as_ref()
+            .filter(|card| card.id == card_id)
+            .map(|_| {
+                json!({"id":incident.id,"baseEffectKind":base_effect_kind(&incident.base_effect)})
+            })
+    })
+}
+
 pub(super) fn catalog(game: &Game) -> Vec<Value> {
     game.cache.get_incidents().iter().map(|incident| json!({
         "id": incident.id,
+        "baseEffectKind": base_effect_kind(&incident.base_effect),
         "name": incident.name,
         "rules": incident.description(game),
         "baseEffect": (!matches!(incident.base_effect, IncidentBaseEffect::None))

@@ -17,6 +17,17 @@ prerequisite advance when constructing a wonder, spending the culture on the
 card towards that wonder, and then discarding the card. It grants no free
 construction action.
 
+## Discard timing (v2 correction)
+
+The physical E55 card supplied in the Great Mausoleum bug discussion explicitly
+says to discard to the Event discard pile **after** using its benefit when
+constructing a wonder. Discarding on declaration was therefore incorrect.
+Great Architect now remains in the player's hand while construction is pending
+(without being playable again) and is discarded only after construction resolves. If that wonder is
+Great Mausoleum, its newly active bottom-of-pile rule applies to this discard.
+Ordinary wonders still discard Architect to the top unless the player already
+owns Great Mausoleum. No retroactive live-game repair is performed.
+
 ## Implementation scope
 
 Public card 155 remains a free modifier. Its wonder cost retains the existing

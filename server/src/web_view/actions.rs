@@ -448,7 +448,7 @@ pub fn cards(game: &Game, seat: usize, can_play: bool) -> Vec<Value> {
         let reason = action_reason(game,seat,can_play,PlayingActionType::ActionCard(*id));
         let cost = quoted_payment(&PlayingActionType::ActionCard(*id).payment_options(game,seat), &p.resources);
         json!({"id":id,"name":c.civil_card.name,"description":c.civil_card.description,"free":PlayingActionType::ActionCard(*id).cost(game,seat).free,
-            "cost":cost,
+            "cost":cost,"event":super::journal::action_card_event(game,*id),
             "researchAdvances":if reason.is_none() {super::research::card_choices(game, seat, *id)} else {vec![]},
             "freeResearch":super::research::card_is_free_research(*id),
             "tactics":c.tactics_card.as_ref().map(|t|json!({"name":t.name,"description":t.description})),
