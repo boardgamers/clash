@@ -3768,6 +3768,41 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.9 — Desktop hand and expanded Advances dialog
+
+The normal desktop viewer (1200px and wider) now includes the approved planning
+layout. Mobile and tutorial layouts are unchanged.
+
+- A centered, transparent hand combines private action, objective and wonder
+  cards between the city/hex and map controls. Fixed-width cards overlap instead
+  of shrinking; exceptionally large hands retain reachable edges and scrolling.
+- Hover/focus previews appear directly above their card. Clicking pins a preview;
+  only explicit Play submits a move. Action chips show culture/resource and action
+  costs. Collapsing leaves just a small expand button, not a bottom bar.
+- Wonders reuse the existing rules component without a nested tinted background;
+  construction still goes through the normal Wonders dialog and payment flow.
+- Advances uses nearly the whole desktop window while retaining the original
+  research components, costs, bonuses, prerequisite links, filters and rules.
+- New labels are present in all 17 locale catalogs. Private hands remain hidden
+  from spectators, replay and public inspection. A built-viewer browser smoke is
+  included in the cards-ships CI shard; the comparison host remains local-only.
+
+This is a viewer-only `clash/2` release. Engine **2.0.6**, engine source, game rules,
+BGS declarations and achievement artwork are unchanged. Local verification uses
+browser bindings from the existing 0.2.8 build (WASM checked against its published
+SHA-256) and exact files from the checksum-verified hosted 2.0.6 engine package;
+no fresh local Rust/WASM compilation is claimed.
+
+Local validation passed: Svelte check (0 errors/warnings), 14 Vitest tests, the
+full `npm test` suite (including WASM regressions, achievement assets and all
+17 locale catalogs), production build, and the desktop-hand, research-card,
+Great Architect, header/replay, map-guide and influence-bubble browser smokes.
+The desktop-hand smoke also covers 42 action cards and keyboard scrolling.
+
+### Publication receipt
+
+Publication receipt will be recorded after the verified upload.
+
 # Viewer 0.2.8 / engine 2.0.6 — Cap-aware smart payments and A/B-tuned bot parameters
 
 Follow-up `clash/2` bot release adding cap-aware payment selection and multi-threaded

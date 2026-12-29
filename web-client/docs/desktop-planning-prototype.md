@@ -1,7 +1,8 @@
-# Desktop planning prototype (local only)
+# Desktop planning and comparison preview
 
-This is an opt-in layout experiment, not a published viewer release. The normal
-viewer never enables it. There are no version or BGS metadata changes.
+Viewer 0.2.9 enables the approved desktop layout in the normal viewer at widths
+of 1200px and above. Mobile and tutorial layouts remain unchanged. The separate
+comparison host below is development-only and never connects to live games.
 
 ## Open it
 
@@ -31,7 +32,7 @@ games. Reloading discards this local game. Audio is disabled initially.
 
 ## Layout
 
-At widths **1200px and above**, the prototype enables:
+At widths **1200px and above**, the desktop layout provides:
 
 - The original research components in an almost full-window dialog (12px outer
   margin), with slightly tighter spacing. Full summaries, costs, bonuses, prerequisite/civilization links,
@@ -85,10 +86,14 @@ and 390px mobile fallback.
 Also run `npm run check`, `npm run test:vitest`, `npm run build`, and the existing
 research/card tests before changing the implementation.
 
-## Not release-ready
+## Production coverage
 
-Prototype labels are English-only; localization extraction/catalog updates have
-intentionally not been made. This branch is for reviewing the interaction and
-information density first, not for publishing. Further work includes testing
-large hands, more civilizations/alternate research sources, zoom/accessibility,
-and ordinary multiplayer positions before enabling this in the normal viewer.
+The production viewer enables this layout; the Classic comparison remains
+available only in the local host. New hand labels are included in all 17 locale
+catalogs. The local host toolbar intentionally stays untranslated.
+
+`node scripts/desktop-hand-smoke.mjs` exercises the actual production IIFE without
+a dev server, including desktop/mobile layouts, private hands, wonder navigation,
+large-hand scrolling and research content. CI runs it in the cards-ships shard.
+The ordinary research/payment/construction components remain authoritative;
+this release does not change engine rules or saved games.

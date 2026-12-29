@@ -27,7 +27,7 @@
   $effect(() => { if (selected && !action && !objective && !wonder) close(); });
 
   let laneLeft = $state(16), laneRight = $state(16), laneBottom = $state(18);
-  let overlap = $state(0), previewMaxHeight = $state(400);
+  let overlap = $state(0), previewMaxHeight = $state(400), overflowing = $state(false);
   function updateLayout() {
     const host = tray?.parentElement;
     if (!host) return;
@@ -46,7 +46,11 @@
       bottom = Math.max(18, ...controls.map(rect => bounds.bottom - rect.top + 12));
     }
     laneLeft = left; laneRight = bounds.width - right; laneBottom = bottom;
-    overlap = cardCount > 1 ? Math.max(0, (cardCount * 180 + (cardCount - 1) * 6 - (right - left - 42)) / (cardCount - 1)) : 0;
+    const neededOverlap = cardCount > 1 ? Math.max(0, (cardCount * 180 + (cardCount - 1) * 6 - (right - left - 42)) / (cardCount - 1)) : 0;
+    // Exceptionally large hands remain keyboard/scroll reachable instead of
+    // shrinking exposed card edges to nothing or spilling outside the viewport.
+    overflowing = neededOverlap > 154;
+    overlap = Math.min(154, neededOverlap);
     previewMaxHeight = Math.max(120, bounds.height - bottom - 90);
     void tick().then(repositionPreview);
   }
@@ -112,7 +116,7 @@
   style:left={`${laneLeft}px`} style:right={`${laneRight}px`} style:bottom={`${laneBottom}px`}
   style:--hand-overlap={`${overlap}px`} style:--preview-max-height={`${previewMaxHeight}px`}>
   {#if !collapsed}
-    <div class="hand-chips" onscroll={repositionPreview}>
+    <div class="hand-chips" class:overflowing onscroll={repositionPreview}>
           {#each actions as card (card.id)}
             {@const key = `action:${card.id}`}
             <button class="hand-chip" class:previewed={selected === key} class:playable={!!card.action}
@@ -214,6 +218,7 @@
   .hand-toggle { flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 2px 8px #132f3930; pointer-events: auto; }
   .hand-chips { display: flex; align-items: center; min-width: 0; padding: 4px 2px; pointer-events: auto; }
   .hand-chip { position: relative; flex: 0 0 180px; width: 180px; box-sizing: border-box; text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper2); display: grid; gap: 5px; box-shadow: 0 2px 8px #132f3928; }
+  .hand-chips.overflowing { overflow-x: auto; padding-top: 14px; }
   .hand-chip + .hand-chip { margin-left: calc(6px - var(--hand-overlap)); }
   .hand-chip:hover, .hand-chip:focus-visible, .hand-chip.previewed { z-index: 2; transform: translateY(-10px); }
   .objective-chip { grid-template-columns: 14px minmax(0, 1fr); align-items: center; column-gap: 7px; }

@@ -17,13 +17,16 @@ Open http://127.0.0.1:8643. The preview binds to loopback and saves its disposab
 
 The local preview does not modify production games, catalog records, or chat rooms.
 
-## Local desktop planning prototype
+## Desktop planning
 
-Open `/desktop-planning-preview.html` for the opt-in wider research dialog and
-compact hand-tray experiment. Its toolbar compares Classic/Prototype layouts on an
-isolated in-memory game; widths below 1200px retain the existing interface.
-See [prototype controls and checks](docs/desktop-planning-prototype.md).
-This English-only experiment is not enabled in the normal viewer or published.
+At widths of 1200px and above, the normal viewer includes a transparent, centered
+hand of action, objective and wonder cards, hover/focus previews, and a wider
+research dialog using the original detailed components. Mobile and tutorial
+layouts are unchanged.
+
+Open `/desktop-planning-preview.html` to compare Classic/Prototype layouts on an
+isolated in-memory game. See [controls and checks](docs/desktop-planning-prototype.md).
+The comparison toolbar is development-only; normal hand labels are localized.
 
 ## Off-turn action queues
 

@@ -77,6 +77,7 @@ jobs:
           - shard: cards-ships
             cmd: >-
               node scripts/research-card-smoke.mjs &&
+              node scripts/desktop-hand-smoke.mjs &&
               node scripts/boarding-smoke.mjs &&
               node scripts/embark-smoke.mjs &&
               node scripts/ship-landing-smoke.mjs &&

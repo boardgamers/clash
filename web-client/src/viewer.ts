@@ -31,7 +31,7 @@ export const viewer = registerViewer<string, string>(
     const stopNames = controller.session.subscribe((session) => {
       localization.setNames(session.view?.players.map((player) => player.name) ?? []);
     });
-    const app = mount(App, { target, props: { controller } });
+    const app = mount(App, { target, props: { controller, desktopPlanning: true } });
     let thumbnail: HTMLCanvasElement | null = null;
     const unlockAudio = (event: Event) => {
       if (event.isTrusted) controller.audio.unlock();
