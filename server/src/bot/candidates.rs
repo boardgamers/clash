@@ -1,14 +1,16 @@
 use crate::action::Action;
-use crate::ai_actions::{self, AiActions};
+use crate::ai_actions::AiActions;
 use crate::bot::ir::{GameContextIR, value_resources};
 use crate::bot::params::BotParams;
 use crate::card::validate_card_selection;
+use crate::construct::available_buildings;
 use crate::content::persistent_events::{
     EventResponse, MultiRequest, PersistentEventRequest, PersistentEventState, PersistentEventType,
     is_selected_structures_valid,
 };
 use crate::game::{Game, GameState};
 use crate::movement::{MoveUnits, MovementAction, possible_move_routes};
+use crate::payment::PaymentOptions;
 use crate::player::{CostTrigger, Player};
 use crate::playing_actions::{PlayingAction, PlayingActionType};
 use crate::position::Position;
@@ -49,35 +51,283 @@ pub fn generate_candidates(
     match game.state {
         GameState::ChooseCivilization => choose_civ_candidates(game, player_index),
         GameState::Movement(_) => {
-            let mut ai = AiActions::new();
-            let mut actions = movement_candidates(&mut ai, game, player_index);
+            let mut actions = movement_candidates(game, player_index, ctx, params);
             actions.push(Action::Movement(MovementAction::Stop));
             actions
         }
         GameState::Playing => {
             let mut ai = AiActions::new();
+            let player = game.player(player_index);
             let mut actions: Vec<Action> = ai
                 .get_available_actions(game)
                 .into_iter()
                 .flat_map(|(_, group)| group)
+                .map(|act| optimize_action_payment(act, game, player, ctx, params))
                 .collect();
 
-            // Add single-unit & leader recruit candidates (AiActions only generates max-stack recruits),
-            // skipping duplicates already produced by AiActions so beam slots aren't wasted.
-            for recruit in focused_recruit_candidates(&mut ai, game, player_index) {
+            // Add single-unit, 2/3-unit & leader recruit candidates (AiActions only generates
+            // max-stack recruits), skipping duplicates so beam slots aren't wasted.
+            for recruit in focused_recruit_candidates(game, player_index, ctx, params) {
                 if !actions.contains(&recruit) {
                     actions.push(recruit);
                 }
             }
 
-            // Add smart movement candidates (individual Settlers, Ships, and Army stacks).
-            actions.extend(movement_candidates(&mut ai, game, player_index));
+            // Add smart movement candidates (individual Settlers, Ships, Army stacks, Embark/Disembark).
+            actions.extend(movement_candidates(game, player_index, ctx, params));
 
             actions.push(Action::Playing(PlayingAction::EndTurn));
             actions
         }
         GameState::Finished => Vec::new(),
     }
+}
+
+/// Score how painful it is to spend `pile`, accounting for storage caps (e.g. spending
+/// capped 7/7 Gold before scarce Wood/Ore/Food!) and narrow-purpose Ideas vs multi-use Food.
+fn payment_spend_cost(
+    pile: &ResourcePile,
+    player: &Player,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> f64 {
+    let mut total = 0.0;
+    for r in ResourceType::all() {
+        let amt = pile.get(&r);
+        if amt == 0 {
+            continue;
+        }
+        let have = player.resources.get(&r);
+        let limit = match r {
+            ResourceType::MoodTokens | ResourceType::CultureTokens | ResourceType::Captives => 99,
+            _ => player.resource_limit.get(&r),
+        };
+        let need = ctx.resource_need.get(&r).copied().unwrap_or(1.0);
+        let base_unit = params.resource_weight(r) * need;
+        let purpose_mult = if r == ResourceType::Ideas { 0.78 } else { 1.0 };
+
+        // Evaluate each unit spent marginally so spending units at/near storage cap is
+        // strongly favored (e.g., spending 1-2 Gold out of 7/7 Gold before incoming battle Gold!).
+        for step in 0..amt {
+            let remaining_before = have.saturating_sub(step);
+            let cap_mult = if remaining_before >= limit {
+                if limit <= 2 { 0.78 } else { 0.38 }
+            } else if remaining_before >= 2 && remaining_before.saturating_add(1) == limit {
+                0.70
+            } else {
+                1.0
+            };
+            let last_unit_pen = if remaining_before == 1
+                && matches!(
+                    r,
+                    ResourceType::Food
+                        | ResourceType::Wood
+                        | ResourceType::Ore
+                        | ResourceType::MoodTokens
+                        | ResourceType::CultureTokens
+                ) {
+                0.45
+            } else {
+                0.0
+            };
+            total += base_unit * purpose_mult * cap_mult + last_unit_pen;
+        }
+    }
+    total
+}
+
+/// Choose the lowest-opportunity-cost legal payment for `options` from `available`:
+/// - Prefers Ideas over Food for Advances when affordable,
+/// - Spends resources sitting at/near storage cap (including 7/7 Gold during Recruit/Construct!),
+/// - Preserves scarce last units of multi-purpose resources,
+/// - Stays O(1) fast with a small bounded set of probes.
+pub(crate) fn smart_payment(
+    options: &PaymentOptions,
+    available: &ResourcePile,
+    player: &Player,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> Option<ResourcePile> {
+    let base = options.first_valid_payment(available)?;
+    if base.is_empty() {
+        return Some(base);
+    }
+
+    let mut candidates: Vec<ResourcePile> = vec![base.clone()];
+    let mut push_if_valid = |pile: ResourcePile| {
+        if available.has_at_least(&pile)
+            && options.is_valid_payment(&pile)
+            && !candidates.contains(&pile)
+        {
+            candidates.push(pile);
+        }
+    };
+
+    // Probe 1: Prefer Ideas over Food (e.g. Research Advance using 2 Ideas instead of 2 Food!).
+    if base.food > 0 && available.ideas > base.ideas {
+        let mut no_food = available.clone();
+        no_food.food = 0;
+        if let Some(p) = options.first_valid_payment(&no_food) {
+            push_if_valid(p);
+        }
+        // Also try direct 1-for-1 / 2-for-2 Food -> Ideas swap.
+        let max_swap = base.food.min(available.ideas - base.ideas);
+        for k in 1..=max_swap {
+            let mut swapped = base.clone();
+            swapped.food -= k;
+            swapped.ideas += k;
+            push_if_valid(swapped);
+        }
+    }
+
+    // Probe 2: Substitute capped / abundant Gold (e.g. 7/7 Gold before battle/trade income!)
+    // for scarce non-Gold resources in `base`.
+    let gold_spare = available.gold.saturating_sub(base.gold);
+    let gold_limit = player.resource_limit.gold;
+    if gold_spare > 0 && (player.resources.gold + 1 >= gold_limit || player.resources.gold >= 4) {
+        let swap_sources = [
+            ResourceType::Food,
+            ResourceType::Wood,
+            ResourceType::Ore,
+            ResourceType::Ideas,
+        ];
+        // Try swapping 1..=min(3, gold_spare) total scarce resources into Gold greedily.
+        let mut rolling = base.clone();
+        for _ in 0..gold_spare.min(3) {
+            // Pick the highest-need non-Gold resource still present in `rolling`.
+            let best_src = swap_sources
+                .iter()
+                .copied()
+                .filter(|r| rolling.get(r) > 0)
+                .max_by(|a, b| {
+                    let ca = params.resource_weight(*a)
+                        * ctx.resource_need.get(a).copied().unwrap_or(1.0);
+                    let cb = params.resource_weight(*b)
+                        * ctx.resource_need.get(b).copied().unwrap_or(1.0);
+                    ca.total_cmp(&cb)
+                });
+            let Some(src) = best_src else {
+                break;
+            };
+            let mut trial = rolling.clone();
+            *trial.get_mut(&src) -= 1;
+            trial.gold += 1;
+            if available.has_at_least(&trial) && options.is_valid_payment(&trial) {
+                rolling = trial.clone();
+                push_if_valid(trial);
+            } else {
+                break;
+            }
+        }
+    }
+
+    // Probe 3: Swap into any other capped resource (e.g. 2/2 Food or 7/7 Wood/Ore) when legal.
+    for cap_r in [
+        ResourceType::Food,
+        ResourceType::Wood,
+        ResourceType::Ore,
+        ResourceType::Ideas,
+    ] {
+        let cap_have = player.resources.get(&cap_r);
+        let cap_limit = player.resource_limit.get(&cap_r);
+        if cap_have < cap_limit || available.get(&cap_r) <= base.get(&cap_r) {
+            continue;
+        }
+        for src_r in [
+            ResourceType::Food,
+            ResourceType::Wood,
+            ResourceType::Ore,
+            ResourceType::Ideas,
+            ResourceType::Gold,
+        ] {
+            if src_r == cap_r || base.get(&src_r) == 0 {
+                continue;
+            }
+            let mut swapped = base.clone();
+            *swapped.get_mut(&src_r) -= 1;
+            *swapped.get_mut(&cap_r) += 1;
+            push_if_valid(swapped);
+        }
+    }
+
+    // Probe 4: Try zeroing out the single highest-cost resource spent in `base` to uncover
+    // flexible alternative conversions (Sanitation Mood, Rituals, Captives, Ziggurats).
+    if let Some(costliest) = ResourceType::all()
+        .into_iter()
+        .filter(|r| base.get(r) > 0)
+        .max_by(|a, b| {
+            let ca = params.resource_weight(*a) * ctx.resource_need.get(a).copied().unwrap_or(1.0);
+            let cb = params.resource_weight(*b) * ctx.resource_need.get(b).copied().unwrap_or(1.0);
+            ca.total_cmp(&cb)
+        })
+    {
+        let mut masked = available.clone();
+        *masked.get_mut(&costliest) = 0;
+        if let Some(p) = options.first_valid_payment(&masked) {
+            push_if_valid(p);
+        }
+    }
+
+    candidates.into_iter().min_by(|a, b| {
+        payment_spend_cost(a, player, ctx, params)
+            .total_cmp(&payment_spend_cost(b, player, ctx, params))
+    })
+}
+
+/// Upgrade `AiActions`'s default `first_valid_payment` on paid playing actions to our
+/// cap-aware, need-aware `smart_payment`.
+fn optimize_action_payment(
+    mut action: Action,
+    game: &Game,
+    player: &Player,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> Action {
+    match &mut action {
+        Action::Playing(PlayingAction::Advance(adv)) => {
+            let cost_info = player.advance_cost(adv.advance, game, CostTrigger::NoModifiers);
+            if let Some(pay) =
+                smart_payment(&cost_info.cost, &player.resources, player, ctx, params)
+            {
+                adv.payment = pay;
+            }
+        }
+        Action::Playing(PlayingAction::Construct(c)) => {
+            if let Some((_, cost_info)) =
+                available_buildings(game, player.index, c.city_position, &[])
+                    .into_iter()
+                    .find(|(b, _)| *b == c.city_piece)
+                && let Some(pay) =
+                    smart_payment(&cost_info.cost, &player.resources, player, ctx, params)
+            {
+                c.payment = pay;
+            }
+        }
+        Action::Playing(PlayingAction::Recruit(r)) => {
+            if let Ok(cost_info) = recruit_cost(
+                game,
+                player,
+                &r.units,
+                r.city_position,
+                &[],
+                CostTrigger::NoModifiers,
+            ) && let Some(pay) =
+                smart_payment(&cost_info.cost, &player.resources, player, ctx, params)
+            {
+                let mut candidate = r.clone();
+                candidate.payment = pay.clone();
+                if crate::content::civilizations::carthage::validate_recruit(
+                    game, player, &candidate,
+                )
+                .is_ok()
+                {
+                    r.payment = pay;
+                }
+            }
+        }
+        _ => {}
+    }
+    action
 }
 
 fn choose_civ_candidates(game: &Game, player_index: usize) -> Vec<Action> {
@@ -96,7 +346,12 @@ fn choose_civ_candidates(game: &Game, player_index: usize) -> Vec<Action> {
         .collect()
 }
 
-fn focused_recruit_candidates(ai: &mut AiActions, game: &Game, player_index: usize) -> Vec<Action> {
+fn focused_recruit_candidates(
+    game: &Game,
+    player_index: usize,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> Vec<Action> {
     if PlayingActionType::Recruit
         .is_available(game, player_index)
         .is_err()
@@ -204,7 +459,8 @@ fn focused_recruit_candidates(ai: &mut AiActions, game: &Game, player_index: usi
             ) else {
                 continue;
             };
-            let Some(pay) = ai_actions::try_payment(ai, &cost_info.cost, player) else {
+            let Some(pay) = smart_payment(&cost_info.cost, &player.resources, player, ctx, params)
+            else {
                 continue;
             };
             let recruit = Recruit::new(&units, city.position, pay);
@@ -223,7 +479,12 @@ fn focused_recruit_candidates(ai: &mut AiActions, game: &Game, player_index: usi
 /// - Individual Ships (for sea exploration)
 /// - Full army stacks per tile (for cohesive attacks & city defense)
 /// - Single infantry scout from multi-unit stacks when an adjacent tile is unexplored
-fn movement_candidates(ai: &mut AiActions, game: &Game, player_index: usize) -> Vec<Action> {
+fn movement_candidates(
+    game: &Game,
+    player_index: usize,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> Vec<Action> {
     // Inside `GameState::Movement`, the Move action point was already paid (so `actions_left`
     // may legitimately be 0!). Only check `PlayingActionType::MoveUnits.is_available` when
     // starting a brand-new Move action from `GameState::Playing`.
@@ -354,7 +615,9 @@ fn movement_candidates(ai: &mut AiActions, game: &Game, player_index: usize) -> 
                 continue;
             };
             for route in routes {
-                if let Some(pay) = ai_actions::try_payment(ai, &route.cost, player) {
+                if let Some(pay) =
+                    smart_payment(&route.cost, &player.resources, player, ctx, params)
+                {
                     actions.push(Action::Movement(MovementAction::Move(MoveUnits::new(
                         unit_ids.clone(),
                         route.destination,
@@ -387,7 +650,7 @@ fn response_candidates(
             let mut pay_all = Vec::with_capacity(reqs.len());
             let mut valid_all = true;
             for req in reqs {
-                if let Some(pile) = req.cost.first_valid_payment(&avail) {
+                if let Some(pile) = smart_payment(&req.cost, &avail, player, ctx, params) {
                     avail -= pile.clone();
                     pay_all.push(pile);
                 } else if req.optional {
@@ -409,7 +672,9 @@ fn response_candidates(
                 for req in reqs {
                     if req.optional {
                         pay_min.push(ResourcePile::empty());
-                    } else if let Some(pile) = req.cost.first_valid_payment(&avail2) {
+                    } else if let Some(pile) =
+                        smart_payment(&req.cost, &avail2, player, ctx, params)
+                    {
                         avail2 -= pile.clone();
                         pay_min.push(pile);
                     } else {

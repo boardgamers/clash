@@ -2375,3 +2375,79 @@ fn bot_marches_out_to_conquer_barbarian_cities_generates_3_unit_recruits_and_val
         "owning an influenced building in opponent's city must strongly boost eval ({after_inf_val:.2} vs {before_inf:.2})"
     );
 }
+
+#[test]
+fn bot_smart_payment_spends_ideas_over_food_for_advances_and_spends_capped_gold_during_recruit() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::bot::candidates::generate_candidates;
+    use server::bot::ir::analyze_game;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-smart-payment".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game = server::board_history::execute(game, Action::ChooseCivilization("Rome".into()), first)
+        .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Greece".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+
+    // 1. With Storage (limit 7), holding 2 Food + 2 Ideas:
+    //    Researching Writing should spend narrow-purpose 2 Ideas (NOT multi-use 2 Food as
+    //    `first_valid_payment` does!).
+    game.player_mut(seat).resource_limit.food = 7;
+    game.player_mut(seat).resources = ResourcePile::food(2) + ResourcePile::ideas(2);
+    let ctx1 = analyze_game(&game, seat, &params);
+    let cands1 = generate_candidates(&game, seat, &ctx1, &params);
+    let writing = cands1
+        .into_iter()
+        .find_map(|a| match a {
+            Action::Playing(PlayingAction::Advance(adv)) if adv.advance == Advance::Writing => {
+                Some(adv)
+            }
+            _ => None,
+        })
+        .expect("Writing candidate");
+    assert_eq!(
+        writing.payment,
+        ResourcePile::ideas(2),
+        "smart_payment must spend 2 Ideas instead of 2 Food on Advance (got {:?})",
+        writing.payment
+    );
+
+    // 2. Sitting at capped 7/7 Gold (resource_limit.gold == 7) with only 1 Food + 1 Ore:
+    //    Recruiting 1 Infantry (1 Food + 1 Ore) should spend capped Gold instead of hoarding 7/7 Gold!
+    game.player_mut(seat).resource_limit.gold = 7;
+    game.player_mut(seat).resources =
+        ResourcePile::food(1) + ResourcePile::ore(1) + ResourcePile::gold(7);
+    let ctx2 = analyze_game(&game, seat, &params);
+    let cands2 = generate_candidates(&game, seat, &ctx2, &params);
+    let recruit_inf = cands2
+        .into_iter()
+        .find_map(|a| match a {
+            Action::Playing(PlayingAction::Recruit(r))
+                if r.units.infantry == 1 && r.units.amount() == 1 =>
+            {
+                Some(r)
+            }
+            _ => None,
+        })
+        .expect("1 Infantry recruit candidate");
+    assert!(
+        recruit_inf.payment.gold >= 1,
+        "at capped 7/7 Gold with scarce 1 Food + 1 Ore, smart_payment must spend capped Gold during Recruit (got {:?})",
+        recruit_inf.payment
+    );
+}
