@@ -17,6 +17,14 @@ Open http://127.0.0.1:8643. The preview binds to loopback and saves its disposab
 
 The local preview does not modify production games, catalog records, or chat rooms.
 
+## Local desktop planning prototype
+
+Open `/desktop-planning-preview.html` for the opt-in wider research dialog and
+compact hand-tray experiment. Its toolbar compares Classic/Prototype layouts on an
+isolated in-memory game; widths below 1200px retain the existing interface.
+See [prototype controls and checks](docs/desktop-planning-prototype.md).
+This English-only experiment is not enabled in the normal viewer or published.
+
 ## Off-turn action queues
 
 After an opponent captures your city, its owner can plan while you place the replacement settler. Technology Trade also lets its owner plan while the recipient chooses their advance. Era of Stability permits planning while opponents choose their mood/culture token rewards, after the owner's own reward and exhausted-land choice have resolved. Queues persist across opponents' reward choices; they do not bypass mood-loss events. Normal controls show the projected board; Undo removes the latest queued action with its payment responses. Wait for choice pauses planning. End turn may be queued last.

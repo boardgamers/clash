@@ -139,7 +139,10 @@
   import { hasTeams, incomingCount } from './team-trade';
   import CardTradeControls from './CardTradeControls.svelte';
   import TeamTradeDialog from './TeamTradeDialog.svelte';
-  let { controller, concurrentPreview }: { controller: Controller; concurrentPreview?: { pending: boolean; waiting: boolean; seat: number; other: string; label?: string; pendingPlayer?: number; queued: number; ended: boolean; onUndo: () => void; onWait: () => void } } = $props();
+  import DesktopHandTray from './DesktopHandTray.svelte';
+  let viewportWidth = $state(0);
+  let { controller, desktopPlanning = false, concurrentPreview }: { controller: Controller; desktopPlanning?: boolean; concurrentPreview?: { pending: boolean; waiting: boolean; seat: number; other: string; label?: string; pendingPlayer?: number; queued: number; ended: boolean; onUndo: () => void; onWait: () => void } } = $props();
+  const desktopPlanningEnabled = $derived(desktopPlanning && viewportWidth >= 1200);
   const session = $derived(controller.panelSession);
   const queueControls = $derived(concurrentPreview ?? ($session.planning ? {
     ...$session.planning,pending:true,seat:0,onUndo:()=>controller.undoQueuedAction(),onWait:()=>controller.waitForChoice(),
@@ -671,6 +674,8 @@
     controller.patch({ objectivesOpen: false });
   }
 </script>
+
+<svelte:window bind:innerWidth={viewportWidth} />
 
 {#snippet journalRow(entry: JournalEntry, outcome = false, parentStart?: number)}
   {@const startFrame = journalStarts.get(entry.id.split('-').slice(0, 4).join('-'))}
@@ -2166,6 +2171,9 @@
         <BattlePlayback {controller} />
       </div>{/if}
     {#if $session.playback && $session.playback.range !== 'all'}<PlaybackPanel {controller} />{/if}
+    {#if desktopPlanningEnabled && seat !== undefined && !replaying && !inspection && !view?.civilizationDraft}
+      {#key seat}<DesktopHandTray {controller} />{/key}
+    {/if}
   </main>
   {#if wonderReference}<WonderReferenceDialog
       card={wonderReference}
@@ -2177,10 +2185,11 @@
     />{/if}
   {#if researchReference}<ResearchTree
       {controller}
+      desktopOverview={desktopPlanningEnabled}
       reference={researchReference}
       onDismiss={() => (researchReference = null)}
     />
-  {:else if $session.mode === 'research'}<ResearchTree {controller} />{/if}
+  {:else if $session.mode === 'research'}<ResearchTree {controller} desktopOverview={desktopPlanningEnabled} />{/if}
   {#if $session.mode === 'city'}<CityPanel {controller} />{/if}
   {#if $session.scorePlayer !== null}<ScoreDialog
       {controller}

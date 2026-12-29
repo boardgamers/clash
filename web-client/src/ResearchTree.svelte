@@ -53,10 +53,12 @@
     controller,
     reference,
     onDismiss,
+    desktopOverview = false,
   }: {
     controller: Controller;
     reference?: { target: ResearchReference; view: View };
     onDismiss?: () => void;
+    desktopOverview?: boolean;
   } = $props();
   const session = $derived(controller.panelSession);
   const view = $derived(reference?.view ?? $session.view);
@@ -282,6 +284,7 @@
 <dialog
   data-tutorial="research"
   class="research-dialog"
+  class:desktop-overview={desktopOverview}
   aria-labelledby="research-title"
   use:open
   onclose={close}
@@ -764,6 +767,20 @@
 
 {#if cardReference}<CardReferenceDialog card={cardReference} onDismiss={() => (cardReference = null)} />{/if}
 <style>
+  /* Opt-in desktop spacing only: retain the original tree, content and scrolling. */
+  @media (min-width: 1100px) and (min-height: 601px) {
+    .research-dialog.desktop-overview { width: calc(100% - 24px); max-width: none; height: calc(100dvh - 24px); max-height: none; }
+    .desktop-overview .research-header { padding: 12px 18px 10px; gap: 16px; }
+    .desktop-overview .research-filters { padding: 0 18px 10px; }
+    .desktop-overview .research-tree { padding: 16px 18px 20px; gap: 20px 16px; }
+    .desktop-overview .research-tree:not(.civilization-only) {
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    }
+    .desktop-overview .research-branch > h3 { margin-bottom: 10px; }
+    .desktop-overview .research-pick { padding: 10px 12px; gap: 7px; }
+    .desktop-overview .research-detail { padding: 12px 18px; }
+    .desktop-overview .research-legend { padding: 10px 18px; }
+  }
   .early-cancel-panel { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 0 25px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; }
   .early-cancel-panel > span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
   .early-advance-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: -4px; padding: 0 25px 12px; flex-shrink: 0; }
