@@ -57,6 +57,10 @@ pub(super) fn describe(game: &Game) -> Option<Value> {
             {
                 "Choose a battle card"
             }
+            (
+                Request::SelectHandCards(_),
+                EventOrigin::SpecialAdvance(crate::special_advance::SpecialAdvance::Subterfuge),
+            ) => "Decide whether to cancel the card",
             (Request::SelectHandCards(_), _) => "Choose a card",
             (Request::Payment(_), EventOrigin::Ability(name)) if name == "Change Government" => {
                 "Decide whether to change government"

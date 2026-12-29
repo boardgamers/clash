@@ -2,7 +2,7 @@
   import { handCardDescription } from './card-text';
   import GreatPersonEffect from './GreatPersonEffect.svelte';
   import CardReferenceDialog from './CardReferenceDialog.svelte';
-  import { pendingActionCard } from './card-reference';
+  import { pendingActionCardContext } from './card-reference';
   import CalendarEventPreview from './CalendarEventPreview.svelte';
   import GreatPersonAcquisition from './GreatPersonAcquisition.svelte';
   import RazeActions from './RazeActions.svelte';
@@ -12,12 +12,13 @@
   import { printedCardName } from './card-names';
   import { onDestroy } from 'svelte';
   import { untrack } from 'svelte';
-  import { Check, Sparkles, Layers, BookOpen, ChevronRight, ArrowLeft, Undo2, X, Zap, Wheat, TriangleAlert, Coins, Route, Store, Link } from 'lucide-svelte';
+  import { Check, Sparkles, Layers, BookOpen, ChevronRight, ArrowLeft, ArrowRight, Undo2, X, Zap, Wheat, TriangleAlert, Coins, Route, Store, Link, ShieldBan } from 'lucide-svelte';
   import type { Controller } from './controller';
   import type { Decision, Move, Pile, UnitKind } from './types';
+  import { playerColor, playerSymbol, resourceNames } from './types';
   import { unitInfo } from './city';
-  import { resourceNames } from './types';
   import CivilizationEmblem from './CivilizationEmblem.svelte';
+  import OwnershipSymbol from './OwnershipSymbol.svelte';
   import ResourceAmount from './ResourceAmount.svelte';
   import InfluenceFlow from './InfluenceFlow.svelte';
   import PaymentPicker from './PaymentPicker.svelte';
@@ -41,10 +42,20 @@
   }: { controller: Controller; decision: Decision; onHighlight: (position: string | null) => void } =
     $props();
   const session = $derived(controller.session);
-  const announcedCard = $derived(pendingActionCard($session.view, decision));
+  const announced = $derived(pendingActionCardContext($session.view, decision));
+  const announcedCard = $derived(announced?.card ?? null);
+  const announcedActor = $derived(announced?.player ?? null);
+  const announcedTarget = $derived(announced?.target ?? null);
+  const announcedCost = $derived(announced?.cost ?? null);
   let announcedRulesOpen = $state(false);
   const panelId = $props.id();
   const selected = $derived($session.decisionSelection);
+  const selectedSubterfugeCard = $derived.by(() => {
+    if (!announcedCard || selected.length !== 1) return null;
+    const option = decision.options[selected[0]];
+    if (!option) return null;
+    return printedCardName(option.card?.kind === 'action' ? option.card.name : option.name);
+  });
   const rewardPlayer = $derived($session.game?.players.find((player) => player.id === $session.seat));
   const opponentTactics = $derived(opponentTacticsLabel(decision));
   const resourceChoice = $derived(decision.reward && decision.name === 'Select a resource to gain');
@@ -292,7 +303,7 @@
         onclick={() => { if (!firstPlayerChoice || !selected.includes(i)) toggle(i); }}
       >
         {#if decision.tradeRouteMarkets}<CivilizationEmblem civilization={option.name} size={20} />{:else if option.terrain}<TerrainIcon terrain={option.terrain} />{:else if Icon}<Icon size={19} />{/if}
-        <DecisionOptionContent option={presented} id={`${panelId}-option-${i}`} />
+        <DecisionOptionContent option={presented} id={`${panelId}-option-${i}`} hideOwner={!!announcedCard} />
         {#if foodRecipient}
           <span class="recipient-food" aria-label="Food">
             {foodRecipient.resources?.food ?? 0}/{foodRecipient.resource_limit?.food ?? 0}<Wheat size={15} />
@@ -330,6 +341,7 @@
   class:tactics-decision={decision.tacticsSelection}
   class:resource-decision={resourceChoice}
   class:calendar-decision={!!decision.calendarPreview}
+  class:subterfuge-decision={!!announcedCard}
   aria-label={title}
 >
   {#if decision.endOfAge && !razeChoice}<span class="tiny-label">END OF AGE</span>{/if}
@@ -343,7 +355,7 @@
     {/if}
     {#if $session.view?.influenceContext}
       <InfluenceFlow context={$session.view.influenceContext} />
-    {:else}<h2>{#if decision.tradeRouteMarkets}<Route size={20} />{:else if captiveCapture}<Link size={20} />{:else}<Sparkles size={resourceChoice ? 18 : 21} />{/if}{title}</h2>{/if}
+    {:else}<h2>{#if announcedCard}<ShieldBan size={20} />{:else if decision.tradeRouteMarkets}<Route size={20} />{:else if captiveCapture}<Link size={20} />{:else}<Sparkles size={resourceChoice ? 18 : 21} />{/if}{title}</h2>{/if}
     {#if decision.eventContext && !decision.calendarPreview}
       {@const context = decision.eventContext}
       <div class="decision-event-context" class:full-context={!!context.card}>
@@ -391,7 +403,7 @@
   {#if cardOffer}
     <GreatPersonEffect card={cardOffer} />
   {/if}
-  {#if description && !cardOffer && !decision.calendarPreview && !$session.view?.influenceContext}<p class="decision-description">
+  {#if description && !cardOffer && !decision.calendarPreview && !$session.view?.influenceContext && !announcedCard}<p class="decision-description">
       <ResourceText
         text={description.replaceAll('Status Phase', 'End of age').replaceAll('status phase', 'end of age')}
       />
@@ -400,18 +412,81 @@
     <p class="inline-error queued-explorer-warning" role="alert">Exploring a hidden region cannot be queued safely. Explore after choice saves this selection locally for your turn; you must confirm it then. Skip exploration only if you do not want to explore.</p>
   {/if}
   {#if announcedCard}
-    <article class="play-card announced-card">
-      <header class="play-card-header">
-        <button class="secondary" onclick={() => (announcedRulesOpen = true)}>
-          <BookOpen size={16} />{printedCardName(announcedCard.name)}
-        </button>
-        <p class="card-use-rule"><Zap size={14} />{announcedCard.free ? 'Free action' : 'Costs 1 action'}</p>
-      </header>
-      <p class="announced-card-effect"><ResourceText text={handCardDescription(announcedCard.description)} /></p>
+    {@const actorColor = announcedActor
+      ? playerColor(announcedActor.index, $session.colorBlind, $session.playerColors)
+      : undefined}
+    {@const targetColor = announcedTarget
+      ? playerColor(announcedTarget.index, $session.colorBlind, $session.playerColors)
+      : undefined}
+    {@const targetsYou = announcedTarget?.index === $session.seat}
+    <article
+      class="play-card announced-card"
+      style={actorColor ? `--actor:${actorColor}` : undefined}
+    >
+      {#if announcedActor}
+        <div class="announced-card-actors">
+          <div class="announced-actor-group">
+            <span class="announced-role">Played by</span>
+            <span class="announced-player" style={`--player:${actorColor}`}>
+              <span class="announced-player-mark" aria-hidden="true">
+                {#if $session.colorBlind}
+                  <OwnershipSymbol symbol={playerSymbol(announcedActor.index, $session.playerSymbols)} size={13} />
+                {:else}
+                  <CivilizationEmblem civilization={announcedActor.civilization} size={16} />
+                {/if}
+              </span>
+              <strong>{announcedActor.civilization}</strong>
+              {#if announcedActor.name && announcedActor.name !== announcedActor.civilization}
+                <span class="announced-player-name">{announcedActor.name}</span>
+              {/if}
+            </span>
+          </div>
+          {#if announcedTarget}
+            <div class="announced-actor-group">
+              <ArrowRight size={13} class="announced-target-arrow" aria-hidden="true" />
+              <span class="announced-role">Targeting</span>
+              <span
+                class="announced-player"
+                class:targets-you={targetsYou}
+                style={`--player:${targetColor}`}
+              >
+                <span class="announced-player-mark" aria-hidden="true">
+                  {#if $session.colorBlind}
+                    <OwnershipSymbol symbol={playerSymbol(announcedTarget.index, $session.playerSymbols)} size={13} />
+                  {:else}
+                    <CivilizationEmblem civilization={announcedTarget.civilization} size={16} />
+                  {/if}
+                </span>
+                <strong>{announcedTarget.civilization}</strong>
+                {#if targetsYou}
+                  <span class="announced-you-badge">You</span>
+                {:else if announcedTarget.name && announcedTarget.name !== announcedTarget.civilization}
+                  <span class="announced-player-name">{announcedTarget.name}</span>
+                {/if}
+              </span>
+            </div>
+          {/if}
+        </div>
+      {/if}
+      <div class="announced-card-body">
+        <header class="play-card-header">
+          <button class="secondary" onclick={() => (announcedRulesOpen = true)}>
+            <BookOpen size={16} />{printedCardName(announcedCard.name)}
+          </button>
+          <p class="card-use-rule">
+            <Zap size={14} />{announcedCard.free ? 'Free action' : 'Costs 1 action'}{#if announcedCost}<span class="announced-card-cost"><ResourceAmount pile={announcedCost} compact /></span>{/if}
+          </p>
+        </header>
+        <p class="announced-card-effect"><ResourceText text={handCardDescription(announcedCard.description)} /></p>
+      </div>
     </article>
     {#if announcedRulesOpen}
       <CardReferenceDialog card={announcedCard} onDismiss={() => (announcedRulesOpen = false)} />
     {/if}
+    <div class="subterfuge-hand-heading">
+      <span>Discard a card from your hand to cancel</span>
+      <small>Its costs are not paid if cancelled.</small>
+    </div>
   {/if}
   {#if opponentTactics}<p class="tactics-opponent-status" role="status">
     <Layers size={16} aria-hidden="true" /><span>{opponentTactics}</span>
@@ -644,7 +719,7 @@
         <span>{decision.options.length - selected.length} <span>Infantry</span></span>
       </div>
     {/if}
-    <div class="decision-footer" class:objective-exchange-footer={decision.objectiveExchange} class:trade-market-footer={!!decision.tradeRouteMarkets} class:captive-capture-footer={captiveCapture} class:map-decision-footer={mapChoice}>
+    <div class="decision-footer" class:objective-exchange-footer={decision.objectiveExchange} class:trade-market-footer={!!decision.tradeRouteMarkets} class:captive-capture-footer={captiveCapture} class:subterfuge-footer={!!announcedCard} class:map-decision-footer={mapChoice}>
       {#if singleShipConversion}
         {#each conversionChoices as choice}
           <button class="primary" disabled={!choice.action || $session.pending}
@@ -741,6 +816,42 @@
             Take no captives<Check size={16} />
           </button>
         {/if}
+      {:else if announcedCard}
+        {#if selected.length > 0}
+          {#if selectedSubterfugeCard}
+            <div class="subterfuge-selection-summary" role="status">
+              <ShieldBan size={14} aria-hidden="true" />
+              <span>{`Discard ${selectedSubterfugeCard} to cancel ${printedCardName(announcedCard.name)}`}</span>
+            </div>
+          {/if}
+          <button
+            class="secondary"
+            disabled={$session.pending}
+            onclick={() => {
+              const response = controller.query<{ action: Move }>({
+                kind: 'decision',
+                values: [],
+                payments: [],
+              });
+              controller.submit(response.action);
+            }}
+          >Allow card</button>
+          <button
+            class="primary"
+            disabled={!preview.action || $session.pending}
+            onclick={() => preview.action && controller.submit(preview.action)}
+          >
+            Cancel card<Check size={16} />
+          </button>
+        {:else}
+          <button
+            class="secondary wide"
+            disabled={!preview.action || $session.pending}
+            onclick={() => preview.action && controller.submit(preview.action)}
+          >
+            Allow card<Check size={16} />
+          </button>
+        {/if}
       {:else}
         {#if decision.options.length && !mapChoice && !firstPlayerChoice}<div class="decision-count">
             {count}<span>{selected.length}/{decision.max}</span>
@@ -817,9 +928,94 @@
     flex-shrink: 0;
   }
 
+  :global(.game-shell) .announced-card,
+  .announced-card {
+    margin: 4px 0 12px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--actor, var(--gold));
+    border-radius: 10px;
+    background: var(--paper2);
+    overflow: hidden;
+  }
+  .announced-card-actors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 9px 12px;
+    background: color-mix(in srgb, var(--actor, var(--gold)) 11%, var(--paper2));
+    border-bottom: 1px solid var(--line);
+  }
+  .announced-actor-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .announced-role {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+  }
+  .announced-player {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 2px 9px 2px 4px;
+    border-radius: 999px;
+    background: var(--paper);
+    border: 1px solid color-mix(in srgb, var(--player, var(--line)) 48%, var(--line));
+    font-size: 12.5px;
+    line-height: 1.25;
+    color: var(--ink);
+  }
+  .announced-player.targets-you {
+    border-color: var(--gold, #b58a45);
+    background: color-mix(in srgb, var(--gold, #b58a45) 14%, var(--paper));
+  }
+  .announced-player-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--player, var(--gold)) 16%, var(--paper2));
+    color: var(--player, var(--ink));
+    flex-shrink: 0;
+  }
+  .announced-player strong {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .announced-player-name {
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+  .announced-you-badge {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--gold, #b58a45) 26%, var(--paper2));
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .announced-card-actors :global(.announced-target-arrow) {
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .announced-card-body {
+    padding: 11px 12px 12px;
+  }
   .announced-card .play-card-header {
     flex-wrap: wrap;
     gap: 8px 12px;
+  }
+  .announced-card .play-card-header button {
+    background: var(--paper);
   }
   .announced-card .card-use-rule {
     display: inline-flex;
@@ -828,7 +1024,63 @@
     margin: 0;
   }
   .announced-card .card-use-rule :global(svg) { flex-shrink: 0; }
+  .announced-card-cost {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 4px;
+    padding-left: 6px;
+    border-left: 1px solid var(--line);
+  }
   .announced-card .announced-card-effect { margin: 8px 0 0; }
+  .subterfuge-hand-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 10px;
+    margin: 2px 0 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--ink);
+  }
+  .subterfuge-hand-heading small {
+    font-weight: 400;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .subterfuge-selection-summary {
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid color-mix(in srgb, var(--gold, #b58a45) 45%, var(--line));
+    background: color-mix(in srgb, var(--gold, #b58a45) 12%, var(--paper2));
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .subterfuge-selection-summary :global(svg) {
+    flex-shrink: 0;
+    color: var(--gold, var(--ink));
+  }
+  @media (max-width: 760px) {
+    :global(.game-shell) .announced-card {
+      margin: 4px 0 10px;
+      padding: 0;
+    }
+    .announced-card-actors {
+      padding: 8px 10px;
+    }
+    .announced-card-body {
+      padding: 9px 10px 10px;
+    }
+    .subterfuge-hand-heading {
+      margin: 2px 0 6px;
+    }
+  }
 
   .tactics-opponent-status {
     display: flex;
@@ -914,13 +1166,15 @@
     color: var(--muted);
   }
   .trade-market-footer,
-  .captive-capture-footer {
+  .captive-capture-footer,
+  .subterfuge-footer {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
   .trade-market-footer button,
-  .captive-capture-footer button {
+  .captive-capture-footer button,
+  .subterfuge-footer button {
     flex: 1 1 130px;
   }
   .captive-capture-label {

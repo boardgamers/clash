@@ -764,6 +764,19 @@ pub(super) fn describe(game: &Game, seat: usize) -> Option<Value> {
         &game.current_event().event_type
     {
         decision["pendingActionCard"] = json!(announcement.card);
+        decision["pendingActionCardPlayer"] = json!(announcement.player);
+        if let Some(target) = announcement.target {
+            decision["pendingActionCardTarget"] = json!(target);
+        }
+        if let crate::action_cost::ActionResourceCost::Resources(cost) = &game
+            .cache
+            .get_civil_card(announcement.card)
+            .action_type
+            .cost
+            && !cost.is_empty()
+        {
+            decision["pendingActionCardCost"] = json!(cost);
+        }
     }
     if let Some((player, round)) = tactics_context {
         decision["opponentTactics"] = json!(crate::tactics_card::opponent_tactics_status(

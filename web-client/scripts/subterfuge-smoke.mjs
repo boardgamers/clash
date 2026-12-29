@@ -39,9 +39,16 @@ try {
     }, { state: engine.stripSecret(state, japan), seat: japan });
     const panel = page.getByRole('region', { name: 'Subterfuge', exact: true });
     await panel.waitFor();
+    assert.match(await panel.innerText(), /Played by/);
+    assert.match(await panel.innerText(), /Greece/);
     assert.match(await panel.innerText(), /Gain 1 advance for free/);
     assert.match(await panel.innerText(), /Normal advance prerequisites apply/);
     assert.doesNotMatch(await panel.innerText(), /Assassination|Great Ideas/);
+    await panel.getByRole('button', { name: 'Allow card', exact: true }).waitFor();
+    await panel.locator('.decision-option').first().click();
+    await panel.getByRole('button', { name: 'Cancel card', exact: true }).waitFor();
+    assert.match(await panel.locator('.subterfuge-selection-summary').innerText(), /Discard .* to cancel Inspiration/);
+    await panel.locator('.decision-option').first().click();
     const spacing = await panel.locator('.announced-card').evaluate((card) => {
       const header = card.querySelector('.play-card-header').getBoundingClientRect();
       const button = card.querySelector('button').getBoundingClientRect();

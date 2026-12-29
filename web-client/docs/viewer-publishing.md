@@ -3768,6 +3768,19 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.5 / engine 2.0.4 — Subterfuge UI clarity
+
+Subterfuge prompts now frame the publicly declared incoming action card with a
+player-colored accent, showing **Played by** (civilization emblem / colorblind
+ownership symbol, civilization name, and player name), optional **Targeting**
+(with a highlighted **You** badge when targeting the reacting player), and any
+printed resource cost alongside the action cost. Redundant per-card owner bars
+on the reacting player's own hand choices are replaced by a single discard
+section heading, and the sticky footer uses explicit **Allow card** / **Cancel
+card** actions with a selection confirmation banner. Other players see
+`Decide whether to cancel the card` in the waiting status. All 17 locales are
+updated and validated.
+
 # Viewer 0.2.4 / engine 2.0.3 — Tribute Empire with Husbandry
 
 Husbandry now merges its range-two terrain resource choices with existing choices

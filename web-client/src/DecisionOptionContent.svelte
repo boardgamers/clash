@@ -5,11 +5,11 @@
   import CivilizationEmblem from './CivilizationEmblem.svelte';
   import ObjectiveArt from './ObjectiveArt.svelte';
   import ResourceText from './ResourceText.svelte';
-  let { option, id }: { option: Decision['options'][number]; id: string } = $props();
+  let { option, id, hideOwner = false }: { option: Decision['options'][number]; id: string; hideOwner?: boolean } = $props();
 </script>
 
 <span {id} class="decision-option-content">
-  {#if option.owner}<span class="decision-card-owner"><CivilizationEmblem civilization={option.owner.civilization} size={18}/>{option.owner.civilization}{option.owner.you ? ' · You' : ''}</span>{/if}
+  {#if option.owner && !hideOwner}<span class="decision-card-owner"><CivilizationEmblem civilization={option.owner.civilization} size={18}/>{option.owner.civilization}{option.owner.you ? ' · You' : ''}</span>{/if}
   {#if option.card?.kind === 'objective'}
     {#each option.card.objectives as objective, i}
       {#if i}<span class="decision-alternative">or</span>{/if}

@@ -874,6 +874,12 @@ export interface TradeRouteMarketOutcome {
 export interface Decision {
   /** Publicly declared card being considered for Subterfuge, not an opponent hand. */
   pendingActionCard?: number;
+  /** Publicly declared player playing `pendingActionCard`. */
+  pendingActionCardPlayer?: number;
+  /** Publicly declared target player for `pendingActionCard`, when applicable. */
+  pendingActionCardTarget?: number;
+  /** Printed resource cost of `pendingActionCard` (unpaid if cancelled). */
+  pendingActionCardCost?: Pile;
   tradeRouteMarkets?: {
     defaultSelected: number[];
     outcomes: TradeRouteMarketOutcome[];
