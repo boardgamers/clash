@@ -3781,6 +3781,33 @@ discard-after-construction behavior and the Great Mausoleum bottom-discard rule.
 Its regression tests remain in place. Publish the viewer only to `clash/2`;
 no engine upload or live-game modification is required.
 
+### Publication receipt
+
+Published source: `b9e6e2d15ecab8a88506ceff630dfa4483828cd9`, pushed without
+force to `origin/main` and `coyogit/main`. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/52574456112) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/52574456189)
+passed, including all five browser smoke groups.
+
+Svelte checks, Vitest, the full web suite, achievement asset validation, production
+build, restored-card checks at desktop/mobile widths in both themes, and interactive
+Architect construction passed. The restored viewer is byte-identical to the
+pre-styling UI baseline built with the corrected engine.
+
+- Viewer (`0.2.7`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-f32f26dfb3b96b390ad8/viewer.js`
+  — 1,982,585 bytes; SHA-256 `673a09c027515d6e1112ea80555c33af9986376ab8a62fca87b83a071ee2c9be`.
+- Matching sibling `server_bg.wasm`: 10,203,040 bytes; SHA-256
+  `fcfcbe9fd1173a07f759e520878246bb01ed9ee6999230aca089927f1d71074f`.
+- Engine remains `2.0.5`, with the same package URL and SHA-256
+  `4425e9a8cebf604fc910c6fd927e813e2e6a94e24688408d096dd150686ecef7`.
+
+The publisher verified every uploaded viewer asset. Anonymous downloads of the
+viewer, WASM and unchanged engine package match the tested files. The hosted
+engine still passes both Architect discard regressions, including Mausoleum
+bottom order, normal top order, pending saves and Undo/Redo. Engine metadata,
+player counts, lobby options, preferences, settings and tutorial are unchanged.
+No `clash/1` metadata or live game state was modified.
+
 # Viewer 0.2.6 / engine 2.0.5 — Great Architect timing and illustrated cards
 
 Great Architect now discards after its wonder construction completes, as stated
