@@ -3801,7 +3801,31 @@ The desktop-hand smoke also covers 42 action cards and keyboard scrolling.
 
 ### Publication receipt
 
-Publication receipt will be recorded after the verified upload.
+Published source: `ed76498d4719ed4df23168c4275aab48985872d8`, pushed without
+force to both `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/52616015158) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/52616015320) passed,
+including all five browser smoke shards. Initial browser CI caught hand overlap
+with mandatory decision buttons; the released source fixes the stacking order
+and passes the Horse Master, Explorer and Viking cargo regressions.
+
+- Viewer (`0.2.9`, BGS `clash/2`):
+  `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-130b441fb428341a9e40/viewer.js`
+  — 2,000,452 bytes; SHA-256
+  `b062124ee15ce9ee51f6392c19f9d72a6bd7e2ae84f5453d5af53a35a871cd89`.
+- Matching sibling `server_bg.wasm`: 10,201,623 bytes; SHA-256
+  `223baeabd04bf8759125eec03b59c3fdc02996b1f2b3cea6bda07d5c4d737b5c`.
+- Engine **2.0.6** remains at
+  `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/69ea03217b63b207/boardgamers-clash-server-2.0.6.tgz`.
+  No engine upload was performed; its complete metadata object is unchanged.
+
+The publisher anonymously fetched and byte-verified every uploaded viewer asset
+before activation. The activated viewer script and sibling WASM were fetched
+again and matched the tested local bundle exactly. The complete intended viewer
+configuration was verified. Every non-viewer metadata field was compared with
+the pre-publication snapshot and remained unchanged, except the automatic
+`updatedAt` timestamp. No game state, lobby declaration, tutorial, preference,
+achievement or artwork changes were published.
 
 # Viewer 0.2.8 / engine 2.0.6 — Cap-aware smart payments and A/B-tuned bot parameters
 
