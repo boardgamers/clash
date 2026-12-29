@@ -2,8 +2,6 @@
   import { printedCardName, printedCardText } from './card-names';
   import { X, Layers, Zap, Swords, Archive, ScrollText, ChevronDown, BookOpen } from 'lucide-svelte';
   import GreatPersonEffect from './GreatPersonEffect.svelte';
-  import CardFace from './CardFace.svelte';
-  import CardBand from './CardBand.svelte';
   import WonderCard from './WonderCard.svelte';
   import TeammateCards from './TeammateCards.svelte';
   import CardTradeControls from './CardTradeControls.svelte';
@@ -55,7 +53,7 @@
   {#each offers as offer (offer.key)}
     {@const card = $session.view?.cardCatalog?.find(c => c.name === offer.title)}
     {@const event = $session.view?.eventCatalog?.find(c => c.name === offer.title)}
-    <CardFace event={card?.event} label={`Offer: ${printedCardName(offer.title)}`}>
+    <article class="play-card" aria-label={`Offer: ${printedCardName(offer.title)}`}>
       <header class="play-card-header"><h3>{printedCardName(offer.title)}</h3></header>
       {#if card}<GreatPersonEffect {card} />{/if}
       <details class="event-rules">
@@ -82,7 +80,7 @@
           <button disabled={$session.pending} onclick={() => controller.submit({QueueChoice:{key:offer.key,response:null}})}>Cancel queued choice</button>
         </div>
       {/if}
-    </CardFace>
+    </article>
   {/each}
   {#if $session.view?.actionCards?.some((card) => card.tactics)}
     <p class="card-use-rule">
@@ -90,7 +88,7 @@
     </p>
   {/if}
   {#each $session.view?.actionCards ?? [] as card}
-    <CardFace event={card.event}>
+    <article class="play-card">
       <header class="play-card-header">
         <h3>{printedCardName(card.name)}</h3>
         <button
@@ -120,7 +118,7 @@
           <h4>{printedCardName(card.tactics.name)}</h4>
           <p><ResourceText text={card.tactics.description} /></p>
         </section>{/if}
-    </CardFace>
+    </article>
   {:else}{#if !offers.length}<p>No action cards in hand.</p>{/if}{/each}
   <TeammateCards {controller} teammates={$session.view?.teammateCards} kind="action" />
   {:else}
@@ -137,7 +135,6 @@
             {#if i === 0}<span class="top-card">Top card</span>{/if}
             <ChevronDown size={16} />
           </summary>
-          {#if entry.event}<CardBand event={entry.event} compact />{/if}
           <div class="discard-rules">
             <p class="discard-id">{entry.label}</p>
             {#if entry.wonder}<WonderCard card={entry.wonder} />

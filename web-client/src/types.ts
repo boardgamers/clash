@@ -410,7 +410,7 @@ export interface View {
   } | null;
   earlyChoices?: { key: string; title: string; options: { label: string; description: string; response: unknown }[]; selected: unknown | null; cancelOnly?: boolean }[];
   activeEffects?: ActiveEffect[];
-  cardCatalog?: Pick<ActionCard, 'id' | 'name' | 'description' | 'free' | 'tactics' | 'event'>[];
+  cardCatalog?: Pick<ActionCard, 'id' | 'name' | 'description' | 'free' | 'tactics'>[];
   influenceContext?: InfluenceContext | null;
   waitingFor?: { player: number; action: string; source: string | null } | null;
   logOriginNames?: Record<string, string>;
@@ -690,17 +690,11 @@ export interface JournalEntry {
     pending?: string;
   };
 }
-export type EventEffectKind = 'BarbariansSpawn' | 'BarbariansMove' | 'PiratesSpawnAndRaid' | 'ExhaustedLand' | 'GoldDeposits';
-export interface CardEvent {
-  id: number;
-  baseEffectKind?: EventEffectKind | null;
-}
 export interface EventInfo {
   id: number;
   name: string;
   rules: string[];
   baseEffect: string | null;
-  baseEffectKind?: EventEffectKind | null;
   protectionAdvance: string | null;
   protectionSpecialAdvance: string | null;
   minimumCities?: number | null;
@@ -855,7 +849,6 @@ export interface MoveDestination {
   action: Move;
 }
 export interface ActionCard {
-  event?: CardEvent | null;
   researchAdvances?: string[];
   /** No research resource cost; the card's own action/token cost still applies. */
   freeResearch?: boolean;

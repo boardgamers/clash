@@ -3768,6 +3768,19 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.7 — Restore the previous card UI
+
+At the user's request, revert the illustrated card presentation from viewer
+0.2.6: remove the colored event-icon bands, framed titles, and new battle-use
+styling from hands, teammate cards, queued offers, drawn cards, references, and
+discards. These UI components and their supporting frontend types/helpers match
+the pre-styling source. Remove the styling-only components and smoke test.
+
+Engine **2.0.5 remains unchanged**, including the corrected Great Architect
+discard-after-construction behavior and the Great Mausoleum bottom-discard rule.
+Its regression tests remain in place. Publish the viewer only to `clash/2`;
+no engine upload or live-game modification is required.
+
 # Viewer 0.2.6 / engine 2.0.5 — Great Architect timing and illustrated cards
 
 Great Architect now discards after its wonder construction completes, as stated
