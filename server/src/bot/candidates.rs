@@ -124,7 +124,8 @@ fn focused_recruit_candidates(ai: &mut AiActions, game: &Game, player_index: usi
         }
         // Multi-unit batch recruits (2 Infantry, Infantry+Cavalry, Settler+Infantry, Leader+Infantry)
         // so cities with capacity >= 2 can efficiently recruit multiple units in one action!
-        if city.mood_modified_size(player) >= 2 {
+        let cap = city.mood_modified_size(player);
+        if cap >= 2 {
             let mut two_inf = Units::empty();
             two_inf += &UnitType::Infantry;
             two_inf += &UnitType::Infantry;
@@ -147,15 +148,48 @@ fn focused_recruit_candidates(ai: &mut AiActions, game: &Game, player_index: usi
                 combos.push(two_ships);
             }
         }
+        // 3-unit batch recruits for size-3+ / Happy size-2+ cities (matches human ~3 units/Recruit!).
+        if cap >= 3 {
+            let mut three_inf = Units::empty();
+            three_inf += &UnitType::Infantry;
+            three_inf += &UnitType::Infantry;
+            three_inf += &UnitType::Infantry;
+            combos.push(three_inf);
+
+            let mut two_inf_cav = Units::empty();
+            two_inf_cav += &UnitType::Infantry;
+            two_inf_cav += &UnitType::Infantry;
+            two_inf_cav += &UnitType::Cavalry;
+            combos.push(two_inf_cav);
+
+            let mut inf_two_cav = Units::empty();
+            inf_two_cav += &UnitType::Infantry;
+            inf_two_cav += &UnitType::Cavalry;
+            inf_two_cav += &UnitType::Cavalry;
+            combos.push(inf_two_cav);
+
+            let mut set_two_inf = Units::empty();
+            set_two_inf += &UnitType::Settler;
+            set_two_inf += &UnitType::Infantry;
+            set_two_inf += &UnitType::Infantry;
+            combos.push(set_two_inf);
+        }
         if let Some(leader) = player.available_leaders.first() {
             let mut single_leader = Units::empty();
             single_leader += &UnitType::Leader(*leader);
             combos.push(single_leader);
-            if city.mood_modified_size(player) >= 2 {
+            if cap >= 2 {
                 let mut leader_guard = Units::empty();
                 leader_guard += &UnitType::Leader(*leader);
                 leader_guard += &UnitType::Infantry;
                 combos.push(leader_guard);
+            }
+            if cap >= 3 {
+                let mut leader_army = Units::empty();
+                leader_army += &UnitType::Leader(*leader);
+                leader_army += &UnitType::Infantry;
+                leader_army += &UnitType::Infantry;
+                combos.push(leader_army);
             }
         }
 

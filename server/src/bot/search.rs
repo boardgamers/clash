@@ -537,7 +537,19 @@ fn evaluate_combat_branch(
     // Expected strategic value of winning the battle vs expected casualty & Leader-loss costs.
     let mut win_reward = params.attack_favorable_bonus;
     if enemy_city {
-        win_reward += params.attack_city_bonus + params.found_city_base * 0.5;
+        // Capturing a city (Barbarian or opponent!) is a massive swing: free city without
+        // Settler + Move + Found, plus opponent loss in 1v1!
+        win_reward += params.attack_city_bonus + params.found_city_base * 0.95;
+        if !is_npc {
+            let human_rivals = pre_move
+                .players
+                .iter()
+                .filter(|o| o.is_human() && o.index != player_index)
+                .count();
+            if human_rivals == 1 {
+                win_reward += 5.5;
+            }
+        }
     }
     if is_npc {
         win_reward += params.attack_barbarian_bonus;

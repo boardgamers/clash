@@ -39,6 +39,24 @@ pub fn evaluate_state_with_context(
     };
     score += f64::from(player.victory_points(game)) * vp_mult;
 
+    // 1b. Influenced foreign city pieces owned by us (Cultural Influence yields +1 VP and
+    //     steals opponent building yield & city capacity — big swing, especially in 1v1!).
+    let foreign_pieces_owned: usize = game
+        .players
+        .iter()
+        .filter(|other| other.index != player_index)
+        .flat_map(|other| other.cities.iter())
+        .map(|city| city.pieces.buildings(Some(player_index)).len())
+        .sum();
+    if foreign_pieces_owned > 0 {
+        let piece_val = if ctx.human_opponents_count == 1 {
+            5.8
+        } else {
+            4.4
+        };
+        score += (foreign_pieces_owned as f64) * piece_val;
+    }
+
     // 2. Cities, buildings, Wonders, and real Clash mood-modified output (`mood_modified_size`).
     //    Keep the expansion ladder strictly monotonic:
     //    Settler in capital (~10) < Settler on good site (~19) < Founded City (~34+)!
@@ -435,23 +453,57 @@ pub fn evaluate_state_with_context(
                     0.7
                 };
                 score += uval * scale * mobility;
-                // Reward positioning mobile armies (2+ units on same tile) closer to nearby
-                // Barbarian cities so the bot actively marches out to clear them for Gold + cities!
-                if ctx.has_tactics && !ctx.nearby_barbarian_cities.is_empty() {
+                // Reward positioning mobile armies (2+ units on same tile) closer to Barbarian
+                // cities (free city + Gold!) and, in 1v1 or against undefended cities, closer
+                // to vulnerable opponent cities while keeping home defense covered!
+                if ctx.has_tactics {
                     let stack_size = player
                         .units
                         .iter()
                         .filter(|o| o.position == unit.position && o.unit_type.is_army_unit())
                         .count();
                     if stack_size >= 2 {
-                        if let Some(min_dist) = ctx
-                            .nearby_barbarian_cities
+                        let barb_dist = ctx
+                            .enemy_cities
                             .iter()
-                            .map(|b| unit.position.distance(*b))
-                            .min()
+                            .filter(|(_, is_npc, _)| *is_npc)
+                            .map(|(b, _, _)| unit.position.distance(*b))
+                            .min();
+                        if let Some(min_dist) = barb_dist
+                            && min_dist <= 5
                         {
-                            let proximity = (4u32.saturating_sub(min_dist.min(4))) as f64;
-                            score += proximity * 0.9;
+                            let proximity = (5u32.saturating_sub(min_dist)) as f64;
+                            // Cap per-stack contribution so 2-3 unit stacks actively march out!
+                            let unit_share =
+                                1.9 / (stack_size.max(2) as f64) * (stack_size.min(3) as f64);
+                            score += proximity * unit_share;
+                        } else if stack_size >= 3
+                            || (stack_size >= 2 && ctx.human_opponents_count == 1)
+                        {
+                            // Offensive pressure toward weakest reachable rival city (strongest
+                            // in zero-sum 1v1; opportunistic in multiplayer against undefended cities).
+                            let target = ctx
+                                .enemy_cities
+                                .iter()
+                                .filter(|(_, is_npc, def_s)| {
+                                    !*is_npc
+                                        && (ctx.human_opponents_count == 1
+                                            || (*def_s <= 1.0 && stack_size >= 2))
+                                })
+                                .map(|(ep, _, def_s)| (unit.position.distance(*ep), *def_s))
+                                .min_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+                            if let Some((d, def_s)) = target
+                                && d <= 6
+                                && ((stack_size as f64) >= def_s + 1.0 || def_s == 0.0)
+                            {
+                                let proximity = (6u32.saturating_sub(d)) as f64;
+                                let weight = if ctx.human_opponents_count == 1 {
+                                    1.25
+                                } else {
+                                    0.55
+                                };
+                                score += proximity * weight;
+                            }
                         }
                     }
                 }
@@ -606,9 +658,9 @@ pub fn evaluate_state_with_context(
         .collect();
     action_card_values.sort_by(|a, b| b.total_cmp(a));
     for (idx, val) in action_card_values.into_iter().enumerate() {
-        let hand_scale = if idx < 4 {
+        let hand_scale = if idx < 5 {
             1.0
-        } else if idx < 6 {
+        } else if idx < 7 {
             0.55
         } else {
             0.25
@@ -696,8 +748,9 @@ fn action_card_hand_value(game: &Game, card_id: u8, ctx: &GameContextIR) -> f64 
             // enemies actually appear (or until Tactics lets us build a mobile army!).
             5.2
         }
-        "Quick Advance" | "City Development" | "Militia" | "Mercenaries" | "Mass Production"
-        | "Explorer" | "Synergies" | "Ideas" | "Great Ideas" | "Production Focus" => 4.0,
-        _ => 3.4,
+        "Quick Advance" | "City Development" | "Mass Production" | "Production Focus"
+        | "Synergies" | "Great Ideas" | "Ideas" | "New Ideas" | "Explorer" => 4.9,
+        "Militia" | "Mercenaries" | "Inspiration" => 4.2,
+        _ => 3.6,
     }
 }

@@ -70,6 +70,8 @@ pub enum StrategicTag {
 #[derive(Clone, Debug)]
 pub struct GameContextIR {
     pub player_index: usize,
+    /// Number of rival human opponents (1 = zero-sum 1v1; >=2 = multiplayer).
+    pub human_opponents_count: usize,
     pub age: u32,
     pub round: u32,
     pub phase: GamePhaseIR,
@@ -364,6 +366,13 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         GamePhaseIR::Mid
     };
 
+    let human_opponents_count = game
+        .players
+        .iter()
+        .filter(|o| {
+            o.is_human() && o.index != player_index && !are_teammates(game, player_index, o.index)
+        })
+        .count();
     let target_cities = if phase == GamePhaseIR::Early {
         params.target_cities_early
     } else {
@@ -705,6 +714,7 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
 
     GameContextIR {
         player_index,
+        human_opponents_count,
         age: game.age,
         round: game.round,
         phase,
@@ -1101,13 +1111,27 @@ fn extract_playing_ir(
         }
         PlayingAction::InfluenceCultureAttempt(attempt) => {
             let mut ir = ActionIR::new(ActionKindIR::Influence);
-            ir.vp_gain = 0.45;
+            let pos = attempt.selected_structure.position;
+            let targets_human = game
+                .try_get_any_city(pos)
+                .is_some_and(|c| game.player(c.player_index).is_human());
+            ir.vp_gain = if targets_human && ctx.human_opponents_count == 1 {
+                1.0
+            } else {
+                0.6
+            };
             ir.economic_value = params.influence_culture_base;
-            if game
-                .try_get_any_city(attempt.selected_structure.position)
-                .is_some()
-            {
+            if targets_human {
+                ir.economic_value += if ctx.human_opponents_count == 1 {
+                    2.4
+                } else {
+                    1.4
+                };
+            } else if game.try_get_any_city(pos).is_some() {
                 ir.economic_value += 1.0;
+            }
+            if ctx.age >= 3 && player.resources.culture_tokens >= 2 {
+                ir.economic_value += 1.4;
             }
             ir
         }
@@ -1120,10 +1144,22 @@ fn extract_playing_ir(
                 .civil_card
                 .name
                 .as_str();
-            // "Quick Advance" (printed "Advance": 1 culture -> free Advance, no event token)
-            // is almost always worth playing!
+            // High-tempo civil Action Cards should be PLAYED rather than discarded via Bartering!
             if card_name == "Quick Advance" {
                 ir.card_value += 5.5;
+            } else if matches!(
+                card_name,
+                "City Development"
+                    | "Production Focus"
+                    | "Mass Production"
+                    | "Synergies"
+                    | "Great Ideas"
+                    | "Ideas"
+                    | "New Ideas"
+                    | "Explorer"
+                    | "Inspiration"
+            ) {
+                ir.card_value += 3.5;
             }
             // Hold reactive spawn cards (`Militia` / `Mercenaries`) until there is an actual
             // threat or a mobile army (`has_tactics`) to reinforce instead of burning Culture
@@ -1160,13 +1196,13 @@ fn extract_playing_ir(
             let mut ir = ActionIR::new(ActionKindIR::CustomAction);
             ir.economic_value = match custom.action {
                 crate::content::custom_actions::CustomActionType::Bartering => {
-                    // Bartering trades a hand card for 1 Gold/Culture — only proactively
-                    // attractive when hand is full (4+ cards); otherwise let lookahead decide
-                    // if that 1 Gold/Culture immediately unlocks a stronger play this turn.
+                    // Curb Bartering spam: only proactively attractive when hand is genuinely
+                    // overflowing (6+ cards); otherwise let lookahead pick it ONLY when that
+                    // 1 Gold/Culture immediately unlocks a bigger play this turn!
                     let total_cards = player.action_cards.len()
                         + player.objective_cards.len()
                         + player.wonder_cards.len();
-                    if total_cards >= 5 { 2.5 } else { 0.4 }
+                    if total_cards >= 6 { 1.5 } else { -1.2 }
                 }
                 _ => params.custom_action_base,
             };
@@ -1387,25 +1423,53 @@ fn extract_movement_ir(
                 }
             }
 
-            // 4. Army defending a threatened city or repositioning toward targets.
+            // 4. Army defending a threatened city OR marching out to conquer Barbarian / enemy cities!
             if !army_units.is_empty() && defender_strength_at(game, player.index, dest).is_none() {
+                let start_under_human_threat = ctx
+                    .enemy_stacks
+                    .iter()
+                    .any(|(ep, is_npc, _)| !*is_npc && ep.distance(start) <= 2);
+                let marching_on_barb_city = army_units.len() >= 2
+                    && ctx
+                        .enemy_cities
+                        .iter()
+                        .filter(|(_, is_npc, _)| *is_npc)
+                        .any(|(bp, _, _)| dest.distance(*bp) < start.distance(*bp));
+
                 if ctx.threatened_cities.contains(&dest) && !ctx.threatened_cities.contains(&start)
                 {
                     ir.military_delta += params.defend_threatened_city_bonus;
                     ir.tag(StrategicTag::Defense);
+                } else if start_under_human_threat && ctx.threatened_cities.contains(&start) {
+                    // Never abandon a city facing an imminent human enemy stack!
+                    ir.military_delta -= params.defend_threatened_city_bonus * 0.85;
+                } else if marching_on_barb_city {
+                    // Freeing a 2+ unit stack to conquer a nearby Barbarian city earns a free city
+                    // + Gold without spending a Settler + Move + Found!
+                    ir.military_delta += 3.6;
+                    ir.tag(StrategicTag::FavorableAttack);
                 } else if ctx.threatened_cities.contains(&start) {
-                    // Don't abandon a threatened city!
-                    ir.military_delta -= params.defend_threatened_city_bonus * 0.8;
-                } else if let Some((target_pos, _, _)) = ctx
+                    // Don't wander randomly away from a threatened city.
+                    ir.military_delta -= params.defend_threatened_city_bonus * 0.6;
+                } else if let Some((target_pos, is_npc, def_str)) = ctx
                     .enemy_cities
                     .iter()
-                    .min_by_key(|(p, _, _)| p.distance(start))
+                    .min_by_key(|(p, is_npc, _)| (usize::from(!*is_npc), p.distance(start)))
                 {
                     let d_before = start.distance(*target_pos);
                     let d_after = dest.distance(*target_pos);
-                    if d_after < d_before && attack_str >= 2.0 {
-                        ir.military_delta +=
-                            params.reposition_toward_front_weight * f64::from(d_before - d_after);
+                    let strong_enough = if *is_npc {
+                        army_units.len() >= 2
+                    } else if ctx.human_opponents_count == 1 {
+                        army_units.len() >= 3 || (*def_str <= 1.2 && army_units.len() >= 2)
+                    } else {
+                        *def_str <= 1.0 && army_units.len() >= 2
+                    };
+                    if d_after < d_before && strong_enough {
+                        let mult = if *is_npc { 1.45 } else { 1.15 };
+                        ir.military_delta += params.reposition_toward_front_weight
+                            * mult
+                            * f64::from(d_before - d_after);
                     }
                 }
                 // Moving adjacent to an unexplored region to explore next step.

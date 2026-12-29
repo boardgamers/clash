@@ -2267,3 +2267,111 @@ fn bot_preserves_happy_city_instead_of_double_activating_for_routine_collect() {
         "double-activating a Happy capital for a routine 2-resource Collect must lose eval ({before_val:.2} vs {after_val:.2})"
     );
 }
+
+#[test]
+fn bot_marches_out_to_conquer_barbarian_cities_generates_3_unit_recruits_and_values_influence() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::bot::candidates::generate_candidates;
+    use server::bot::eval::evaluate_state;
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::city::MoodState;
+    use server::map::Terrain;
+    use server::movement::{MoveUnits, MovementAction};
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+    use server::unit::{Unit, UnitType};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-barb-march-3recruit-influence".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game = server::board_history::execute(game, Action::ChooseCivilization("Rome".into()), first)
+        .unwrap();
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Greece".into()), second)
+            .unwrap();
+    let seat = game.active_player();
+    let opp = 1 - seat;
+    let cap = game.player(seat).cities[0].position;
+
+    // 1. Place a Barbarian city 2 hexes away -> capital is in `threatened_cities`, yet marching
+    //    a 2-Infantry stack OUT toward the Barbarian city must be rewarded (NOT trapped by -6.4)!
+    let mid = cap.neighbors()[0];
+    let barb_pos = mid
+        .neighbors()
+        .into_iter()
+        .find(|&n| n != cap && !cap.is_neighbor(n))
+        .unwrap();
+    game.map.tiles.insert(mid, Terrain::Fertile);
+    game.map.tiles.insert(barb_pos, Terrain::Fertile);
+    game.player_mut(seat).advances.insert(Advance::Tactics);
+    game.player_mut(seat).units = vec![
+        Unit::new(seat, cap, UnitType::Infantry, 10),
+        Unit::new(seat, cap, UnitType::Infantry, 11),
+    ];
+    game.player_mut(seat).next_unit_id = 12;
+    let barb_idx = game
+        .players
+        .iter()
+        .find(|p| p.civilization.is_barbarian())
+        .unwrap()
+        .index;
+    game.player_mut(barb_idx)
+        .cities
+        .push(server::city::City::new(barb_idx, barb_pos));
+    game.player_mut(barb_idx)
+        .units
+        .push(Unit::new(barb_idx, barb_pos, UnitType::Infantry, 88));
+
+    let ctx = analyze_game(&game, seat, &params);
+    assert_eq!(ctx.human_opponents_count, 1);
+    let march = Action::Movement(MovementAction::Move(MoveUnits::new(
+        vec![10, 11],
+        mid,
+        None,
+        ResourcePile::empty(),
+    )));
+    let march_score = score_action(
+        &extract_ir(&game, seat, &march, &ctx, &params),
+        &ctx,
+        &params,
+    );
+    assert!(
+        march_score > 1.0,
+        "2-Infantry stack marching out toward Barbarian city must be positively scored, not trapped ({march_score:.2})"
+    );
+
+    // 2. Size-3 effective capacity city generates 3-unit batch recruit candidates!
+    let mut rec_game = game.clone();
+    rec_game.player_mut(seat).cities[0].mood_state = MoodState::Happy;
+    rec_game.player_mut(seat).cities[0].pieces.academy = Some(seat);
+    rec_game.player_mut(seat).resources = ResourcePile::food(4) + ResourcePile::ore(4);
+    let rec_ctx = analyze_game(&rec_game, seat, &params);
+    let cands = generate_candidates(&rec_game, seat, &rec_ctx, &params);
+    assert!(
+        cands.iter().any(|a| matches!(
+            a,
+            Action::Playing(PlayingAction::Recruit(r)) if r.units.amount() == 3
+        )),
+        "Happy size-2 city (capacity 3) must generate 3-unit batch recruit candidates"
+    );
+
+    // 3. Owning an influenced foreign building inside opponent's city adds strong eval value!
+    let before_inf = evaluate_state(&game, seat, &params);
+    let mut after_inf = game.clone();
+    after_inf.player_mut(opp).cities[0].pieces.academy = Some(seat);
+    let after_inf_val = evaluate_state(&after_inf, seat, &params);
+    assert!(
+        after_inf_val > before_inf + 4.5,
+        "owning an influenced building in opponent's city must strongly boost eval ({after_inf_val:.2} vs {before_inf:.2})"
+    );
+}
