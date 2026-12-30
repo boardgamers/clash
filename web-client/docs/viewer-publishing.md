@@ -3781,6 +3781,32 @@ automatically if Japan allows the card, and are discarded without running any
 queued moves if Japan cancels the card. All 17 locales are updated and
 validated.
 
+### Publication receipt
+
+Published source: `8bc39943e2210137d27f95a7e66ab0e3de473bd9`, pushed without
+force to `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/52856309286) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/52856309177)
+triggered on `origin/main`.
+
+Local verification passed: `cargo fmt --check`, 271 Rust library tests, 33
+`action_queue_tests`, 11 `calendar_preview_tests`, `svelte-check` (0 errors, 0
+warnings), 14 Vitest tests, full `npm test` (including 17-locale validation and
+achievement asset checks), `subterfuge-smoke.mjs`, and `cultural-awe-smoke.mjs`.
+
+- Viewer (`0.2.11`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-081e55d554597eb5ae14/viewer.js`
+  — 2,000,772 bytes; SHA-256 `b3958c0e2aa8cbd0227494a7ad89084715f2f6a8e838cca7559a1f1d01cf4253`.
+- Matching sibling `server_bg.wasm`: 10,194,707 bytes; SHA-256
+  `95ea8e820fdebbee529e408a46b746fa02e228da55163dabf45c28e52a608a0f`.
+- Engine (`2.0.7`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/398e94fa091310cf/boardgamers-clash-server-2.0.7.tgz`
+  — 2,139,327 bytes; SHA-256 `398e94fa091310cfe89c560ac386b8a706c98c476796d6bd0cbac6c912c110f9`.
+
+All three hosted artifacts were downloaded anonymously and byte-compared with the
+tested local builds. Live `clash/2` metadata confirms viewer
+`assets-081e55d554597eb5ae14` and engine `2.0.7`; supported player counts, lobby
+options, preferences, settings and tutorial are unchanged. No `clash/1` metadata
+or live game state was modified.
+
 # Viewer 0.2.10 — Turn progress dots on player cards
 
 Player cards show the current turn's action budget instead of the redundant
