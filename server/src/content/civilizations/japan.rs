@@ -77,6 +77,15 @@ pub(crate) fn on_declare_card(game: &mut Game, a: CardAnnouncement) -> Result<()
         return Ok(());
     };
     if a.cancelled {
+        // Conditional "if allowed" queues must never execute when Subterfuge
+        // cancels the declared card; discard the plan and return control cleanly.
+        if game
+            .action_plan
+            .as_ref()
+            .is_some_and(|plan| plan.player == a.player && plan.subterfuge)
+        {
+            game.action_plan = None;
+        }
         crate::action_card::discard_action_card(
             game,
             a.player,

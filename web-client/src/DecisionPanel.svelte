@@ -346,9 +346,9 @@
 >
   {#if decision.endOfAge && !razeChoice}<span class="tiny-label">END OF AGE</span>{/if}
   <header class="decision-heading">
-    {#if canCancelAbility($session.game, $session.view)}
+    {#if !$session.planning && canCancelAbility($session.game, $session.view)}
       <button class="icon-button" aria-label="Cancel ability" title="Cancel ability" disabled={$session.pending} onclick={() => controller.submit('Undo')}><X size={18} /></button>
-    {:else if $session.view?.canUndo && $session.game?.events?.some((event) => typeof event.event_type === 'object' && event.event_type !== null && 'CustomAction' in event.event_type)}
+    {:else if !$session.planning && $session.view?.canUndo && $session.game?.events?.some((event) => typeof event.event_type === 'object' && event.event_type !== null && 'CustomAction' in event.event_type)}
       <button class="icon-button" aria-label="Back" title="Back" disabled={$session.pending} onclick={() => controller.submit('Undo')}><ArrowLeft size={17} /></button>
     {:else if $session.view?.canUndo && !$session.planning && !$session.playback && !$session.inspection}
       <button class="icon-button decision-undo" aria-label="Undo last action" title="Undo last action" disabled={$session.pending} onclick={() => controller.submit('Undo')}><Undo2 size={17} /></button>

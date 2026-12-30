@@ -318,6 +318,7 @@ fn independent_private_queue_updates_remain_available_during_a_preview() {
         key: "failed-plan".into(),
         actions: vec![],
         waiting: false,
+        subterfuge: false,
         error: Some("The earlier choice has changed; review your plan".into()),
     });
     let open = play(game, calendar());

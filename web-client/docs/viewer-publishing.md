@@ -3768,6 +3768,19 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.11 / engine 2.0.7 — Conditional Subterfuge action queuing
+
+Players waiting on Japan's Subterfuge reaction can now queue follow-up moves
+conditionally (`Subterfuge (if allowed)`). The planner simulates Japan allowing
+the declared card for deterministic, non-hidden cards (such as Inspiration,
+Assassination, Negotiations, Good Ideas, etc.) while excluding cards that reveal
+hands, draw from decks, roll dice, explore hidden regions, or hand off to
+another opponent prompt (Spy, Cultural Awe, New Plans/Goals, Great Seer,
+Technology Trade). Queued plans remain strictly private (`strip_secret`), replay
+automatically if Japan allows the card, and are discarded without running any
+queued moves if Japan cancels the card. All 17 locales are updated and
+validated.
+
 # Viewer 0.2.10 — Turn progress dots on player cards
 
 Player cards show the current turn's action budget instead of the redundant

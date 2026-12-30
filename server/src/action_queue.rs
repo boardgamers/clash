@@ -16,6 +16,8 @@ pub struct Plan {
     pub key: String,
     pub actions: Vec<Action>,
     pub waiting: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub subterfuge: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -58,6 +60,16 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
                 && game.cache.get_action_card(card.id).civil_card.name == "Technology Trade" =>
         {
             "Choosing an advance"
+        }
+        (
+            PersistentEventType::DeclareActionCard(announcement),
+            EventOrigin::SpecialAdvance(crate::special_advance::SpecialAdvance::Subterfuge),
+            PersistentEventRequest::SelectHandCards(_),
+        ) if announcement.player == player
+            && !announcement.cancelled
+            && subterfuge_allowed_base(game, player).is_some() =>
+        {
+            "Subterfuge (if allowed)"
         }
         (
             PersistentEventType::Incident(i),
@@ -237,6 +249,82 @@ pub fn offer(game: &Game, player: usize) -> Option<(String, String)> {
         )
     );
     Some((key, label.into()))
+}
+
+fn subterfuge_announcement(
+    game: &Game,
+    player: usize,
+) -> Option<&crate::content::civilizations::japan::CardAnnouncement> {
+    if game.events.len() != 1 {
+        return None;
+    }
+    let event = game.events.last()?;
+    let handler = event.player.handler.as_ref()?;
+    match (&event.event_type, &handler.origin, &handler.request) {
+        (
+            PersistentEventType::DeclareActionCard(announcement),
+            EventOrigin::SpecialAdvance(crate::special_advance::SpecialAdvance::Subterfuge),
+            PersistentEventRequest::SelectHandCards(_),
+        ) if announcement.player == player && !announcement.cancelled => Some(announcement),
+        _ => None,
+    }
+}
+
+/// Simulates Japan declining Subterfuge to obtain a safe "if allowed" planning
+/// base. Rejects cards that reveal hidden hands, draw from decks, roll dice,
+/// explore hidden regions, or hand control to another player.
+fn subterfuge_allowed_base(game: &Game, player: usize) -> Option<Game> {
+    let announcement = subterfuge_announcement(game, player)?;
+    // Spy (7/8) reveals an opponent hand; Cultural Awe (15/16) opens influence
+    // rolls; New Plans (31/32) and Great Seer draw hidden objective cards after
+    // payment; Technology Trade (39/40) hands off to the trade partner right
+    // after the owner's advance pick (and already offers its own queue there).
+    if matches!(announcement.card, 7 | 8 | 15 | 16 | 31 | 32 | 39 | 40)
+        || game.cache.get_civil_card(announcement.card).name == "Great Seer"
+    {
+        return None;
+    }
+    let japan = game.active_player();
+    let before = serde_json::to_value(game.cloned_data()).ok()?;
+    let mut clone = game.clone();
+    clone.action_plan = None;
+    let allowed = try_execute_action(
+        clone,
+        Action::Response(crate::content::persistent_events::EventResponse::SelectHandCards(vec![])),
+        japan,
+    )
+    .ok()?;
+    if allowed.active_player() != player
+        || allowed
+            .events
+            .iter()
+            .any(|event| matches!(event.event_type, PersistentEventType::ExploreResolution(_)))
+    {
+        return None;
+    }
+    let after = serde_json::to_value(allowed.cloned_data()).ok()?;
+    if before["rng"] != after["rng"]
+        || before["dice_roll_log"] != after["dice_roll_log"]
+        || [
+            "incidents_left",
+            "wonders_left",
+            "action_cards_left",
+            "objective_cards_left",
+        ]
+        .iter()
+        .any(|key| {
+            after[*key].as_array().map_or(0, Vec::len) < before[*key].as_array().map_or(0, Vec::len)
+        })
+        || after["map"]["unexplored_blocks"]
+            .as_array()
+            .map_or(0, Vec::len)
+            < before["map"]["unexplored_blocks"]
+                .as_array()
+                .map_or(0, Vec::len)
+    {
+        return None;
+    }
+    Some(allowed)
 }
 
 /// Claiming a Great Person sets `consumed` and `selected_player` for the card
@@ -463,15 +551,20 @@ pub fn project(game: &Game, player: usize, actions: &[Action]) -> Result<Game, S
     if offer(game, player).is_none() {
         return Err("Planning is no longer available".into());
     }
-    let mut projected = game.clone();
-    projected.events.clear();
+    let mut projected = if let Some(allowed) = subterfuge_allowed_base(game, player) {
+        allowed
+    } else {
+        let mut projected = game.clone();
+        projected.events.clear();
+        projected
+    };
     projected.action_plan = None;
     for p in &mut projected.players {
         if p.index != player {
             p.objective_opportunities.clear();
         }
     }
-    if !projected.player(player).objective_opportunities.is_empty() {
+    if projected.events.is_empty() && !projected.player(player).objective_opportunities.is_empty() {
         let opportunities =
             std::mem::take(&mut projected.player_mut(player).objective_opportunities);
         crate::objective_card::present_objective_cards(&mut projected, player, opportunities);
@@ -521,6 +614,7 @@ pub fn save(
         key: key.into(),
         actions,
         waiting,
+        subterfuge: subterfuge_announcement(game, player).is_some(),
         error: None,
     });
     Ok(())
@@ -546,7 +640,8 @@ pub fn resume(mut game: Game) -> Game {
                     Some(Action::Response(
                         crate::content::persistent_events::EventResponse::SelectHandCards(_)
                     ))
-                )));
+                ))
+            || (plan.subterfuge && matches!(plan.actions.first(), Some(Action::Response(_)))));
     if !ready_to_replay {
         game.action_plan = Some(plan);
         return game;

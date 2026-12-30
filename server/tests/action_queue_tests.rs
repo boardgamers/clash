@@ -1820,3 +1820,203 @@ fn heavy_flood_vermin_and_fire_open_queue_while_reformation_and_pre_owner_stay_c
         "Reformation modifies the turn owner's city and must not open planning"
     );
 }
+
+fn setup_subterfuge_game(p0_cards: Vec<u8>) -> Game {
+    let mut data: GameData =
+        serde_json::from_str(include_str!("test_games/action_cards/tech_trade.json")).unwrap();
+    data.options.civilization = server::game::CivSetupOption::ChooseCivilization;
+    let cache = Cache::new(&data.options);
+    let mut game = Game::from_data(data, cache, GameContext::Play);
+    game.current_player_index = 0;
+    game.actions_left = 3;
+    game.round = 1;
+    let greece = game.cache.get_civilization("Greece").clone();
+    let japan = game.cache.get_civilization("Japan").clone();
+    game.player_mut(0).civilization = greece;
+    game.player_mut(1).civilization = japan;
+    game.player_mut(1)
+        .advances
+        .insert(server::advance::Advance::Tactics);
+    game.player_mut(1)
+        .advances
+        .insert(server::advance::Advance::Husbandry);
+    game.player_mut(1)
+        .advances
+        .insert(server::advance::Advance::Storage);
+    let p0_city = game.player(0).cities[0].position;
+    game.player_mut(1).units[0].position = p0_city;
+    game.player_mut(1).units[0].unit_type = server::unit::UnitType::Infantry;
+    game.player_mut(0).action_cards = p0_cards;
+    game.player_mut(1).action_cards = vec![9];
+    game.player_mut(0).resources = ResourcePile::culture_tokens(2);
+    let cache = game.cache.clone();
+    Game::from_data(game.data(), cache, GameContext::Play)
+}
+
+#[test]
+fn subterfuge_inspiration_queues_conditionally_and_resumes_or_cancels() {
+    let game = setup_subterfuge_game(vec![4]);
+    let mut declared = board_history::execute(
+        game,
+        action(serde_json::json!({"Playing": {"ActionCard": 4}})),
+        0,
+    )
+    .unwrap();
+    assert_eq!(declared.active_player(), 1);
+    let (key, label) =
+        action_queue::offer(&declared, 0).expect("Inspiration offers Subterfuge queue");
+    assert_eq!(label, "Subterfuge (if allowed)");
+    assert!(action_queue::offer(&declared, 1).is_none());
+    let stripped_p0 = server::game_api::strip_secret(declared.clone(), Some(0));
+    assert_eq!(
+        action_queue::offer(&stripped_p0, 0).unwrap().0,
+        key,
+        "stripped and authoritative Subterfuge planning keys must match"
+    );
+
+    let queued = vec![
+        action(serde_json::json!({"Response": {"SelectAdvance": "Husbandry"}})),
+        action(serde_json::json!({"Playing": "EndTurn"})),
+    ];
+    action_queue::save(&mut declared, 0, &key, queued, false).unwrap();
+    assert!(declared.action_plan.as_ref().unwrap().subterfuge);
+    assert!(
+        server::game_api::strip_secret(declared.clone(), Some(1))
+            .action_plan
+            .is_none(),
+        "Japan must not see Greece's queued plan"
+    );
+    // Survives save/reload before Japan responds.
+    let reloaded_data: GameData =
+        serde_json::from_str(&serde_json::to_string(&declared.cloned_data()).unwrap()).unwrap();
+    let reloaded = Game::from_data(reloaded_data, declared.cache.clone(), GameContext::Play);
+
+    // Branch 1: Japan allows -> queued Husbandry + EndTurn execute automatically.
+    let allowed = board_history::execute(
+        reloaded.clone(),
+        action(serde_json::json!({"Response": {"SelectHandCards": []}})),
+        1,
+    )
+    .unwrap();
+    assert!(allowed.action_plan.is_none());
+    assert!(allowed.events.is_empty());
+    assert!(
+        allowed
+            .player(0)
+            .has_advance(server::advance::Advance::Husbandry)
+    );
+    assert_eq!(allowed.current_player_index, 1);
+
+    // Branch 2: Japan cancels -> queue is discarded and zero queued moves run.
+    let cancelled = board_history::execute(
+        reloaded,
+        action(serde_json::json!({"Response": {"SelectHandCards": [{"ActionCard": 9}]}})),
+        1,
+    )
+    .unwrap();
+    assert!(cancelled.action_plan.is_none());
+    assert!(cancelled.events.is_empty());
+    assert!(
+        !cancelled
+            .player(0)
+            .has_advance(server::advance::Advance::Husbandry)
+    );
+    assert_eq!(cancelled.current_player_index, 0);
+    assert_eq!(cancelled.active_player(), 0);
+    assert_eq!(cancelled.actions_left, 3);
+}
+
+#[test]
+fn subterfuge_assassination_queues_payment_and_preserves_culture_on_cancel() {
+    let game = setup_subterfuge_game(vec![27]);
+    let mut declared = board_history::execute(
+        game,
+        action(serde_json::json!({"Playing": {"ActionCard": 27}})),
+        0,
+    )
+    .unwrap();
+    assert_eq!(declared.active_player(), 1);
+    let (key, label) =
+        action_queue::offer(&declared, 0).expect("Assassination offers Subterfuge queue");
+    assert_eq!(label, "Subterfuge (if allowed)");
+
+    // Assassination asks for its 1-culture payment when allowed, after which
+    // follow-up actions (like EndTurn) can be queued too.
+    action_queue::save(
+        &mut declared,
+        0,
+        &key,
+        vec![
+            action(serde_json::json!({"Response": {"Payment": [{"culture_tokens": 1}]}})),
+            action(serde_json::json!({"Playing": "EndTurn"})),
+        ],
+        false,
+    )
+    .unwrap();
+
+    // Branch 1: Japan allows -> culture paid, Assassination active, EndTurn runs.
+    let allowed = board_history::execute(
+        declared.clone(),
+        action(serde_json::json!({"Response": {"SelectHandCards": []}})),
+        1,
+    )
+    .unwrap();
+    assert!(allowed.action_plan.is_none());
+    assert_eq!(allowed.player(0).resources.culture_tokens, 1);
+    assert_eq!(allowed.current_player_index, 1);
+    // Assassination consumed 1 action from Japan when Japan's turn started after EndTurn.
+    assert_eq!(allowed.actions_left, 2);
+
+    // Branch 2: Japan cancels -> queue discarded, culture untouched, still Greece's turn.
+    let cancelled = board_history::execute(
+        declared,
+        action(serde_json::json!({"Response": {"SelectHandCards": [{"ActionCard": 9}]}})),
+        1,
+    )
+    .unwrap();
+    assert!(cancelled.action_plan.is_none());
+    assert_eq!(cancelled.player(0).resources.culture_tokens, 2);
+    assert_eq!(cancelled.current_player_index, 0);
+    assert_eq!(cancelled.active_player(), 0);
+    assert!(!cancelled.permanent_effects.iter().any(|e| matches!(
+        e,
+        server::content::effects::PermanentEffect::AssassinationLoseAction(_)
+    )));
+}
+
+#[test]
+fn subterfuge_excludes_spy_tech_trade_and_draw_cards() {
+    // Spy (7): reveals opponent's hand -> never offers Subterfuge queue.
+    let spy = setup_subterfuge_game(vec![7]);
+    let spy = board_history::execute(
+        spy,
+        action(serde_json::json!({"Playing": {"ActionCard": 7}})),
+        0,
+    )
+    .unwrap();
+    assert_eq!(spy.active_player(), 1);
+    assert!(action_queue::offer(&spy, 0).is_none());
+
+    // Technology Trade (39): hands off to partner right after owner's advance pick -> excluded during Subterfuge.
+    let trade = setup_subterfuge_game(vec![39]);
+    let trade = board_history::execute(
+        trade,
+        action(serde_json::json!({"Playing": {"ActionCard": 39}})),
+        0,
+    )
+    .unwrap();
+    assert_eq!(trade.active_player(), 1);
+    assert!(action_queue::offer(&trade, 0).is_none());
+
+    // New Goals (31): immediately draws objective cards -> excluded by deck-shrink guard.
+    let mut goals = setup_subterfuge_game(vec![31]);
+    goals.player_mut(0).objective_cards = vec![1];
+    let goals = board_history::execute(
+        goals,
+        action(serde_json::json!({"Playing": {"ActionCard": 31}})),
+        0,
+    )
+    .unwrap();
+    assert_eq!(goals.active_player(), 1);
+    assert!(action_queue::offer(&goals, 0).is_none());
+}

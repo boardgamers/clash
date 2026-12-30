@@ -1151,3 +1151,54 @@ test('known local Calendar stays local across an optimistic move acknowledgement
     assert.equal(app.session().view!.canUndo, true);
   } finally { app.close(); }
 });
+
+test('Subterfuge conditional queue projects Inspiration, replays when allowed, and clears cleanly when cancelled', async () => {
+  let raw = await engine.init(2, [], { civilization: 'ChooseCivilization' }, 'subterfuge-queue', {});
+  for (const civ of ['Greece', 'Japan']) raw = move(raw, { ChooseCivilization: civ }, engine.currentPlayer(raw));
+  const actor = engine.currentPlayer(raw), japan = 1 - actor;
+  const setup = JSON.parse(raw);
+  setup.players[actor].civilization = 'Greece';
+  setup.players[japan].civilization = 'Japan';
+  setup.players[japan].advances.push('Tactics', 'Husbandry');
+  setup.players[japan].units[0].position = setup.players[actor].cities[0].position;
+  setup.players[japan].units[0].unit_type = 'Infantry';
+  setup.players[actor].action_cards = [4];
+  setup.players[japan].action_cards = [9];
+  const declared = move(JSON.stringify(setup), { Playing: { ActionCard: 4 } }, actor);
+  assert.equal(engine.currentPlayer(declared), japan);
+
+  const app = harness();
+  try {
+    app.controller.setPlayer(actor);
+    await app.controller.load(strip(declared, actor));
+    assert.equal(app.session().planning?.label, 'Subterfuge (if allowed)');
+    assert.ok(app.session().view?.decision?.advanceSelection, 'projects Inspiration advance selection');
+
+    app.controller.submit({ Response: { SelectAdvance: 'Husbandry' } });
+    let saved = engine.tryMove(declared, app.sent.at(-1)!, actor);
+    await app.controller.load(strip(saved, actor));
+    assert.equal(app.session().planning?.queued, 1);
+    assert.equal(app.session().view?.canPlay, true);
+
+    app.controller.submit({ Playing: 'EndTurn' });
+    saved = engine.tryMove(saved, app.sent.at(-1)!, actor);
+    await app.controller.load(strip(saved, actor));
+    assert.equal(app.session().planning?.ended, true);
+
+    // Branch 1: Japan allows -> Husbandry + EndTurn replay automatically.
+    const allowed = engine.tryMove(saved, JSON.stringify({ Response: { SelectHandCards: [] } }), japan);
+    const allowedGame = JSON.parse(allowed);
+    assert.ok(allowedGame.players[actor].advances.includes('Husbandry'));
+    assert.equal(allowedGame.current_player_index, japan);
+    assert.equal(allowedGame.action_plan, undefined);
+
+    // Branch 2: Japan cancels -> queue discarded, no advance gained, still actor's turn.
+    const cancelled = engine.tryMove(saved, JSON.stringify({ Response: { SelectHandCards: [{ ActionCard: 9 }] } }), japan);
+    await app.controller.load(strip(cancelled, actor));
+    assert.equal(app.session().planning, undefined);
+    assert.equal(app.session().view?.canPlay, true);
+    assert.ok(!JSON.parse(cancelled).players[actor].advances.includes('Husbandry'));
+    assert.equal(JSON.parse(cancelled).current_player_index, actor);
+    assert.equal(JSON.parse(cancelled).actions_left, 3);
+  } finally { app.close(); }
+});
