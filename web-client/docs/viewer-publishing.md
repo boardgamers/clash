@@ -3768,6 +3768,26 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.10 — Turn progress dots on player cards
+
+Player cards show the current turn's action budget instead of the redundant
+“Turn in progress” label whenever the public budget is available. The dots are
+visible at all viewport sizes and reuse the action bar's filled/hollow styling
+(including the hollow spent-action slots). The text remains a fallback when no
+budget is available. The dots also replace other turn copy to prevent clipping;
+“Choosing” stays visible. The accessible card label still announces turn status
+and remaining actions.
+
+This is a viewer-only `clash/2` update. Engine 2.0.6, game rules, BGS
+metadata, achievement artwork and dependencies are unchanged. Only the viewer
+version, matching lockfile version and artwork integrity pin advance.
+
+Local verification: Svelte check (0 errors/warnings), full `npm test` (after
+regenerating the ignored artwork receipt for the new lockfile hash), production
+build, and built-viewer mobile-turn-action browser smoke at 320, 390, 761 and
+1400 pixels in light/dark themes. The smoke checks filled/hollow counts, card
+accessibility and that the dots are not clipped by the player card.
+
 # Viewer 0.2.9 — Desktop hand and expanded Advances dialog
 
 The normal desktop viewer (1200px and wider) now includes the approved planning

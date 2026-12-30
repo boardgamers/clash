@@ -1090,6 +1090,9 @@
               order ? translate(`Turn order ${order}.`).replace(/\.$/u, '') : '',
               turnLabel ? translate(turnLabel) : '',
               progressLabel ? translate(progressLabel) : '',
+              currentTurnActions && player.index === $session.game?.current_player_index
+                ? translate(`${currentTurnActions.remaining} ${currentTurnActions.remaining === 1 ? 'action' : 'actions'} remaining`)
+                : '',
             ]
               .filter(Boolean)
               .join('. ')}
@@ -1148,10 +1151,11 @@
                 ></small
               ><span class="player-events"><EventMarkers remaining={player.eventTokens} /></span>
               {#if turnLabel || progressLabel || (currentTurnActions && player.index === $session.game?.current_player_index)}<span class="player-turn" class:round-inactive={!turnLabel}
+                  class:compact-actions={!!currentTurnActions && player.index === $session.game?.current_player_index && turnLabel !== 'Choosing'}
                   >{#if turnLabel || status === 'current'}<ArrowRight
                       size={12}
                       aria-hidden="true"
-                    />{/if}{turnLabel ?? progressLabel}{#if currentTurnActions && player.index === $session.game?.current_player_index}<span
+                    />{/if}<span class="player-turn-label">{turnLabel ?? progressLabel}</span>{#if currentTurnActions && player.index === $session.game?.current_player_index}<span
                       class="player-turn-actions"
                       role="img"
                       aria-label={`${currentTurnActions.remaining} ${currentTurnActions.remaining === 1 ? 'action' : 'actions'} remaining`}

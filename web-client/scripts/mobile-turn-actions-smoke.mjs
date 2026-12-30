@@ -111,6 +111,30 @@ async function checkInline(page, { width, remaining, civilization, round, hint, 
   assert.equal(await pips.locator('.action-markers .action-marker.spent').count(), Math.max(3, remaining) - remaining);
   assert.equal(await pips.locator('.action-markers .action-marker:not(.spent)').count(), remaining);
   assert.equal(await pips.isVisible(), mobile, `${width}px visibility`);
+  const cardPips = page.locator('.player-card .player-turn-actions');
+  assert.equal(await cardPips.count(), 1, 'turn owner has one card budget');
+  const panelsMinimized = await page.locator('.game-shell[data-panels-minimized]').count() > 0;
+  assert.equal(await cardPips.isVisible(), !panelsMinimized, `${width}px card budget visibility`);
+  if (!panelsMinimized) {
+    const { cardRight, pipsRight } = await cardPips.evaluate((node) => ({
+      cardRight: node.closest('.player-card').getBoundingClientRect().right,
+      pipsRight: node.querySelector('.action-markers').getBoundingClientRect().right,
+    }));
+    assert.ok(pipsRight <= cardRight - 1, `${width}px card dots must not be clipped`);
+  }
+  assert.equal(await cardPips.locator('.action-marker').count(), Math.max(3, remaining));
+  assert.equal(await cardPips.locator('.action-marker.spent').count(), Math.max(3, remaining) - remaining);
+  assert.match(await cardPips.locator('xpath=ancestor::button').getAttribute('aria-label'),
+    new RegExp(`${remaining} ${remaining === 1 ? 'action' : 'actions'} remaining`));
+  if (remaining < 3) {
+    const hollow = cardPips.locator('.action-marker.spent').first();
+    assert.equal(await hollow.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)',
+      'spent card actions are hollow');
+  }
+  const compact = page.locator('.player-card .player-turn.compact-actions');
+  if (await compact.count())
+    assert.equal(await compact.locator('.player-turn-label').isVisible(), false,
+      'turn copy is hidden when card dots are visible');
   assert.match(await label.locator('.round-text').textContent(), new RegExp(`Round ${round}/3`));
   if (hint) {
     assert.match(await label.locator('.round-hint').textContent(), new RegExp(hint));
