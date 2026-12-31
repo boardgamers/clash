@@ -123,10 +123,12 @@ def main():
     ap.add_argument("--hidden", type=int, default=256)
     ap.add_argument("--mid", type=int, default=128)
     ap.add_argument("--res-blocks", type=int, default=2)
-    ap.add_argument("--dropout", type=float, default=0.15)
-    ap.add_argument("--epochs", type=int, default=15)
-    ap.add_argument("--batch-size", type=int, default=1024)
-    ap.add_argument("--lr", type=float, default=1.5e-3)
+    ap.add_argument("--dropout", type=float, default=0.25)
+    ap.add_argument("--weight-decay", type=float, default=5e-3)
+    ap.add_argument("--subsample-frac", type=float, default=0.25)
+    ap.add_argument("--epochs", type=int, default=20)
+    ap.add_argument("--batch-size", type=int, default=2048)
+    ap.add_argument("--lr", type=float, default=6e-4)
     ap.add_argument("--val-frac", type=float, default=0.10)
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
@@ -171,7 +173,7 @@ def main():
         model.load_state_dict(ckpt["model"])
         print(f"Warm-started weights from {args.init_pt}", flush=True)
 
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, args.epochs))
 
     x_tr_t = torch.from_numpy(x_tr_n)
@@ -184,12 +186,13 @@ def main():
     best_state = None
     t0 = time.time()
 
+    epoch_samples = max(1, int(len(x_tr_t) * min(1.0, max(0.05, args.subsample_frac))))
     for epoch in range(1, args.epochs + 1):
         model.train()
-        perm = torch.randperm(len(x_tr_t))
+        perm = torch.randperm(len(x_tr_t))[:epoch_samples]
         tr_loss = 0.0
         n_batches = 0
-        for i in range(0, len(x_tr_t), args.batch_size):
+        for i in range(0, len(perm), args.batch_size):
             idx = perm[i : i + args.batch_size]
             xb = x_tr_t[idx].to(device, non_blocking=True)
             yb = y_tr_t[idx].to(device, non_blocking=True)
