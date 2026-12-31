@@ -9,7 +9,7 @@ use crate::content::persistent_events::{
 };
 use crate::events::EventPlayer;
 use crate::game::Game;
-use crate::leader::{Leader, LeaderInfo, leader_position};
+use crate::leader::{Leader, LeaderInfo, leader_position, try_leader_position};
 use crate::leader_ability::LeaderAbility;
 use crate::map::Terrain;
 use crate::payment::{PaymentConversion, PaymentConversionType};
@@ -292,7 +292,7 @@ fn marqzen() -> LeaderInfo {
         LeaderAbility::builder("Storm Master","When an event's text lowers mood or removes non-leader units in Marqzen's city, you may restore that mood and those units. Event icons still apply.")
             .add_simple_persistent_event_listener(|e|&mut e.incident,99,|game,p,i|{
                 if i.consumed{return;}
-                let position=leader_position(p.get(game));if let Some(city)=p.get(game).try_get_city(position){
+                let Some(position)=try_leader_position(p.get(game)) else {return;};if let Some(city)=p.get(game).try_get_city(position){
                     let snapshot=StormSnapshot{position,mood:city.mood_state.clone(),units:p.get(game).get_units(position).iter().filter(|u|!u.is_leader()).map(|u|(u.id,u.unit_type)).collect()};
                     p.get_mut(game).event_info.insert("Storm Master snapshot".into(),serde_json::to_string(&snapshot).unwrap());
                 }

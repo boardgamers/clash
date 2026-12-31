@@ -269,14 +269,29 @@ pub(crate) fn after_action(game: &mut Game, player_index: usize) {
         && !current_turn_log_mut(game).actions.is_empty()
     {
         //endless loop if this is not selected automatically
-        let card = game
-            .player(player_index)
-            .objective_cards
-            .iter()
-            .find(|o| **o == 29);
-        if let Some(o) = card {
-            // actually did an action
-            complete_objective_card(game, player_index, *o, "Terror Regime");
+        // Never pull card 29 out from under an open hand-card selection prompt
+        // (e.g. Bartering / Spy / Pandemics) that already offered it as a choice.
+        let card_29_in_open_selection = game.events.iter().any(|e| {
+            e.player.index == player_index
+                && e.player.handler.as_ref().is_some_and(|h| {
+                    matches!(
+                        &h.request,
+                        crate::content::persistent_events::PersistentEventRequest::SelectHandCards(
+                            r
+                        ) if r.choices.contains(&crate::card::HandCard::ObjectiveCard(29))
+                    )
+                })
+        });
+        if !card_29_in_open_selection {
+            let card = game
+                .player(player_index)
+                .objective_cards
+                .iter()
+                .find(|o| **o == 29);
+            if let Some(o) = card {
+                // actually did an action
+                complete_objective_card(game, player_index, *o, "Terror Regime");
+            }
         }
     }
 

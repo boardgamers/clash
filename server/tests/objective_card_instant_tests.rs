@@ -256,3 +256,93 @@ fn test_scavenger() {
         ],
     );
 }
+
+#[test]
+fn terror_regime_does_not_invalidate_open_bartering_hand_card_choice() {
+    use server::advance::Advance;
+    use server::city::{City, MoodState};
+    use server::content::custom_actions::{CustomAction, CustomActionType};
+    use server::game_setup::{GameSetupBuilder, setup_game};
+    use server::playing_actions::PlayingAction;
+
+    let mut game = setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("terror-barter".into())
+            .build(),
+    );
+    let p = game.active_player();
+    game.players[p].resources += ResourcePile::ideas(2);
+    game = server::board_history::execute(
+        game,
+        Action::Playing(PlayingAction::Advance(server::advance::AdvanceAction::new(
+            Advance::Bartering,
+            ResourcePile::ideas(2),
+        ))),
+        p,
+    )
+    .unwrap();
+    // Ensure 4 Angry cities + Terror Regime (card 29) + an extra action card in hand.
+    let land: Vec<Position> = game
+        .map
+        .tiles
+        .iter()
+        .filter(|(pos, t)| t.is_land() && game.try_get_any_city(**pos).is_none())
+        .map(|(pos, _)| *pos)
+        .take(4)
+        .collect();
+    for pos in land {
+        if game.players[p].cities.len() >= 4 {
+            break;
+        }
+        game.players[p].cities.push(City::new(p, pos));
+    }
+    for city in &mut game.players[p].cities {
+        city.mood_state = MoodState::Angry;
+    }
+    game.players[p].objective_cards = vec![29];
+    game.players[p].action_cards = vec![1];
+
+    // Starting Bartering opens a SelectHandCards prompt containing ObjectiveCard(29);
+    // after_action must NOT auto-complete card 29 while that prompt is open.
+    let prompted = server::board_history::execute(
+        game,
+        Action::Playing(PlayingAction::Custom(CustomAction::new(
+            CustomActionType::Bartering,
+            None,
+        ))),
+        p,
+    )
+    .unwrap();
+    assert!(
+        prompted.players[p].objective_cards.contains(&29),
+        "card 29 must remain in hand while Bartering's hand-card prompt offers it"
+    );
+
+    // Branch A: discarding card 29 itself succeeds without panicking.
+    let discarded_29 = server::board_history::execute(
+        prompted.clone(),
+        Action::Response(EventResponse::SelectHandCards(vec![
+            HandCard::ObjectiveCard(29),
+        ])),
+        p,
+    )
+    .unwrap();
+    assert!(!discarded_29.players[p].objective_cards.contains(&29));
+
+    // Branch B: discarding a different card lets Terror Regime auto-complete right after.
+    let discarded_other = server::board_history::execute(
+        prompted,
+        Action::Response(EventResponse::SelectHandCards(vec![HandCard::ActionCard(
+            1,
+        )])),
+        p,
+    )
+    .unwrap();
+    assert!(
+        discarded_other.players[p]
+            .completed_objectives
+            .iter()
+            .any(|o| o.card == 29 && o.name == "Terror Regime"),
+        "Terror Regime should auto-complete once the open hand-card selection finishes"
+    );
+}

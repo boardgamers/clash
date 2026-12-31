@@ -109,10 +109,14 @@ impl LeaderInfo {
 }
 
 #[must_use]
-pub(crate) fn leader_position(player: &Player) -> Position {
+pub(crate) fn try_leader_position(player: &Player) -> Option<Position> {
     player
         .units
         .iter()
         .find_map(|unit| unit.is_leader().then_some(unit.position))
-        .expect("unit not found")
+}
+
+#[must_use]
+pub(crate) fn leader_position(player: &Player) -> Position {
+    try_leader_position(player).expect("unit not found")
 }

@@ -217,7 +217,14 @@ fn ashoka() -> LeaderInfo {
                 if combat.player(p.index).survived_leader()
                     && combat.captured_city(p.index).is_some()
                 {
-                    let amount = if game.get_any_city(combat.defender.position).pieces.temple.is_some() { 2 } else { 1 };
+                    let amount = if game
+                        .try_get_any_city(combat.defender.position)
+                        .is_some_and(|c| c.pieces.temple.is_some())
+                    {
+                        2
+                    } else {
+                        1
+                    };
                     p.gain_resources(game, ResourcePile::culture_tokens(amount));
                 }
             },

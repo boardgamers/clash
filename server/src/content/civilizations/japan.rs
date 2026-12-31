@@ -18,7 +18,7 @@ use crate::content::persistent_events::{
 };
 use crate::events::{EventOrigin, EventPlayer};
 use crate::game::Game;
-use crate::leader::{Leader, LeaderInfo, leader_position};
+use crate::leader::{Leader, LeaderInfo, leader_position, try_leader_position};
 use crate::leader_ability::LeaderAbility;
 use crate::player::{CostTrigger, Player};
 use crate::playing_actions::PlayingAction;
@@ -222,7 +222,7 @@ fn go_toba() -> LeaderInfo {
 fn jimmu() -> LeaderInfo {
     LeaderInfo::new(Leader::Jimmu,"Jimmu",
         LeaderAbility::builder("Fortified","Your Fortresses within 2 spaces of Jimmu add +2 combat value in every round, including against Siegecraft.")
-            .add_combat_strength_listener(110,|game,c,s,r|{if !r.is_attacker()&&c.defender_fortress(game)&&game.map.within_revealed_distance(leader_position(game.player(c.player(r))),c.defender_position(),2){s.extra_combat_value+=2;s.roll_log.push("Fortified adds +2 combat value".into());}}).build(),
+            .add_combat_strength_listener(110,|game,c,s,r|{if !r.is_attacker()&&c.defender_fortress(game)&&try_leader_position(game.player(c.player(r))).is_some_and(|pos|game.map.within_revealed_distance(pos,c.defender_position(),2)){s.extra_combat_value+=2;s.roll_log.push("Fortified adds +2 combat value".into());}}).build(),
         LeaderAbility::builder("Mythical","After Jimmu survives a battle, you may pay 1 culture token to recover one tactics card you used in that battle.")
             .add_hand_card_request(|e|&mut e.combat_end,30,|game,p,c| mythical_request(game,p.index,c),recover_tactics_card)
             .build())
