@@ -4,9 +4,12 @@
 //! `cargo run --release --example bot_ab`
 
 use server::board_history;
-use server::bot::{BotParams, choose_action};
+use server::bot::nn::ClashValueNet;
+use server::bot::{BotParams, choose_action, choose_action_with_nn};
 use server::game::{CivSetupOption, GameOptions, GameState};
 use server::game_setup::{GameSetupBuilder, setup_game};
+use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 
 struct GameOutcome {
@@ -22,9 +25,17 @@ struct GameOutcome {
     base_obj: usize,
 }
 
-fn play_game(seed: &str, cand_seat: usize, cand: &BotParams, base: &BotParams) -> GameOutcome {
+fn play_game(
+    seed: &str,
+    players: usize,
+    cand_seat: usize,
+    cand: &BotParams,
+    base: &BotParams,
+    cand_net: Option<&ClashValueNet>,
+    nn_blend: f64,
+) -> GameOutcome {
     let mut game = setup_game(
-        &GameSetupBuilder::new(2)
+        &GameSetupBuilder::new(players)
             .seed(seed.to_string())
             .options(GameOptions {
                 civilization: CivSetupOption::Random,
@@ -33,25 +44,39 @@ fn play_game(seed: &str, cand_seat: usize, cand: &BotParams, base: &BotParams) -
             .build(),
     );
 
-    for _ in 0..1400 {
+    for _ in 0..(900 * players) {
         if matches!(game.state, GameState::Finished) {
             break;
         }
         let seat = game.active_player();
-        let params = if seat == cand_seat { cand } else { base };
-        let action = choose_action(&game, seat, params).expect("bot action");
+        let action = if seat == cand_seat {
+            if let Some(net) = cand_net {
+                choose_action_with_nn(&game, seat, cand, Some(net), nn_blend).expect("nn bot")
+            } else {
+                choose_action(&game, seat, cand).expect("cand bot")
+            }
+        } else {
+            choose_action(&game, seat, base).expect("base bot")
+        };
         game = board_history::execute(game, action, seat).expect("execute bot action");
     }
 
-    let base_seat = 1 - cand_seat;
     let cp = game.player(cand_seat);
-    let bp = game.player(base_seat);
     let bld = |p: &server::player::Player| -> usize {
         p.cities
             .iter()
             .map(|c| c.pieces.buildings(None).len())
             .sum()
     };
+    let best_opp = (0..players)
+        .filter(|&i| i != cand_seat)
+        .max_by(|&a, &b| {
+            game.player(a)
+                .victory_points(&game)
+                .total_cmp(&game.player(b).victory_points(&game))
+        })
+        .expect("opponent");
+    let bp = game.player(best_opp);
     GameOutcome {
         cand_score: cp.victory_points(&game),
         base_score: bp.victory_points(&game),
@@ -66,11 +91,19 @@ fn play_game(seed: &str, cand_seat: usize, cand: &BotParams, base: &BotParams) -
     }
 }
 
-fn eval_config(name: &str, cand: BotParams, base: &BotParams, seeds: &[&str]) {
+fn eval_config(
+    name: &str,
+    players: usize,
+    cand: BotParams,
+    base: &BotParams,
+    cand_net: Option<Arc<ClashValueNet>>,
+    nn_blend: f64,
+    seeds: &[String],
+) {
     let start = Instant::now();
-    let jobs: Vec<(&str, usize)> = seeds
+    let jobs: Vec<(String, usize)> = seeds
         .iter()
-        .flat_map(|&s| [(s, 0usize), (s, 1usize)])
+        .flat_map(|s| (0..players).map(move |seat| (s.clone(), seat)))
         .collect();
 
     let outcomes: Vec<GameOutcome> = std::thread::scope(|s| {
@@ -78,7 +111,10 @@ fn eval_config(name: &str, cand: BotParams, base: &BotParams, seeds: &[&str]) {
             .into_iter()
             .map(|(seed, seat)| {
                 let c = cand.clone();
-                s.spawn(move || play_game(seed, seat, &c, base))
+                let net_ref = cand_net.clone();
+                s.spawn(move || {
+                    play_game(&seed, players, seat, &c, base, net_ref.as_deref(), nn_blend)
+                })
             })
             .collect();
         handles.into_iter().map(|h| h.join().unwrap()).collect()
@@ -130,47 +166,60 @@ fn eval_config(name: &str, cand: BotParams, base: &BotParams, seeds: &[&str]) {
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let get_arg = |flag: &str| -> Option<String> {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1).cloned())
+    };
+    let players: usize = get_arg("--players")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2);
+    let n_seeds: usize = get_arg("--seeds")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(16);
+    let seeds: Vec<String> = (1..=n_seeds)
+        .map(|i| format!("ab-{players}p-{i:02}"))
+        .collect();
     let base = BotParams::balanced();
-    let seeds = [
-        "r2-01", "r2-02", "r2-03", "r2-04", "r2-05", "r2-06", "r2-07", "r2-08", "r2-09", "r2-10",
-        "r2-11", "r2-12", "r2-13", "r2-14", "r2-15", "r2-16",
-    ];
-    println!(
-        "Running 32 paired mirror games (16 seeds x 2 seats) per config against current balanced()...\n"
-    );
 
-    // E. Pure B winners WITHOUT lowering resource_spend_factor (adv 6.4, late_vp 2.6, vp 4.2, gold 6, ideas 0.68)
-    let mut cfg_e = base.clone();
-    cfg_e.gold_spend_threshold = 6;
-    cfg_e.ideas_spend_discount = 0.68;
-    cfg_e.advance_base = 6.4;
-    cfg_e.late_vp_multiplier = 2.6;
-    cfg_e.vp_weight = 4.2;
-
-    // F. Higher resource_spend_factor (0.65 -> stronger Collect discipline) + E
-    let mut cfg_f = cfg_e.clone();
-    cfg_f.resource_spend_factor = 0.65;
-
-    // G. Pure gold_spend_threshold=6 + ideas_spend_discount=0.68 alone
-    let mut cfg_g = base.clone();
-    cfg_g.gold_spend_threshold = 6;
-    cfg_g.ideas_spend_discount = 0.68;
-
-    // H. Higher advance_base (6.6) + complete_objective_bonus (15) + late_vp (2.8) + vp_weight (4.5)
-    let mut cfg_h = base.clone();
-    cfg_h.gold_spend_threshold = 6;
-    cfg_h.ideas_spend_discount = 0.68;
-    cfg_h.advance_base = 6.6;
-    cfg_h.complete_objective_bonus = 15.0;
-    cfg_h.late_vp_multiplier = 2.8;
-    cfg_h.vp_weight = 4.5;
-
-    for (name, cfg) in [
-        ("E_adv64_vp42_late26_g6", cfg_e),
-        ("F_E_plus_r065", cfg_f),
-        ("G_gold6_ideas068_only", cfg_g),
-        ("H_adv66_obj15_vp45_g6", cfg_h),
-    ] {
-        eval_config(name, cfg, &base, &seeds);
+    if let Some(nn_path) = get_arg("--nn") {
+        let net = Arc::new(ClashValueNet::load_file(Path::new(&nn_path)).expect("load .cocvn"));
+        let blends: Vec<f64> = get_arg("--blends")
+            .unwrap_or_else(|| "0.25,0.45,0.65,0.85,1.0".into())
+            .split(',')
+            .filter_map(|s| s.trim().parse().ok())
+            .collect();
+        println!(
+            "Evaluating ClashValueNet ({nn_path}) vs 2.0.6 balanced() across {} paired {players}p games ({n_seeds} seeds x {players} seats)...\n",
+            n_seeds * players
+        );
+        for blend in blends {
+            let label = format!("NN_blend_{blend:.2}_{players}p");
+            eval_config(
+                &label,
+                players,
+                base.clone(),
+                &base,
+                Some(net.clone()),
+                blend,
+                &seeds,
+            );
+        }
+        return;
     }
+
+    println!(
+        "Running {} paired mirror games ({n_seeds} seeds x {players} seats) per config against current balanced()...\n",
+        n_seeds * players
+    );
+    eval_config(
+        "balanced_self_mirror",
+        players,
+        base.clone(),
+        &base,
+        None,
+        0.0,
+        &seeds,
+    );
 }
