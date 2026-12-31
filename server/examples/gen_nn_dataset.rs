@@ -10,11 +10,15 @@
 //!   cargo run --release --example gen_nn_dataset -- --selfplay --games 500 --nn model.cocvn --nn-blend 0.65 --out /tmp/sp2.cocdata
 //!   cargo run --release --example gen_nn_dataset -- --verify-parity model.cocvn parity.json
 
+use server::action::Action;
 use server::board_history;
 use server::bot::features::{FEATURE_DIM, extract_features};
 use server::bot::nn::ClashValueNet;
 use server::bot::{BotParams, choose_action_with_nn};
-use server::game::{CivSetupOption, GameOptions, GameState};
+use server::cache::Cache;
+use server::consts::NON_HUMAN_PLAYERS;
+use server::game::{CivSetupOption, Game, GameContext, GameOptions, GameState};
+use server::game_data::GameData;
 use server::game_setup::{GameSetupBuilder, setup_game};
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -133,6 +137,108 @@ fn run_selfplay_game(
     rows
 }
 
+/// Replay a finished BGS `clash/2` JSON save linearly in one pass, extracting labeled
+/// `197 x f32` records from every Playing/Movement decision with `sample_weight`.
+fn replay_bgs_file(
+    path: &Path,
+    game_id: usize,
+    sample_weight: f32,
+) -> Result<Vec<[f32; RECORD_FLOATS]>, String> {
+    let raw = std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    let val: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    let data_str = if let Some(s) = val.get("data").and_then(|v| v.as_str()) {
+        s.to_owned()
+    } else if let Some(d) = val.get("data") {
+        d.to_string()
+    } else {
+        raw
+    };
+    let gd: GameData =
+        serde_json::from_str(&data_str).map_err(|e| format!("parse {}: {e}", path.display()))?;
+    let cache = Cache::new(&gd.options);
+    let loaded = Game::from_data(gd, cache, GameContext::Play);
+    let players = loaded.players.len().saturating_sub(NON_HUMAN_PLAYERS);
+    if !(2..=6).contains(&players) || !matches!(loaded.state, GameState::Finished) {
+        return Ok(Vec::new());
+    }
+
+    let mut game: Game = setup_game(
+        &GameSetupBuilder::new(players)
+            .seed(loaded.seed.clone())
+            .options(loaded.options.clone())
+            .build(),
+    );
+
+    let mut pending: Vec<Sample> = Vec::with_capacity(128);
+    let mut step = 0usize;
+    for age in &loaded.log {
+        for round in &age.rounds {
+            for turn in &round.turns {
+                for entry in &turn.actions {
+                    if matches!(entry.action, Action::StartTurn) {
+                        continue;
+                    }
+                    let seat = entry.player;
+                    if seat < players
+                        && game.events.is_empty()
+                        && matches!(game.state, GameState::Playing | GameState::Movement(_))
+                        && (matches!(game.state, GameState::Playing) || step % 2 == 0)
+                    {
+                        pending.push(Sample {
+                            x: extract_features(&game, seat),
+                            seat,
+                            weight: sample_weight,
+                        });
+                    }
+                    step += 1;
+                    let Ok(next) = board_history::execute(game, entry.action.clone(), seat) else {
+                        return Ok(Vec::new());
+                    };
+                    game = next;
+                }
+            }
+        }
+    }
+
+    if !matches!(game.state, GameState::Finished) {
+        return Ok(Vec::new());
+    }
+    let scores: Vec<f32> = (0..players)
+        .map(|s| game.player(s).victory_points(&game))
+        .collect();
+    let max_score = scores.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let winners = scores
+        .iter()
+        .filter(|&&sc| (sc - max_score).abs() < 1e-4)
+        .count()
+        .max(1) as f32;
+
+    let mut rows = Vec::with_capacity(pending.len());
+    for s in pending {
+        let own = scores[s.seat];
+        let best_other = scores
+            .iter()
+            .enumerate()
+            .filter(|&(i, _)| i != s.seat)
+            .map(|(_, &sc)| sc)
+            .fold(0.0_f32, f32::max);
+        let win_share = if (own - max_score).abs() < 1e-4 {
+            1.0 / winners
+        } else {
+            0.0
+        };
+        let mut rec = [0.0_f32; RECORD_FLOATS];
+        rec[..FEATURE_DIM].copy_from_slice(&s.x);
+        rec[FEATURE_DIM] = win_share;
+        rec[FEATURE_DIM + 1] = ((own - best_other) / 30.0).clamp(-2.0, 2.0);
+        rec[FEATURE_DIM + 2] = (own / 50.0).clamp(0.0, 2.5);
+        rec[FEATURE_DIM + 3] = game_id as f32;
+        rec[FEATURE_DIM + 4] = s.weight;
+        rows.push(rec);
+    }
+    Ok(rows)
+}
+
 fn verify_parity(model_path: &Path, parity_json: &Path) -> Result<(), String> {
     #[derive(serde::Deserialize)]
     struct ParitySample {
@@ -179,6 +285,51 @@ fn main() {
             .position(|a| a == flag)
             .and_then(|i| args.get(i + 1).cloned())
     };
+
+    if let Some(dir) = get_arg("--replay-dir") {
+        let out_path = PathBuf::from(get_arg("--out").unwrap_or_else(|| "human.cocdata".into()));
+        let weight: f32 = get_arg("--weight")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(2.0);
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .expect("read replay dir")
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "json"))
+            .collect();
+        files.sort();
+        let mut total_rows = 0usize;
+        let mut ok_games = 0usize;
+        if let Some(parent) = out_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent).expect("create output dir");
+        }
+        let mut writer = BufWriter::new(File::create(&out_path).expect("create output file"));
+        for (idx, path) in files.iter().enumerate() {
+            match replay_bgs_file(path, 50_000_000 + idx, weight) {
+                Ok(rows) if !rows.is_empty() => {
+                    ok_games += 1;
+                    for rec in rows {
+                        for v in rec {
+                            writer.write_all(&v.to_le_bytes()).expect("write f32");
+                        }
+                        total_rows += 1;
+                    }
+                }
+                Ok(_) => {}
+                Err(err) => eprintln!("skip {}: {err}", path.display()),
+            }
+        }
+        writer.flush().expect("flush");
+        println!(
+            "Replayed {ok_games}/{} BGS games -> {total_rows} samples ({:.2} MiB) in {}",
+            files.len(),
+            (total_rows * RECORD_FLOATS * 4) as f64 / (1024.0 * 1024.0),
+            out_path.display()
+        );
+        return;
+    }
     let n_games: usize = get_arg("--games")
         .and_then(|v| v.parse().ok())
         .unwrap_or(64);
