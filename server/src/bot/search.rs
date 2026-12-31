@@ -102,12 +102,15 @@ pub fn rank_with_lookahead(
     // like `Recruit(Settler)` or `Advance(Sanitation)` out of deeper lookahead!
     let per_branch_nodes = (params.lookahead_max_nodes / root_beam.len().max(1)).max(9);
     let base_val = evaluate_state(game, player_index, params);
+    // Strip replay history once at the search root so inner `game.clone()` probes never copy it.
+    let mut search_root = game.clone();
+    search_root.board_history = crate::board_history::BoardHistory::default();
 
     let mut scored: Vec<EvaluatedAction> = Vec::with_capacity(root_beam.len());
     for cand in root_beam {
         let mut branch_budget = SearchBudget::new(per_branch_nodes);
         if let Some(ev) = evaluate_action_branch(
-            game,
+            &search_root,
             player_index,
             &cand,
             params.lookahead_depth,

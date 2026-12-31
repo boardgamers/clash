@@ -1667,3 +1667,38 @@ fn navigation_deep_sea_bypasses_edge_enemies_and_stops_at_sole_entrances_or_fog(
     assert!(!d5.contains(&Position::from_offset("A7")));
     assert!(!d5.contains(&Position::from_offset("B6")));
 }
+
+#[test]
+fn fleet_cannot_ping_pong_same_sea_edge_infinitely() {
+    use server::game_setup::{GameSetupBuilder, setup_game};
+    use server::map::Terrain;
+    use server::unit::{Unit, UnitType};
+
+    let mut game = setup_game(&GameSetupBuilder::new(2).seed("fleet-cycle".into()).build());
+    let p = game.active_player();
+    let sea_a = Position::from_offset("C2");
+    let sea_b = Position::from_offset("C3");
+    game.map.tiles.insert(sea_a, Terrain::Water);
+    game.map.tiles.insert(sea_b, Terrain::Water);
+    let ship_id = game.player(p).next_unit_id;
+    game.player_mut(p).next_unit_id += 1;
+    game.player_mut(p)
+        .units
+        .push(Unit::new(p, sea_a, UnitType::Ship, ship_id));
+
+    // Step 1: A -> B starts `CurrentMove::Fleet`.
+    let g1 = server::board_history::execute(game, move_action(vec![ship_id], sea_b), p)
+        .expect("initial A -> B sail");
+    // Step 2: B -> A is a distinct directed edge (allowed once, e.g. backtracking after reveal).
+    let g2 = server::board_history::execute(g1, move_action(vec![ship_id], sea_a), p)
+        .expect("single B -> A backtrack");
+    // Step 3: repeating A -> B in the same continuous Fleet move is rejected so the log
+    // can never grow without bound!
+    match server::board_history::execute(g2, move_action(vec![ship_id], sea_b), p) {
+        Err(err) => assert!(
+            err.contains("already sailed"),
+            "expected cycle rejection error, got: {err}"
+        ),
+        Ok(_) => panic!("repeating A -> B in the same continuous Fleet move must be rejected"),
+    }
+}

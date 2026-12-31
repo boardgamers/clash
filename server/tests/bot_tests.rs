@@ -2580,3 +2580,102 @@ fn bot_generates_ship_to_ship_relay_multi_payments_and_valid_nn_features_and_coc
     assert!(net.score_state(&game, seat).is_finite());
     assert!(ClashValueNet::from_bytes(&buf[..10]).is_err());
 }
+
+#[test]
+fn bot_generates_four_unit_varied_dice_mixes_and_five_unit_xerxes_recruits() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::bot::candidates::generate_candidates;
+    use server::bot::ir::analyze_game;
+    use server::city::MoodState;
+    use server::game_setup::setup_game;
+    use server::leader::Leader;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+
+    let mut game = setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("xerxes-5-unit".into())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game = server::board_history::execute(game, Action::ChooseCivilization("Persia".into()), first)
+        .unwrap();
+    game = server::board_history::execute(game, Action::ChooseCivilization("Rome".into()), second)
+        .unwrap();
+
+    let seat = game.active_player();
+    let seat = if game.player(seat).civilization.name == "Persia" {
+        seat
+    } else {
+        game = server::board_history::execute(game, Action::Playing(PlayingAction::EndTurn), seat)
+            .unwrap();
+        game.active_player()
+    };
+    assert_eq!(game.player(seat).civilization.name, "Persia");
+
+    // Give Persia a Happy Size-4 city with Market (capacity 5!, unlocks Cavalry + Elephants)
+    // and plenty of resources.
+    let city_pos = game.player(seat).cities[0].position;
+    {
+        let p = game.player_mut(seat);
+        p.advances.insert(Advance::Tactics);
+        p.advances.insert(Advance::Bartering);
+        p.units
+            .retain(|u| !u.is_army_unit() || u.position != city_pos);
+        let c = p.get_city_mut(city_pos);
+        c.pieces.market = Some(seat);
+        c.pieces.fortress = Some(seat);
+        c.pieces.temple = Some(seat);
+        c.mood_state = MoodState::Happy; // size 4 + Happy = capacity 5!
+        p.resources = ResourcePile::new(7, 7, 7, 7, 7, 4, 4);
+    }
+
+    let params = BotParams::balanced();
+    let ctx = analyze_game(&game, seat, &params);
+    let cands = generate_candidates(&game, seat, &ctx, &params);
+
+    // 1. Varied 4-unit dice-effect mix (e.g. 2 Inf + 1 Cav + 1 Ele = 4 units!).
+    assert!(
+        cands.iter().any(|a| matches!(
+            a,
+            Action::Playing(PlayingAction::Recruit(r))
+                if r.city_position == city_pos
+                    && r.units.amount() == 4
+                    && r.units.infantry >= 1
+                    && r.units.cavalry >= 1
+                    && r.units.elephants >= 1
+        )),
+        "bot must generate 4-unit varied-dice mixes (Infantry + Cavalry + Elephant)"
+    );
+
+    // 2. 5-unit Xerxes stack in one Recruit action (Xerxes + 4 army units = 5!).
+    assert!(
+        cands.iter().any(|a| matches!(
+            a,
+            Action::Playing(PlayingAction::Recruit(r))
+                if r.city_position == city_pos
+                    && r.units.leader == Some(Leader::Xerxes)
+                    && r.units.amount() == 5
+        )),
+        "bot must generate 5-unit Xerxes batch recruit (Xerxes + 4 army units)"
+    );
+
+    // 3. Multiple distinct available leaders offered (not just `available_leaders.first()`).
+    let leaders_seen: std::collections::HashSet<Leader> = cands
+        .iter()
+        .filter_map(|a| match a {
+            Action::Playing(PlayingAction::Recruit(r)) => r.units.leader,
+            _ => None,
+        })
+        .collect();
+    assert!(
+        leaders_seen.len() >= 2,
+        "bot must consider all available leaders, saw only: {leaders_seen:?}"
+    );
+}

@@ -1,140 +1,140 @@
 use crate::collect::{CollectInfo, PositionCollection};
-use crate::position::Position;
 use crate::resource_pile::ResourcePile;
 use itertools::Itertools;
-use std::collections::HashSet;
-use std::mem;
+use std::collections::BTreeMap;
 
+type PileKey = (u8, u8, u8, u8, u8, u8, u8, u8);
+
+fn pile_key(p: &ResourcePile) -> PileKey {
+    (
+        p.food,
+        p.wood,
+        p.ore,
+        p.ideas,
+        p.gold,
+        p.mood_tokens,
+        p.culture_tokens,
+        p.captives,
+    )
+}
+
+/// Enumerate one canonical tile selection for every achievable distinct `ResourcePile` total
+/// when collecting `take` tiles at `info.city` (respecting `info.max_range2_tiles`).
+///
+/// Uses exact dynamic programming keyed by `(picked, range2_used, total_pile)` instead of
+/// enumerating `C(tiles, take) * 2^take`, which otherwise explodes on large Husbandry cities.
 pub(crate) fn possible_collections(info: &CollectInfo) -> Vec<Vec<PositionCollection>> {
-    let choices = info.choices.clone();
-
-    let mut list = choices.iter().filter(|(_, v)| !v.is_empty()).collect_vec();
+    let mut list = info
+        .choices
+        .iter()
+        .filter(|(_, v)| !v.is_empty())
+        .collect_vec();
     let tiles = list.len(); // production focus is not considered
     let mut max_tiles = tiles;
 
-    // avoid husbandry
-    list.sort_by_key(|(pos, _)| (pos.distance(info.city), *(*pos)));
-    if info.max_range2_tiles > 0 {
+    // Sort range-1 tiles first (avoids unnecessary Husbandry range-2 picks when tied).
+    list.sort_by_key(|(pos, _)| (pos.distance(info.city), **pos));
+    let max_r2 = info.max_range2_tiles as usize;
+    if max_r2 > 0 {
         let range2_tiles = list
             .iter()
             .filter(|(pos, _)| pos.distance(info.city) > 1)
             .count();
-        max_tiles -= range2_tiles.saturating_sub(info.max_range2_tiles as usize);
+        max_tiles -= range2_tiles.saturating_sub(max_r2);
     }
     let take = (info.max_selection as usize).min(max_tiles);
+    if take == 0 {
+        return Vec::new();
+    }
 
-    let combinations = generate_all_combinations(tiles, take);
-
-    combinations
+    let ordered: Vec<_> = list
         .into_iter()
-        .flat_map(|c| {
-            let mut result = vec![vec![]];
-            add_combination(&c, &list, &mut result);
-            result
+        .map(|(&pos, piles)| {
+            let mut opts: Vec<ResourcePile> = piles.iter().cloned().collect();
+            opts.sort_by_key(|p| {
+                (
+                    p.food,
+                    p.wood,
+                    p.ore,
+                    p.ideas,
+                    p.gold,
+                    p.mood_tokens,
+                    p.culture_tokens,
+                    p.captives,
+                )
+            });
+            let is_r2 = max_r2 > 0 && pos.distance(info.city) > 1;
+            (pos, is_r2, opts)
         })
-        .filter(|c| {
-            info.max_range2_tiles == 0
-                || c.iter()
-                    .filter(|p| p.position.distance(info.city) > 1)
-                    .count()
-                    <= info.max_range2_tiles as usize
-        })
-        .filter_map(|c| {
-            let t = total_collect(&c);
-            (t.amount() > 0).then_some((c, t))
-        })
-        .unique_by(|(_, t)| t.clone())
-        .map(|(c, _)| c)
-        .collect_vec()
-}
+        .collect();
 
-fn add_combination(
-    combo: &[usize],
-    choices: &[(&Position, &HashSet<ResourcePile>)],
-    result: &mut Vec<Vec<PositionCollection>>,
-) {
-    if combo.is_empty() {
-        return;
-    }
-
-    let (pos, pile) = choices[combo[0]];
-
-    if pile.len() > 1 {
-        let old = mem::take(result);
-        for j in pile {
-            for r in &old.clone() {
-                let mut r = r.clone();
-                r.push(PositionCollection::new(*pos, j.clone()));
-                result.push(r);
-            }
-        }
-    } else {
-        let n = pile.iter().next().unwrap_or_else(|| {
-            panic!(
-                "Pile should have at least one element for position {pos:?}, \
-                got choices {choices:?} and combo {combo:?}"
-            )
-        });
-        for r in &mut *result {
-            r.push(PositionCollection::new(*pos, n.clone()));
-        }
-    }
-    add_combination(&combo[1..], choices, result);
-}
-
-/// Generates all possible combinations of `k` numbers out of `0...n-1`.
-///
-/// # Arguments
-///
-/// * `n` - The upper limit of the range (`0` to `n-1`).
-/// * `k` - The number of elements in each combination.
-///
-/// # Returns
-///
-/// A `Result` containing a vector with all possible combinations of `k` numbers out of `0...n-1`,
-/// or a `CombinationError` if the input is invalid.
-#[must_use]
-fn generate_all_combinations(n: usize, k: usize) -> Vec<Vec<usize>> {
-    assert!(
-        !(n == 0 && k > 0),
-        "Invalid input: n is 0 and k is greater than 0"
+    let mut states: BTreeMap<(usize, usize, PileKey), (ResourcePile, Vec<PositionCollection>)> =
+        BTreeMap::new();
+    states.insert(
+        (0, 0, pile_key(&ResourcePile::empty())),
+        (ResourcePile::empty(), Vec::new()),
     );
 
-    assert!(k <= n, "Invalid input: k is greater than n");
+    for (idx, (pos, is_r2, opts)) in ordered.iter().enumerate() {
+        let rem_after = ordered.len() - idx - 1;
+        let mut next: BTreeMap<(usize, usize, PileKey), (ResourcePile, Vec<PositionCollection>)> =
+            BTreeMap::new();
 
-    let mut combinations = vec![];
-    let mut current = vec![0; k];
-    backtrack(0, n, k, 0, &mut current, &mut combinations);
-    combinations
-}
-
-/// Helper function to generate combinations recursively.
-///
-/// # Arguments
-///
-/// * `start` - The current number to start the combination with.
-/// * `n` - The upper limit of the range (`0` to `n-1`).
-/// * `k` - The number of elements left to complete the combination.
-/// * `index` - The current index being filled in the combination.
-/// * `current` - A mutable reference to the current combination being constructed.
-/// * `combinations` - A mutable reference to the vector holding all combinations.
-fn backtrack(
-    start: usize,
-    n: usize,
-    k: usize,
-    index: usize,
-    current: &mut Vec<usize>,
-    combinations: &mut Vec<Vec<usize>>,
-) {
-    if index == k {
-        combinations.push(current.clone());
-        return;
+        // Process higher `picked` counts first so earlier tile selections (like C5 before D5)
+        // win ties identically to the lexicographical combination order.
+        for ((picked, r2, total_key), (total, path)) in states.into_iter().rev() {
+            if picked + rem_after >= take {
+                next.entry((picked, r2, total_key))
+                    .or_insert_with(|| (total.clone(), path.clone()));
+            }
+            if picked < take && (!*is_r2 || r2 < max_r2) {
+                let next_r2 = r2 + usize::from(*is_r2);
+                for pile in opts {
+                    let next_total = total.clone() + pile.clone();
+                    let next_key = pile_key(&next_total);
+                    next.entry((picked + 1, next_r2, next_key))
+                        .or_insert_with(|| {
+                            let mut extended = path.clone();
+                            extended.push(PositionCollection::new(*pos, pile.clone()));
+                            (next_total, extended)
+                        });
+                }
+            }
+        }
+        states = next;
     }
 
-    for num in start..=(n - k + index) {
-        current[index] = num;
-        backtrack(num + 1, n, k, index + 1, current, combinations);
+    // Prefer range-1 tiles and earliest lexicographical position order (matches `ordered`).
+    let path_rank = |path: &[PositionCollection]| -> Vec<(u32, crate::position::Position)> {
+        path.iter()
+            .map(|c| (c.position.distance(info.city), c.position))
+            .collect()
+    };
+    let mut best_by_total: BTreeMap<
+        PileKey,
+        (
+            usize,
+            Vec<(u32, crate::position::Position)>,
+            Vec<PositionCollection>,
+        ),
+    > = BTreeMap::new();
+    for ((picked, r2, key), (total, path)) in states {
+        if picked != take || total.amount() == 0 {
+            continue;
+        }
+        let rank = path_rank(&path);
+        match best_by_total.get(&key) {
+            Some((prev_r2, prev_rank, _)) if (*prev_r2, prev_rank) <= (r2, &rank) => {}
+            _ => {
+                best_by_total.insert(key, (r2, rank, path));
+            }
+        }
     }
+
+    // Order returned collections by earliest tile selection (same deterministic order as before).
+    let mut out: Vec<_> = best_by_total.into_values().collect();
+    out.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+    out.into_iter().map(|(_, _, path)| path).collect()
 }
 
 pub(crate) fn total_collect(r: &Vec<PositionCollection>) -> ResourcePile {

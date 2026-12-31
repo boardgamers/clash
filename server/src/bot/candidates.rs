@@ -171,28 +171,33 @@ pub(crate) fn smart_payment_variants(
     let Some(base) = options.first_valid_payment(available) else {
         return Vec::new();
     };
-    if base.is_empty() || max_variants == 0 {
+    if base.is_empty()
+        || max_variants == 0
+        || (options.conversions.is_empty() && options.alternatives.is_empty())
+    {
         return vec![base];
     }
+
+    let accepts_from = |r: ResourceType| -> bool {
+        !options.alternatives.is_empty()
+            || options
+                .conversions
+                .iter()
+                .any(|c| c.from.iter().any(|p| p.get(&r) > 0))
+    };
 
     let mut candidates: Vec<ResourcePile> = vec![base.clone()];
     let mut push_if_valid = |pile: ResourcePile| {
         if available.has_at_least(&pile)
-            && options.is_valid_payment(&pile)
             && !candidates.contains(&pile)
+            && options.is_valid_payment(&pile)
         {
             candidates.push(pile);
         }
     };
 
     // Probe 1: Prefer Ideas over Food (e.g. Research Advance using 2 Ideas instead of 2 Food!).
-    if base.food > 0 && available.ideas > base.ideas {
-        let mut no_food = available.clone();
-        no_food.food = 0;
-        if let Some(p) = options.first_valid_payment(&no_food) {
-            push_if_valid(p);
-        }
-        // Also try direct 1-for-1 / 2-for-2 Food -> Ideas swap.
+    if base.food > 0 && available.ideas > base.ideas && accepts_from(ResourceType::Ideas) {
         let max_swap = base.food.min(available.ideas - base.ideas);
         for k in 1..=max_swap {
             let mut swapped = base.clone();
@@ -207,6 +212,7 @@ pub(crate) fn smart_payment_variants(
     let gold_spare = available.gold.saturating_sub(base.gold);
     let gold_limit = player.resource_limit.gold;
     if gold_spare > 0
+        && accepts_from(ResourceType::Gold)
         && (player.resources.gold + 1 >= gold_limit
             || player.resources.gold >= params.gold_spend_threshold)
     {
@@ -219,7 +225,6 @@ pub(crate) fn smart_payment_variants(
         // Try swapping 1..=min(3, gold_spare) total scarce resources into Gold greedily.
         let mut rolling = base.clone();
         for _ in 0..gold_spare.min(3) {
-            // Pick the highest-need non-Gold resource still present in `rolling`.
             let best_src = swap_sources
                 .iter()
                 .copied()
@@ -246,7 +251,8 @@ pub(crate) fn smart_payment_variants(
         }
     }
 
-    // Probe 3: Swap into any other capped resource (e.g. 2/2 Food or 7/7 Wood/Ore) when legal.
+    // Probe 3: Swap into any other capped resource (e.g. 2/2 Food or 7/7 Wood/Ore) ONLY when
+    // the payment options actually allow converting from that resource.
     for cap_r in [
         ResourceType::Food,
         ResourceType::Wood,
@@ -255,7 +261,8 @@ pub(crate) fn smart_payment_variants(
     ] {
         let cap_have = player.resources.get(&cap_r);
         let cap_limit = player.resource_limit.get(&cap_r);
-        if cap_have < cap_limit || available.get(&cap_r) <= base.get(&cap_r) {
+        if cap_have < cap_limit || available.get(&cap_r) <= base.get(&cap_r) || !accepts_from(cap_r)
+        {
             continue;
         }
         for src_r in [
@@ -276,15 +283,26 @@ pub(crate) fn smart_payment_variants(
     }
 
     // Probe 4: Try zeroing out the single highest-cost resource spent in `base` to uncover
-    // flexible alternative conversions (Sanitation Mood, Rituals, Captives, Ziggurats).
-    if let Some(costliest) = ResourceType::all()
-        .into_iter()
-        .filter(|r| base.get(r) > 0)
-        .max_by(|a, b| {
-            let ca = params.resource_weight(*a) * ctx.resource_need.get(a).copied().unwrap_or(1.0);
-            let cb = params.resource_weight(*b) * ctx.resource_need.get(b).copied().unwrap_or(1.0);
-            ca.total_cmp(&cb)
-        })
+    // flexible alternative conversions (Sanitation Mood, Rituals, Captives, Ziggurats) —
+    // skip when Mercenaries binary-search recommendation is active or no non-Gold conversion exists.
+    let has_exotic_conversion = !options.alternatives.is_empty()
+        || options.conversions.iter().any(|c| {
+            c.from
+                .iter()
+                .any(|p| p.mood_tokens > 0 || p.culture_tokens > 0 || p.captives > 0 || p.ideas > 0)
+        });
+    if has_exotic_conversion
+        && options.recommendation != crate::payment::PaymentRecommendation::Mercenaries
+        && let Some(costliest) = ResourceType::all()
+            .into_iter()
+            .filter(|r| base.get(r) > 0)
+            .max_by(|a, b| {
+                let ca =
+                    params.resource_weight(*a) * ctx.resource_need.get(a).copied().unwrap_or(1.0);
+                let cb =
+                    params.resource_weight(*b) * ctx.resource_need.get(b).copied().unwrap_or(1.0);
+                ca.total_cmp(&cb)
+            })
     {
         let mut masked = available.clone();
         *masked.get_mut(&costliest) = 0;
@@ -426,90 +444,160 @@ fn focused_recruit_candidates(
     let player = game.player(player_index);
     let mut out = Vec::new();
 
+    let avail = player.available_units();
+    let total_res = usize::from(player.resources.amount());
+
     for city in &player.cities {
         if !city.can_activate() {
             continue;
         }
-        let mut combos: Vec<Units> = Vec::new();
-        for unit_type in [
-            UnitType::Settler,
-            UnitType::Infantry,
-            UnitType::Cavalry,
-            UnitType::Elephant,
-            UnitType::Ship,
-        ] {
-            let mut single = Units::empty();
-            single += &unit_type;
-            combos.push(single);
-        }
-        // Multi-unit batch recruits (2 Infantry, Infantry+Cavalry, Settler+Infantry, Leader+Infantry)
-        // so cities with capacity >= 2 can efficiently recruit multiple units in one action!
         let cap = city.mood_modified_size(player);
-        if cap >= 2 {
-            let mut two_inf = Units::empty();
-            two_inf += &UnitType::Infantry;
-            two_inf += &UnitType::Infantry;
-            combos.push(two_inf);
+        if cap == 0 {
+            continue;
+        }
 
-            let mut inf_cav = Units::empty();
-            inf_cav += &UnitType::Infantry;
-            inf_cav += &UnitType::Cavalry;
-            combos.push(inf_cav);
+        // Probe which unit types are legally recruitable at this city right now.
+        let can_single = |ut: UnitType| -> bool {
+            let mut u = Units::empty();
+            u += &ut;
+            recruit_cost(
+                game,
+                player,
+                &u,
+                city.position,
+                &[],
+                CostTrigger::NoModifiers,
+            )
+            .is_ok()
+        };
+        let can_settler = avail.settlers > 0 && can_single(UnitType::Settler);
+        let can_inf = avail.infantry > 0 && can_single(UnitType::Infantry);
+        let can_cav = avail.cavalry > 0 && can_single(UnitType::Cavalry);
+        let can_ele = avail.elephants > 0 && can_single(UnitType::Elephant);
+        let can_ship = city.pieces.port.is_some() && avail.ships > 0 && can_single(UnitType::Ship);
+        let recruitable_leaders: Vec<crate::leader::Leader> = player
+            .available_leaders
+            .iter()
+            .copied()
+            .filter(|l| can_single(UnitType::Leader(*l)))
+            .collect();
 
-            let mut set_inf = Units::empty();
-            set_inf += &UnitType::Settler;
-            set_inf += &UnitType::Infantry;
-            combos.push(set_inf);
+        let cur_army = player
+            .get_units(city.position)
+            .iter()
+            .filter(|u| u.is_army_unit())
+            .count();
+        let has_xerxes = recruitable_leaders.contains(&crate::leader::Leader::Xerxes);
+        let base_stack_limit =
+            crate::content::civilizations::persia::stack_limit(player, city.position);
+        let max_stack = base_stack_limit.max(if has_xerxes { 5 } else { 4 });
+        let army_room = max_stack.saturating_sub(cur_army).min(cap);
 
-            if city.pieces.port.is_some() {
-                let mut two_ships = Units::empty();
-                two_ships += &UnitType::Ship;
-                two_ships += &UnitType::Ship;
-                combos.push(two_ships);
+        let max_inf = if can_inf {
+            usize::from(avail.infantry).min(army_room)
+        } else {
+            0
+        };
+        let max_cav = if can_cav {
+            usize::from(avail.cavalry).min(army_room)
+        } else {
+            0
+        };
+        let max_ele = if can_ele {
+            usize::from(avail.elephants).min(army_room)
+        } else {
+            0
+        };
+        let max_ships = if can_ship {
+            usize::from(avail.ships).min(cap).min(3)
+        } else {
+            0
+        };
+
+        let mut combos: Vec<Units> = Vec::new();
+
+        // 1. All legal army combinations up to `army_room` (1..=5 units, including 4-unit
+        //    stacks, 5-unit Xerxes stacks, and varied Infantry/Cavalry/Elephant dice mixes!).
+        let mut army_mixes: Vec<Units> = Vec::new();
+        for inf in 0..=max_inf {
+            for cav in 0..=max_cav.min(army_room - inf) {
+                for ele in 0..=max_ele.min(army_room - inf - cav) {
+                    let count = inf + cav + ele;
+                    if count == 0 {
+                        continue;
+                    }
+                    // Generous lower bound (accounts for discounts like Military Academy / Persia).
+                    let min_res = (inf + 2 * cav + 2 * ele).saturating_sub(2);
+                    if min_res > total_res {
+                        continue;
+                    }
+                    let u = Units {
+                        settlers: 0,
+                        infantry: inf as u8,
+                        cavalry: cav as u8,
+                        elephants: ele as u8,
+                        ships: 0,
+                        leader: None,
+                    };
+                    army_mixes.push(u.clone());
+                    combos.push(u);
+                }
             }
         }
-        // 3-unit batch recruits for size-3+ / Happy size-2+ cities (matches human ~3 units/Recruit!).
-        if cap >= 3 {
-            let mut three_inf = Units::empty();
-            three_inf += &UnitType::Infantry;
-            three_inf += &UnitType::Infantry;
-            three_inf += &UnitType::Infantry;
-            combos.push(three_inf);
 
-            let mut two_inf_cav = Units::empty();
-            two_inf_cav += &UnitType::Infantry;
-            two_inf_cav += &UnitType::Infantry;
-            two_inf_cav += &UnitType::Cavalry;
-            combos.push(two_inf_cav);
-
-            let mut inf_two_cav = Units::empty();
-            inf_two_cav += &UnitType::Infantry;
-            inf_two_cav += &UnitType::Cavalry;
-            inf_two_cav += &UnitType::Cavalry;
-            combos.push(inf_two_cav);
-
-            let mut set_two_inf = Units::empty();
-            set_two_inf += &UnitType::Settler;
-            set_two_inf += &UnitType::Infantry;
-            set_two_inf += &UnitType::Infantry;
-            combos.push(set_two_inf);
-        }
-        if let Some(leader) = player.available_leaders.first() {
-            let mut single_leader = Units::empty();
-            single_leader += &UnitType::Leader(*leader);
-            combos.push(single_leader);
-            if cap >= 2 {
-                let mut leader_guard = Units::empty();
-                leader_guard += &UnitType::Leader(*leader);
-                leader_guard += &UnitType::Infantry;
-                combos.push(leader_guard);
+        // 2. Settler alone + Settler paired with compact army escorts (up to `cap`).
+        if can_settler {
+            combos.push(Units {
+                settlers: 1,
+                ..Units::empty()
+            });
+            for mix in &army_mixes {
+                let n = mix.amount() as usize;
+                if n + 1 <= cap && n <= 3 {
+                    let mut u = mix.clone();
+                    u.settlers = 1;
+                    combos.push(u);
+                }
             }
-            if cap >= 3 {
-                let mut leader_army = Units::empty();
-                leader_army += &UnitType::Leader(*leader);
-                leader_army += &UnitType::Infantry;
-                leader_army += &UnitType::Infantry;
-                combos.push(leader_army);
+        }
+
+        // 3. Ships alone (1..=3) + Ship paired with land army mixes (embark/raid batches).
+        for s in 1..=max_ships {
+            combos.push(Units {
+                ships: s as u8,
+                ..Units::empty()
+            });
+            if s <= 2 {
+                for mix in &army_mixes {
+                    let n = mix.amount() as usize;
+                    if n + s <= cap && n <= 2 * s {
+                        let mut u = mix.clone();
+                        u.ships = s as u8;
+                        combos.push(u);
+                    }
+                }
+            }
+        }
+
+        // 4. Every available Leader alone + paired with any army mix up to `cap` & stack limit
+        //    (including Xerxes + 4 army units = 5-unit stack and varied Inf/Cav/Ele mixes!).
+        for leader in recruitable_leaders {
+            combos.push(Units {
+                leader: Some(leader),
+                ..Units::empty()
+            });
+            let leader_limit = if leader == crate::leader::Leader::Xerxes {
+                base_stack_limit.max(5)
+            } else {
+                base_stack_limit
+            };
+            let leader_army_room = leader_limit.saturating_sub(cur_army).min(cap);
+            for mix in &army_mixes {
+                if (mix.amount() as usize) + 1 <= leader_army_room {
+                    let mut u = mix.clone();
+                    u.leader = Some(leader);
+                    combos.push(u);
+                }
             }
         }
 
@@ -725,11 +813,56 @@ fn movement_candidates(
             }
         }
 
+        // Prevent infinite free-move ping-pong cycles (e.g. Roads / Longships oscillating A <-> B)
+        // by forbidding any unit from revisiting a destination already visited in this Move streak.
+        let mut recent_dests: Vec<Position> = Vec::new();
+        let mut streak_moves = 0usize;
+        if matches!(game.state, GameState::Movement(_))
+            && let Some(turn) = game
+                .log
+                .last()
+                .and_then(|a| a.rounds.last())
+                .and_then(|r| r.turns.last())
+        {
+            for entry in turn.actions.iter().rev() {
+                if entry.player != player_index {
+                    break;
+                }
+                match &entry.action {
+                    Action::Movement(MovementAction::Move(prev)) => {
+                        streak_moves += 1;
+                        if prev.units.iter().any(|id| unit_ids.contains(id)) {
+                            recent_dests.push(prev.destination);
+                            if let Some(from) = entry.items.iter().find_map(|item| {
+                                if let crate::log::ActionLogEntry::Move(m) = &item.entry {
+                                    Some(m.start)
+                                } else {
+                                    None
+                                }
+                            }) {
+                                recent_dests.push(from);
+                            }
+                        }
+                    }
+                    _ => break,
+                }
+            }
+        }
+        if streak_moves >= 12 {
+            continue;
+        }
+
         for carrier in carriers {
             let Ok(routes) = possible_move_routes(player, game, &unit_ids, pos, carrier) else {
                 continue;
             };
             for route in routes {
+                if carrier.is_none()
+                    && route.destination != pos
+                    && recent_dests.contains(&route.destination)
+                {
+                    continue;
+                }
                 if let Some(pay) =
                     smart_payment(&route.cost, &player.resources, player, ctx, params)
                 {

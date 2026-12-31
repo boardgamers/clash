@@ -21,9 +21,13 @@ use crate::tactics_card::TacticsCard;
 use crate::wonder::{Wonder, WonderInfo};
 use itertools::Itertools;
 use std::collections::HashMap;
+use std::ops::Deref;
+use std::sync::Arc;
 
 #[derive(Clone)]
-pub struct Cache {
+pub struct Cache(Arc<CacheInner>);
+
+pub struct CacheInner {
     all_abilities: Vec<Ability>,
     abilities_by_name: HashMap<String, Ability>,
     status_phase_handlers: HashMap<StatusPhaseStateType, Ability>,
@@ -54,10 +58,18 @@ pub struct Cache {
     leaders: HashMap<Leader, LeaderInfo>,
 }
 
+impl Deref for Cache {
+    type Target = CacheInner;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 impl Cache {
     #[must_use]
     pub fn new(options: &GameOptions) -> Self {
-        Cache {
+        Cache(Arc::new(CacheInner {
             all_abilities: ability::get_all_uncached(),
             abilities_by_name: ability::get_all_uncached()
                 .into_iter()
@@ -145,7 +157,7 @@ impl Cache {
                 .flat_map(|c| c.leaders)
                 .map(|l| (l.leader, l))
                 .collect(),
-        }
+        }))
     }
 
     #[must_use]

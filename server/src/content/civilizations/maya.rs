@@ -13,7 +13,7 @@ use crate::content::persistent_events::{
 };
 use crate::events::EventPlayer;
 use crate::game::{Game, GameState};
-use crate::leader::{Leader, LeaderInfo, leader_position};
+use crate::leader::{Leader, LeaderInfo, leader_position, try_leader_position};
 use crate::leader_ability::LeaderAbility;
 use crate::map::{Block, Terrain};
 use crate::payment::{PaymentConversion, PaymentConversionType, base_resources};
@@ -314,8 +314,7 @@ fn wak() -> LeaderInfo {
             })
             .add_transient_event_listener(|e| &mut e.after_action, -20, |game, _, _, p| {
                 if game.state == GameState::Playing && game.events.is_empty() && p.get_mut(game).custom_data.remove("Reconstruction").is_some() {
-                    let position = leader_position(p.get(game));
-                    if p.get(game).try_get_city(position).is_some() {
+                    if let Some(position) = try_leader_position(p.get(game)) && p.get(game).try_get_city(position).is_some() {
                         on_custom_action(game, p.index, CustomActionActivation::new(CustomAction::new(CustomActionType::Reconstruction, Some(position)), ResourcePile::empty()));
                     }
                 }

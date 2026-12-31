@@ -44,11 +44,13 @@ fn play_game(
             .build(),
     );
 
-    for _ in 0..(900 * players) {
+    let trace = std::env::var_os("BOT_AB_TRACE").is_some();
+    for step in 0..(900 * players) {
         if matches!(game.state, GameState::Finished) {
             break;
         }
         let seat = game.active_player();
+        let t0 = Instant::now();
         let action = if seat == cand_seat {
             if let Some(net) = cand_net {
                 choose_action_with_nn(&game, seat, cand, Some(net), nn_blend).expect("nn bot")
@@ -58,6 +60,13 @@ fn play_game(
         } else {
             choose_action(&game, seat, base).expect("base bot")
         };
+        let dt_ms = t0.elapsed().as_millis();
+        if trace && (dt_ms > 1500 || (step > 300 && step % 100 == 0)) {
+            eprintln!(
+                "[trace] seed={seed} cand={cand_seat} seat={seat} step={step} age={} dt={dt_ms}ms action={action:?}",
+                game.age
+            );
+        }
         game = board_history::execute(game, action, seat).expect("execute bot action");
     }
 

@@ -997,6 +997,23 @@ fn extract_playing_ir(
             land_military += f64::from(r.units.infantry) * params.infantry_unit_value * army_need;
             land_military += f64::from(r.units.cavalry) * params.cavalry_unit_value * army_need;
             land_military += f64::from(r.units.elephants) * params.elephant_unit_value * army_need;
+            // Combat dice-effect diversity bonus: mixing Infantry + Cavalry + Elephant in a
+            // stack unlocks multiple special combat-die faces simultaneously (e.g. Cavalry +1
+            // hit + Elephant special face) instead of only rolling one unit type's symbol.
+            let local_units = player.get_units(r.city_position);
+            let prev_inf = local_units.iter().any(|u| u.is_infantry());
+            let prev_cav = local_units.iter().any(|u| u.unit_type == UnitType::Cavalry);
+            let prev_ele = local_units
+                .iter()
+                .any(|u| u.unit_type == UnitType::Elephant);
+            let has_inf = r.units.infantry > 0 || prev_inf;
+            let has_cav = r.units.cavalry > 0 || prev_cav;
+            let has_ele = r.units.elephants > 0 || prev_ele;
+            let prev_kinds = usize::from(prev_inf) + usize::from(prev_cav) + usize::from(prev_ele);
+            let next_kinds = usize::from(has_inf) + usize::from(has_cav) + usize::from(has_ele);
+            if next_kinds > prev_kinds && next_kinds >= 2 {
+                land_military += (next_kinds - prev_kinds.max(1)) as f64 * 1.15;
+            }
             let threatened = ctx.threatened_cities.contains(&r.city_position);
             // Without Tactics, land army units (including Leaders!) cannot leave their city:
             // damp over-recruiting in safe, already-garrisoned cities so Tactics comes first.

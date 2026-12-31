@@ -1045,9 +1045,8 @@ fn move_route_result(
         return Err("some units already moved".to_string());
     }
 
-    if matches!(current_move, CurrentMove::None)
-        || *current_move != get_current_move(game, unit_ids, start, dest, embark_carrier_id)
-    {
+    let next_move = get_current_move(game, unit_ids, start, dest, embark_carrier_id);
+    if matches!(current_move, CurrentMove::None) || *current_move != next_move {
         if movement_actions_left == 0 {
             return Err("no movement actions left".to_string());
         }
@@ -1055,8 +1054,63 @@ fn move_route_result(
         if unit_ids.iter().any(|id| moved_units.contains(id)) {
             return Err("some units already moved".to_string());
         }
+    } else if let CurrentMove::Fleet { units: fleet_units } = current_move {
+        // Prevent infinite free-move ping-pong cycles (e.g. A -> B -> A -> B) that could
+        // grow `game.log` / `board_history` without bound in a single continuous Fleet move.
+        if fleet_edge_already_sailed(game, player.index, fleet_units, start, dest) {
+            return Err("fleet already sailed this route in the current move".to_string());
+        }
     }
     Ok(())
+}
+
+/// Returns `true` if `fleet_units` already sailed the directed edge `(start -> dest)`
+/// during the current unbroken `CurrentMove::Fleet` streak in the active turn.
+fn fleet_edge_already_sailed(
+    game: &Game,
+    player_index: usize,
+    fleet_units: &[u32],
+    start: Position,
+    dest: Position,
+) -> bool {
+    let Some(turn) = game
+        .log
+        .last()
+        .and_then(|age| age.rounds.last())
+        .and_then(|round| round.turns.last())
+    else {
+        return false;
+    };
+    for (rev_idx, entry) in turn.actions.iter().rev().enumerate() {
+        if entry.player != player_index {
+            break;
+        }
+        let crate::action::Action::Movement(MovementAction::Move(prev)) = &entry.action else {
+            break;
+        };
+        let mut prev_sorted = prev.units.clone();
+        prev_sorted.sort_unstable();
+        if prev_sorted != fleet_units {
+            break;
+        }
+        let prev_start = entry.items.iter().find_map(|item| {
+            if let ActionLogEntry::Move(m) = &item.entry {
+                Some(m.start)
+            } else {
+                None
+            }
+        });
+        // `execute_movement_action` appends the current Move's log item before calling
+        // `execute_move_action` -> `validate_move_units`, so skip that in-progress tail entry
+        // (its `start` is the ship's current position before the move happens).
+        if rev_idx == 0 && prev_start == Some(start) && prev.destination == dest {
+            continue;
+        }
+        if prev_start == Some(start) && prev.destination == dest {
+            return true;
+        }
+    }
+    false
 }
 
 fn is_move_restricted(
