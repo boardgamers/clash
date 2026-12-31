@@ -498,7 +498,7 @@ fn calculate_increase_happiness(
             &check_event_origin(),
         );
         if !info.cost.can_afford(&player.resources) {
-            break;
+            continue;
         }
         all_steps.push((c.position, steps));
         step_sum = new_steps_sum;

@@ -65,11 +65,33 @@ pub fn generate_candidates(
                 .flat_map(|act| expand_action_payments(act, game, player, ctx, params))
                 .collect();
 
-            // Add single-unit, 2/3-unit & leader recruit candidates (AiActions only generates
-            // max-stack recruits), skipping duplicates so beam slots aren't wasted.
+            // Add full 1-5 unit varied-dice recruit candidates (including Xerxes 5-stacks & all
+            // available leaders), skipping duplicates so beam slots aren't wasted.
             for recruit in focused_recruit_candidates(game, player_index, ctx, params) {
                 if !actions.contains(&recruit) {
                     actions.push(recruit);
+                }
+            }
+
+            // Add per-city and cheapest-first IncreaseHappiness candidates (fixing AiActions'
+            // single greedy bundle so small/medium cities can be made Happy for 1-2 Mood!).
+            for happy in focused_happiness_candidates(game, player_index, ctx, params) {
+                if !actions.contains(&happy) {
+                    actions.push(happy);
+                }
+            }
+
+            // Add PublicWonderCard candidates (Envoy / Great Architect) if any are available.
+            for wonder in public_wonder_candidates(game, player_index) {
+                if !actions.contains(&wonder) {
+                    actions.push(wonder);
+                }
+            }
+
+            // Add top Cultural Influence targets prioritizing leading human cities & key buildings.
+            for inf in focused_influence_candidates(game, player_index) {
+                if !actions.contains(&inf) {
+                    actions.push(inf);
                 }
             }
 
@@ -622,6 +644,172 @@ fn focused_recruit_candidates(
             {
                 out.push(Action::Playing(PlayingAction::Recruit(recruit)));
             }
+        }
+    }
+    out
+}
+
+/// Generate focused `IncreaseHappiness` candidates:
+/// - Individual affordable cities (Neutral -> Happy, Angry -> Happy, and Angry -> Neutral),
+/// - Cheapest-first multi-city bundle (maximizing # of Happy cities per Mood token!).
+fn focused_happiness_candidates(
+    game: &Game,
+    player_index: usize,
+    ctx: &GameContextIR,
+    params: &BotParams,
+) -> Vec<Action> {
+    use crate::city::MoodState;
+    use crate::events::check_event_origin;
+    use crate::happiness::{
+        IncreaseHappiness, available_happiness_actions, happiness_city_restriction, happiness_cost,
+    };
+
+    let action_types = available_happiness_actions(game, player_index);
+    if action_types.is_empty() {
+        return Vec::new();
+    }
+    let player = game.player(player_index);
+    let mut out = Vec::new();
+
+    for action_type in action_types {
+        let restricted = happiness_city_restriction(player, &action_type);
+        let eligible: Vec<_> = player
+            .cities
+            .iter()
+            .filter(|c| {
+                c.mood_state != MoodState::Happy && restricted.is_none_or(|r| r == c.position)
+            })
+            .collect();
+        if eligible.is_empty() {
+            continue;
+        }
+
+        // 1. Individual city happiness upgrades (both full-to-Happy and 1-step Angry->Neutral).
+        for city in &eligible {
+            let max_steps: u8 = if city.mood_state == MoodState::Angry {
+                2
+            } else {
+                1
+            };
+            for steps in 1..=max_steps {
+                let total_steps = steps * city.size() as u8;
+                let info = happiness_cost(
+                    player_index,
+                    total_steps,
+                    CostTrigger::NoModifiers,
+                    &action_type,
+                    game,
+                    &check_event_origin(),
+                );
+                if let Some(pay) = smart_payment(&info.cost, &player.resources, player, ctx, params)
+                {
+                    out.push(Action::Playing(PlayingAction::IncreaseHappiness(
+                        IncreaseHappiness::new(
+                            vec![(city.position, steps)],
+                            pay,
+                            action_type.clone(),
+                        ),
+                    )));
+                }
+            }
+        }
+
+        // 2. Cheapest-first multi-city bundle (makes the most cities Happy per Mood token!).
+        let mut by_cost = eligible.clone();
+        by_cost.sort_by_key(|c| {
+            let steps = if c.mood_state == MoodState::Angry {
+                2usize
+            } else {
+                1usize
+            };
+            (steps * c.size(), c.position)
+        });
+        let mut bundle: Vec<(Position, u8)> = Vec::new();
+        let mut step_sum = 0u8;
+        let mut best_pay: Option<ResourcePile> = None;
+        for city in by_cost {
+            let steps: u8 = if city.mood_state == MoodState::Angry {
+                2
+            } else {
+                1
+            };
+            let next_sum = step_sum.saturating_add(steps * city.size() as u8);
+            let info = happiness_cost(
+                player_index,
+                next_sum,
+                CostTrigger::NoModifiers,
+                &action_type,
+                game,
+                &check_event_origin(),
+            );
+            if let Some(pay) = smart_payment(&info.cost, &player.resources, player, ctx, params) {
+                bundle.push((city.position, steps));
+                step_sum = next_sum;
+                best_pay = Some(pay);
+            }
+        }
+        if bundle.len() >= 2
+            && let Some(pay) = best_pay
+        {
+            out.push(Action::Playing(PlayingAction::IncreaseHappiness(
+                IncreaseHappiness::new(bundle, pay, action_type.clone()),
+            )));
+        }
+    }
+    out
+}
+
+/// Emit legal `WonderCard` actions for any publicly available Wonder (`PermanentEffect::PublicWonderCard`).
+fn public_wonder_candidates(game: &Game, player_index: usize) -> Vec<Action> {
+    let mut out = Vec::new();
+    for effect in &game.permanent_effects {
+        if let crate::content::effects::PermanentEffect::PublicWonderCard(wonder) = effect
+            && PlayingActionType::WonderCard(*wonder)
+                .is_available(game, player_index)
+                .is_ok()
+        {
+            out.push(Action::Playing(PlayingAction::WonderCard(*wonder)));
+        }
+    }
+    out
+}
+
+/// Emit up to 4 top Cultural Influence candidates prioritizing leading human opponents
+/// and high-impact buildings (Academy, Market, Observatory, Temple) with strong roll odds.
+fn focused_influence_candidates(game: &Game, player_index: usize) -> Vec<Action> {
+    use crate::city_pieces::Building;
+    use crate::cultural_influence::{
+        InfluenceCultureAttempt, available_influence_actions, available_influence_culture,
+    };
+    use crate::structure::Structure;
+
+    let mut out = Vec::new();
+    for action_type in available_influence_actions(game, player_index) {
+        let mut ranked: Vec<_> = available_influence_culture(game, player_index, &action_type)
+            .into_iter()
+            .filter_map(|(s, info)| {
+                let info = info.ok()?;
+                let city = game.try_get_any_city(s.position)?;
+                let owner = game.player(city.player_index);
+                let human_bonus: i32 = if owner.is_human() { 40 } else { 0 };
+                let vp_bonus: i32 = (owner.victory_points(game) * 0.5) as i32;
+                let bld_bonus: i32 = match s.structure {
+                    Structure::Building(Building::Academy | Building::Market) => 12,
+                    Structure::Building(Building::Observatory | Building::Temple) => 10,
+                    Structure::Building(Building::Port) => 8,
+                    Structure::Building(Building::Fortress) => 6,
+                    _ => 4,
+                };
+                let odds_pen: i32 =
+                    i32::from(info.roll_boost) * 14 + if info.prevent_boost { 18 } else { 0 };
+                Some((human_bonus + vp_bonus + bld_bonus - odds_pen, s))
+            })
+            .collect();
+        ranked.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        for (_, structure) in ranked.into_iter().take(4) {
+            out.push(Action::Playing(PlayingAction::InfluenceCultureAttempt(
+                InfluenceCultureAttempt::new(structure, action_type.clone()),
+            )));
         }
     }
     out

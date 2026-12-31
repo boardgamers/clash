@@ -336,11 +336,11 @@ fn main() {
     let seed_offset: usize = get_arg("--seed-offset")
         .and_then(|v| v.parse().ok())
         .unwrap_or(0);
-    // Support `--players mix` (50% 2p, 25% 3p, 25% 4p) or comma-separated list like `2,3,4`
-    // so the NN learns both zero-sum 1v1 tempo AND 3p/4p multi-player dynamics!
+    // Support `--players mix` (balanced 33% 2p, 33% 3p, 33% 4p) or comma-separated list like `2,3,4`
+    // so the NN learns both zero-sum 1v1 tempo AND high-VP 3p/4p multi-player dynamics!
     let players_arg = get_arg("--players").unwrap_or_else(|| "mix".into());
     let player_counts: Vec<usize> = if players_arg == "mix" {
-        vec![2, 2, 3, 4]
+        vec![2, 3, 4]
     } else {
         players_arg
             .split(',')

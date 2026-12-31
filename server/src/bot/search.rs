@@ -646,7 +646,7 @@ fn rank_inner_candidates(
 }
 
 fn resolve_self_responses(game: &mut Game, player_index: usize, params: &BotParams) {
-    for _ in 0..4 {
+    for _ in 0..6 {
         if matches!(game.state, GameState::Finished)
             || game.events.is_empty()
             || is_combat_event(game)

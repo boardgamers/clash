@@ -1,4 +1,4 @@
-//! Fixed-width, secret-safe neural-network state feature extractor (`FEATURE_DIM = 192`).
+//! Fixed-width, secret-safe neural-network state feature extractor (`FEATURE_DIM = 224`).
 //!
 //! Strictly observes ONLY public board/log/advance state plus `seat`'s own private hand
 //! (Objectives, Action cards, Wonder cards). Never inspects hidden opponent hands,
@@ -15,7 +15,7 @@ use crate::resource::ResourceType;
 use crate::unit::UnitType;
 use enumset::EnumSet;
 
-pub const FEATURE_DIM: usize = 192;
+pub const FEATURE_DIM: usize = 224;
 
 const PLAYABLE_CIVS: [&str; 15] = [
     "Rome",
@@ -588,6 +588,207 @@ pub fn extract_features(game: &Game, seat: usize) -> [f32; FEATURE_DIM] {
     f[191] = p.cities.first().map_or(0.0, |c| {
         (score_city_site(game, p, c.position) as f32).clamp(0.0, 10.0) / 10.0
     });
+
+    // =========================================================================
+    // [192..199] Civ-specific richness: active Leader slot (3) + 4 Special Advances
+    // =========================================================================
+    if let Some(active_leader) = p.active_leader()
+        && let Some(slot) = p
+            .civilization
+            .leaders
+            .iter()
+            .position(|l| l.leader == active_leader)
+        && slot < 3
+    {
+        f[192 + slot] = 1.0;
+    }
+    for (idx, sp) in p.civilization.special_advances.iter().take(4).enumerate() {
+        if p.has_special_advance(sp.advance) {
+            f[195 + idx] = 1.0;
+        }
+    }
+
+    // =========================================================================
+    // [199..205] Wonder pipeline (in-hand, prereq-met, affordable, built vs rival, readiness)
+    // =========================================================================
+    let mut wonders_prereq_met = 0u32;
+    let mut wonders_affordable = 0u32;
+    let mut best_wonder_readiness = 0.0_f32;
+    let mut own_wonders_built = 0u32;
+    for city in &p.cities {
+        own_wonders_built += city.pieces.wonders.len() as u32;
+    }
+    let best_opp_wonders: u32 = game
+        .players
+        .iter()
+        .filter(|o| o.is_human() && o.index != seat)
+        .map(|o| o.cities.iter().map(|c| c.pieces.wonders.len() as u32).sum())
+        .max()
+        .unwrap_or(0);
+    for &wonder in &p.wonder_cards {
+        let info = game.cache.get_wonder(wonder);
+        if p.has_advance(info.required_advance) {
+            wonders_prereq_met += 1;
+            let has_city = p.cities.iter().any(|c| {
+                c.size() >= 2
+                    && (wonder != crate::wonder::Wonder::GreatLighthouse || c.pieces.port.is_some())
+            });
+            if has_city {
+                let need = &info.cost.default;
+                let need_total = f32::from(need.amount()).max(1.0);
+                let mut matched = 0u8;
+                for r in ResourceType::all() {
+                    matched += p.resources.get(&r).min(need.get(&r));
+                }
+                let deficit = need.amount().saturating_sub(matched);
+                let spare_gold = p.resources.gold.saturating_sub(need.gold);
+                let frac = (f32::from(matched + spare_gold.min(deficit)) / need_total).min(1.0);
+                if frac > best_wonder_readiness {
+                    best_wonder_readiness = frac;
+                }
+            }
+        }
+        if crate::playing_actions::PlayingActionType::WonderCard(wonder)
+            .is_available(game, seat)
+            .is_ok()
+        {
+            wonders_affordable += 1;
+        }
+    }
+    f[199] = (p.wonder_cards.len() as f32) / 3.0;
+    f[200] = (wonders_prereq_met as f32) / 3.0;
+    f[201] = (wonders_affordable as f32) / 2.0;
+    f[202] = (own_wonders_built as f32) / 3.0;
+    f[203] = (best_opp_wonders as f32) / 3.0;
+    f[204] = best_wonder_readiness;
+
+    // =========================================================================
+    // [205..214] Per-type building counts (7) + Cultural Influence foreign pieces (2)
+    // =========================================================================
+    let (mut n_acad, mut n_obs, mut n_mkt, mut n_tmp, mut n_prt, mut n_frt, mut n_obl) =
+        (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    let mut opp_pieces_in_own = 0u32;
+    for city in &p.cities {
+        for b in city.pieces.buildings(Some(seat)) {
+            match b {
+                Building::Academy => n_acad += 1,
+                Building::Observatory => n_obs += 1,
+                Building::Market => n_mkt += 1,
+                Building::Temple => n_tmp += 1,
+                Building::Port => n_prt += 1,
+                Building::Fortress => n_frt += 1,
+                Building::Obelisk => n_obl += 1,
+            }
+        }
+        opp_pieces_in_own +=
+            (city.pieces.buildings(None).len() - city.pieces.buildings(Some(seat)).len()) as u32;
+    }
+    let own_pieces_in_foreign: u32 = game
+        .players
+        .iter()
+        .filter(|o| o.index != seat)
+        .flat_map(|o| o.cities.iter())
+        .map(|c| c.pieces.buildings(Some(seat)).len() as u32)
+        .sum();
+    f[205] = (n_acad as f32) / 5.0;
+    f[206] = (n_obs as f32) / 5.0;
+    f[207] = (n_mkt as f32) / 5.0;
+    f[208] = (n_tmp as f32) / 5.0;
+    f[209] = (n_prt as f32) / 4.0;
+    f[210] = (n_frt as f32) / 5.0;
+    f[211] = (n_obl as f32) / 4.0;
+    f[212] = (own_pieces_in_foreign as f32) / 6.0;
+    f[213] = (opp_pieces_in_own as f32) / 6.0;
+
+    // =========================================================================
+    // [214..220] Multiplayer (3p/4p+) relative standings & leader gap
+    // =========================================================================
+    let mut rival_vps: Vec<f32> = game
+        .players
+        .iter()
+        .filter(|o| o.is_human() && o.index != seat)
+        .map(|o| o.victory_points(game))
+        .collect();
+    rival_vps.sort_by(|a, b| b.total_cmp(a));
+    let mean_rival_vp = if rival_vps.is_empty() {
+        0.0
+    } else {
+        rival_vps.iter().sum::<f32>() / (rival_vps.len() as f32)
+    };
+    let second_rival_vp = rival_vps.get(1).copied().unwrap_or(max_rival_vp);
+    let max_rival_cities = game
+        .players
+        .iter()
+        .filter(|o| o.is_human() && o.index != seat)
+        .map(|o| o.cities.len())
+        .max()
+        .unwrap_or(0);
+    let max_rival_bld = game
+        .players
+        .iter()
+        .filter(|o| o.is_human() && o.index != seat)
+        .map(|o| {
+            o.cities
+                .iter()
+                .map(|c| c.pieces.buildings(None).len())
+                .sum::<usize>()
+        })
+        .max()
+        .unwrap_or(0);
+    f[214] = if human_count == 3 { 1.0 } else { 0.0 };
+    f[215] = if human_count >= 4 { 1.0 } else { 0.0 };
+    f[216] = ((own_vp - mean_rival_vp) / 30.0).clamp(-2.0, 2.0);
+    f[217] = ((own_vp - second_rival_vp) / 30.0).clamp(-2.0, 2.0);
+    f[218] = ((p.cities.len() as f32 - max_rival_cities as f32) / 5.0).clamp(-2.0, 2.0);
+    f[219] = ((n_acad + n_obs + n_mkt + n_tmp + n_prt + n_frt + n_obl) as f32
+        - max_rival_bld as f32)
+        .clamp(-14.0, 14.0)
+        / 14.0;
+
+    // =========================================================================
+    // [220..224] Army stack cohesion & combat dice-effect diversity
+    // =========================================================================
+    let mut stacks_2plus_types = 0u32;
+    let mut stacks_3_types = 0u32;
+    let mut largest_army_stack = 0u32;
+    let mut by_tile: std::collections::BTreeMap<
+        crate::position::Position,
+        (u32, bool, bool, bool),
+    > = std::collections::BTreeMap::new();
+    for u in &p.units {
+        if u.is_army_unit() {
+            let entry = by_tile
+                .entry(u.position)
+                .or_insert((0, false, false, false));
+            entry.0 += 1;
+            match u.unit_type {
+                UnitType::Infantry => entry.1 = true,
+                UnitType::Cavalry => entry.2 = true,
+                UnitType::Elephant => entry.3 = true,
+                _ => {}
+            }
+        }
+    }
+    for (sz, hi, hc, he) in by_tile.into_values() {
+        if sz > largest_army_stack {
+            largest_army_stack = sz;
+        }
+        let kinds = u32::from(hi) + u32::from(hc) + u32::from(he);
+        if kinds >= 2 {
+            stacks_2plus_types += 1;
+        }
+        if kinds >= 3 {
+            stacks_3_types += 1;
+        }
+    }
+    f[220] = (stacks_2plus_types as f32) / 4.0;
+    f[221] = (stacks_3_types as f32) / 3.0;
+    f[222] = (largest_army_stack as f32) / 5.0;
+    f[223] = if p.active_leader() == Some(crate::leader::Leader::Xerxes) {
+        1.0
+    } else {
+        0.0
+    };
 
     f
 }

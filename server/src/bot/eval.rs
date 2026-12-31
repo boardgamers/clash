@@ -232,8 +232,62 @@ pub fn evaluate_state_with_context(
                 }
             }
         }
-        score += (city.pieces.wonders.len() as f64) * (params.wonder_base * 0.7);
+        for wonder in &city.pieces.wonders {
+            // Built Wonders are worth 5-6 VP + game-defining passive powers (Pyramids, Great
+            // Gardens, Great Library, Colosseum, Great Mausoleum, Great Statue). Ensure building
+            // a Wonder clearly beats holding 6-7 unspent resources!
+            let engine_bonus = if ctx.phase != GamePhaseIR::Late
+                && matches!(
+                    wonder,
+                    crate::wonder::Wonder::Pyramids
+                        | crate::wonder::Wonder::GreatGardens
+                        | crate::wonder::Wonder::GreatLibrary
+                        | crate::wonder::Wonder::Colosseum
+                        | crate::wonder::Wonder::GreatMausoleum
+                ) {
+                5.5
+            } else {
+                2.0
+            };
+            score += params.wonder_base * 1.65 + engine_bonus;
+        }
     }
+
+    // Wonder-planning incentive: when holding a Wonder card whose prerequisite advance is
+    // owned (and we have or are close to a qualifying city), give a smooth resource-readiness
+    // bonus so the bot saves 1 turn of Collect to actually build its Wonder instead of
+    // spending every 2 Food on minor advances!
+    let mut best_wonder_prep = 0.0_f64;
+    for &wonder in &player.wonder_cards {
+        let info = game.cache.get_wonder(wonder);
+        if !player.has_advance(info.required_advance) {
+            continue;
+        }
+        let has_city = player.cities.iter().any(|c| {
+            c.size() >= 2
+                && (wonder != crate::wonder::Wonder::GreatLighthouse || c.pieces.port.is_some())
+        });
+        if !has_city {
+            continue;
+        }
+        let need = &info.cost.default;
+        let need_total = f64::from(need.amount()).max(1.0);
+        let mut matched = 0u8;
+        for r in crate::resource::ResourceType::all() {
+            matched += player.resources.get(&r).min(need.get(&r));
+        }
+        // Gold substitutes for missing non-token Wonder resources.
+        let deficit = need.amount().saturating_sub(matched);
+        let spare_gold = player.resources.gold.saturating_sub(need.gold);
+        let effective = f64::from(matched + spare_gold.min(deficit));
+        let frac = (effective / need_total).clamp(0.0, 1.0);
+        // Smooth convex bonus peaking at +7.5 when ready to build next action!
+        let prep = frac * frac * 7.5;
+        if prep > best_wonder_prep {
+            best_wonder_prep = prep;
+        }
+    }
+    score += best_wonder_prep;
 
     // Break the `Collect 2 -> Research 2` loop: reward keeping REAL economic city infrastructure
     // (Academy, Market, Temple, Observatory, Port — plus genuinely needed Fortresses) in pace

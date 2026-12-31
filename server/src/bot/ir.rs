@@ -1205,7 +1205,7 @@ fn extract_playing_ir(
             ir.resources_spent = info.cost.default.clone();
             ir.vp_gain =
                 f64::from(info.owned_victory_points) + f64::from(info.built_victory_points);
-            ir.economic_value = params.wonder_base;
+            ir.economic_value = params.wonder_base * 1.5;
             ir.tag(StrategicTag::Wonder);
             ir
         }
@@ -2234,9 +2234,12 @@ fn score_advance_context(
         econ -= params.risky_event_trigger_penalty;
     }
 
-    // 8. Wonder prerequisite synergy.
+    // 8. Wonder prerequisite synergy (stronger once our empire has 2+ cities / Age 2+).
     if ctx.wonder_prereq_advances.contains(&advance) {
         econ += params.advance_wonder_synergy_bonus;
+        if ctx.cities_count >= 2 && ctx.age >= 2 {
+            econ += 3.0;
+        }
     }
 
     // 9. Early core-economy pull.

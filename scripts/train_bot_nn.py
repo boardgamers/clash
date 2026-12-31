@@ -19,8 +19,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-FEATURE_DIM = 192
-RECORD_FLOATS = FEATURE_DIM + 5  # x[192], win_share, vp_margin_norm, own_vp_norm, game_id, weight
+FEATURE_DIM = 224
+RECORD_FLOATS = FEATURE_DIM + 5  # x[224], win_share, vp_margin_norm, own_vp_norm, game_id, weight
 
 
 class ResBlock(nn.Module):
