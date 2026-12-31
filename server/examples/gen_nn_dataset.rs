@@ -370,10 +370,16 @@ fn main() {
     let start = Instant::now();
 
     let next_id = std::sync::atomic::AtomicUsize::new(0);
+    let done_count = std::sync::atomic::AtomicUsize::new(0);
+    let panic_count = std::sync::atomic::AtomicUsize::new(0);
+    let sample_count = std::sync::atomic::AtomicUsize::new(0);
     let all_rows: Vec<Vec<[f32; RECORD_FLOATS]>> = std::thread::scope(|scope| {
         let mut handles = Vec::with_capacity(threads);
         for _ in 0..threads {
             let next_ref = &next_id;
+            let done_ref = &done_count;
+            let panic_ref = &panic_count;
+            let sample_ref = &sample_count;
             let net_clone = net.clone();
             let counts = &player_counts;
             handles.push(scope.spawn(move || {
@@ -385,8 +391,31 @@ fn main() {
                     }
                     let gid = seed_offset + i;
                     let players = counts[i % counts.len()];
-                    let rows = run_selfplay_game(gid, players, net_clone.as_deref(), nn_blend);
-                    local.extend(rows);
+                    let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        run_selfplay_game(gid, players, net_clone.as_deref(), nn_blend)
+                    }));
+                    match res {
+                        Ok(rows) => {
+                            sample_ref.fetch_add(rows.len(), std::sync::atomic::Ordering::Relaxed);
+                            local.extend(rows);
+                        }
+                        Err(_) => {
+                            let p = panic_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                            if p <= 20 {
+                                eprintln!("WARN: skipped panicked selfplay game gid={gid} ({players}p)");
+                            }
+                        }
+                    }
+                    let d = done_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                    if d.is_multiple_of(100) || d == n_games {
+                        let el = start.elapsed().as_secs_f64().max(0.01);
+                        let sc = sample_ref.load(std::sync::atomic::Ordering::Relaxed);
+                        let pc = panic_ref.load(std::sync::atomic::Ordering::Relaxed);
+                        println!(
+                            "[progress] {d}/{n_games} games (panics={pc}) | {sc} samples | {:.1} games/min",
+                            (d as f64) * 60.0 / el
+                        );
+                    }
                 }
                 local
             }));
