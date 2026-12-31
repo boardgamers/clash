@@ -1,11 +1,15 @@
 pub mod candidates;
 pub mod eval;
+pub mod features;
 pub mod ir;
+pub mod nn;
 pub mod params;
 pub mod search;
 
 pub use eval::evaluate_state;
+pub use features::{FEATURE_DIM, extract_features};
 pub use ir::{ActionIR, ActionKindIR, GameContextIR, GamePhaseIR, StrategicTag};
+pub use nn::ClashValueNet;
 pub use params::BotParams;
 
 use crate::action::{self, Action};
@@ -62,6 +66,22 @@ pub fn evaluate_candidates(
 /// # Errors
 /// Returns an error if the game is already finished, `player_index` is not allowed
 /// to act right now, or no legal action exists.
+/// Choose a guaranteed-legal action using an optional neural value network (`ClashValueNet`)
+/// blended into within-turn lookahead (`nn_blend` in `0.0..=1.0`, where `1.0` = pure NN eval).
+///
+/// # Errors
+/// Returns an error if the game is already finished, `player_index` is not allowed
+/// to act right now, or no legal action exists.
+pub fn choose_action_with_nn(
+    game: &Game,
+    player_index: usize,
+    params: &BotParams,
+    net: Option<&ClashValueNet>,
+    nn_blend: f64,
+) -> Result<Action, String> {
+    eval::with_active_value_net(net, nn_blend, || choose_action(game, player_index, params))
+}
+
 pub fn choose_action(
     game: &Game,
     player_index: usize,

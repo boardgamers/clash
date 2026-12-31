@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["huggingface_hub"]
+# ///
+"""
+Parallel Clash of Cultures v2 NN orchestrator on Hugging Face Jobs (same pattern as powergrid):
+
+  Stage 1 (`selfplay`):
+    Bundles `Cargo.toml`, `Cargo.lock`, `server/`, `scripts/train_bot_nn.py` to private HF
+    dataset repo `coyotte508/clash-ai-v1`, then launches N concurrent `cpu-performance`
+    (32-vCPU) workers compiling `gen_nn_dataset` and uploading `.cocdata` shards.
+
+  Stage 2 (`gpu-train`):
+    Launches an NVIDIA GPU (`l4x1`) job on `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime`
+    to train `ClashValueNet` on all specified shards and upload `.cocvn`, `.pt`, and
+    `_parity.json` back to `coyotte508/clash-ai-v1`.
+
+Usage:
+  python3 scripts/launch_hf_bot_train.py selfplay --gen 1 --workers 2 --games-per-worker 1500
+  python3 scripts/launch_hf_bot_train.py gpu-train --gen 1 --shards v1/sp_gen1_w0.cocdata v1/sp_gen1_w1.cocdata
+"""
+import argparse
+import json
+import tarfile
+import tempfile
+from pathlib import Path
+
+from huggingface_hub import HfApi, get_token
+
+REPO_ID = "coyotte508/clash-ai-v1"
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def make_source_bundle(out_tar: Path):
+    with tarfile.open(out_tar, "w:gz") as tf:
+        for rel in ["Cargo.toml", "Cargo.lock", "server", "scripts/train_bot_nn.py"]:
+            p = ROOT / rel
+            if p.exists():
+                tf.add(p, arcname=f"clash/{rel}")
+
+
+SELFPLAY_WORKER = r"""
+import os, subprocess, tarfile, time
+from pathlib import Path
+from huggingface_hub import HfApi, hf_hub_download
+
+REPO_ID = os.environ["HF_REPO_ID"]
+N_GAMES = int(os.environ["N_GAMES"])
+SEED_OFFSET = int(os.environ["SEED_OFFSET"])
+PLAYERS = os.environ.get("PLAYERS", "2")
+SEED_MODEL = os.environ.get("SEED_MODEL", "")
+NN_BLEND = os.environ.get("NN_BLEND", "0.65")
+REMOTE_OUT = os.environ["REMOTE_OUT"]
+
+WORK = Path("/tmp/coc_sp")
+WORK.mkdir(parents=True, exist_ok=True)
+ENV = os.environ.copy()
+ENV["PATH"] = f"/usr/local/cargo/bin:{ENV.get('PATH', '')}"
+
+bundle = hf_hub_download(repo_id=REPO_ID, repo_type="dataset", filename="v1/source-bundle.tar.gz")
+with tarfile.open(bundle, "r:gz") as tf:
+    tf.extractall(WORK)
+src_dir = WORK / "clash"
+
+subprocess.run(
+    ["cargo", "build", "--release", "--package", "server", "--example", "gen_nn_dataset"],
+    cwd=src_dir,
+    env=ENV,
+    check=True,
+)
+out_file = WORK / "shard.cocdata"
+cmd = [
+    str(src_dir / "target/release/examples/gen_nn_dataset"),
+    "--selfplay",
+    "--games", str(N_GAMES),
+    "--players", str(PLAYERS),
+    "--seed-offset", str(SEED_OFFSET),
+    "--out", str(out_file),
+]
+if SEED_MODEL:
+    model_path = hf_hub_download(repo_id=REPO_ID, repo_type="dataset", filename=SEED_MODEL)
+    cmd += ["--nn", model_path, "--nn-blend", NN_BLEND]
+
+t0 = time.time()
+subprocess.run(cmd, env=ENV, check=True)
+print(f"Generated {out_file} ({out_file.stat().st_size/(1024*1024):.1f} MiB) in {(time.time()-t0)/60:.1f} min", flush=True)
+HfApi().upload_file(path_or_fileobj=str(out_file), path_in_repo=REMOTE_OUT, repo_id=REPO_ID, repo_type="dataset")
+print(f"Uploaded {REMOTE_OUT}", flush=True)
+"""
+
+GPU_TRAIN_WORKER = r"""
+import json, os, subprocess, tarfile
+from pathlib import Path
+from huggingface_hub import HfApi, hf_hub_download
+
+REPO_ID = os.environ["HF_REPO_ID"]
+SHARDS = json.loads(os.environ["DATA_SHARDS"])
+OUT_PREFIX = os.environ["OUT_PREFIX"]
+EPOCHS = os.environ.get("EPOCHS", "20")
+HIDDEN = os.environ.get("HIDDEN", "256")
+MID = os.environ.get("MID", "128")
+RES_BLOCKS = os.environ.get("RES_BLOCKS", "2")
+INIT_PT = os.environ.get("INIT_PT", "")
+
+WORK = Path("/tmp/coc_train")
+WORK.mkdir(parents=True, exist_ok=True)
+bundle = hf_hub_download(repo_id=REPO_ID, repo_type="dataset", filename="v1/source-bundle.tar.gz")
+with tarfile.open(bundle, "r:gz") as tf:
+    tf.extractall(WORK)
+
+local_shards = [hf_hub_download(repo_id=REPO_ID, repo_type="dataset", filename=s) for s in SHARDS]
+out_bin = WORK / "model.cocvn"
+out_pt = WORK / "model.pt"
+out_par = WORK / "parity.json"
+
+cmd = [
+    "python3", "-u", str(WORK / "clash/scripts/train_bot_nn.py"),
+    "--data", *local_shards,
+    "--out", str(out_bin),
+    "--save-pt", str(out_pt),
+    "--parity-json", str(out_par),
+    "--epochs", EPOCHS,
+    "--hidden", HIDDEN,
+    "--mid", MID,
+    "--res-blocks", RES_BLOCKS,
+    "--batch-size", "2048",
+]
+if INIT_PT:
+    cmd += ["--init-pt", hf_hub_download(repo_id=REPO_ID, repo_type="dataset", filename=INIT_PT)]
+
+subprocess.run(cmd, check=True)
+api = HfApi()
+for local, suffix in [(out_bin, ".cocvn"), (out_pt, ".pt"), (out_par, "_parity.json")]:
+    remote = f"{OUT_PREFIX}{suffix}"
+    api.upload_file(path_or_fileobj=str(local), path_in_repo=remote, repo_id=REPO_ID, repo_type="dataset")
+    print(f"Uploaded {remote}", flush=True)
+"""
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="stage", required=True)
+
+    sp = sub.add_parser("selfplay")
+    sp.add_argument("--repo", default=REPO_ID)
+    sp.add_argument("--gen", type=int, required=True)
+    sp.add_argument("--workers", type=int, default=2)
+    sp.add_argument("--games-per-worker", type=int, default=1500)
+    sp.add_argument("--players", default="mix", help="mix (2/2/3/4) or comma-separated e.g. 2,3,4")
+    sp.add_argument("--seed-model", default="")
+    sp.add_argument("--nn-blend", type=float, default=0.65)
+    sp.add_argument("--flavor", default="cpu-performance")
+    sp.add_argument("--timeout", default="3h")
+    sp.add_argument("--dry-run", action="store_true")
+
+    gt = sub.add_parser("gpu-train")
+    gt.add_argument("--repo", default=REPO_ID)
+    gt.add_argument("--gen", type=int, required=True)
+    gt.add_argument("--shards", nargs="+", required=True)
+    gt.add_argument("--init-pt", default="")
+    gt.add_argument("--epochs", type=int, default=20)
+    gt.add_argument("--hidden", type=int, default=256)
+    gt.add_argument("--mid", type=int, default=128)
+    gt.add_argument("--res-blocks", type=int, default=2)
+    gt.add_argument("--gpu-flavor", default="l4x1")
+    gt.add_argument("--timeout", default="2h")
+    gt.add_argument("--dry-run", action="store_true")
+
+    args = ap.parse_args()
+    token = get_token()
+    if not token and not args.dry_run:
+        raise SystemExit("Missing Hugging Face token (run `hf auth login` or set HF_TOKEN)")
+    api = HfApi(token=token)
+
+    with tempfile.TemporaryDirectory() as td:
+        bundle = Path(td) / "source-bundle.tar.gz"
+        make_source_bundle(bundle)
+        print(f"Packed source bundle ({bundle.stat().st_size / (1024*1024):.2f} MiB)")
+        if not args.dry_run:
+            api.create_repo(args.repo, repo_type="dataset", private=True, exist_ok=True)
+            api.upload_file(
+                path_or_fileobj=str(bundle),
+                path_in_repo="v1/source-bundle.tar.gz",
+                repo_id=args.repo,
+                repo_type="dataset",
+            )
+
+    if args.stage == "selfplay":
+        for wi in range(args.workers):
+            remote_out = f"v1/sp_gen{args.gen}_w{wi}.cocdata"
+            env = {
+                "HF_REPO_ID": args.repo,
+                "N_GAMES": str(args.games_per_worker),
+                "SEED_OFFSET": str(args.gen * 1_000_000 + wi * args.games_per_worker),
+                "PLAYERS": str(args.players),
+                "SEED_MODEL": args.seed_model,
+                "NN_BLEND": str(args.nn_blend),
+                "REMOTE_OUT": remote_out,
+            }
+            if args.dry_run:
+                print("[dry-run] selfplay job:", env)
+                continue
+            job = api.run_job(
+                image="rust:1.94-bookworm",
+                command=[
+                    "bash",
+                    "-lc",
+                    "apt-get update -qq && apt-get install -y -qq python3 python3-pip >/dev/null && "
+                    "pip3 install -q --break-system-packages huggingface_hub && "
+                    f"python3 -u - <<'PYEOF'\n{SELFPLAY_WORKER}\nPYEOF",
+                ],
+                flavor=args.flavor,
+                timeout=args.timeout,
+                env=env,
+                secrets={"HF_TOKEN": token},
+            )
+            print(f"Launched selfplay worker {wi}: {job.id} ({job.url}) -> {remote_out}")
+    elif args.stage == "gpu-train":
+        out_prefix = f"v1/cocvn_gen{args.gen}"
+        env = {
+            "HF_REPO_ID": args.repo,
+            "DATA_SHARDS": json.dumps(args.shards),
+            "OUT_PREFIX": out_prefix,
+            "EPOCHS": str(args.epochs),
+            "HIDDEN": str(args.hidden),
+            "MID": str(args.mid),
+            "RES_BLOCKS": str(args.res_blocks),
+            "INIT_PT": args.init_pt,
+        }
+        if args.dry_run:
+            print("[dry-run] gpu-train job:", env)
+            return
+        job = api.run_job(
+            image="pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime",
+            command=[
+                "bash",
+                "-lc",
+                "pip install -q huggingface_hub numpy && "
+                f"python3 -u - <<'PYEOF'\n{GPU_TRAIN_WORKER}\nPYEOF",
+            ],
+            flavor=args.gpu_flavor,
+            timeout=args.timeout,
+            env=env,
+            secrets={"HF_TOKEN": token},
+        )
+        print(f"Launched GPU train job: {job.id} ({job.url}) -> {out_prefix}.cocvn")
+
+
+if __name__ == "__main__":
+    main()

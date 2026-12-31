@@ -2451,3 +2451,132 @@ fn bot_smart_payment_spends_ideas_over_food_for_advances_and_spends_capped_gold_
         recruit_inf.payment
     );
 }
+
+#[test]
+fn bot_generates_ship_to_ship_relay_multi_payments_and_valid_nn_features_and_cocvn_roundtrip() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::bot::candidates::generate_candidates;
+    use server::bot::features::{FEATURE_DIM, extract_features};
+    use server::bot::ir::analyze_game;
+    use server::bot::nn::ClashValueNet;
+    use server::map::Terrain;
+    use server::movement::MovementAction;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+    use server::unit::{Unit, UnitType};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-sea-relay-and-nn".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::ChooseCivilization,
+                ..GameOptions::default()
+            })
+            .build(),
+    );
+    let first = game.active_player();
+    let second = 1 - first;
+    game =
+        server::board_history::execute(game, Action::ChooseCivilization("Vikings".into()), first)
+            .unwrap();
+    game = server::board_history::execute(
+        game,
+        Action::ChooseCivilization("Phoenicia".into()),
+        second,
+    )
+    .unwrap();
+    let seat = game.active_player();
+    let cap = game.player(seat).cities[0].position;
+
+    // 1. Multi-payment agency: with 2 Food + 2 Ideas (limit 7), Writing emits BOTH 2 Ideas AND
+    //    at least one distinct alternative payment so lookahead & NN can choose!
+    game.player_mut(seat).resource_limit.food = 7;
+    game.player_mut(seat).resources = ResourcePile::food(2) + ResourcePile::ideas(2);
+    let ctx_pay = analyze_game(&game, seat, &params);
+    let writing_payments: Vec<ResourcePile> = generate_candidates(&game, seat, &ctx_pay, &params)
+        .into_iter()
+        .filter_map(|a| match a {
+            Action::Playing(PlayingAction::Advance(adv)) if adv.advance == Advance::Writing => {
+                Some(adv.payment)
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(
+        writing_payments.len() >= 2,
+        "expected >=2 distinct payment variants for Writing (got {writing_payments:?})"
+    );
+    assert_eq!(writing_payments[0], ResourcePile::ideas(2));
+
+    // 2. Ship-to-ship relay: Ship #10 carries Infantry #12 on `sea1`, Ship #11 is an empty
+    //    unmoved ship on `sea1` -> candidates must include Ship #11 sailing to `sea2` with
+    //    `transport_units: Some(vec![12])`!
+    let sea1 = cap.neighbors()[0];
+    let sea2 = sea1
+        .neighbors()
+        .into_iter()
+        .find(|&n| n != cap && !cap.is_neighbor(n))
+        .unwrap();
+    game.map.tiles.insert(sea1, Terrain::Water);
+    game.map.tiles.insert(sea2, Terrain::Water);
+    game.player_mut(seat).advances.insert(Advance::Tactics);
+    let mut inf = Unit::new(seat, sea1, UnitType::Infantry, 12);
+    inf.carrier_id = Some(10);
+    game.player_mut(seat).units = vec![
+        Unit::new(seat, sea1, UnitType::Ship, 10),
+        Unit::new(seat, sea1, UnitType::Ship, 11),
+        inf,
+    ];
+    game.player_mut(seat).next_unit_id = 13;
+    let ctx_relay = analyze_game(&game, seat, &params);
+    let relay_cands = generate_candidates(&game, seat, &ctx_relay, &params);
+    assert!(
+        relay_cands.iter().any(|a| matches!(
+            a,
+            Action::Movement(MovementAction::Move(m))
+                if m.units == vec![11]
+                    && m.destination == sea2
+                    && m.transport_units.as_deref() == Some(&[12][..])
+        )),
+        "bot must generate ship-to-ship relay move (`transport_units: Some([12])`) for Ship #11"
+    );
+
+    // 3. Feature extraction: 192 finite features, invariant to secret stripping!
+    let f_full = extract_features(&game, seat);
+    let visible = server::game_api::strip_secret(game.clone(), Some(seat));
+    let f_vis = extract_features(&visible, seat);
+    assert_eq!(f_full.len(), FEATURE_DIM);
+    assert!(f_full.iter().all(|v| v.is_finite()));
+    assert_eq!(
+        f_full, f_vis,
+        "NN features must never inspect hidden secrets"
+    );
+
+    // 4. Synthetic COCVN v1 binary roundtrip & inference check!
+    let (h, m, rb) = (16usize, 8usize, 1usize);
+    let mut buf: Vec<u8> = Vec::new();
+    buf.extend_from_slice(b"COCVN");
+    for v in [1u32, FEATURE_DIM as u32, h as u32, m as u32, rb as u32] {
+        buf.extend_from_slice(&v.to_le_bytes());
+    }
+    let push_zeros = |b: &mut Vec<u8>, n: usize, val: f32| {
+        for _ in 0..n {
+            b.extend_from_slice(&val.to_le_bytes());
+        }
+    };
+    push_zeros(&mut buf, FEATURE_DIM, 0.0); // mean
+    push_zeros(&mut buf, FEATURE_DIM, 1.0); // inv_std
+    push_zeros(&mut buf, h * FEATURE_DIM + h, 0.01); // fc_in
+    push_zeros(&mut buf, h * h + h, 0.01); // rb.a
+    push_zeros(&mut buf, h * h + h, 0.01); // rb.b
+    push_zeros(&mut buf, m * h + m, 0.01); // fc_mid
+    push_zeros(&mut buf, 3 * m + 3, 0.01); // head
+
+    let net = ClashValueNet::from_bytes(&buf).expect("parse synthetic COCVN v1");
+    let out = net.predict(&f_full);
+    assert!(out.iter().all(|v| v.is_finite()));
+    assert!(net.score_state(&game, seat).is_finite());
+    assert!(ClashValueNet::from_bytes(&buf[..10]).is_err());
+}

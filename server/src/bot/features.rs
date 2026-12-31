@@ -1,0 +1,593 @@
+//! Fixed-width, secret-safe neural-network state feature extractor (`FEATURE_DIM = 192`).
+//!
+//! Strictly observes ONLY public board/log/advance state plus `seat`'s own private hand
+//! (Objectives, Action cards, Wonder cards). Never inspects hidden opponent hands,
+//! unexplored map blocks, or deck order.
+
+use crate::advance::Advance;
+use crate::bot::ir::{analyze_game, score_city_site, unit_combat_strength};
+use crate::bot::params::BotParams;
+use crate::city::MoodState;
+use crate::city_pieces::Building;
+use crate::game::{Game, GameState};
+use crate::map::Terrain;
+use crate::resource::ResourceType;
+use crate::unit::UnitType;
+use enumset::EnumSet;
+
+pub const FEATURE_DIM: usize = 192;
+
+const PLAYABLE_CIVS: [&str; 15] = [
+    "Rome",
+    "Greece",
+    "China",
+    "Vikings",
+    "Babylonia",
+    "India",
+    "Egypt",
+    "Phoenicia",
+    "Maya",
+    "Persia",
+    "Japan",
+    "Huns",
+    "Celts",
+    "Aztecs",
+    "Carthage",
+];
+
+/// Extract a fixed 192-float feature vector representing `game` from `seat`'s perspective.
+#[must_use]
+#[allow(clippy::too_many_lines)]
+pub fn extract_features(game: &Game, seat: usize) -> [f32; FEATURE_DIM] {
+    let mut f = [0.0_f32; FEATURE_DIM];
+    let params = BotParams::balanced();
+    let ctx = analyze_game(game, seat, &params);
+    let p = game.player(seat);
+
+    let own_vp = p.victory_points(game);
+    let max_rival_vp = game
+        .players
+        .iter()
+        .filter(|o| o.is_human() && o.index != seat)
+        .map(|o| o.victory_points(game))
+        .fold(0.0_f32, f32::max);
+
+    let total_tiles = game.map.tiles.len().max(1) as f32;
+    let mut revealed_land = 0u32;
+    let mut revealed_sea = 0u32;
+    let mut edge_sea_revealed = 0u32;
+    for (&pos, terrain) in &game.map.tiles {
+        match terrain {
+            Terrain::Unexplored | Terrain::Exhausted(_) => {}
+            Terrain::Water => {
+                revealed_sea += 1;
+                if pos
+                    .neighbors()
+                    .into_iter()
+                    .any(|n| game.map.get(n).is_none())
+                {
+                    edge_sea_revealed += 1;
+                }
+            }
+            _ => revealed_land += 1,
+        }
+    }
+
+    // =========================================================================
+    // [0..16] Global context & map progress
+    // =========================================================================
+    f[0] = (game.age as f32) / 6.0;
+    f[1] = (game.round as f32) / 3.0;
+    f[2] = (game.actions_left as f32) / 3.0;
+    f[3] = if matches!(game.state, GameState::Movement(_)) {
+        1.0
+    } else {
+        0.0
+    };
+    let human_count = game.players.iter().filter(|o| o.is_human()).count();
+    f[4] = (human_count as f32) / 6.0;
+    f[5] = if ctx.human_opponents_count == 1 {
+        1.0
+    } else {
+        0.0
+    };
+    f[6] = f32::from(ctx.min_incident_tokens) / 3.0;
+    f[7] = f32::from(p.incident_tokens) / 3.0;
+    f[8] = own_vp / 50.0;
+    f[9] = ((own_vp - max_rival_vp) / 30.0).clamp(-2.0, 2.0);
+    f[10] = (revealed_land as f32) / total_tiles;
+    f[11] = (revealed_sea as f32) / total_tiles;
+    f[12] = (game.map.unexplored_blocks.len() as f32) / 16.0;
+    f[13] = (edge_sea_revealed as f32) / 24.0;
+    f[14] = if game.current_player_index == seat {
+        1.0
+    } else {
+        0.0
+    };
+    f[15] = (ctx.nearby_barbarian_cities.len() as f32) / 4.0;
+
+    // =========================================================================
+    // [16..48] Own empire: cities, mood, buildings, wonders, resources & caps
+    // =========================================================================
+    let mut size1 = 0u32;
+    let mut size2 = 0u32;
+    let mut size3 = 0u32;
+    let mut size4p = 0u32;
+    let mut happy = 0u32;
+    let mut neutral = 0u32;
+    let mut angry = 0u32;
+    let mut eff_size_sum = 0u32;
+    let mut unactivated = 0u32;
+    let mut b_acad = 0u32;
+    let mut b_mkt = 0u32;
+    let mut b_port = 0u32;
+    let mut b_fort = 0u32;
+    let mut b_tmpl = 0u32;
+    let mut b_obs = 0u32;
+    let mut b_obk = 0u32;
+    let mut wonders_built = 0u32;
+
+    for c in &p.cities {
+        match c.size() {
+            0 | 1 => size1 += 1,
+            2 => size2 += 1,
+            3 => size3 += 1,
+            _ => size4p += 1,
+        }
+        match c.mood_state {
+            MoodState::Happy => happy += 1,
+            MoodState::Neutral => neutral += 1,
+            MoodState::Angry => angry += 1,
+        }
+        eff_size_sum += c.mood_modified_size(p) as u32;
+        if c.activations == 0 {
+            unactivated += 1;
+        }
+        for b in c.pieces.buildings(Some(seat)) {
+            match b {
+                Building::Academy => b_acad += 1,
+                Building::Market => b_mkt += 1,
+                Building::Port => b_port += 1,
+                Building::Fortress => b_fort += 1,
+                Building::Temple => b_tmpl += 1,
+                Building::Observatory => b_obs += 1,
+                Building::Obelisk => b_obk += 1,
+            }
+        }
+        wonders_built += c.pieces.wonders.len() as u32;
+    }
+    let foreign_pieces: usize = game
+        .players
+        .iter()
+        .filter(|o| o.index != seat)
+        .flat_map(|o| o.cities.iter())
+        .map(|c| c.pieces.buildings(Some(seat)).len())
+        .sum();
+
+    f[16] = (p.cities.len() as f32) / 7.0;
+    f[17] = (size1 as f32) / 5.0;
+    f[18] = (size2 as f32) / 5.0;
+    f[19] = (size3 as f32) / 5.0;
+    f[20] = (size4p as f32) / 5.0;
+    f[21] = (happy as f32) / 6.0;
+    f[22] = (neutral as f32) / 6.0;
+    f[23] = (angry as f32) / 6.0;
+    f[24] = (eff_size_sum as f32) / 20.0;
+    f[25] = (unactivated as f32) / 6.0;
+    f[26] = (b_acad as f32) / 5.0;
+    f[27] = (b_mkt as f32) / 5.0;
+    f[28] = (b_port as f32) / 4.0;
+    f[29] = (b_fort as f32) / 5.0;
+    f[30] = (b_tmpl as f32) / 5.0;
+    f[31] = (b_obs as f32) / 4.0;
+    f[32] = (b_obk as f32) / 4.0;
+    f[33] = (wonders_built as f32) / 3.0;
+    f[34] = (foreign_pieces as f32) / 6.0;
+
+    let res_types = [
+        ResourceType::Food,
+        ResourceType::Wood,
+        ResourceType::Ore,
+        ResourceType::Ideas,
+        ResourceType::Gold,
+        ResourceType::MoodTokens,
+        ResourceType::CultureTokens,
+        ResourceType::Captives,
+    ];
+    for (i, r) in res_types.iter().enumerate() {
+        f[35 + i] = f32::from(p.resources.get(r)) / 7.0;
+    }
+    // Storage fill-ratios for the 5 capped resources (teaches payment & cap-avoidance agency!).
+    for (i, r) in [
+        ResourceType::Food,
+        ResourceType::Wood,
+        ResourceType::Ore,
+        ResourceType::Ideas,
+        ResourceType::Gold,
+    ]
+    .iter()
+    .enumerate()
+    {
+        let lim = f32::from(p.resource_limit.get(r).max(1));
+        f[43 + i] = (f32::from(p.resources.get(r)) / lim).clamp(0.0, 1.5);
+    }
+
+    // =========================================================================
+    // [48..72] Own military, sea mobility, exploration & threat geometry
+    // =========================================================================
+    let mut u_set = 0u32;
+    let mut u_inf = 0u32;
+    let mut u_cav = 0u32;
+    let mut u_ele = 0u32;
+    let mut u_ship = 0u32;
+    let mut u_ldr = 0u32;
+    let mut carried_units = 0u32;
+    let mut ships_near_unexplored = 0u32;
+    let mut ships_with_cargo_near_enemy = 0u32;
+    let mut settlers_can_found = 0u32;
+    let mut army_strength = 0.0_f32;
+    let mut stack_counts: std::collections::BTreeMap<crate::position::Position, usize> =
+        std::collections::BTreeMap::new();
+
+    for u in &p.units {
+        if u.is_transported() {
+            carried_units += 1;
+        }
+        match u.unit_type {
+            UnitType::Settler => {
+                u_set += 1;
+                if u.can_found_city(game) {
+                    settlers_can_found += 1;
+                }
+            }
+            UnitType::Infantry => {
+                u_inf += 1;
+                army_strength += unit_combat_strength(u.unit_type) as f32;
+                if !u.is_transported() {
+                    *stack_counts.entry(u.position).or_default() += 1;
+                }
+            }
+            UnitType::Cavalry => {
+                u_cav += 1;
+                army_strength += unit_combat_strength(u.unit_type) as f32;
+                if !u.is_transported() {
+                    *stack_counts.entry(u.position).or_default() += 1;
+                }
+            }
+            UnitType::Elephant => {
+                u_ele += 1;
+                army_strength += unit_combat_strength(u.unit_type) as f32;
+                if !u.is_transported() {
+                    *stack_counts.entry(u.position).or_default() += 1;
+                }
+            }
+            UnitType::Leader(_) => {
+                u_ldr += 1;
+                army_strength += unit_combat_strength(u.unit_type) as f32;
+                if !u.is_transported() {
+                    *stack_counts.entry(u.position).or_default() += 1;
+                }
+            }
+            UnitType::Ship => {
+                u_ship += 1;
+                if u.position
+                    .neighbors()
+                    .into_iter()
+                    .any(|n| matches!(game.map.get(n), Some(Terrain::Unexplored)))
+                {
+                    ships_near_unexplored += 1;
+                }
+                let has_cargo = p.units.iter().any(|c| c.carrier_id == Some(u.id));
+                if has_cargo
+                    && ctx
+                        .enemy_cities
+                        .iter()
+                        .any(|(ep, _, _)| ep.distance(u.position) <= 2)
+                {
+                    ships_with_cargo_near_enemy += 1;
+                }
+            }
+        }
+    }
+
+    let stacks_2p = stack_counts.values().filter(|&&c| c >= 2).count();
+    let stacks_3p = stack_counts.values().filter(|&&c| c >= 3).count();
+
+    let min_barb_city_dist = ctx
+        .enemy_cities
+        .iter()
+        .filter(|(_, is_npc, _)| *is_npc)
+        .flat_map(|(bp, _, _)| p.cities.iter().map(move |c| c.position.distance(*bp)))
+        .min()
+        .unwrap_or(10);
+    let min_human_city_dist = ctx
+        .enemy_cities
+        .iter()
+        .filter(|(_, is_npc, _)| !*is_npc)
+        .flat_map(|(ep, _, _)| p.cities.iter().map(move |c| c.position.distance(*ep)))
+        .min()
+        .unwrap_or(10);
+
+    let best_site_q = ctx
+        .city_sites
+        .first()
+        .map_or(0.0, |(_, q)| (*q as f32).clamp(0.0, 10.0) / 10.0);
+
+    let total_barb_cities = ctx
+        .enemy_cities
+        .iter()
+        .filter(|(_, is_npc, _)| *is_npc)
+        .count();
+
+    let mut exposed_armies = 0u32;
+    for (&pos, &cnt) in &stack_counts {
+        if p.try_get_city(pos).is_none()
+            && ctx
+                .enemy_stacks
+                .iter()
+                .any(|(ep, is_npc, s)| !*is_npc && ep.distance(pos) <= 1 && *s > cnt as f64)
+        {
+            exposed_armies += cnt as u32;
+        }
+    }
+
+    f[48] = (u_set as f32) / 4.0;
+    f[49] = (u_inf as f32) / 8.0;
+    f[50] = (u_cav as f32) / 6.0;
+    f[51] = (u_ele as f32) / 4.0;
+    f[52] = (u_ship as f32) / 4.0;
+    f[53] = u_ldr as f32;
+    f[54] = (p.available_leaders.len() as f32) / 3.0;
+    f[55] = (carried_units as f32) / 4.0;
+    f[56] = (ctx.coastal_cities as f32) / 5.0;
+    f[57] = (ships_near_unexplored as f32) / 4.0;
+    f[58] = (ships_with_cargo_near_enemy as f32) / 3.0;
+    f[59] = (settlers_can_found as f32) / 3.0;
+    f[60] = best_site_q;
+    f[61] = army_strength / 12.0;
+    f[62] = (stacks_2p as f32) / 4.0;
+    f[63] = (stacks_3p as f32) / 3.0;
+    f[64] = (min_barb_city_dist.min(10) as f32) / 10.0;
+    f[65] = (min_human_city_dist.min(10) as f32) / 10.0;
+    f[66] = (ctx.threatened_cities.len() as f32) / 4.0;
+    f[67] = (ctx.fortress_needed_cities.len() as f32) / 4.0;
+    f[68] = (exposed_armies as f32) / 4.0;
+    f[69] = (total_barb_cities as f32) / 5.0;
+    f[70] = (ctx.nearby_pirate_ships as f32) / 4.0;
+    f[71] = f32::from(p.wasted_resources.amount()) / 4.0;
+
+    // =========================================================================
+    // [72..88] Own private cards, live Objective progress & Wonder readiness
+    // =========================================================================
+    let great_people = p.action_cards.iter().filter(|&&id| id >= 100).count();
+    let mut obj_met = 0u32;
+    let mut obj_prog_sum = 0.0_f32;
+    let mut obj_prog_max = 0.0_f32;
+    for &card_id in &p.objective_cards {
+        let card = game.cache.get_objective_card(card_id);
+        let mut best_half = 0.0_f32;
+        let mut any_met = false;
+        for obj in &card.objectives {
+            if obj
+                .status_phase_check
+                .as_ref()
+                .is_some_and(|chk| chk(game, p))
+            {
+                any_met = true;
+                best_half = 1.0;
+            } else if let Some(prog_fn) = &obj.progress {
+                let items = prog_fn(game, p);
+                let mut sum = 0.0_f32;
+                let mut cnt = 0u32;
+                for it in items {
+                    if it.target > 0 {
+                        sum += (it.current.min(it.target) as f32) / (it.target as f32);
+                        cnt += 1;
+                    }
+                }
+                if cnt > 0 {
+                    best_half = best_half.max(sum / (cnt as f32));
+                }
+            }
+        }
+        if any_met {
+            obj_met += 1;
+        }
+        obj_prog_sum += best_half;
+        obj_prog_max = obj_prog_max.max(best_half);
+    }
+
+    let can_build_wonder = p.wonder_cards.iter().any(|w| {
+        let info = game.cache.get_wonder(*w);
+        p.has_advance(info.required_advance) && size4p > 0
+    });
+    let total_res = f32::from(
+        p.resources.food
+            + p.resources.wood
+            + p.resources.ore
+            + p.resources.ideas
+            + p.resources.gold,
+    );
+
+    f[72] = (p.action_cards.len() as f32) / 6.0;
+    f[73] = (great_people as f32) / 3.0;
+    f[74] = (p.wonder_cards.len() as f32) / 3.0;
+    f[75] = (p.objective_cards.len() as f32) / 6.0;
+    f[76] = (p.completed_objectives.len() as f32) / 7.0;
+    f[77] = (obj_met as f32) / 4.0;
+    f[78] = obj_prog_sum / 4.0;
+    f[79] = obj_prog_max;
+    f[80] = if ctx.has_advance_card { 1.0 } else { 0.0 };
+    f[81] = if ctx.needs_culture_for_card { 1.0 } else { 0.0 };
+    f[82] = if can_build_wonder { 1.0 } else { 0.0 };
+    f[83] = total_res / 15.0;
+    f[84] = (p.advances.len() as f32) / 30.0;
+    f[85] = (p.special_advances.len() as f32) / 4.0;
+    f[86] = if ctx.is_water_civ { 1.0 } else { 0.0 };
+    f[87] = (ctx.econ_building_techs_count as f32) / 5.0;
+
+    // =========================================================================
+    // [88..136] Own Advances bitmask (48 advances)
+    // =========================================================================
+    for (i, adv) in EnumSet::<Advance>::all().iter().enumerate() {
+        if i < 48 && p.has_advance(adv) {
+            f[88 + i] = 1.0;
+        }
+    }
+
+    // =========================================================================
+    // [136..168] Strongest rival human opponent public summary (32 floats)
+    // =========================================================================
+    if let Some(rival) = game
+        .players
+        .iter()
+        .filter(|o| o.is_human() && o.index != seat)
+        .max_by(|a, b| {
+            a.victory_points(game)
+                .total_cmp(&b.victory_points(game))
+                .then_with(|| a.index.cmp(&b.index))
+        })
+    {
+        let r_bld: usize = rival
+            .cities
+            .iter()
+            .map(|c| c.pieces.buildings(Some(rival.index)).len())
+            .sum();
+        let r_wonders: usize = rival.cities.iter().map(|c| c.pieces.wonders.len()).sum();
+        let r_happy = rival
+            .cities
+            .iter()
+            .filter(|c| c.mood_state == MoodState::Happy)
+            .count();
+        let r_angry = rival
+            .cities
+            .iter()
+            .filter(|c| c.mood_state == MoodState::Angry)
+            .count();
+        let mut r_set = 0u32;
+        let mut r_inf = 0u32;
+        let mut r_cav = 0u32;
+        let mut r_ele = 0u32;
+        let mut r_ship = 0u32;
+        let mut r_ldr = 0u32;
+        for u in &rival.units {
+            match u.unit_type {
+                UnitType::Settler => r_set += 1,
+                UnitType::Infantry => r_inf += 1,
+                UnitType::Cavalry => r_cav += 1,
+                UnitType::Elephant => r_ele += 1,
+                UnitType::Ship => r_ship += 1,
+                UnitType::Leader(_) => r_ldr += 1,
+            }
+        }
+        let r_undefended_cities = rival
+            .cities
+            .iter()
+            .filter(|c| {
+                c.pieces.fortress.is_none()
+                    && !rival
+                        .units
+                        .iter()
+                        .any(|u| u.position == c.position && u.unit_type.is_army_unit())
+            })
+            .count();
+
+        f[136] = rival.victory_points(game) / 50.0;
+        f[137] = (rival.cities.len() as f32) / 7.0;
+        f[138] = (r_bld as f32) / 14.0;
+        f[139] = (r_wonders as f32) / 3.0;
+        f[140] = (r_happy as f32) / 6.0;
+        f[141] = (r_angry as f32) / 6.0;
+        f[142] = (rival.advances.len() as f32) / 30.0;
+        f[143] = (rival.special_advances.len() as f32) / 4.0;
+        f[144] = (rival.completed_objectives.len() as f32) / 7.0;
+        f[145] = (rival.action_cards.len() as f32) / 6.0;
+        f[146] = (rival.objective_cards.len() as f32) / 6.0;
+        f[147] = (r_set as f32) / 4.0;
+        f[148] = (r_inf as f32) / 8.0;
+        f[149] = (r_cav as f32) / 6.0;
+        f[150] = (r_ele as f32) / 4.0;
+        f[151] = (r_ship as f32) / 4.0;
+        f[152] = r_ldr as f32;
+        f[153] = (r_undefended_cities as f32) / 4.0;
+        f[154] = if rival.has_advance(Advance::Tactics) {
+            1.0
+        } else {
+            0.0
+        };
+        f[155] = if rival.has_advance(Advance::SteelWeapons) {
+            1.0
+        } else {
+            0.0
+        };
+        f[156] = if rival.has_advance(Advance::Siegecraft) {
+            1.0
+        } else {
+            0.0
+        };
+        f[157] = if rival.has_advance(Advance::Navigation) {
+            1.0
+        } else {
+            0.0
+        };
+        f[158] = if rival.has_advance(Advance::Cartography) {
+            1.0
+        } else {
+            0.0
+        };
+        f[159] = if rival.has_advance(Advance::WarShips) {
+            1.0
+        } else {
+            0.0
+        };
+        f[160] = if rival.has_advance(Advance::Roads) {
+            1.0
+        } else {
+            0.0
+        };
+        f[161] = if rival.has_advance(Advance::Writing) {
+            1.0
+        } else {
+            0.0
+        };
+        f[162] = if rival.has_advance(Advance::PublicEducation) {
+            1.0
+        } else {
+            0.0
+        };
+        f[163] = if rival.has_advance(Advance::FreeEducation) {
+            1.0
+        } else {
+            0.0
+        };
+        f[164] = f32::from(rival.resources.gold) / 7.0;
+        f[165] = f32::from(rival.resources.culture_tokens) / 7.0;
+        f[166] = f32::from(rival.resources.mood_tokens) / 7.0;
+        f[167] = f32::from(rival.incident_tokens) / 3.0;
+    }
+
+    // =========================================================================
+    // [168..184] Own Civilization one-hot (15 playable civs + 1 other)
+    // =========================================================================
+    let civ_idx = PLAYABLE_CIVS
+        .iter()
+        .position(|&name| name == p.civilization.name.as_str())
+        .unwrap_or(15);
+    f[168 + civ_idx] = 1.0;
+
+    // =========================================================================
+    // [184..192] Own terrain & city-site quality around empire
+    // =========================================================================
+    f[184] = (ctx.fertile_adjacent as f32) / 10.0;
+    f[185] = (ctx.barren_adjacent as f32) / 6.0;
+    f[186] = (ctx.mountain_forest_adjacent as f32) / 10.0;
+    f[187] = if ctx.near_resource_cap { 1.0 } else { 0.0 };
+    f[188] = if ctx.has_government { 1.0 } else { 0.0 };
+    f[189] = (ctx.barbarian_immediacy as f32).clamp(0.0, 1.0);
+    f[190] = (ctx.city_sites.len() as f32) / 12.0;
+    f[191] = p.cities.first().map_or(0.0, |c| {
+        (score_city_site(game, p, c.position) as f32).clamp(0.0, 10.0) / 10.0
+    });
+
+    f
+}

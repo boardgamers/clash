@@ -62,7 +62,7 @@ pub fn generate_candidates(
                 .get_available_actions(game)
                 .into_iter()
                 .flat_map(|(_, group)| group)
-                .map(|act| optimize_action_payment(act, game, player, ctx, params))
+                .flat_map(|act| expand_action_payments(act, game, player, ctx, params))
                 .collect();
 
             // Add single-unit, 2/3-unit & leader recruit candidates (AiActions only generates
@@ -152,9 +152,27 @@ pub(crate) fn smart_payment(
     ctx: &GameContextIR,
     params: &BotParams,
 ) -> Option<ResourcePile> {
-    let base = options.first_valid_payment(available)?;
-    if base.is_empty() {
-        return Some(base);
+    smart_payment_variants(options, available, player, ctx, params, 1)
+        .into_iter()
+        .next()
+}
+
+/// Return up to `max_variants` lowest-opportunity-cost distinct legal payments for `options`,
+/// giving lookahead & the neural network genuine agency over which resources to spend
+/// (e.g. `2 Ideas` vs `2 Food` on an Advance, or spending capped Gold vs conserving Gold).
+pub(crate) fn smart_payment_variants(
+    options: &PaymentOptions,
+    available: &ResourcePile,
+    player: &Player,
+    ctx: &GameContextIR,
+    params: &BotParams,
+    max_variants: usize,
+) -> Vec<ResourcePile> {
+    let Some(base) = options.first_valid_payment(available) else {
+        return Vec::new();
+    };
+    if base.is_empty() || max_variants == 0 {
+        return vec![base];
     }
 
     let mut candidates: Vec<ResourcePile> = vec![base.clone()];
@@ -275,40 +293,68 @@ pub(crate) fn smart_payment(
         }
     }
 
-    candidates.into_iter().min_by(|a, b| {
+    candidates.sort_by(|a, b| {
         payment_spend_cost(a, player, ctx, params)
             .total_cmp(&payment_spend_cost(b, player, ctx, params))
-    })
+    });
+    candidates.truncate(max_variants);
+    candidates
 }
 
 /// Upgrade `AiActions`'s default `first_valid_payment` on paid playing actions to our
-/// cap-aware, need-aware `smart_payment`.
-fn optimize_action_payment(
-    mut action: Action,
+/// cap-aware, need-aware `smart_payment_variants`, emitting up to 2 distinct payment
+/// variants for flexible actions (Advance, Construct, Recruit) so lookahead & the NN
+/// have real agency over which resources to spend!
+fn expand_action_payments(
+    action: Action,
     game: &Game,
     player: &Player,
     ctx: &GameContextIR,
     params: &BotParams,
-) -> Action {
-    match &mut action {
+) -> Vec<Action> {
+    match action {
         Action::Playing(PlayingAction::Advance(adv)) => {
             let cost_info = player.advance_cost(adv.advance, game, CostTrigger::NoModifiers);
-            if let Some(pay) =
-                smart_payment(&cost_info.cost, &player.resources, player, ctx, params)
-            {
-                adv.payment = pay;
+            let variants =
+                smart_payment_variants(&cost_info.cost, &player.resources, player, ctx, params, 2);
+            if variants.is_empty() {
+                return vec![Action::Playing(PlayingAction::Advance(adv))];
             }
+            variants
+                .into_iter()
+                .map(|pay| {
+                    let mut next = adv.clone();
+                    next.payment = pay;
+                    Action::Playing(PlayingAction::Advance(next))
+                })
+                .collect()
         }
         Action::Playing(PlayingAction::Construct(c)) => {
             if let Some((_, cost_info)) =
                 available_buildings(game, player.index, c.city_position, &[])
                     .into_iter()
                     .find(|(b, _)| *b == c.city_piece)
-                && let Some(pay) =
-                    smart_payment(&cost_info.cost, &player.resources, player, ctx, params)
             {
-                c.payment = pay;
+                let variants = smart_payment_variants(
+                    &cost_info.cost,
+                    &player.resources,
+                    player,
+                    ctx,
+                    params,
+                    2,
+                );
+                if !variants.is_empty() {
+                    return variants
+                        .into_iter()
+                        .map(|pay| {
+                            let mut next = c.clone();
+                            next.payment = pay;
+                            Action::Playing(PlayingAction::Construct(next))
+                        })
+                        .collect();
+                }
             }
+            vec![Action::Playing(PlayingAction::Construct(c))]
         }
         Action::Playing(PlayingAction::Recruit(r)) => {
             if let Ok(cost_info) = recruit_cost(
@@ -318,23 +364,35 @@ fn optimize_action_payment(
                 r.city_position,
                 &[],
                 CostTrigger::NoModifiers,
-            ) && let Some(pay) =
-                smart_payment(&cost_info.cost, &player.resources, player, ctx, params)
-            {
-                let mut candidate = r.clone();
-                candidate.payment = pay.clone();
-                if crate::content::civilizations::carthage::validate_recruit(
-                    game, player, &candidate,
-                )
-                .is_ok()
-                {
-                    r.payment = pay;
+            ) {
+                let variants = smart_payment_variants(
+                    &cost_info.cost,
+                    &player.resources,
+                    player,
+                    ctx,
+                    params,
+                    2,
+                );
+                let mut valid = Vec::new();
+                for pay in variants {
+                    let mut candidate = r.clone();
+                    candidate.payment = pay;
+                    if crate::content::civilizations::carthage::validate_recruit(
+                        game, player, &candidate,
+                    )
+                    .is_ok()
+                    {
+                        valid.push(Action::Playing(PlayingAction::Recruit(candidate)));
+                    }
+                }
+                if !valid.is_empty() {
+                    return valid;
                 }
             }
+            vec![Action::Playing(PlayingAction::Recruit(r))]
         }
-        _ => {}
+        other => vec![other],
     }
-    action
 }
 
 fn choose_civ_candidates(game: &Game, player_index: usize) -> Vec<Action> {
@@ -560,14 +618,29 @@ fn movement_candidates(
                         _ => 3,
                     })
             {
+                // Single unit (captures undefended city / scouts while leaving rest of stack ready
+                // to keep moving and capture another target in the SAME Move action!).
                 groups.push((pos, vec![scout], true));
+                // Leave-1-garrison / split-stack strike group when stack has 3+ units.
+                if army.len() >= 3 {
+                    let rest: Vec<u32> = army.iter().copied().filter(|&id| id != scout).collect();
+                    groups.push((pos, rest, true));
+                }
             }
             groups.push((pos, army, true));
         }
-        // Individual ship and full fleet.
+        // Individual ship(s) (including an empty/unmoved relay ship when another ship on the
+        // same hex already holds passengers!) and full fleet.
         if !ships.is_empty() {
             if ships.len() > 1 {
                 groups.push((pos, vec![ships[0]], false));
+                if let Some(&relay_ship) = ships
+                    .iter()
+                    .skip(1)
+                    .find(|&&sid| !player.units.iter().any(|u| u.carrier_id == Some(sid)))
+                {
+                    groups.push((pos, vec![relay_ship], false));
+                }
             }
             groups.push((pos, ships, false));
         }
@@ -617,6 +690,41 @@ fn movement_candidates(
                 }
             }
         }
+        // Ship-to-ship relay (`transport_units: Some(...)`): when an unmoved Ship shares a sea
+        // hex with passengers carried by another Ship (e.g., an already-moved Ship!), generate
+        // relay moves so units can hop from Ship A -> Ship B -> enemy coast in ONE Move action!
+        let mut relay_cargo: Option<Vec<u32>> = None;
+        if !can_embark && unit_ids.iter().all(|id| player.get_unit(*id).is_ship()) {
+            let pool: Vec<u32> = player
+                .units
+                .iter()
+                .filter(|u| u.is_transported() && u.position == pos)
+                .map(|u| u.id)
+                .collect();
+            let own_cargo_count = pool
+                .iter()
+                .filter(|&&cid| {
+                    player
+                        .get_unit(cid)
+                        .carrier_id
+                        .is_some_and(|carrier| unit_ids.contains(&carrier))
+                })
+                .count();
+            if pool.len() > own_cargo_count {
+                let cap_depart = unit_ids.len() * usize::from(ship_cap);
+                let staying_ships = player
+                    .units
+                    .iter()
+                    .filter(|u| u.is_ship() && u.position == pos && !unit_ids.contains(&u.id))
+                    .count();
+                let cap_stay = staying_ships * usize::from(ship_cap);
+                let take_count = pool.len().min(cap_depart);
+                if pool.len().saturating_sub(take_count) <= cap_stay {
+                    relay_cargo = Some(pool.into_iter().take(take_count).collect());
+                }
+            }
+        }
+
         for carrier in carriers {
             let Ok(routes) = possible_move_routes(player, game, &unit_ids, pos, carrier) else {
                 continue;
@@ -629,8 +737,16 @@ fn movement_candidates(
                         unit_ids.clone(),
                         route.destination,
                         carrier,
-                        pay,
+                        pay.clone(),
                     ))));
+                    if carrier.is_none()
+                        && let Some(ref cargo) = relay_cargo
+                    {
+                        let mut relay_mv =
+                            MoveUnits::new(unit_ids.clone(), route.destination, None, pay);
+                        relay_mv.transport_units = Some(cargo.clone());
+                        actions.push(Action::Movement(MovementAction::Move(relay_mv)));
+                    }
                 }
             }
         }

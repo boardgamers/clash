@@ -3,21 +3,59 @@ use crate::bot::ir::{
     GameContextIR, GamePhaseIR, analyze_game, score_city_site, unit_combat_strength,
     value_resources,
 };
+use crate::bot::nn::ClashValueNet;
 use crate::bot::params::BotParams;
 use crate::city::MoodState;
 use crate::city_pieces::Building;
 use crate::game::{Game, GameState};
 use crate::map::Terrain;
+use std::cell::Cell;
+
+thread_local! {
+    /// Scoped active neural value network for this thread (`(*const ClashValueNet, blend)`).
+    /// Always restored on exit via RAII guard in `with_active_value_net`.
+    static ACTIVE_NN: Cell<Option<(*const ClashValueNet, f64)>> = const { Cell::new(None) };
+}
+
+pub(crate) fn with_active_value_net<R>(
+    net: Option<&ClashValueNet>,
+    blend: f64,
+    f: impl FnOnce() -> R,
+) -> R {
+    struct Guard(Option<(*const ClashValueNet, f64)>);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            ACTIVE_NN.with(|cell| cell.set(self.0));
+        }
+    }
+    let next = net.map(|n| (std::ptr::from_ref(n), blend.clamp(0.0, 1.0)));
+    let prev = ACTIVE_NN.with(|cell| cell.replace(next));
+    let _guard = Guard(prev);
+    f()
+}
 
 /// Evaluate the strategic value of `game` from `player_index`'s perspective.
 ///
 /// Used as the terminal/node evaluation function `V(s)` for within-turn
-/// beam-search lookahead (`search.rs`). All weights flow from `BotParams`,
-/// so tweaking parameters steers both 1-ply IR and multi-step lookahead uniformly.
+/// beam-search lookahead (`search.rs`). When a `ClashValueNet` is active on this
+/// thread, blends `(1 - blend) * heuristic + blend * nn.score_state(game, player_index)`.
 #[must_use]
 pub fn evaluate_state(game: &Game, player_index: usize, params: &BotParams) -> f64 {
     let ctx = analyze_game(game, player_index, params);
-    evaluate_state_with_context(game, player_index, &ctx, params)
+    let heur = evaluate_state_with_context(game, player_index, &ctx, params);
+    ACTIVE_NN.with(|cell| match cell.get() {
+        Some((ptr, blend)) if blend > 0.0 => {
+            // SAFETY: `with_active_value_net` holds `&ClashValueNet` alive for the exact
+            // dynamic extent of this thread-local binding and restores on drop.
+            let nn_val = unsafe { &*ptr }.score_state(game, player_index);
+            if blend >= 1.0 {
+                nn_val
+            } else {
+                (1.0 - blend) * heur + blend * nn_val
+            }
+        }
+        _ => heur,
+    })
 }
 
 #[must_use]

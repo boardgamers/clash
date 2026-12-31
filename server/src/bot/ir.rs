@@ -1259,6 +1259,20 @@ fn extract_movement_ir(
                 .collect();
             let attack_str = stack_combat_strength(&moving_units);
 
+            // Paying Roads to cross an adjacent Mountain/Forest keeps the unit able to move/fight
+            // again in the same Move action (springboarding through terrain) — give it a small
+            // tempo credit so beam lookahead explores the continuation!
+            if !mv.payment.is_empty()
+                && !army_units.is_empty()
+                && player.can_use_advance(Advance::Roads)
+                && matches!(
+                    game.map.get(dest).map(Terrain::movement_terrain),
+                    Some(Terrain::Mountain | Terrain::Forest)
+                )
+            {
+                ir.military_delta += 1.5;
+            }
+
             // Move-action opportunity cost vs. parallel move economy inside an active Move action.
             let mut continuing_same_group = false;
             match &game.state {
@@ -1519,26 +1533,49 @@ fn extract_movement_ir(
                 }
             }
 
-            // 5. Ship sailing closer to unexplored water/land or carrying passengers to coasts.
-            if has_ship && !matches!(game.map.get(dest), Some(Terrain::Unexplored)) {
-                let near_unexplored = dest
-                    .neighbors()
-                    .into_iter()
-                    .any(|n| matches!(game.map.get(n), Some(Terrain::Unexplored)));
-                if near_unexplored {
-                    ir.exploration_value += 1.8;
-                    ir.tag(StrategicTag::Exploration);
+            // 5. Ship sailing, Cartography (+1 Idea, +1 Culture via Navigation!), edge mapping,
+            //    and amphibious cargo delivery (including ship-to-ship relays!).
+            if has_ship {
+                if player.can_use_advance(Advance::Cartography) {
+                    // Cartography rewards every Move action with a Ship (+1 Idea) and gives
+                    // +1 Culture token when using Navigation along mapped edges!
+                    ir.economic_value += 1.6;
+                    if player.can_use_advance(Advance::Navigation) && !start.is_neighbor(dest) {
+                        ir.economic_value += 2.2;
+                    }
                 }
-                let carrying_passengers = moving_units.iter().any(|u| {
-                    u.is_ship() && player.units.iter().any(|c| c.carrier_id == Some(u.id))
-                });
+                if matches!(game.map.get(dest), Some(Terrain::Unexplored)) {
+                    // Ships exploring sea/map edges unlock Cartography + Navigation flanking lanes!
+                    ir.exploration_value += 2.4;
+                    ir.tag(StrategicTag::Exploration);
+                } else {
+                    let near_unexplored = dest
+                        .neighbors()
+                        .into_iter()
+                        .any(|n| matches!(game.map.get(n), Some(Terrain::Unexplored)));
+                    if near_unexplored {
+                        ir.exploration_value += 2.0;
+                        ir.tag(StrategicTag::Exploration);
+                    }
+                }
+                let carrying_passengers =
+                    mv.transport_units.as_ref().is_some_and(|t| !t.is_empty())
+                        || moving_units.iter().any(|u| {
+                            u.is_ship() && player.units.iter().any(|c| c.carrier_id == Some(u.id))
+                        });
                 if carrying_passengers {
                     let adj_land_sites = dest
                         .neighbors()
                         .into_iter()
                         .filter(|n| game.map.is_land(*n) && score_city_site(game, player, *n) > 0.0)
                         .count();
-                    if adj_land_sites > 0 {
+                    let adj_enemy_city = dest
+                        .neighbors()
+                        .into_iter()
+                        .any(|n| ctx.enemy_cities.iter().any(|(ep, _, _)| *ep == n));
+                    if adj_enemy_city {
+                        ir.military_delta += 4.5;
+                    } else if adj_land_sites > 0 {
                         ir.exploration_value += 3.5;
                     }
                 }
@@ -2094,8 +2131,19 @@ fn score_advance_context(
             tag = Some(StrategicTag::CoreEconomy);
         }
     } else if advance == Advance::Navigation && can_field_ships {
-        let coast_scale = (ctx.coastal_cities.max(1).min(3) as f64) * 0.5 + 0.5;
-        econ += params.advance_coastal_fishing_bonus * coast_scale * 0.7;
+        let coast_scale = (ctx.coastal_cities.clamp(1, 3) as f64) * 0.5 + 0.5;
+        econ += params.advance_coastal_fishing_bonus * coast_scale * 0.75;
+    } else if advance == Advance::Cartography && ctx.ships_count > 0 {
+        // Cartography turns Ship movement into a free Idea (+Culture with Navigation) engine!
+        econ += if game
+            .player(ctx.player_index)
+            .can_use_advance(Advance::Navigation)
+        {
+            4.8
+        } else {
+            3.0
+        };
+        tag = Some(StrategicTag::CoreEconomy);
     }
 
     // 5. Land terrain synergy:

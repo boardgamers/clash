@@ -11,3 +11,7 @@ game*.json
 escaped-game*.json
 node_modules/
 mise.local.toml
+*.cocvn
+*.cocdata
+*.pt
+train-runs/
