@@ -3778,7 +3778,16 @@ caused iOS Safari to keep painting a stale `Play as <previous civ>` compositing
 tile over the updated button), keyed the confirm button by `civilization.name`,
 and placed `Chat` inside `<header class="civilization-header">` so the mobile
 minimize control sits inline beside it instead of overlapping it. Engine
-unchanged (`2.0.13`).
+unchanged (`2.0.14`).
+
+### Publication receipt
+
+Published source: `2d614e28`, pushed without force to `origin/main` and
+`coyogit/main` before publication.
+
+- Viewer (`0.2.19`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-76f6caa725410af56cf0/viewer.js`
+  — 1,996,200 bytes; SHA-256 `040052453c83638893b5ba8252f9701f7451740744e139817980a709fedac114`.
+- Engine unchanged (`2.0.14`).
 
 # Viewer 0.2.18 — Framed chronological journal action blocks & compact notes
 
