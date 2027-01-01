@@ -193,8 +193,8 @@ pub fn execute_ai_move(
     crate::board_history::execute(game, action, player_index)
 }
 
-/// Default blend weight (`0.70`) for the `mid` ("Standard") neural value profile (`cocvn_gen8+`).
-pub const MID_NN_BLEND: f64 = 0.70;
+/// Default blend weight (`0.75`) for the `mid` ("Standard") neural value profile (`cocvn_gen19`).
+pub const MID_NN_BLEND: f64 = 0.75;
 
 /// Execute one authoritative AI move for a named BGS bot profile (`"casual"` or `"mid"`).
 ///

@@ -251,6 +251,7 @@ def main():
             "--players", "2",
             "--nn", str(cand_local),
             "--base-nn", str(champ_local),
+            "--base-blend", f"{args.eval_blend:.2f}",
             "--blends", f"{args.eval_blend:.2f}",
             "--threads", str(args.threads),
         ])
@@ -262,6 +263,7 @@ def main():
             "--players", "3",
             "--nn", str(cand_local),
             "--base-nn", str(champ_local),
+            "--base-blend", f"{args.eval_blend:.2f}",
             "--blends", f"{args.eval_blend:.2f}",
             "--threads", str(args.threads),
         ])
