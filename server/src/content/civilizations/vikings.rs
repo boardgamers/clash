@@ -476,6 +476,27 @@ fn new_colonies() -> LeaderAbility {
     .build()
 }
 
+/// Culture-token fees required to attack `dest` via `New Colonies`:
+/// `(great_diplomat_fee, beloved_fee)`.
+pub(crate) fn new_colonies_attack_fees(game: &Game, player: &Player, dest: Position) -> (u8, u8) {
+    let diplomat = game
+        .enemy_player(player.index, dest)
+        .filter(|&defender| {
+            crate::content::incidents::great_diplomat::diplomatic_relations_partner(
+                game,
+                player.index,
+            ) == Some(defender)
+        })
+        .map_or(0, |_| 2);
+    let beloved = game
+        .try_get_any_city(dest)
+        .filter(|city| city.player_index != player.index)
+        .map_or(0, |city| {
+            crate::content::civilizations::egypt::protection(game.player(city.player_index), dest)
+        });
+    (diplomat, beloved)
+}
+
 fn execute_new_colonies_unload(
     game: &mut Game,
     player: &crate::events::EventPlayer,
@@ -483,6 +504,56 @@ fn execute_new_colonies_unload(
     to: Position,
     units: Vec<u32>,
 ) {
+    let (diplomat_fee, beloved_fee) = new_colonies_attack_fees(game, game.player(player.index), to);
+    let total_fee = diplomat_fee + beloved_fee;
+    if total_fee > 0 {
+        let available = game.player(player.index).resources.culture_tokens;
+        if game.context != crate::game::GameContext::Replay {
+            assert!(
+                available >= total_fee,
+                "Not enough culture tokens to attack {to} via New Colonies (need {total_fee}, have {available})"
+            );
+        }
+        if diplomat_fee > 0 {
+            let paid = game
+                .player(player.index)
+                .resources
+                .culture_tokens
+                .min(diplomat_fee);
+            if paid > 0 {
+                crate::resource::lose_resources(
+                    game,
+                    player.index,
+                    ResourcePile::culture_tokens(paid),
+                    EventOrigin::Ability("Diplomatic Relations".into()),
+                    vec![EventOrigin::Incident(
+                        crate::content::incidents::great_diplomat::DIPLOMAT_ID,
+                    )],
+                    crate::log::ActionLogBalance::Pay,
+                );
+            }
+        }
+        if beloved_fee > 0 {
+            let paid = game
+                .player(player.index)
+                .resources
+                .culture_tokens
+                .min(beloved_fee);
+            if paid > 0 {
+                crate::resource::lose_resources(
+                    game,
+                    player.index,
+                    ResourcePile::culture_tokens(paid),
+                    player.origin.clone(),
+                    vec![EventOrigin::LeaderAbility("Beloved".into())],
+                    crate::log::ActionLogBalance::Pay,
+                );
+            }
+            crate::content::civilizations::egypt::remove_protection(game, to);
+            player.log(game, &format!("Paid Beloved protection to enter {to}"));
+        }
+    }
+
     let p = game.player(player.index);
     let m = MoveUnits::new(units, to, None, ResourcePile::empty());
     player.add_log_entry(game, ActionLogEntry::move_units(p, &m));
@@ -531,13 +602,18 @@ fn unload_positions(game: &Game, p: &Player) -> Vec<Position> {
         .filter(|n| {
             let existing_armies = p.get_units(*n).iter().filter(|u| u.is_army_unit()).count();
             let limit = crate::content::civilizations::persia::stack_limit(p, *n);
+            let (diplomat_fee, beloved_fee) = new_colonies_attack_fees(game, p, *n);
             game.map
                 .get(*n)
                 .is_some_and(|t| t.is_land() || t.is_unexplored())
                 && existing_armies < limit
-                && game
-                    .enemy_player(p.index, *n)
-                    .is_none_or(|defender| game.can_attack_player(p.index, defender))
+                && game.enemy_player(p.index, *n).is_none_or(|defender| {
+                    game.can_attack_player(p.index, defender)
+                        && crate::content::action_cards::negotiation::negotiations_partner(
+                            game, p.index,
+                        ) != Some(defender)
+                })
+                && p.resources.culture_tokens >= diplomat_fee + beloved_fee
         })
         .collect_vec()
 }

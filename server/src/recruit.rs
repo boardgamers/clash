@@ -481,17 +481,25 @@ fn recruit_cost_options_excluding(
     if units.ships > 0 && city.pieces.port.is_none() {
         return Err("Mising building: port".to_string());
     }
-    if units.ships > 0
-        && let Some(defender) = city
-            .port_position
-            .and_then(|port| game.enemy_player(player.index, port))
-        && !game.can_attack_player(player.index, defender)
-    {
-        return Err(if game.are_teammates(player.index, defender) {
-            "Teams: you cannot recruit ships into a teammate's fleet".into()
-        } else {
-            "Builder: you cannot recruit ships into another player's fleet".into()
-        });
+    let port_defender = (units.ships > 0)
+        .then(|| {
+            city.port_position
+                .and_then(|port| game.enemy_player(player.index, port))
+        })
+        .flatten();
+    if let Some(defender) = port_defender {
+        if !game.can_attack_player(player.index, defender) {
+            return Err(if game.are_teammates(player.index, defender) {
+                "Teams: you cannot recruit ships into a teammate's fleet".into()
+            } else {
+                "Builder: you cannot recruit ships into another player's fleet".into()
+            });
+        }
+        if crate::content::action_cards::negotiation::negotiations_partner(game, player.index)
+            == Some(defender)
+        {
+            return Err("Negotiations: you cannot recruit ships into this player's fleet".into());
+        }
     }
 
     for (t, a) in units.clone() {
@@ -514,6 +522,19 @@ fn recruit_cost_options_excluding(
         event.trigger(&mut base_cost, units, game, &mut ());
         base_cost
     };
+    if let Some(defender) = port_defender
+        && crate::content::incidents::great_diplomat::diplomatic_relations_partner(
+            game,
+            player.index,
+        ) == Some(defender)
+    {
+        cost.cost.default += ResourcePile::culture_tokens(2);
+        cost.cost
+            .modifiers
+            .push(crate::events::EventOrigin::Incident(
+                crate::content::incidents::great_diplomat::DIPLOMAT_ID,
+            ));
+    }
     if ballcourts {
         cost.cost.default.mood_tokens += 1;
     }

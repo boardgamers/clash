@@ -413,3 +413,260 @@ fn new_colonies_enforces_army_stack_limit_and_requires_erik() {
         "land tile already holding 4 friendly armies must not be an unload target"
     );
 }
+
+#[test]
+fn new_colonies_enforces_great_diplomat_negotiations_and_beloved() {
+    use server::content::effects::PermanentEffect;
+    use server::content::persistent_events::PersistentEventRequest;
+    use server::leader::Leader;
+    use server::map::Terrain;
+    use server::player::Data;
+    use server::unit::{Unit, UnitType};
+
+    let diplomat_effect: PermanentEffect = serde_json::from_value(serde_json::json!({
+        "DiplomaticRelations": { "active_player": 1, "passive_player": 0 }
+    }))
+    .unwrap();
+    let negotiations_effect: PermanentEffect = serde_json::from_value(serde_json::json!({
+        "Negotiations": { "active_player": 0, "passive_player": 1, "remaining_turns": 2 }
+    }))
+    .unwrap();
+
+    let mut game = JsonTest::child("civilizations", "vikings").load_game("new_colonies");
+    let sea = game
+        .player(0)
+        .units
+        .iter()
+        .find(|u| u.unit_type == UnitType::Leader(Leader::Erik))
+        .expect("Erik aboard ship")
+        .position;
+    let land = sea
+        .neighbors()
+        .into_iter()
+        .find(|n| {
+            game.map.get(*n).is_some_and(Terrain::is_land)
+                && game
+                    .try_get_any_city(*n)
+                    .is_none_or(|c| c.player_index != 0)
+        })
+        .expect("adjacent land tile without player 0 city");
+    game.players[0].units.retain(|u| u.position != land);
+    game.players[1].units.retain(|u| u.position != land);
+    game.players[1].cities.retain(|c| c.position != land);
+    game.players[1]
+        .units
+        .push(Unit::new(1, land, UnitType::Infantry, 90));
+    game.players[1]
+        .cities
+        .push(server::city::City::new(1, land));
+    game.players[1].action_cards = vec![157];
+    game.players[0].resources = ResourcePile::culture_tokens(1);
+    game.players[1].resources = ResourcePile::empty();
+
+    // 1. Great Diplomat with only 1 culture token: attacking `land` must be excluded.
+    let mut poor = game.clone();
+    poor.permanent_effects.push(diplomat_effect.clone());
+    let opened =
+        server::board_history::execute(poor, custom_action(CustomActionType::NewColonies), 0);
+    if let Ok(prompted) = opened
+        && let Some(PersistentEventRequest::SelectPositions(req)) =
+            prompted.current_event_handler().map(|h| &h.request)
+    {
+        assert!(
+            !req.choices.contains(&land),
+            "New Colonies must not allow attacking a Great Diplomat partner with < 2 culture"
+        );
+    }
+
+    // 2. Great Diplomat with 3 culture tokens: `land` is offered, warning is shown, and
+    //    unloading charges Vikings 2 culture while paying defender +2 culture and ending treaty.
+    let mut rich = game.clone();
+    rich.players[0].resources = ResourcePile::culture_tokens(3);
+    rich.permanent_effects.push(diplomat_effect);
+    let prompted =
+        server::board_history::execute(rich, custom_action(CustomActionType::NewColonies), 0)
+            .expect("open New Colonies with 3 culture");
+    let view = server::web_view::view(&prompted, Some(0));
+    let land_opt = view["decision"]["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["position"] == land.to_string())
+        .expect("land option present");
+    assert!(
+        land_opt["description"]
+            .as_str()
+            .unwrap()
+            .contains("2 culture tokens"),
+        "expected Great Diplomat cost note on New Colonies position option"
+    );
+    let after = server::board_history::execute(
+        prompted,
+        Action::Response(EventResponse::SelectPositions(vec![land])),
+        0,
+    )
+    .expect("attacking Great Diplomat partner with 3 culture succeeds");
+    assert_eq!(
+        after.player(0).resources.culture_tokens,
+        1,
+        "Vikings must pay 2 culture tokens to break Great Diplomat via New Colonies"
+    );
+    assert_eq!(
+        after.player(1).resources.culture_tokens,
+        2,
+        "defender must receive 2 culture tokens"
+    );
+    assert!(
+        !after
+            .permanent_effects
+            .iter()
+            .any(|e| matches!(e, PermanentEffect::DiplomaticRelations(_))),
+        "Great Diplomat treaty must end"
+    );
+    assert!(
+        !after.player(1).action_cards.contains(&157),
+        "Great Diplomat card must be discarded"
+    );
+
+    // 3. Negotiations ceasefire: attacking `land` via New Colonies must be excluded even with plenty of culture.
+    let mut ceasefire = game.clone();
+    ceasefire.players[0].resources = ResourcePile::culture_tokens(5);
+    ceasefire.permanent_effects.push(negotiations_effect);
+    if let Ok(prompted) =
+        server::board_history::execute(ceasefire, custom_action(CustomActionType::NewColonies), 0)
+        && let Some(PersistentEventRequest::SelectPositions(req)) =
+            prompted.current_event_handler().map(|h| &h.request)
+    {
+        assert!(
+            !req.choices.contains(&land),
+            "New Colonies must not allow attacking a Negotiations partner"
+        );
+    }
+
+    // 4. Beloved (Cleopatra) city protection: blocked with < protection culture, charged & removed otherwise.
+    let mut beloved = game;
+    beloved.players[1]
+        .custom_data
+        .insert(format!("Beloved:{land}"), Data::Number(2));
+    beloved.players[0].resources = ResourcePile::culture_tokens(1);
+    if let Ok(prompted) = server::board_history::execute(
+        beloved.clone(),
+        custom_action(CustomActionType::NewColonies),
+        0,
+    ) && let Some(PersistentEventRequest::SelectPositions(req)) =
+        prompted.current_event_handler().map(|h| &h.request)
+    {
+        assert!(
+            !req.choices.contains(&land),
+            "New Colonies must not allow attacking a Beloved-protected city without enough culture"
+        );
+    }
+    beloved.players[0].resources = ResourcePile::culture_tokens(2);
+    let prompted =
+        server::board_history::execute(beloved, custom_action(CustomActionType::NewColonies), 0)
+            .unwrap();
+    let after = server::board_history::execute(
+        prompted,
+        Action::Response(EventResponse::SelectPositions(vec![land])),
+        0,
+    )
+    .unwrap();
+    assert_eq!(after.player(0).resources.culture_tokens, 0);
+    assert!(
+        !after
+            .player(1)
+            .custom_data
+            .contains_key(&format!("Beloved:{land}")),
+        "Beloved protection must be removed after paying"
+    );
+}
+
+#[test]
+fn ship_construction_cannot_sail_and_convert_in_same_move_action() {
+    use server::map::Terrain;
+    use server::movement::{MoveUnits, MovementAction};
+    use server::unit::{Unit, UnitType};
+
+    let mut game = JsonTest::child("civilizations", "vikings").load_game("ship_construction");
+    // Find a Sea -> Sea -> Land chain where player 0 has ships (or place 2 ships at sea_a).
+    let (sea_a, sea_b, land_c) = game
+        .map
+        .tiles
+        .iter()
+        .filter(|(_, t)| **t == Terrain::Water)
+        .find_map(|(&a, _)| {
+            a.neighbors().into_iter().find_map(|b| {
+                if game.map.get(b) != Some(&Terrain::Water) || game.enemy_player(0, b).is_some() {
+                    return None;
+                }
+                b.neighbors()
+                    .into_iter()
+                    .find(|&c| {
+                        c != a
+                            && game.map.get(c).is_some_and(Terrain::is_land)
+                            && game.enemy_player(0, c).is_none()
+                    })
+                    .map(|c| (a, b, c))
+            })
+        })
+        .expect("sea_a -> sea_b -> land_c chain");
+    game.players[0].units = vec![
+        Unit::new(0, sea_a, UnitType::Ship, 0),
+        Unit::new(0, sea_a, UnitType::Ship, 1),
+    ];
+    game.players[0].next_unit_id = 5;
+    game.actions_left = 2;
+
+    // Step 1: Sail the 2 ships from sea_a to sea_b (first Move action).
+    let sailed = server::board_history::execute(
+        game,
+        Action::Movement(MovementAction::Move(MoveUnits::new(
+            vec![0, 1],
+            sea_b,
+            None,
+            ResourcePile::empty(),
+        ))),
+        0,
+    )
+    .expect("sailing sea_a -> sea_b succeeds");
+
+    // Step 2: Converting the same ships to land_c in the SAME Move action must be rejected!
+    let routes =
+        server::movement::possible_move_routes(sailed.player(0), &sailed, &[0, 1], sea_b, None)
+            .unwrap();
+    assert!(
+        !routes.iter().any(|r| r.destination == land_c),
+        "ships that already sailed in this Move action must not offer land conversion"
+    );
+    assert!(
+        server::board_history::execute(
+            sailed.clone(),
+            Action::Movement(MovementAction::Move(MoveUnits::new(
+                vec![0, 1],
+                land_c,
+                None,
+                ResourcePile::empty(),
+            ))),
+            0,
+        )
+        .is_err(),
+        "converting ships after sailing in the same Move action must be rejected"
+    );
+
+    // Step 3: After stopping the Move action, a SECOND Move action starting at sea_b CAN convert!
+    let stopped =
+        server::board_history::execute(sailed, Action::Movement(MovementAction::Stop), 0).unwrap();
+    let converted = server::board_history::execute(
+        stopped,
+        Action::Movement(MovementAction::Move(MoveUnits::new(
+            vec![0, 1],
+            land_c,
+            None,
+            ResourcePile::empty(),
+        ))),
+        0,
+    )
+    .expect("converting ships on a fresh Move action starting adjacent to land succeeds");
+    assert_eq!(converted.player(0).get_unit(0).position, land_c);
+    assert_eq!(converted.player(0).get_unit(1).position, land_c);
+}

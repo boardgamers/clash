@@ -609,6 +609,29 @@ fn influence_culture(game: &mut Game, influencer_index: usize, info: &InfluenceC
             .iter()
             .any(|u| u.position == city_position)
         {
+            if crate::content::incidents::great_diplomat::diplomatic_relations_partner(
+                game,
+                influencer_index,
+            ) == Some(target.player)
+            {
+                let paid = game
+                    .player(influencer_index)
+                    .resources
+                    .culture_tokens
+                    .min(2);
+                if paid > 0 {
+                    crate::resource::lose_resources(
+                        game,
+                        influencer_index,
+                        ResourcePile::culture_tokens(paid),
+                        EventOrigin::Ability("Diplomatic Relations".into()),
+                        vec![EventOrigin::Incident(
+                            crate::content::incidents::great_diplomat::DIPLOMAT_ID,
+                        )],
+                        crate::log::ActionLogBalance::Pay,
+                    );
+                }
+            }
             crate::combat::initiate_combat(
                 game,
                 target.player,
@@ -939,8 +962,17 @@ pub(crate) fn unit_influence_cost(
     if game.are_teammates(player, owner.index) {
         return Err("Teams: you cannot exert Cultural Influence against a teammate".into());
     }
-    if !game.can_attack_player(player, owner.index) && owner.get_units(unit.position).len() > 1 {
-        return Err("Builder: this conversion would start a battle with another player".into());
+    if owner.get_units(unit.position).len() > 1 {
+        if !game.can_attack_player(player, owner.index) {
+            return Err("Builder: this conversion would start a battle with another player".into());
+        }
+        if crate::content::action_cards::negotiation::negotiations_partner(game, player)
+            == Some(owner.index)
+        {
+            return Err(
+                "Negotiations: this conversion would start a battle with this player".into(),
+            );
+        }
     }
     let dummy_city = City::new(target.player, unit.position);
     let (start, boost) = affordable_start_position(
@@ -951,6 +983,13 @@ pub(crate) fn unit_influence_cost(
         add_action_cost,
         attempt.starting_position,
     )?;
+    if owner.get_units(unit.position).len() > 1
+        && crate::content::incidents::great_diplomat::diplomatic_relations_partner(game, player)
+            == Some(owner.index)
+        && p.resources.culture_tokens < boost + 2
+    {
+        return Err("Not enough culture tokens to break Great Diplomat".into());
+    }
     let origin = influence_event_origin(&attempt.action_type, p);
     let mut info = InfluenceCultureAttemptInfo::new(
         PaymentOptions::resources(p, origin.clone(), ResourcePile::culture_tokens(boost)),

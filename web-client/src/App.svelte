@@ -2153,10 +2153,23 @@
       {#if journalOpen}<div class="journal" role="tabpanel" aria-label="Journal" use:journalViewport
         onscroll={(event) => { journalScroll = event.currentTarget.scrollTop; }}>
         {#each log as entry, index (entry.id)}
-          {#if index === 0 || entry.age !== log[index - 1].age || entry.round !== log[index - 1].round}
+          {@const newRound = index === 0 || entry.age !== log[index - 1].age || entry.round !== log[index - 1].round}
+          {#if newRound}
             <h3 class="journal-round">
               {entry.age === 0 ? 'Setup' : `Age ${entry.age} · Round ${entry.round}`}
             </h3>
+          {/if}
+          {#if entry.actionGroup && (newRound || entry.actionGroup.id !== log[index - 1].actionGroup?.id)}
+            <div
+              class="journal-action-divider"
+              style={entry.actionGroup.player !== undefined
+                ? `--player:${playerColor(entry.actionGroup.player, $session.colorBlind, $session.playerColors)}`
+                : undefined}
+            >
+              <span class="journal-action-tag">
+                {#if entry.actionGroup.civilization}<strong>{entry.actionGroup.civilization}</strong> · {/if}{#if entry.actionGroup.number}{`Action ${entry.actionGroup.number}`}{:else}Free action{/if}{#if entry.actionGroup.label} · {printedCardName(entry.actionGroup.label)}{/if}
+              </span>
+            </div>
           {/if}
           {@render journalRow(entry)}
         {/each}{#if log.length === 0}<p>No actions yet.</p>{/if}

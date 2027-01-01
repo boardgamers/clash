@@ -814,9 +814,17 @@ fn execute_move_action(game: &mut Game, player: &EventPlayer, m: &MoveUnits) -> 
     move_state.moved_units.extend(m.units.iter());
     move_state.moved_units = move_state.moved_units.iter().unique().copied().collect();
 
-    if matches!(current_move, CurrentMove::None) || move_state.current_move != current_move {
+    let legacy_fleet_conversion = game.context == GameContext::Replay
+        && matches!(&move_state.current_move, CurrentMove::Fleet { units }
+            if *units == m.units.iter().sorted().copied().collect::<Vec<_>>())
+        && game.map.is_land(m.destination);
+    if !legacy_fleet_conversion
+        && (matches!(current_move, CurrentMove::None) || move_state.current_move != current_move)
+    {
         move_state.movement_actions_left -= 1;
         move_state.current_move = current_move;
+    } else if legacy_fleet_conversion {
+        move_state.current_move = CurrentMove::None;
     }
     if !starting_position.is_neighbor(m.destination) {
         // roads move and navigation end the current move
@@ -1046,7 +1054,13 @@ fn move_route_result(
     }
 
     let next_move = get_current_move(game, unit_ids, start, dest, embark_carrier_id);
-    if matches!(current_move, CurrentMove::None) || *current_move != next_move {
+    let legacy_fleet_conversion = game.context == GameContext::Replay
+        && matches!(current_move, CurrentMove::Fleet { units: fleet_units }
+            if *fleet_units == unit_ids.iter().sorted().copied().collect::<Vec<_>>())
+        && is_ship_construction_move(game, units, dest);
+    if !legacy_fleet_conversion
+        && (matches!(current_move, CurrentMove::None) || *current_move != next_move)
+    {
         if movement_actions_left == 0 {
             return Err("no movement actions left".to_string());
         }
@@ -1054,7 +1068,9 @@ fn move_route_result(
         if unit_ids.iter().any(|id| moved_units.contains(id)) {
             return Err("some units already moved".to_string());
         }
-    } else if let CurrentMove::Fleet { units: fleet_units } = current_move {
+    } else if !legacy_fleet_conversion
+        && let CurrentMove::Fleet { units: fleet_units } = current_move
+    {
         // Prevent infinite free-move ping-pong cycles (e.g. A -> B -> A -> B) that could
         // grow `game.log` / `board_history` without bound in a single continuous Fleet move.
         if fleet_edge_already_sailed(game, player.index, fleet_units, start, dest) {

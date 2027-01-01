@@ -528,3 +528,92 @@ test('Roll to End journal entries avoid duplicating the prefix', () => {
   assert.equal(entries[0].text, 'Vikings · Roll to End · 6 (end on 6)');
   assert.deepEqual(entries[1].notes, ['3 (end on 5–6)']);
 });
+
+test('journal groups consecutive Move actions separately and consolidates Diplomatic Relations per actor', () => {
+  const entries = journal(
+    game([
+      {
+        player: 0,
+        action: { Movement: { Move: { units: [0], destination: 'B1' } } },
+        items: [
+          { player: 0, origin: { Ability: 'Move' }, Action: { balance: 'Pay', amount: 1 } },
+          { player: 0, origin: { Ability: 'Move' }, Text: 'Move 1 infantry from A1 to B1' },
+        ],
+      },
+      {
+        player: 0,
+        action: { Movement: { Move: { units: [1], destination: 'C1' } } },
+        items: [{ player: 0, origin: { Ability: 'Move' }, Text: 'Move 1 infantry from B1 to C1' }],
+      },
+      {
+        player: 0,
+        action: { Movement: 'Stop' },
+        items: [{ player: 0, origin: { Ability: 'Move' }, Text: 'End the movement action' }],
+      },
+      {
+        player: 0,
+        action: { Playing: { Custom: { action: 'NewColonies' } } },
+        combat_stats: { attacker: { player: 0 }, defender: { player: 1 } },
+        items: [
+          { player: 0, origin: { Ability: 'New Colonies' }, Text: 'Move 2 infantry from C6 to D6' },
+          {
+            player: 0,
+            origin: { Ability: 'Diplomatic Relations' },
+            Resources: { balance: 'Pay', resources: { culture_tokens: 2 } },
+          },
+          {
+            player: 1,
+            origin: { Ability: 'Diplomatic Relations' },
+            Resources: { balance: 'Gain', resources: { culture_tokens: 2 } },
+          },
+          {
+            player: 0,
+            origin: { Ability: 'Diplomatic Relations' },
+            Text: 'Diplomatic relations with Rome ended with a surprise attack.',
+          },
+          {
+            player: 1,
+            origin: { Ability: 'Diplomatic Relations' },
+            Text: 'Discard Great Diplomat',
+          },
+        ],
+      },
+      {
+        player: 0,
+        action: { Movement: { Move: { units: [2], destination: 'D2' } } },
+        items: [
+          { player: 0, origin: { Ability: 'Move' }, Action: { balance: 'Pay', amount: 1 } },
+          { player: 0, origin: { Ability: 'Move' }, Text: 'Move 1 cavalry from C2 to D2' },
+        ],
+      },
+    ]),
+  );
+
+  // Redundant standalone "End the movement action" row is omitted.
+  assert.ok(!entries.some((e) => e.notes.includes('End the movement action')));
+
+  // First Move action's two steps share Action 1 · Move.
+  const firstMove = entries.filter((e) => e.title === 'Move').slice(0, 2);
+  assert.equal(firstMove[0].actionGroup?.number, 1);
+  assert.equal(firstMove[0].actionGroup?.label, 'Move');
+  assert.equal(firstMove[1].actionGroup?.id, firstMove[0].actionGroup?.id);
+
+  // Free action New Colonies sits in its own free group and consolidates Diplomatic Relations to 2 rows (1 per actor).
+  const diplomacy = entries.filter((e) => e.title === 'Diplomatic Relations');
+  assert.equal(diplomacy.length, 2);
+  assert.equal(diplomacy[0].player, 0);
+  assert.equal(diplomacy[0].tokens.find((t) => t.icon === 'culture_tokens')?.value, '−2');
+  assert.match(diplomacy[0].notes.join(' '), /surprise attack/);
+  assert.equal(diplomacy[1].player, 1);
+  assert.equal(diplomacy[1].tokens.find((t) => t.icon === 'culture_tokens')?.value, '+2');
+  assert.match(diplomacy[1].notes.join(' '), /Discard Great Diplomat/);
+  assert.equal(diplomacy[0].actionGroup?.free, true);
+  assert.equal(diplomacy[0].actionGroup?.label, 'New Colonies');
+  assert.equal(diplomacy[1].actionGroup?.id, diplomacy[0].actionGroup?.id);
+
+  // Second Move action gets Action 2 · Move with a distinct group id.
+  const secondMove = entries.at(-1)!;
+  assert.equal(secondMove.actionGroup?.number, 2);
+  assert.equal(secondMove.actionGroup?.label, 'Move');
+  assert.notEqual(secondMove.actionGroup?.id, firstMove[0].actionGroup?.id);
+});

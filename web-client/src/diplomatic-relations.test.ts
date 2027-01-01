@@ -126,3 +126,64 @@ for (const warlord of [false, true]) test(`boarding another ship cannot move a l
   const valid = move(after, embark([3], 8));
   assert.equal(valid.state.Movement.movement_actions_left, 1, 'fresh passengers share the same group move');
 });
+
+test('recruiting a ship into a Great Diplomat or Negotiations partner fleet enforces diplomacy', () => {
+  const game = JSON.parse(readFileSync(new URL('../../server/tests/test_games/movement/ship_embark.json', import.meta.url), 'utf8'));
+  game.players.push(...structuredClone(npcs));
+  game.state = 'Playing';
+  game.actions_left = 3;
+  game.players[1].action_cards = [157];
+  game.permanent_effects = [{ DiplomaticRelations: { active_player: 1, passive_player: 0 } }];
+  const city = game.players[0].cities[0];
+  city.city_pieces = { port: 0 };
+  const sea = 'C3';
+  city.port_position = sea;
+  game.players[0].resources = { food: 4, wood: 4, ore: 4, ideas: 0, gold: 0, mood_tokens: 0, culture_tokens: 1 };
+  game.players[1].resources = { food: 0, wood: 0, ore: 0, ideas: 0, gold: 0, mood_tokens: 0, culture_tokens: 0 };
+  game.players[1].units = [{ id: 10, position: sea, unit_type: 'Ship' }];
+
+  // With only 1 culture token, recruiting a ship into Great Diplomat partner's fleet is unaffordable.
+  assert.throws(
+    () =>
+      engine.webRecruitPreview(
+        engine.stripSecret(JSON.stringify(game), 0),
+        0,
+        city.position,
+        JSON.stringify({ ships: 1 }),
+      ),
+    /Not enough resources/,
+    'cannot recruit ship into Great Diplomat fleet with < 2 culture',
+  );
+
+  // With 3 culture tokens, quote includes +2 culture tokens and execution charges attacker & pays defender.
+  game.players[0].resources.culture_tokens = 3;
+  const previewRich = JSON.parse(
+    engine.webRecruitPreview(
+      engine.stripSecret(JSON.stringify(game), 0),
+      0,
+      city.position,
+      JSON.stringify({ ships: 1 }),
+    ),
+  );
+  assert.ok(previewRich.action, 'can recruit ship into Great Diplomat fleet with >= 2 culture');
+  assert.equal(previewRich.payment.culture_tokens, 2);
+  const after = move(game, previewRich.action);
+  assert.equal(after.players[0].resources.culture_tokens, 1, 'attacker paid 2 culture tokens');
+  assert.equal(after.players[1].resources.culture_tokens, 2, 'defender received 2 culture tokens');
+  assert.ok(!after.permanent_effects?.some((e: any) => e.DiplomaticRelations));
+
+  // Negotiations partner fleet blocks ship recruitment altogether.
+  const ceasefire = structuredClone(game);
+  ceasefire.permanent_effects = [{ Negotiations: { active_player: 0, passive_player: 1, remaining_turns: 2 } }];
+  assert.throws(
+    () =>
+      engine.webRecruitPreview(
+        engine.stripSecret(JSON.stringify(ceasefire), 0),
+        0,
+        city.position,
+        JSON.stringify({ ships: 1 }),
+      ),
+    /Negotiations/,
+    'cannot recruit ship into Negotiations partner fleet',
+  );
+});

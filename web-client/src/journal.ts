@@ -23,6 +23,30 @@ const resourceIcons: Record<string, Resource | 'action'> = {
   actions: 'action',
 };
 
+function actionGroupLabel(action: LoggedAction, entries: JournalEntry[]): string {
+  if (!action.action || typeof action.action === 'string') return '';
+  if ('Movement' in action.action) return 'Move';
+  const playing = action.action.Playing;
+  if (!playing || typeof playing !== 'object') return '';
+  if ('Collect' in playing) return 'Collect';
+  if ('Advance' in playing) return 'Advance';
+  if ('Construct' in playing) return 'Construct';
+  if ('FoundCity' in playing) return 'Found city';
+  if ('Recruit' in playing) return 'Recruit';
+  if ('IncreaseHappiness' in playing) return 'Increase happiness';
+  if ('InfluenceCulture' in playing) return 'Cultural influence';
+  if ('WonderCard' in playing) return 'Wonder';
+  if ('ActionCard' in playing) {
+    const cardEntry = entries.find((e) => e.card || e.title.startsWith('Action card · '));
+    return cardEntry?.card?.name ?? cardEntry?.title.replace(/^Action card · /, '') ?? 'Action card';
+  }
+  if ('Custom' in playing) {
+    const first = entries.find((e) => e.title && e.title !== 'Diplomatic Relations');
+    return first?.title ?? 'Ability';
+  }
+  return '';
+}
+
 function kind(action: LoggedAction): JournalEntry['kind'] {
   if (action.combat_stats) return 'combat';
   if (
@@ -264,8 +288,12 @@ export function journal(
   ].sort((a, b) => b.length - a.length);
   const entries = activeHistory(readable).flatMap((age, a) =>
     age.rounds.flatMap((round, r) =>
-      round.turns.flatMap((turn, t) =>
-        (turn.actions ?? []).flatMap((action, c) => {
+      round.turns.flatMap((turn, t) => {
+        let actionNumber = 0;
+        let groupIndex = 0;
+        let inMovement = false;
+        let currentGroup: JournalEntry['actionGroup'] | undefined;
+        return (turn.actions ?? []).flatMap((action, c) => {
           const base = { age: age.age, round: round.round };
           const id = `${a}-${r}-${t}-${c}`;
           if (turn.turn_type === 'Setup' || action.action === 'Setup') {
@@ -405,6 +433,17 @@ export function journal(
               entries.splice(entries.indexOf(duplicate), 1);
             }
           }
+          // Consolidate interleaved Diplomatic Relations entries per actor
+          // (e.g. attacker -2 culture + surprise-attack note; defender +2 culture + card discard).
+          for (const primary of [...entries]) {
+            if (primary.title !== 'Diplomatic Relations' || !entries.includes(primary)) continue;
+            for (const duplicate of [...entries]) {
+              if (duplicate === primary || duplicate.player !== primary.player || duplicate.title !== primary.title) continue;
+              primary.tokens.push(...duplicate.tokens);
+              primary.notes.push(...duplicate.notes);
+              entries.splice(entries.indexOf(duplicate), 1);
+            }
+          }
           // Payment and results can interleave with bonuses. Consolidate only
           // within this action and actor; preserve separate events and combat.
           if (!action.combat_stats && !entries.some(entry => entry.event)) {
@@ -428,6 +467,81 @@ export function journal(
             }
           }
           explainCollection(action, entries, historicalCities.get(id));
+
+          // Omit redundant standalone "End the movement action" log rows when we
+          // already group the Move action under its own action splitter.
+          const isMovementStop =
+            typeof action.action === 'object' &&
+            action.action !== null &&
+            'Movement' in action.action &&
+            action.action.Movement === 'Stop';
+          if (isMovementStop) {
+            inMovement = false;
+            if (
+              entries.length === 1 &&
+              entries[0].tokens.length === 0 &&
+              entries[0].notes.length === 1 &&
+              entries[0].notes[0] === 'End the movement action'
+            ) {
+              return [];
+            }
+          }
+
+          if (
+            turn.turn_type !== 'Setup' &&
+            turn.turn_type !== 'StatusPhase' &&
+            action.action &&
+            typeof action.action === 'object'
+          ) {
+            const spentAction = entries.some((e) =>
+              e.tokens.some((token) => token.icon === 'action' && token.tone === 'loss'),
+            );
+            const actorPlayer =
+              action.player !== undefined
+                ? readable.players.find((p) => p.id === action.player)
+                : entries.find((e) => e.player !== undefined)
+                  ? readable.players.find((p) => p.id === entries.find((e) => e.player !== undefined)!.player)
+                  : undefined;
+            if ('Playing' in action.action && action.action.Playing === 'EndTurn') {
+              inMovement = false;
+              currentGroup = undefined;
+            } else if ('Movement' in action.action && !isMovementStop) {
+              if (!inMovement || spentAction) {
+                groupIndex += 1;
+                if (spentAction) actionNumber += 1;
+                currentGroup = {
+                  id: `${a}-${r}-${t}-${groupIndex}`,
+                  label: 'Move',
+                  ...(spentAction ? { number: actionNumber } : { free: true }),
+                  player: actorPlayer?.id,
+                  civilization: actorPlayer?.civilization,
+                };
+                inMovement = true;
+              }
+            } else if ('Playing' in action.action) {
+              inMovement = false;
+              const label = actionGroupLabel(action, entries);
+              if (label) {
+                groupIndex += 1;
+                if (spentAction) actionNumber += 1;
+                currentGroup = {
+                  id: `${a}-${r}-${t}-${groupIndex}`,
+                  label,
+                  ...(spentAction ? { number: actionNumber } : { free: true }),
+                  player: actorPlayer?.id,
+                  civilization: actorPlayer?.civilization,
+                };
+              }
+            }
+          } else if (action.action === 'StartTurn') {
+            inMovement = false;
+            currentGroup = undefined;
+          }
+
+          if (currentGroup) {
+            for (const entry of entries) entry.actionGroup = currentGroup;
+          }
+
           for (const entry of entries)
             entry.text = [
               entry.civilization,
@@ -442,8 +556,8 @@ export function journal(
               .filter(Boolean)
               .join(' · ');
           return entries;
-        }),
-      ),
+        });
+      }),
     ),
   );
   return explainEvents(entries, game, view);

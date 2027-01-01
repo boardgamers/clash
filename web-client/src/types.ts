@@ -681,6 +681,15 @@ export interface JournalEntry {
     tiles: { position: string; pile: Pile; times: number }[];
     effects: { source: string; tokens: JournalToken[] }[];
   };
+  /** Turn-action grouping for journal splitters/tags across consecutive moves and effects. */
+  actionGroup?: {
+    id: string;
+    label: string;
+    number?: number;
+    free?: boolean;
+    player?: number;
+    civilization?: string;
+  };
   setup?: { civilization: string; position?: string };
   event?: {
     triggeredBy?: number;

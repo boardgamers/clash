@@ -609,7 +609,8 @@ pub(crate) fn get_current_move(
             source: starting,
             destination,
         }
-    } else if is_any_ship(game, game.current_player_index, units) {
+    } else if is_any_ship(game, game.current_player_index, units) && !game.map.is_land(destination)
+    {
         CurrentMove::Fleet {
             units: units.iter().sorted().copied().collect(),
         }

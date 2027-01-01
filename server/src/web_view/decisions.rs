@@ -505,10 +505,27 @@ pub(super) fn describe(game: &Game, seat: usize) -> Option<Value> {
             min = *r.needed.start();
             max = *r.needed.end();
             description.clone_from(&r.description);
+            let is_new_colonies = h.origin.name(game) == "New Colonies";
             r.choices
                 .iter()
                 .map(|pos| {
-                    let mut o = option(pos, pos.to_string(), "", Some(*pos));
+                    let note = if is_new_colonies {
+                        let (diplomat, beloved) =
+                            crate::content::civilizations::vikings::new_colonies_attack_fees(
+                                game, p, *pos,
+                            );
+                        let mut parts = Vec::new();
+                        if diplomat > 0 {
+                            parts.push("This attack costs 2 culture tokens, ends your diplomatic agreement and discards Great Diplomat.".to_string());
+                        }
+                        if beloved > 0 {
+                            parts.push(format!("Beloved · {beloved} culture to attack"));
+                        }
+                        parts.join(" ")
+                    } else {
+                        String::new()
+                    };
+                    let mut o = option(pos, pos.to_string(), note, Some(*pos));
                     o["terrain"] = json!(game.map.get(*pos));
                     o
                 })

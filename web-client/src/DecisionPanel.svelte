@@ -532,8 +532,9 @@
     {:else if pieceChoice}
       {@render options()}
     {:else if mapChoice}
-      {@const inspected = selected.length === 1 ? decision.options[selected[0]]?.position : null}
-      {#if inspected}<TileUnits players={$session.game?.players ?? []} position={inspected} />{/if}
+      {@const inspectedOption = selected.length === 1 ? decision.options[selected[0]] : null}
+      {#if inspectedOption?.position}<TileUnits players={$session.game?.players ?? []} position={inspectedOption.position} />{/if}
+      {#if inspectedOption?.description}<p class="decision-storage-warning" role="status"><TriangleAlert size={15} aria-hidden="true" /><ResourceText text={inspectedOption.description} /></p>{/if}
     {:else}
       {@render options()}
     {/if}

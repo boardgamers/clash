@@ -3768,6 +3768,35 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.16 / engine 2.0.13 — Enforce diplomacy & Beloved fees on non-movement attacks
+
+Fixed non-movement attack paths that previously bypassed diplomatic and city
+protection rules:
+
+- **Vikings `New Colonies`**: excludes **Negotiations** partners and
+  unaffordable **Great Diplomat** / **Beloved** targets, charges the 2 culture
+  tokens for breaking Great Diplomat (logged as `-2` culture under *Diplomatic
+  Relations* before the defender's `+2`) and charges/removes Cleopatra's Beloved
+  city protection, and displays the cost warning in `DecisionPanel` when
+  selecting a protected destination. Replay-safe for already-recorded saves.
+- **Port ship recruitment**: blocks recruiting ships into a **Negotiations**
+  partner's fleet and adds the `+2` culture token fee to `recruit_cost` when
+  recruiting into a **Great Diplomat** partner's fleet.
+- **Persia `Zoroastrianism`**: blocks multi-unit conversions that would start a
+  battle against a **Negotiations** partner and requires/charges 2 culture
+  tokens when breaking **Great Diplomat**.
+
+- **Vikings `Ship Construction` (Shipcraft)**: ships that already sailed
+  across sea in the current Move action can no longer convert to land in that
+  same Move action (conversion must start from a sea space already adjacent to
+  land, matching the rulebook). Historical saves remain replay-safe.
+- **Journal clarity**: added compact per-action splitters/tags (grouping
+  multi-step Move actions and distinguishing consecutive moves/attacks and free
+  actions), consolidated same-action *Diplomatic Relations* rows per player, and
+  omitted redundant standalone *"End the movement action"* lines.
+
+All 17 viewer locales are updated and validated.
+
 # Viewer 0.2.15 — Remove bottom hand tray and show/hide toggle
 
 Removed the bottom desktop hand tray (`DesktopHandTray`), its floating show/hide
