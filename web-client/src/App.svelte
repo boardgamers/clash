@@ -113,6 +113,7 @@
   import CombatJournal from './CombatJournal.svelte';
   import CombatEstimate from './CombatEstimate.svelte';
   import { combatJournal } from './combat-journal';
+  import { isSameActionTitle, journalBlocks } from './journal-groups';
   import ActionCardsDialog from './ActionCardsDialog.svelte';
   import TeammateCards from './TeammateCards.svelte';
   import { activeCityAbility } from './abilities';
@@ -351,7 +352,7 @@
     node.scrollTop = journalScroll;
   }
   let log = $derived(
-    journalOpen && game ? combatJournal(journal(game, view ?? undefined)).reverse() : [],
+    journalOpen && game ? journalBlocks(combatJournal(journal(game, view ?? undefined))) : [],
   );
   const journalStarts = $derived(journalOpen && game ? journalReplayStarts(game) : new Map<string, number>());
   const researchCatalog = $derived(
@@ -677,7 +678,7 @@
 
 <svelte:window bind:innerWidth={viewportWidth} />
 
-{#snippet journalRow(entry: JournalEntry, outcome = false, parentStart?: number)}
+{#snippet journalRow(entry: JournalEntry, outcome = false, parentStart?: number, group?: JournalEntry['actionGroup'])}
   {@const startFrame = journalStarts.get(entry.id.split('-').slice(0, 4).join('-'))}
   {@const replayable = !$session.analysis && !$session.pending && startFrame !== undefined && (!outcome || startFrame !== parentStart)}
   {@const selected = $session.playback?.journalEntryId === entry.id}
@@ -687,10 +688,23 @@
     $session.view?.players
       .find((p) => p.index === entry.player)
       ?.completedObjectives?.map((o) => ({ name: o.name, player: entry.player! })) ?? []}
+  {@const sameActor = !!group && entry.player !== undefined && entry.player === group.player}
+  {@const redundantTitle = !!group && isSameActionTitle(entry, group)}
+  {@const inBlock = !!group && !entry.event && !entry.combat}
+  {@const inlineActor = inBlock && !sameActor && !!entry.civilization}
+  {@const hideTitle = redundantTitle && !outcome}
+  {@const hideHeading = sameActor && hideTitle}
+  {@const inlineRow =
+    inBlock &&
+    !hideHeading &&
+    ((entry.tokens.length > 0 && entry.notes.length === 0) ||
+      (entry.tokens.length === 0 && entry.notes.length === 1 && entry.notes[0].length <= 48))}
   <article
     class:journal-event={!!entry.event}
     class:journal-outcome={outcome}
     class:journal-combat={!!entry.combat}
+    class:journal-grouped-row={inBlock}
+    class:journal-inline-row={inlineRow}
     class:journal-replayable={replayable}
     class:journal-selected={selected}
   >
@@ -701,34 +715,44 @@
         aria-pressed={selected}
         onclick={() => controller.startJournalPlayback(entry.id)}
       ><Play size={14} /></button>{/if}
-    <span
-      class="journal-symbol"
-      aria-hidden="true"
-      style={`--player:${playerColor(entry.player ?? 0, $session.colorBlind, $session.playerColors)}`}
-    >
-      {#if entry.civilization}<CivilizationEmblem
-          civilization={entry.civilization}
-          size={23}
-        />{:else}<EntryIcon size={17} />{/if}
-    </span>
-    <div class="journal-heading">
-      {#if entry.civilization}<strong>{entry.civilization}</strong>{/if}
-      {#if !outcome}<span class:journal-event-title={!!entry.event}
-          >{#if !entry.event}<EntryIcon size={13} aria-hidden="true" />{/if}{#if entry.card}<span>Action card · <button
-            class="journal-research-link"
-            title={`View ${printedCardName(entry.card.name)} rules`}
-            onclick={() => showJournalCard({ name: entry.card!.name, card: entry.card! })}
-            >{printedCardName(entry.card.name)}</button></span>{:else}<ResourceText
-            text={entry.event || entry.kind === 'event' ? printedCardName(entry.title) : entry.title}
-            {research}
-            onResearch={showJournalResearch}
-            cards={journalCards}
-            onCard={showJournalCard}
-            positions={mapPositions}
-            {...coordinateInteraction}
-          />{/if}</span
-        >{/if}
-    </div>
+    {#if !inBlock}
+      <span
+        class="journal-symbol"
+        aria-hidden="true"
+        style={`--player:${playerColor(entry.player ?? 0, $session.colorBlind, $session.playerColors)}`}
+      >
+        {#if entry.civilization}<CivilizationEmblem
+            civilization={entry.civilization}
+            size={23}
+          />{:else}<EntryIcon size={17} />{/if}
+      </span>
+    {/if}
+    {#if !hideHeading}
+      <div class="journal-heading">
+        {#if inlineActor}<span
+            class="journal-inline-actor"
+            style={`--player:${playerColor(entry.player ?? 0, $session.colorBlind, $session.playerColors)}`}
+          ><span class="journal-inline-emblem" aria-hidden="true"><CivilizationEmblem
+              civilization={entry.civilization!}
+              size={15}
+            /></span><strong>{entry.civilization}</strong></span>{:else if entry.civilization && !sameActor}<strong>{entry.civilization}</strong>{/if}
+        {#if !outcome && !hideTitle}<span class:journal-event-title={!!entry.event}
+            >{#if !entry.event}<EntryIcon size={13} aria-hidden="true" />{/if}{#if entry.card}<span>Action card · <button
+              class="journal-research-link"
+              title={`View ${printedCardName(entry.card.name)} rules`}
+              onclick={() => showJournalCard({ name: entry.card!.name, card: entry.card! })}
+              >{printedCardName(entry.card.name)}</button></span>{:else}<ResourceText
+              text={entry.event || entry.kind === 'event' ? printedCardName(entry.title) : entry.title}
+              {research}
+              onResearch={showJournalResearch}
+              cards={journalCards}
+              onCard={showJournalCard}
+              positions={mapPositions}
+              {...coordinateInteraction}
+            />{/if}</span
+          >{/if}
+      </div>
+    {/if}
     {#if entry.combat}<CombatJournal
         combat={entry.combat}
         {researchCatalog}
@@ -763,19 +787,23 @@
           </span>
         {/each}
       </div>{/if}
-    {#if entry.notes.length}<p class="journal-notes">
-        <ResourceText
-          text={entry.notes.join(', ')}
-          {objectives}
-          onObjective={showJournalObjective}
-          {research}
-          onResearch={showJournalResearch}
-          cards={journalCards}
-          onCard={showJournalCard}
-          positions={mapPositions}
-          {...coordinateInteraction}
-        />
-      </p>{/if}
+    {#if entry.notes.length}<div class="journal-notes">
+        {#each entry.notes as note}
+          <p>
+            <ResourceText
+              text={note}
+              {objectives}
+              onObjective={showJournalObjective}
+              {research}
+              onResearch={showJournalResearch}
+              cards={journalCards}
+              onCard={showJournalCard}
+              positions={mapPositions}
+              {...coordinateInteraction}
+            />
+          </p>
+        {/each}
+      </div>{/if}
     {#if entry.collection}
       {#each entry.collection.effects as effect}
         <div class="collection-included">
@@ -2152,26 +2180,56 @@
       </div>
       {#if journalOpen}<div class="journal" role="tabpanel" aria-label="Journal" use:journalViewport
         onscroll={(event) => { journalScroll = event.currentTarget.scrollTop; }}>
-        {#each log as entry, index (entry.id)}
-          {@const newRound = index === 0 || entry.age !== log[index - 1].age || entry.round !== log[index - 1].round}
+        {#each log as block, index (block.id)}
+          {@const newRound = index === 0 || block.age !== log[index - 1].age || block.round !== log[index - 1].round}
           {#if newRound}
             <h3 class="journal-round">
-              {entry.age === 0 ? 'Setup' : `Age ${entry.age} · Round ${entry.round}`}
+              {block.age === 0 ? 'Setup' : `Age ${block.age} · Round ${block.round}`}
             </h3>
           {/if}
-          {#if entry.actionGroup && (newRound || entry.actionGroup.id !== log[index - 1].actionGroup?.id)}
-            <div
-              class="journal-action-divider"
-              style={entry.actionGroup.player !== undefined
-                ? `--player:${playerColor(entry.actionGroup.player, $session.colorBlind, $session.playerColors)}`
+          {#if block.group}
+            {@const blockCard = block.entries.find((e) => e.card)?.card}
+            <section
+              class="journal-action-block"
+              style={block.group.player !== undefined
+                ? `--player:${playerColor(block.group.player, $session.colorBlind, $session.playerColors)}`
                 : undefined}
             >
-              <span class="journal-action-tag">
-                {#if entry.actionGroup.civilization}<strong>{entry.actionGroup.civilization}</strong><span aria-hidden="true">·</span>{/if}<span>{entry.actionGroup.number ? `Action ${entry.actionGroup.number}` : 'Free action'}</span>{#if entry.actionGroup.label}<span aria-hidden="true">·</span><span>{printedCardName(entry.actionGroup.label)}</span>{/if}
-              </span>
-            </div>
+              <header class="journal-action-header">
+                {#if block.group.civilization}
+                  <span class="journal-action-emblem" aria-hidden="true">
+                    <CivilizationEmblem civilization={block.group.civilization} size={18} />
+                  </span>
+                  <strong>{block.group.civilization}</strong>
+                  <span class="journal-action-sep" aria-hidden="true">·</span>
+                {/if}
+                <span class="journal-action-meta">
+                  {block.group.number ? `Action ${block.group.number}` : 'Free action'}
+                </span>
+                {#if block.group.label}
+                  <span class="journal-action-sep" aria-hidden="true">·</span>
+                  {#if blockCard}
+                    <button
+                      class="journal-research-link journal-action-label"
+                      title={`View ${printedCardName(blockCard.name)} rules`}
+                      onclick={() => showJournalCard({ name: blockCard.name, card: blockCard })}
+                    >{printedCardName(blockCard.name)}</button>
+                  {:else}
+                    <span class="journal-action-label">{printedCardName(block.group.label)}</span>
+                  {/if}
+                {/if}
+              </header>
+              <div class="journal-action-entries">
+                {#each block.entries as entry (entry.id)}
+                  {@render journalRow(entry, false, undefined, block.group)}
+                {/each}
+              </div>
+            </section>
+          {:else}
+            {#each block.entries as entry (entry.id)}
+              {@render journalRow(entry)}
+            {/each}
           {/if}
-          {@render journalRow(entry)}
         {/each}{#if log.length === 0}<p>No actions yet.</p>{/if}
       </div>{/if}
       <div

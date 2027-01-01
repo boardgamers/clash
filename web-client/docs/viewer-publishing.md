@@ -3768,6 +3768,23 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.18 — Framed chronological journal action blocks & compact notes
+
+Replaced the flat journal action splitters with framed `.journal-action-block`
+cards (`web-client/src/journal-groups.ts`):
+
+- Rounds and actions stay newest-first, while steps *inside* each action read
+  in natural top-to-bottom chronological order.
+- The acting civilization's emblem, name, and action label (including clickable
+  card rules) appear once in the block header; same-actor rows omit redundant
+  emblems/names/titles, and cross-player reactions use a compact flush-left
+  inline emblem next to the reacting civilization's name.
+- Condenses verbose log patterns without dropping game facts (merged Cultural
+  Influence roll + boost outcome, collapsed split main-action rows across
+  passive bonuses, dropped redundant `can retreat` prompts, tightened Steel
+  Weapons / Husbandry / Diplomatic Relations prose, inline compact sub-rows,
+  and per-note localization across all 17 languages). Engine unchanged (`2.0.13`).
+
 # Viewer 0.2.17 — Journal action-tag polish
 
 Refined the journal action splitters from `0.2.16`: recognize

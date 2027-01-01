@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { journal, journalParts } from './model.ts';
+import { journalBlocks } from './journal-groups.ts';
 
 test('reference text can add icons to resource names without changing journal parsing', () => {
   const text =
@@ -616,4 +617,89 @@ test('journal groups consecutive Move actions separately and consolidates Diplom
   assert.equal(secondMove.actionGroup?.number, 2);
   assert.equal(secondMove.actionGroup?.label, 'Move');
   assert.notEqual(secondMove.actionGroup?.id, firstMove[0].actionGroup?.id);
+
+  // journalBlocks orders actions newest-first while preserving chronological order *within* each action.
+  const blocks = journalBlocks(entries);
+  assert.equal(blocks.length, 3);
+  assert.equal(blocks[0].group?.number, 2);
+  assert.equal(blocks[1].group?.label, 'New Colonies');
+  assert.deepEqual(
+    blocks[1].entries.map((e) => e.title),
+    ['New Colonies', 'Diplomatic Relations', 'Diplomatic Relations'],
+  );
+  assert.equal(blocks[2].group?.number, 1);
+  assert.equal(blocks[2].entries.length, 1);
+  assert.deepEqual(blocks[2].entries[0].notes, [
+    'Move 1 infantry from A1 to B1',
+    'Move 1 infantry from B1 to C1',
+  ]);
+});
+
+test('journalBlocks condenses cultural influence rolls, steel weapons, husbandry and split action rows', () => {
+  const mk = (
+    id: string,
+    title: string,
+    notes: string[],
+    group: NonNullable<ReturnType<typeof journal>[number]['actionGroup']>,
+    tokens: ReturnType<typeof journal>[number]['tokens'] = [],
+    player = 0,
+    civilization = 'Vikings',
+  ): ReturnType<typeof journal>[number] => ({
+    id,
+    age: 6,
+    round: 2,
+    player,
+    civilization,
+    kind: 'research',
+    title,
+    tokens,
+    notes,
+    text: `${civilization} · ${title}`,
+    actionGroup: group,
+  });
+
+  const ciGroup = { id: 'g-ci', label: 'Cultural influence', free: true, player: 0, civilization: 'Vikings' };
+  const moveGroup = { id: 'g-mv', label: 'Move', number: 1, player: 0, civilization: 'Vikings' };
+  const cardGroup = { id: 'g-tc', label: 'Tech Exchange', free: true, player: 0, civilization: 'Babylonia' };
+
+  const blocks = journalBlocks([
+    mk('6-2-0-1', 'Arts', ['Influence Fortress at B5 from B7'], ciGroup, [
+      { icon: 'culture_tokens', label: 'culture tokens', value: '−1', tone: 'loss', compact: true, description: '−1 culture tokens' },
+    ]),
+    mk(
+      '6-2-0-2',
+      'Influence Culture',
+      ['rolls a 4 and now has the option to pay 1 culture token to increase the dice roll and proceed with the cultural influence'],
+      ciGroup,
+    ),
+    mk('6-2-0-3', 'Arts', ['Declined to pay to increase the dice roll'], ciGroup),
+    mk('6-2-0-4', 'Steel Weapons', ['Declined to use Steel Weapons'], moveGroup),
+    mk('6-2-0-5', 'Retreat', ['Vikings can retreat'], moveGroup),
+    mk('6-2-0-6', 'Retreat', ['Do not retreat'], moveGroup),
+    mk('6-2-0-7', 'Action card · Tech Exchange', ['Selected arwaker as trade partner'], cardGroup, [
+      { icon: 'card', label: 'Action card', value: '−1', tone: 'loss', compact: false, description: '−1 Action card' },
+    ], 0, 'Babylonia'),
+    mk('6-2-0-8', 'Philosophy', [], cardGroup, [
+      { icon: 'ideas', label: 'ideas', value: '+1', tone: 'gain', compact: true, description: '+1 ideas' },
+    ], 0, 'Babylonia'),
+    mk('6-2-0-9', 'Action card · Tech Exchange', [], cardGroup, [
+      { icon: 'research', label: 'Philosophy', value: '+1', tone: 'gain', compact: false, description: '+1 Philosophy' },
+    ], 0, 'Babylonia'),
+  ]);
+
+  // Newest-first blocks: Tech Exchange, Move, Cultural influence.
+  assert.equal(blocks.length, 3);
+  assert.equal(blocks[0].entries.length, 2);
+  assert.deepEqual(
+    blocks[0].entries[0].tokens.map((t) => t.label),
+    ['Action card', 'Philosophy'],
+  );
+  assert.equal(blocks[1].entries.length, 2);
+  assert.deepEqual(blocks[1].entries[0].notes, ['Declined']);
+  assert.deepEqual(blocks[1].entries[1].notes, ['Do not retreat']);
+  assert.equal(blocks[2].entries.length, 1);
+  assert.deepEqual(blocks[2].entries[0].notes, [
+    'Influence Fortress at B5 from B7',
+    'Rolled 4: failed (declined 1 culture token boost)',
+  ]);
 });
