@@ -98,7 +98,7 @@ export class Controller {
     unitBadges: false,
     replayAutoplay: true,
     availableOnly: false,
-    showHandTray: true,
+    showHandTray: false,
     skipRazeCity: false,
     keepGovernment: false,
     platformChat: false,

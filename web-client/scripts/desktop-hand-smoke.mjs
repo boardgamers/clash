@@ -81,7 +81,7 @@ const browser = await chromium.launch({
   headless: true,
   args: ['--use-gl=angle', '--use-angle=swiftshader'],
 });
-async function open(raw, viewingSeat, width = 1400, height = 900) {
+async function open(raw, viewingSeat, width = 1400, height = 900, showHandTray = true) {
   const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
   page.setDefaultTimeout(15_000);
   const errors = [];
@@ -104,15 +104,15 @@ async function open(raw, viewingSeat, width = 1400, height = 900) {
     });
   });
   await page.goto(origin);
-  await page.evaluate(({ state, seat }) => {
+  await page.evaluate(({ state, seat, showHandTray }) => {
     window.host = clash3d.launch('#app');
     window.sent = [];
     host.on('move', action => sent.push(action));
-    host.emit('preferences', { sound: false, locale: 'en', replayAutoplay: false });
+    host.emit('preferences', { sound: false, locale: 'en', replayAutoplay: false, ...(showHandTray !== null ? { showHandTray } : {}) });
     host.emit('player', { index: seat });
     host.emit('theme', { dark: false });
     host.emit('state', state);
-  }, { state: privateSnapshot(raw, viewingSeat), seat: viewingSeat });
+  }, { state: privateSnapshot(raw, viewingSeat), seat: viewingSeat, showHandTray });
   await page.locator('.map-world canvas').waitFor();
   await page.getByRole('button', { name: 'Advances', exact: true }).waitFor();
   return { page, errors };
@@ -153,6 +153,12 @@ async function hoverExposed(page, chip) {
 }
 
 try {
+  const defaultCollapsed = await open(normal, seat, 1400, 900, null);
+  await defaultCollapsed.page.locator('.desktop-hand-tray.collapsed').waitFor();
+  assert.equal(await defaultCollapsed.page.locator('.hand-chip').count(), 0, 'hand tray is collapsed by default');
+  await defaultCollapsed.page.getByRole('button', { name: 'Show hand', exact: true }).waitFor();
+  await finish(defaultCollapsed);
+
   const desktop = await open(normal, seat);
   const { page } = desktop;
   await exactHand(page, normal, seat);

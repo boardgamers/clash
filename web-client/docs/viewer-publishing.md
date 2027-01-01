@@ -3768,6 +3768,13 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.14 — Default bottom hand tray preference off
+
+The `showHandTray` (*Show hand cards at bottom*) BGS account preference now
+defaults to `false`, so desktop games start with the bottom hand tray collapsed
+to its compact **Show hand** toggle unless the player opts in. Engine unchanged
+(`2.0.9`).
+
 # Viewer 0.2.11 / engine 2.0.7 — Conditional Subterfuge action queuing
 
 Players waiting on Japan's Subterfuge reaction can now queue follow-up moves

@@ -26,7 +26,7 @@ const preferences: Record<string, unknown> = {
   homeAtBottom: false,
   unitBadges: false,
   availableOnly: false,
-  showHandTray: true,
+  showHandTray: false,
   replayAutoplay: true,
 };
 try {

@@ -146,7 +146,7 @@ test('map view, orientation and unit badges round-trip through BGS preferences a
     unitBadges: true,
     replayAutoplay: true,
     availableOnly: false,
-    showHandTray: true,
+    showHandTray: false,
     platformChat: false,
   });
   assert.equal(writes, 1);
@@ -159,13 +159,13 @@ test('map view, orientation and unit badges round-trip through BGS preferences a
   viewer.updatePreference('availableOnly', true);
   viewer.updatePreference('availableOnly', false);
   assert.equal(current.availableOnly, false);
-  viewer.updatePreference('showHandTray', false);
-  assert.equal(current.showHandTray, false);
+  viewer.updatePreference('showHandTray', true);
+  assert.equal(current.showHandTray, true);
   viewer.destroy();
   const reopened = createViewer(options);
   reopened.emitter.receive('preferences', saved);
   assert.equal(current.availableOnly, false, 'show-all survives reopening the viewer');
-  assert.equal(current.showHandTray, false, 'hidden hand tray survives reopening the viewer');
+  assert.equal(current.showHandTray, true, 'expanded hand tray survives reopening the viewer');
   assert.equal(current.homeAtBottom, true);
   assert.equal(current.topDown, true);
   assert.equal(current.unitBadges, false);
@@ -180,6 +180,12 @@ test('opponent recap defaults to autoplay and restores the player’s manual pre
   assert.equal(readPreferences({}).replayAutoplay, true);
   assert.equal(readPreferences({ replayAutoplay: false }).replayAutoplay, false);
   assert.equal(readPreferences({ replayAutoplay: true }).replayAutoplay, true);
+});
+
+test('hand tray defaults off and restores the player’s manual preference', () => {
+  assert.equal(readPreferences({}).showHandTray, false);
+  assert.equal(readPreferences({ showHandTray: false }).showHandTray, false);
+  assert.equal(readPreferences({ showHandTray: true }).showHandTray, true);
 });
 
 test('availability filtering defaults off and restores the player’s show-all preference', () => {
