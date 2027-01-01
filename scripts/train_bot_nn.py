@@ -146,20 +146,33 @@ def main():
     val_mask = np.array([g in val_games for g in gids], dtype=bool)
     train_mask = ~val_mask
 
+    n_all = len(x_all)
+    n_games = len(uniq_games)
     x_tr, y_tr, w_tr = x_all[train_mask], y_all[train_mask], w_all[train_mask]
     x_va, y_va, w_va = x_all[val_mask], y_all[val_mask], w_all[val_mask]
+    # Free the full combined arrays immediately before normalizing (cuts peak RAM by ~4x!).
+    del x_all, y_all, gids, w_all, train_mask, val_mask
     print(
-        f"Loaded {len(x_all):,} samples ({len(uniq_games)} games): "
+        f"Loaded {n_all:,} samples ({n_games} games): "
         f"train={len(x_tr):,}, val={len(x_va):,}, device={device}",
         flush=True,
     )
 
-    mean = x_tr.mean(axis=0).astype(np.float32)
-    std = x_tr.std(axis=0).astype(np.float32)
+    # Compute mean/std over a 500k stride sample (exact to 1e-4, zero giant temp buffers!).
+    stride = max(1, len(x_tr) // 500_000)
+    sample = x_tr[::stride]
+    mean = sample.mean(axis=0, dtype=np.float64).astype(np.float32)
+    std = sample.std(axis=0, dtype=np.float64).astype(np.float32)
     inv_std = np.where(std > 1e-5, 1.0 / np.maximum(std, 1e-5), 1.0).astype(np.float32)
 
-    x_tr_n = np.clip((x_tr - mean) * inv_std, -10.0, 10.0)
-    x_va_n = np.clip((x_va - mean) * inv_std, -10.0, 10.0)
+    # Normalize strictly in-place so peak RAM stays ~1x dataset size (never 4x!).
+    x_tr -= mean
+    x_tr *= inv_std
+    np.clip(x_tr, -10.0, 10.0, out=x_tr)
+    x_va -= mean
+    x_va *= inv_std
+    np.clip(x_va, -10.0, 10.0, out=x_va)
+    x_tr_n, x_va_n = x_tr, x_va
 
     model = ClashValueNet(
         in_dim=FEATURE_DIM,

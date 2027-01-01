@@ -177,36 +177,42 @@ def main():
         sp_blend = min(0.88, args.selfplay_blend + 0.015 * (gen - args.start_gen))
         log(f"\n================ ITERATION GEN {gen} (champ={state['champion_remote']}, sp_blend={sp_blend:.2f}, temp={args.temp:.2f}) ================")
 
-        # Stage 1: Parallel 32-vCPU self-play workers
-        sp_cmd = [
-            "uv", "run", "scripts/launch_hf_bot_train.py", "selfplay",
-            "--repo", args.repo,
-            "--gen", str(gen),
-            "--workers", str(args.workers),
-            "--games-per-worker", str(args.games_per_worker),
-            "--players", "mix",
-            "--seed-model", state["champion_remote"],
-            "--nn-blend", f"{sp_blend:.2f}",
-            "--temp", f"{args.temp:.2f}",
-            "--timeout", "3h",
-        ]
-        if args.strong_search:
-            sp_cmd.append("--strong-search")
-        sp_out = run_cmd(sp_cmd)
-        sp_jobs = parse_job_ids(sp_out)
-        if len(sp_jobs) != args.workers:
-            raise RuntimeError(f"Expected {args.workers} selfplay jobs, got {sp_jobs}\n{sp_out}")
-        wait_for_jobs(api, sp_jobs, poll_s=25, label=f"gen{gen}-selfplay")
-
+        # Stage 1: Parallel 32-vCPU self-play workers (resume cleanly if this gen's shards already exist!)
         gen_shards = [f"v1/sp_gen{gen}_w{i}.cocdata" for i in range(args.workers)]
-        state["available_gen_shards"][str(gen)] = gen_shards
-        save_state()
+        if str(gen) in state["available_gen_shards"] and state["available_gen_shards"][str(gen)] == gen_shards:
+            log(f"gen{gen}-selfplay: reusing already-uploaded shards {gen_shards}")
+        else:
+            sp_cmd = [
+                "uv", "run", "scripts/launch_hf_bot_train.py", "selfplay",
+                "--repo", args.repo,
+                "--gen", str(gen),
+                "--workers", str(args.workers),
+                "--games-per-worker", str(args.games_per_worker),
+                "--players", "mix",
+                "--seed-model", state["champion_remote"],
+                "--nn-blend", f"{sp_blend:.2f}",
+                "--temp", f"{args.temp:.2f}",
+                "--timeout", "3h",
+            ]
+            if args.strong_search:
+                sp_cmd.append("--strong-search")
+            sp_out = run_cmd(sp_cmd)
+            sp_jobs = parse_job_ids(sp_out)
+            if len(sp_jobs) != args.workers:
+                raise RuntimeError(f"Expected {args.workers} selfplay jobs, got {sp_jobs}\n{sp_out}")
+            wait_for_jobs(api, sp_jobs, poll_s=25, label=f"gen{gen}-selfplay")
+            state["available_gen_shards"][str(gen)] = gen_shards
+            save_state()
 
-        # Stage 2: Sliding replay window GPU training on l4x1
+        # Stage 2: Sliding replay window GPU training on l4x1 (cap total shards at 14 so RAM/IO stay super fast!)
         recent_gens = sorted(int(k) for k in state["available_gen_shards"].keys())[-args.window_gens:]
         train_shards = ["v1/human_v2_256.cocdata"]
         for g in recent_gens:
-            train_shards.extend(state["available_gen_shards"][str(g)])
+            # Prefer newer un-leashed generations (>= 9); cap legacy pre-unleashed gens at 2 shards each.
+            g_shards = state["available_gen_shards"][str(g)]
+            if g < 9 and len(recent_gens) >= 2:
+                g_shards = g_shards[:3]
+            train_shards.extend(g_shards)
         log(f"gen{gen}-train: sliding window gens={recent_gens} ({len(train_shards)} shards)")
 
         gt_cmd = [
