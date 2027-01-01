@@ -3776,6 +3776,15 @@ deferred custom-ability group labels (*New Colonies*, *Absolute Power*,
 *Legendary Explorer*, etc.) and action numbers from their first response, and
 fix separator spacing inside `.journal-action-tag`. Engine unchanged (`2.0.13`).
 
+### Publication receipt
+
+Published source: `4cc09ddd`, pushed without force to `origin/main` and
+`coyogit/main` before publication.
+
+- Viewer (`0.2.17`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-a40dc00cb454e25237b5/viewer.js`
+  — 1,988,839 bytes; SHA-256 `ad1e058e9a5d301c4ef426a3f6364fb8fe2cec2919b9b71d70f128d6b41a1e01`.
+- Engine unchanged (`2.0.13`).
+
 # Viewer 0.2.16 / engine 2.0.13 — Enforce diplomacy & Beloved fees on non-movement attacks
 
 Fixed non-movement attack paths that previously bypassed diplomatic and city
