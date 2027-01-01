@@ -3775,6 +3775,30 @@ defaults to `false`, so desktop games start with the bottom hand tray collapsed
 to its compact **Show hand** toggle unless the player opts in. Engine unchanged
 (`2.0.9`).
 
+### Publication receipt
+
+Published source: `12fbd8c239b5196ae431fc2de870b8bf9d732c5c`, pushed without
+force to `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/53129394755) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/53129394667)
+triggered on `origin/main`.
+
+Local verification passed: `svelte-check` (0 errors, 0 warnings), 14 Vitest
+tests, full `npm test` (including `preferences.test.ts`, 17-locale validation,
+and achievement asset checks), and `desktop-hand-smoke.mjs` (including default
+collapsed tray verification).
+
+- Viewer (`0.2.14`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-0769227cc2474f905634/viewer.js`
+  — 2,000,969 bytes; SHA-256 `7c28b2366ddab89a553210ec2f02c38e3daf8c81ea59738a3fc3d2bfe12b12e2`.
+- Matching sibling `server_bg.wasm`: 10,316,294 bytes; SHA-256
+  `dee8b692a35b81e53f9b26a3d5c641142b430f25193622f17da729b6af9faf95`.
+- Engine unchanged (`2.0.9`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/594cc7f4167a03b4/boardgamers-clash-server-2.0.9.tgz`.
+
+Both hosted viewer artifacts were downloaded anonymously and byte-compared with
+the tested local builds. Live public `clash/info/latest` confirms
+`showHandTray.default === false` and engine `2.0.9`; no `clash/1` metadata or
+live game state was modified.
+
 # Viewer 0.2.11 / engine 2.0.7 — Conditional Subterfuge action queuing
 
 Players waiting on Japan's Subterfuge reaction can now queue follow-up moves
