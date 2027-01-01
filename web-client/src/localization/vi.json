@@ -5628,5 +5628,8 @@
   "Zoom in": "Phóng to",
   "Zoom out": "Thu nhỏ",
   "Zoroastrianism": "Hỏa giáo",
-  "fleet already sailed this route in the current move": "hạm đội đã đi qua tuyến đường này trong lượt di chuyển hiện tại"
+  "fleet already sailed this route in the current move": "hạm đội đã đi qua tuyến đường này trong lượt di chuyển hiện tại",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "Thuộc địa Mới · Chọn đơn vị đổ bộ cùng Erik (tối đa 4 đơn vị quân đội)",
+  "Erik must be included in the landing group": "Erik phải nằm trong nhóm đổ bộ",
+  "At most 4 army units may share a land space": "Tối đa 4 đơn vị quân đội có thể cùng ở một ô đất"
 }

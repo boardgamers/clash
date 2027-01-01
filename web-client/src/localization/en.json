@@ -5628,5 +5628,8 @@
   "Zoom in": "Zoom in",
   "Zoom out": "Zoom out",
   "Zoroastrianism": "Zoroastrianism",
-  "fleet already sailed this route in the current move": "fleet already sailed this route in the current move"
+  "fleet already sailed this route in the current move": "fleet already sailed this route in the current move",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "New Colonies · Select units to unload with Erik (max 4 army units)",
+  "Erik must be included in the landing group": "Erik must be included in the landing group",
+  "At most 4 army units may share a land space": "At most 4 army units may share a land space"
 }

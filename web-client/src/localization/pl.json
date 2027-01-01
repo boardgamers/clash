@@ -5628,5 +5628,8 @@
   "Zoom in": "Przybliż",
   "Zoom out": "Oddal",
   "Zoroastrianism": "Zoroastryzm",
-  "fleet already sailed this route in the current move": "flota przepłynęła już tę trasę w tym ruchu"
+  "fleet already sailed this route in the current move": "flota przepłynęła już tę trasę w tym ruchu",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "Nowe Kolonie · Wybierz jednostki do wyładunku z Erikiem (maks. 4 jednostki armii)",
+  "Erik must be included in the landing group": "Erik musi należeć do grupy lądującej",
+  "At most 4 army units may share a land space": "Maksymalnie 4 jednostki armii mogą zajmować jedno pole lądowe"
 }

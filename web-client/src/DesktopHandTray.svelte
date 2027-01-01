@@ -18,7 +18,7 @@
   const cardCount = $derived(actions.length + objectives.length + wonders.length);
   let selected = $state<string | null>(null);
   let pinned = $state(false);
-  let collapsed = $state(false);
+  const collapsed = $derived(!$session.showHandTray);
   let tray: HTMLElement;
   const action = $derived(actions.find(card => selected === `action:${card.id}`));
   const objective = $derived(objectives.find(card => selected === `objective:${card.id}`));
@@ -162,7 +162,7 @@
   {/if}
   <button class="hand-toggle icon-button" aria-label={collapsed ? 'Show hand' : 'Hide hand'} aria-expanded={!collapsed}
     title={collapsed ? 'Show hand' : 'Hide hand'}
-    onclick={() => { collapsed = !collapsed; close(); }}>
+    onclick={() => { controller.setShowHandTray(collapsed); close(); }}>
     {#if collapsed}<ChevronUp size={18} />{:else}<ChevronDown size={18} />{/if}
   </button>
   {#if visible}

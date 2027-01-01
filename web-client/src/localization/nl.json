@@ -5628,5 +5628,8 @@
   "Zoom in": "Inzoomen",
   "Zoom out": "Uitzoomen",
   "Zoroastrianism": "Zoroastrisme",
-  "fleet already sailed this route in the current move": "de vloot heeft deze route tijdens deze verplaatsing al bevaren"
+  "fleet already sailed this route in the current move": "de vloot heeft deze route tijdens deze verplaatsing al bevaren",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "Nieuwe Koloniën · Kies eenheden om met Erik uit te laden (max. 4 legereenheden)",
+  "Erik must be included in the landing group": "Erik moet deel uitmaken van de landingsgroep",
+  "At most 4 army units may share a land space": "Maximaal 4 legereenheden mogen een landveld delen"
 }

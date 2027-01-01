@@ -1798,6 +1798,58 @@ for (const terrain of ['Mountain', 'Fertile', 'Mixed']) {
   });
 }
 
+test('New Colonies enforces 4-army stack limit and requires Erik when 5+ army units are aboard ships', async () => {
+  const g = await setup('Vikings'), index = seat(g), p = g.players[index];
+  addAdvance(p, 'Tactics', 'Fishing');
+  const sea = p.cities[0].position;
+  const land = g.map.tiles.find(([pos, t]: [string, string]) =>
+    pos !== sea && t !== 'Water' && t !== 'Unexplored' &&
+    Math.abs(pos.charCodeAt(0) - sea.charCodeAt(0)) <= 1 &&
+    Math.abs(Number(pos.slice(1)) - Number(sea.slice(1))) <= 1,
+  )?.[0];
+  assert.ok(land, 'adjacent land hex exists');
+  g.map.tiles.find(([pos]: [string]) => pos === sea)[1] = 'Water';
+  p.cities = [];
+  p.units = [
+    { id: 10, position: sea, unit_type: 'Ship' },
+    { id: 11, position: sea, unit_type: 'Ship' },
+    { id: 12, position: sea, unit_type: 'Ship' },
+    { id: 20, position: sea, unit_type: { Leader: 'Erik' }, carrier_id: 10 },
+    { id: 21, position: sea, unit_type: 'Infantry', carrier_id: 10 },
+    { id: 22, position: sea, unit_type: 'Infantry', carrier_id: 11 },
+    { id: 23, position: sea, unit_type: 'Cavalry', carrier_id: 11 },
+    { id: 24, position: sea, unit_type: 'Elephant', carrier_id: 12 },
+  ];
+  p.next_unit_id = 30;
+  for (const other of g.players) {
+    if (other.index === index) continue;
+    other.units = (other.units ?? []).filter((u: any) => u.position !== land);
+    other.cities = (other.cities ?? []).filter((c: any) => c.position !== land);
+  }
+  const action = view(g).specialActions.find((a: any) => a.id === 'NewColonies' || a.name === 'New Colonies')?.action;
+  assert.ok(action, 'New Colonies custom action is offered');
+  const posPrompt = move(g, action);
+  const unitPrompt = move(posPrompt, { Response: { SelectPositions: [land] } });
+  const dec = view(unitPrompt).decision;
+  assert.ok(dec, '5 aboard armies opens a SelectUnits decision');
+  assert.throws(
+    () => move(unitPrompt, { Response: { SelectUnits: [20, 21, 22, 23, 24] } }),
+    /At most 4 army units/,
+  );
+  assert.throws(
+    () => move(unitPrompt, { Response: { SelectUnits: [21, 22, 23, 24] } }),
+    /Erik must be included/,
+  );
+  const landed = move(unitPrompt, { Response: { SelectUnits: [20, 22, 23, 24] } });
+  const units = landed.players[index].units;
+  for (const id of [20, 22, 23, 24]) {
+    assert.equal(units.find((u: any) => u.id === id).position, land);
+  }
+  const stayed = units.find((u: any) => u.id === 21);
+  assert.equal(stayed.position, sea);
+  assert.equal(stayed.carrier_id, 10);
+});
+
 test('Mercenaries Draft gold stays separate from a recruited leader and drafts only one unit', async () => {
   const g=await carthageSea(), index=seat(g), p=g.players[index];
   addAdvance(p,'Draft');

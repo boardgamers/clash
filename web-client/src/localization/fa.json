@@ -5628,5 +5628,8 @@
   "Zoom in": "بزرگ‌نمایی",
   "Zoom out": "کوچک‌نمایی",
   "Zoroastrianism": "زرتشتی‌گری",
-  "fleet already sailed this route in the current move": "ناوگان در این حرکت قبلاً این مسیر را پیموده است"
+  "fleet already sailed this route in the current move": "ناوگان در این حرکت قبلاً این مسیر را پیموده است",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "مستعمره‌های تازه · واحدهایی را برای پیاده‌شدن با اریک انتخاب کنید (حداکثر ۴ واحد ارتش)",
+  "Erik must be included in the landing group": "اریک باید در گروه پیاده‌شده باشد",
+  "At most 4 army units may share a land space": "حداکثر ۴ واحد ارتش می‌توانند در یک خانهٔ زمینی باشند"
 }

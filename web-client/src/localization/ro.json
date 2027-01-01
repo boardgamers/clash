@@ -5628,5 +5628,8 @@
   "Zoom in": "Mărește",
   "Zoom out": "Micșorează",
   "Zoroastrianism": "Zoroastrism",
-  "fleet already sailed this route in the current move": "flota a navigat deja pe această rută în această mișcare"
+  "fleet already sailed this route in the current move": "flota a navigat deja pe această rută în această mișcare",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "Colonii Noi · Selectează unitățile de debarcat cu Erik (max. 4 unități de armată)",
+  "Erik must be included in the landing group": "Erik trebuie să facă parte din grupul de debarcare",
+  "At most 4 army units may share a land space": "Cel mult 4 unități de armată pot împărți un hexagon de uscat"
 }

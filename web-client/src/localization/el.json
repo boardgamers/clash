@@ -5628,5 +5628,8 @@
   "Zoom in": "Μεγέθυνση",
   "Zoom out": "Σμίκρυνση",
   "Zoroastrianism": "Ζωροαστρισμός",
-  "fleet already sailed this route in the current move": "ο στόλος έχει ήδη διανύσει αυτή τη διαδρομή σε αυτή την κίνηση"
+  "fleet already sailed this route in the current move": "ο στόλος έχει ήδη διανύσει αυτή τη διαδρομή σε αυτή την κίνηση",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "Νέες Αποικίες · Επίλεξε μονάδες για αποβίβαση με τον Έρικ (έως 4 μονάδες στρατού)",
+  "Erik must be included in the landing group": "Ο Έρικ πρέπει να περιλαμβάνεται στην ομάδα αποβίβασης",
+  "At most 4 army units may share a land space": "Το πολύ 4 μονάδες στρατού μπορούν να μοιράζονται ένα χερσαίο εξάγωνο"
 }

@@ -26,6 +26,7 @@ const preferences: Record<string, unknown> = {
   homeAtBottom: false,
   unitBadges: false,
   availableOnly: false,
+  showHandTray: true,
   replayAutoplay: true,
 };
 try {
@@ -36,6 +37,7 @@ try {
     'homeAtBottom',
     'unitBadges',
     'availableOnly',
+    'showHandTray',
     'replayAutoplay',
     'skipRazeCity',
     'keepGovernment',
@@ -57,6 +59,7 @@ function savePreference(name: string, value: unknown) {
       'homeAtBottom',
       'unitBadges',
       'availableOnly',
+      'showHandTray',
       'replayAutoplay',
     ].includes(name) &&
       typeof value === 'boolean') ||

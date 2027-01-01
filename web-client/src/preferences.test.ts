@@ -146,6 +146,7 @@ test('map view, orientation and unit badges round-trip through BGS preferences a
     unitBadges: true,
     replayAutoplay: true,
     availableOnly: false,
+    showHandTray: true,
     platformChat: false,
   });
   assert.equal(writes, 1);
@@ -158,10 +159,13 @@ test('map view, orientation and unit badges round-trip through BGS preferences a
   viewer.updatePreference('availableOnly', true);
   viewer.updatePreference('availableOnly', false);
   assert.equal(current.availableOnly, false);
+  viewer.updatePreference('showHandTray', false);
+  assert.equal(current.showHandTray, false);
   viewer.destroy();
   const reopened = createViewer(options);
   reopened.emitter.receive('preferences', saved);
   assert.equal(current.availableOnly, false, 'show-all survives reopening the viewer');
+  assert.equal(current.showHandTray, false, 'hidden hand tray survives reopening the viewer');
   assert.equal(current.homeAtBottom, true);
   assert.equal(current.topDown, true);
   assert.equal(current.unitBadges, false);

@@ -5628,5 +5628,8 @@
   "Zoom in": "Zoom ind",
   "Zoom out": "Zoom ud",
   "Zoroastrianism": "Zoroastrisme",
-  "fleet already sailed this route in the current move": "flåden har allerede sejlet denne rute i dette træk"
+  "fleet already sailed this route in the current move": "flåden har allerede sejlet denne rute i dette træk",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "Nye kolonier · Vælg enheder til at landsætte med Erik (maks. 4 hærenheder)",
+  "Erik must be included in the landing group": "Erik skal være med i landgangsgruppen",
+  "At most 4 army units may share a land space": "Højst 4 hærenheder må dele et landfelt"
 }

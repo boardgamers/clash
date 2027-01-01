@@ -237,6 +237,16 @@ pub fn execute_without_undo(
         game.events.clear();
     }
 
+    if let Action::Response(crate::content::persistent_events::EventResponse::SelectUnits(
+        ref units,
+    )) = action
+        && let Some(handler) = game.current_event_handler()
+        && let crate::content::persistent_events::PersistentEventRequest::SelectUnits(ref req) =
+            handler.request
+    {
+        crate::unit::validate_units_selection(units, game, game.player(req.player))?;
+    }
+
     match game.current_event_handler_mut() {
         Some(s) => {
             s.response = if let Action::Response(v) = action {

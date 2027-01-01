@@ -413,7 +413,7 @@ fn new_colonies() -> LeaderAbility {
         |b| {
             b.add_position_request(
                 |event| &mut event.custom_action,
-                0,
+                1,
                 |game, p, _| {
                     Some(PositionRequest::new(
                         unload_positions(game, p.get(game)),
@@ -421,38 +421,103 @@ fn new_colonies() -> LeaderAbility {
                         "Select a land position to unload Erik's ship(s)",
                     ))
                 },
-                |game, s, _a| {
+                |game, s, a| {
                     let to = s.choice[0];
                     let p = game.player(s.player_index);
-                    let units = p
-                        .get_units(leader_position(p))
+                    let start = leader_position(p);
+                    let all_units = p
+                        .get_units(start)
                         .iter()
                         .filter(|u| !u.is_ship())
                         .map(|u| u.id)
                         .collect_vec();
-
-                    let start = leader_position(p);
-                    let m = MoveUnits::new(units, to, None, ResourcePile::empty());
-                    s.player()
-                        .add_log_entry(game, ActionLogEntry::move_units(p, &m));
-
-                    if game.map.get(to).is_some_and(Terrain::is_unexplored) {
-                        crate::explore::move_to_unexplored_tile(
-                            game,
-                            &s.player(),
-                            &m.units,
-                            start,
-                            to,
-                        );
+                    let fits_stack = validate_new_colonies_landing(game, p, to, &all_units).is_ok();
+                    if fits_stack {
+                        execute_new_colonies_unload(game, &s.player(), start, to, all_units);
                     } else {
-                        move_with_possible_combat(game, s.player_index, &m);
+                        a.action.city = Some(to);
                     }
+                },
+            )
+            .add_units_request(
+                |event| &mut event.custom_action,
+                0,
+                |game, p, a| {
+                    let to = a.action.city?;
+                    let player = p.get(game);
+                    let start = leader_position(player);
+                    let units = player
+                        .get_units(start)
+                        .iter()
+                        .filter(|u| !u.is_ship())
+                        .map(|u| u.id)
+                        .collect_vec();
+                    let max_pick = units.len() as u8;
+                    let _ = to;
+                    Some(crate::content::persistent_events::UnitsRequest::new(
+                        p.index,
+                        units,
+                        1..=max_pick,
+                        "New Colonies · Select units to unload with Erik (max 4 army units)",
+                    ))
+                },
+                |game, s, a| {
+                    let to = a.action.city.take().expect("New Colonies destination");
+                    let p = game.player(s.player_index);
+                    validate_new_colonies_landing(game, p, to, &s.choice)
+                        .expect("New Colonies landing validation");
+                    let start = leader_position(p);
+                    execute_new_colonies_unload(game, &s.player(), start, to, s.choice.clone());
                 },
             )
         },
         |game, p| !unload_positions(game, p).is_empty(),
     )
     .build()
+}
+
+fn execute_new_colonies_unload(
+    game: &mut Game,
+    player: &crate::events::EventPlayer,
+    start: Position,
+    to: Position,
+    units: Vec<u32>,
+) {
+    let p = game.player(player.index);
+    let m = MoveUnits::new(units, to, None, ResourcePile::empty());
+    player.add_log_entry(game, ActionLogEntry::move_units(p, &m));
+
+    if game.map.get(to).is_some_and(Terrain::is_unexplored) {
+        crate::explore::move_to_unexplored_tile(game, player, &m.units, start, to);
+    } else {
+        move_with_possible_combat(game, player.index, &m);
+    }
+}
+
+/// Validate Erik's `New Colonies` disembarkation: must include Erik and respect the
+/// land army stack limit (combining landing armies with any friendly armies already at `to`).
+pub(crate) fn validate_new_colonies_landing(
+    _game: &Game,
+    p: &Player,
+    to: Position,
+    units: &[u32],
+) -> Result<(), String> {
+    if !units
+        .iter()
+        .any(|&id| p.get_unit(id).unit_type == UnitType::Leader(Leader::Erik))
+    {
+        return Err("Erik must be included in the landing group".to_string());
+    }
+    let existing_armies = p.get_units(to).iter().filter(|u| u.is_army_unit()).count();
+    let landing_armies = units
+        .iter()
+        .filter(|&&id| p.get_unit(id).is_army_unit())
+        .count();
+    let limit = crate::content::civilizations::persia::stack_limit(p, to);
+    if existing_armies + landing_armies > limit {
+        return Err("At most 4 army units may share a land space".to_string());
+    }
+    Ok(())
 }
 
 fn unload_positions(game: &Game, p: &Player) -> Vec<Position> {
@@ -464,9 +529,12 @@ fn unload_positions(game: &Game, p: &Player) -> Vec<Position> {
         .neighbors()
         .into_iter()
         .filter(|n| {
+            let existing_armies = p.get_units(*n).iter().filter(|u| u.is_army_unit()).count();
+            let limit = crate::content::civilizations::persia::stack_limit(p, *n);
             game.map
                 .get(*n)
                 .is_some_and(|t| t.is_land() || t.is_unexplored())
+                && existing_armies < limit
                 && game
                     .enemy_player(p.index, *n)
                     .is_none_or(|defender| game.can_attack_player(p.index, defender))

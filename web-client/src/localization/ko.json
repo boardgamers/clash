@@ -5628,5 +5628,8 @@
   "Zoom in": "확대",
   "Zoom out": "축소",
   "Zoroastrianism": "조로아스터교",
-  "fleet already sailed this route in the current move": "함대가 이번 이동에서 이미 이 항로를 항해했습니다"
+  "fleet already sailed this route in the current move": "함대가 이번 이동에서 이미 이 항로를 항해했습니다",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "신식민지 · 에리크와 함께 하선할 유닛 선택 (최대 군사 유닛 4개)",
+  "Erik must be included in the landing group": "에리크가 상륙 부대에 포함되어야 합니다",
+  "At most 4 army units may share a land space": "육지 칸 하나에는 최대 4개의 군사 유닛만 있을 수 있습니다"
 }

@@ -5628,5 +5628,8 @@
   "Zoom in": "Приблизить",
   "Zoom out": "Отдалить",
   "Zoroastrianism": "Зороастризм",
-  "fleet already sailed this route in the current move": "флот уже прошёл этим маршрутом в текущем перемещении"
+  "fleet already sailed this route in the current move": "флот уже прошёл этим маршрутом в текущем перемещении",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "Новые колонии · Выберите отряды для высадки с Эриком (макс. 4 боевых отряда)",
+  "Erik must be included in the landing group": "Эрик должен входить в группу высадки",
+  "At most 4 army units may share a land space": "Не более 4 боевых отрядов могут находиться на одной клетке суши"
 }

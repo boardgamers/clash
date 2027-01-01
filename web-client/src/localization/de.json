@@ -5628,5 +5628,8 @@
   "Zoom in": "Vergrößern",
   "Zoom out": "Verkleinern",
   "Zoroastrianism": "Zoroastrismus",
-  "fleet already sailed this route in the current move": "die Flotte hat diese Route in diesem Zug bereits befahren"
+  "fleet already sailed this route in the current move": "die Flotte hat diese Route in diesem Zug bereits befahren",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "Neue Kolonien · Einheiten zum Entladen mit Erik wählen (max. 4 Armeeeinheiten)",
+  "Erik must be included in the landing group": "Erik muss Teil der Landungsgruppe sein",
+  "At most 4 army units may share a land space": "Höchstens 4 Armeeeinheiten dürfen sich ein Landfeld teilen"
 }

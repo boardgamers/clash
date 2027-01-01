@@ -872,6 +872,12 @@ pub fn validate_units_selection(units: &[u32], game: &Game, p: &Player) -> Resul
                     game, p, position, units,
                 )?;
             }
+        } else if a.action.action == crate::content::custom_actions::CustomActionType::NewColonies
+            && let Some(position) = a.action.city
+        {
+            crate::content::civilizations::vikings::validate_new_colonies_landing(
+                game, p, position, units,
+            )?;
         }
     }
     validate_units_selection_for_origin(units, p, &h.origin)

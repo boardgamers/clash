@@ -5628,5 +5628,8 @@
   "Zoom in": "ज़ूम बढ़ाएँ",
   "Zoom out": "ज़ूम घटाएँ",
   "Zoroastrianism": "ज़रथुष्ट्र धर्म",
-  "fleet already sailed this route in the current move": "बेड़ा इस चाल में इस मार्ग पर पहले ही चल चुका है"
+  "fleet already sailed this route in the current move": "बेड़ा इस चाल में इस मार्ग पर पहले ही चल चुका है",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "नई कॉलोनियाँ · एरिक के साथ उतारने के लिए इकाइयाँ चुनें (अधिकतम 4 सेना इकाइयाँ)",
+  "Erik must be included in the landing group": "एरिक को उतरने वाले समूह में शामिल होना चाहिए",
+  "At most 4 army units may share a land space": "एक स्थल स्थान पर अधिकतम 4 सेना इकाइयाँ रह सकती हैं"
 }

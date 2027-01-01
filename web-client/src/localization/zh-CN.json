@@ -5628,5 +5628,8 @@
   "Zoom in": "放大",
   "Zoom out": "缩小",
   "Zoroastrianism": "琐罗亚斯德教",
-  "fleet already sailed this route in the current move": "舰队在本次移动中已航行过该路线"
+  "fleet already sailed this route in the current move": "舰队在本次移动中已航行过该路线",
+  "New Colonies · Select units to unload with Erik (max 4 army units)": "新殖民地 · 选择与埃里克一起登陆的单位（最多4个军队单位）",
+  "Erik must be included in the landing group": "埃里克必须在登陆队伍中",
+  "At most 4 army units may share a land space": "一个陆地格最多容纳4个军队单位"
 }
