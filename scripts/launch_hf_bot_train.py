@@ -50,7 +50,8 @@ N_GAMES = int(os.environ["N_GAMES"])
 SEED_OFFSET = int(os.environ["SEED_OFFSET"])
 PLAYERS = os.environ.get("PLAYERS", "2")
 SEED_MODEL = os.environ.get("SEED_MODEL", "")
-NN_BLEND = os.environ.get("NN_BLEND", "0.55")
+NN_BLEND = os.environ.get("NN_BLEND", "0.65")
+TEMP = os.environ.get("TEMP", "0.55")
 STRONG_SEARCH = os.environ.get("STRONG_SEARCH", "0") == "1"
 REMOTE_OUT = os.environ["REMOTE_OUT"]
 
@@ -77,6 +78,7 @@ cmd = [
     "--games", str(N_GAMES),
     "--players", str(PLAYERS),
     "--seed-offset", str(SEED_OFFSET),
+    "--temp", str(TEMP),
     "--out", str(out_file),
 ]
 if STRONG_SEARCH:
@@ -160,7 +162,8 @@ def main():
     sp.add_argument("--games-per-worker", type=int, default=1500)
     sp.add_argument("--players", default="mix", help="mix (2/2/3/4) or comma-separated e.g. 2,3,4")
     sp.add_argument("--seed-model", default="")
-    sp.add_argument("--nn-blend", type=float, default=0.55)
+    sp.add_argument("--nn-blend", type=float, default=0.65)
+    sp.add_argument("--temp", type=float, default=0.55)
     sp.add_argument("--strong-search", action="store_true")
     sp.add_argument("--flavor", default="cpu-performance")
     sp.add_argument("--timeout", default="3h")
@@ -213,6 +216,7 @@ def main():
                 "PLAYERS": str(args.players),
                 "SEED_MODEL": args.seed_model,
                 "NN_BLEND": str(args.nn_blend),
+                "TEMP": str(args.temp),
                 "STRONG_SEARCH": "1" if args.strong_search else "0",
                 "REMOTE_OUT": remote_out,
             }

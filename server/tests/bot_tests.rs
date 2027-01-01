@@ -3030,3 +3030,79 @@ fn bot_adaptive_modes_naval_civ_superpowers_and_256_dim_features() {
         "Defense mode flag must be set at index 253"
     );
 }
+
+#[test]
+fn bot_exposes_gold_advance_payments_and_opponent_reply_ply_catches_blunders() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::bot::candidates::generate_candidates;
+    use server::bot::choose_action_with_nn_temp;
+    use server::bot::ir::analyze_game;
+    use server::bot::params::BotParams;
+    use server::map::Terrain;
+    use server::movement::MovementAction;
+    use server::playing_actions::PlayingAction;
+    use server::resource_pile::ResourcePile;
+    use server::unit::{Unit, UnitType};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-gold-and-opp-ply".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::Random,
+                ..Default::default()
+            })
+            .build(),
+    );
+    while !matches!(game.state, GameState::Playing) {
+        let p = game.current_player_index;
+        game = execute_ai_move(game, p, &params).unwrap();
+    }
+
+    // 1. Even with only 2 Gold (well below gold_spend_threshold=6!), Advance candidates MUST
+    //    include a direct Gold-payment variant alongside normal Food/Ideas payment so the NN
+    //    can choose direct Gold-funded military rushes!
+    game.current_player_index = 0;
+    game.actions_left = 3;
+    game.player_mut(0).resources = ResourcePile::new(2, 1, 1, 2, 2, 1, 1);
+    let ctx = analyze_game(&game, 0, &params);
+    let cands = generate_candidates(&game, 0, &ctx, &params);
+    let has_gold_adv = cands
+        .iter()
+        .any(|a| matches!(a, Action::Playing(PlayingAction::Advance(adv)) if adv.payment.gold > 0));
+    let has_non_gold_adv = cands.iter().any(
+        |a| matches!(a, Action::Playing(PlayingAction::Advance(adv)) if adv.payment.gold == 0),
+    );
+    assert!(
+        has_gold_adv && has_non_gold_adv,
+        "Advance candidates must offer BOTH non-Gold and direct Gold-payment variants"
+    );
+
+    // 2. 1-ply opponent reply threat probe: on our final action (`actions_left == 1`),
+    //    moving our sole defender OUT of our capital while an enemy Infantry stands adjacent
+    //    must be rejected (leaving capital empty lets enemy walk in next turn!).
+    let cap = game.player(0).cities[0].position;
+    let enemy_adj = cap.neighbors()[0];
+    let safe_adj = cap.neighbors()[1];
+    game.map.tiles.insert(enemy_adj, Terrain::Fertile);
+    game.map.tiles.insert(safe_adj, Terrain::Fertile);
+    game.player_mut(0).advances.insert(Advance::Tactics);
+    game.player_mut(1).advances.insert(Advance::Tactics);
+    game.player_mut(0).units = vec![Unit::new(0, cap, UnitType::Infantry, 500)];
+    game.player_mut(1).units = vec![
+        Unit::new(1, enemy_adj, UnitType::Infantry, 600),
+        Unit::new(1, enemy_adj, UnitType::Infantry, 601),
+    ];
+    game.player_mut(0).resources = ResourcePile::empty();
+    game.actions_left = 1;
+    let chosen = choose_action_with_nn_temp(&game, 0, &params, None, 0.0, 0.0).unwrap();
+    let abandoned_cap = matches!(
+        chosen,
+        Action::Movement(MovementAction::Move(ref mv)) if mv.destination == safe_adj
+    );
+    assert!(
+        !abandoned_cap,
+        "1-ply opponent reply must not abandon capital empty next to 2 enemy Infantry (got {chosen:?})"
+    );
+}

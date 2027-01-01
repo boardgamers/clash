@@ -14,7 +14,7 @@ use server::action::Action;
 use server::board_history;
 use server::bot::features::{FEATURE_DIM, extract_features};
 use server::bot::nn::ClashValueNet;
-use server::bot::{BotParams, choose_action_with_nn};
+use server::bot::{BotParams, choose_action_with_nn_temp};
 use server::cache::Cache;
 use server::consts::NON_HUMAN_PLAYERS;
 use server::game::{CivSetupOption, Game, GameContext, GameOptions, GameState};
@@ -66,6 +66,7 @@ fn run_selfplay_game(
     net: Option<&ClashValueNet>,
     nn_blend: f64,
     strong_search: bool,
+    base_temp: f64,
 ) -> Vec<[f32; RECORD_FLOATS]> {
     let seed = format!("coc-nn-sp-{players}p-{game_id}");
     let mut game = setup_game(
@@ -100,9 +101,22 @@ fn run_selfplay_game(
                 weight: 1.0,
             });
         }
-        let seat_blend = (nn_blend * seat_configs[seat].1).clamp(0.0, 0.85);
-        let Ok(action) = choose_action_with_nn(&game, seat, &seat_configs[seat].0, net, seat_blend)
-        else {
+        let seat_blend = (nn_blend * seat_configs[seat].1).clamp(0.0, 0.95);
+        // Age-decayed Boltzmann exploration (explores diverse tech/payment/military lines in
+        // Ages 1-4, then plays crisp greedy endgames in Ages 5-6!).
+        let age_temp = match game.age {
+            0..=3 => base_temp,
+            4 => base_temp * 0.45,
+            _ => 0.0,
+        };
+        let Ok(action) = choose_action_with_nn_temp(
+            &game,
+            seat,
+            &seat_configs[seat].0,
+            net,
+            seat_blend,
+            age_temp,
+        ) else {
             break;
         };
         let Ok(next) = board_history::execute(game, action, seat) else {
@@ -371,6 +385,9 @@ fn main() {
     );
     let nn_blend: f64 = get_arg("--nn-blend")
         .and_then(|v| v.parse().ok())
+        .unwrap_or(0.65);
+    let base_temp: f64 = get_arg("--temp")
+        .and_then(|v| v.parse().ok())
         .unwrap_or(0.55);
     let strong_search = args.iter().any(|a| a == "--strong-search");
     let out_path = PathBuf::from(get_arg("--out").unwrap_or_else(|| "shard.cocdata".into()));
@@ -381,7 +398,7 @@ fn main() {
         .map(std::num::NonZeroUsize::get)
         .unwrap_or(4);
     println!(
-        "Generating {n_games} league self-play games (players={player_counts:?}, seed_offset={seed_offset}, threads={threads}, nn={}, blend={nn_blend:.2}, strong_search={strong_search}) -> {}",
+        "Generating {n_games} league self-play games (players={player_counts:?}, seed_offset={seed_offset}, threads={threads}, nn={}, blend={nn_blend:.2}, temp={base_temp:.2}, strong_search={strong_search}) -> {}",
         net.is_some(),
         out_path.display()
     );
@@ -416,6 +433,7 @@ fn main() {
                             net_clone.as_deref(),
                             nn_blend,
                             strong_search,
+                            base_temp,
                         )
                     }));
                     match res {

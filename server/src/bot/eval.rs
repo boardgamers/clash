@@ -17,6 +17,11 @@ thread_local! {
     static ACTIVE_NN: Cell<Option<(*const ClashValueNet, f64)>> = const { Cell::new(None) };
 }
 
+#[must_use]
+pub(crate) fn active_value_net_blend() -> f64 {
+    ACTIVE_NN.with(|cell| cell.get().map_or(0.0, |(_, b)| b))
+}
+
 pub(crate) fn with_active_value_net<R>(
     net: Option<&ClashValueNet>,
     blend: f64,

@@ -82,6 +82,74 @@ pub fn choose_action_with_nn(
     eval::with_active_value_net(net, nn_blend, || choose_action(game, player_index, params))
 }
 
+/// Self-play variant of `choose_action_with_nn` with optional Boltzmann softmax temperature
+/// exploration (`temperature > 0.0`) over the top legal root candidates in `GameState::Playing`,
+/// letting self-play explore diverse long-term strategic lines (e.g. Philosophy+Science vs
+/// Gold-funded military rushes) while live games keep `temperature == 0.0` (100% deterministic).
+pub fn choose_action_with_nn_temp(
+    game: &Game,
+    player_index: usize,
+    params: &BotParams,
+    net: Option<&ClashValueNet>,
+    nn_blend: f64,
+    temperature: f64,
+) -> Result<Action, String> {
+    if temperature <= 1e-4 || !game.events.is_empty() || !matches!(game.state, GameState::Playing) {
+        return choose_action_with_nn(game, player_index, params, net, nn_blend);
+    }
+    eval::with_active_value_net(net, nn_blend, || {
+        if matches!(game.state, GameState::Finished) {
+            return Err("Game is already finished".to_string());
+        }
+        if !game.active_players().contains(&player_index) {
+            return Err(format!("Player {player_index} is not an active player"));
+        }
+        let adapted = params.adapt_for_game(game, player_index);
+        let base_ranked = evaluate_candidates(game, player_index, &adapted);
+        let ranked = search::rank_with_lookahead(game, player_index, base_ranked, &adapted);
+        let legal: Vec<EvaluatedAction> = ranked
+            .into_iter()
+            .take(8)
+            .filter(|c| is_action_legal_and_progresses(game, &c.action, player_index))
+            .take(5)
+            .collect();
+        if legal.is_empty() {
+            return fallback_action(game, player_index);
+        }
+        if legal.len() == 1 {
+            return Ok(legal[0].action.clone());
+        }
+        // Boltzmann sampling over top legal candidates within a reasonable score band
+        // (never sample obvious blunders > 10 pts worse than best!).
+        let best_score = legal[0].score;
+        let mut weights: Vec<f64> = Vec::with_capacity(legal.len());
+        let mut sum = 0.0;
+        for c in &legal {
+            let delta = c.score - best_score;
+            let w = if delta < -10.0 {
+                0.0
+            } else {
+                (delta / temperature).exp()
+            };
+            weights.push(w);
+            sum += w;
+        }
+        if sum <= 0.0 {
+            return Ok(legal[0].action.clone());
+        }
+        let log_len = crate::game_api::log_length(game);
+        let u = (deterministic_jitter(&game.seed, log_len, player_index, 997) + 1.0) * 0.5;
+        let mut target = u * sum;
+        for (c, w) in legal.iter().zip(weights.iter()) {
+            target -= *w;
+            if target <= 0.0 {
+                return Ok(c.action.clone());
+            }
+        }
+        Ok(legal[0].action.clone())
+    })
+}
+
 pub fn choose_action(
     game: &Game,
     player_index: usize,
@@ -125,8 +193,8 @@ pub fn execute_ai_move(
     crate::board_history::execute(game, action, player_index)
 }
 
-/// Default blend weight (`0.50`) for the `mid` neural value profile (`cocvn_gen6`).
-pub const MID_NN_BLEND: f64 = 0.50;
+/// Default blend weight (`0.70`) for the `mid` ("Standard") neural value profile (`cocvn_gen8+`).
+pub const MID_NN_BLEND: f64 = 0.70;
 
 /// Execute one authoritative AI move for a named BGS bot profile (`"casual"` or `"mid"`).
 ///

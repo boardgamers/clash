@@ -29,7 +29,7 @@ pub enum GamePhaseIR {
     Late,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ActionKindIR {
     FoundCity,
     Collect,
@@ -1043,7 +1043,7 @@ pub fn extract_ir(
     }
 }
 
-fn are_teammates(game: &Game, a: usize, b: usize) -> bool {
+pub(crate) fn are_teammates(game: &Game, a: usize, b: usize) -> bool {
     game.player_team(a)
         .is_some_and(|team_a| game.player_team(b) == Some(team_a))
 }

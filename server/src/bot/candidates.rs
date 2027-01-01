@@ -229,15 +229,13 @@ pub(crate) fn smart_payment_variants(
         }
     }
 
-    // Probe 2: Substitute capped / abundant Gold (e.g. 7/7 Gold before battle/trade income!)
-    // for scarce non-Gold resources in `base`.
+    // Probe 2: Substitute spare Gold for scarce non-Gold resources so lookahead & the NN
+    // can genuinely choose "pay Gold directly to keep Food/Ideas for another action / military rush"
+    // vs "save Gold and pay Food/Ideas" (note: Gold wildcards are encoded as `from -> to: Gold`!).
+    let accepts_gold =
+        accepts_from(ResourceType::Gold) || options.conversions.iter().any(|c| c.to.gold > 0);
     let gold_spare = available.gold.saturating_sub(base.gold);
-    let gold_limit = player.resource_limit.gold;
-    if gold_spare > 0
-        && accepts_from(ResourceType::Gold)
-        && (player.resources.gold + 1 >= gold_limit
-            || player.resources.gold >= params.gold_spend_threshold)
-    {
+    if gold_spare > 0 && accepts_gold {
         let swap_sources = [
             ResourceType::Food,
             ResourceType::Wood,
@@ -337,7 +335,19 @@ pub(crate) fn smart_payment_variants(
         payment_spend_cost(a, player, ctx, params)
             .total_cmp(&payment_spend_cost(b, player, ctx, params))
     });
-    candidates.truncate(max_variants);
+    // Preserve at least one direct Gold-substitution payment when affordable so lookahead
+    // and the neural network can genuinely choose Gold-funded rushes over saving Gold!
+    if max_variants >= 2
+        && candidates.len() > max_variants
+        && !candidates[..max_variants].iter().any(|p| p.gold > 0)
+        && let Some(gold_idx) = candidates.iter().position(|p| p.gold > 0)
+    {
+        let gv = candidates.remove(gold_idx);
+        candidates.truncate(max_variants - 1);
+        candidates.push(gv);
+    } else {
+        candidates.truncate(max_variants);
+    }
     candidates
 }
 
@@ -355,8 +365,19 @@ fn expand_action_payments(
     match action {
         Action::Playing(PlayingAction::Advance(adv)) => {
             let cost_info = player.advance_cost(adv.advance, game, CostTrigger::NoModifiers);
-            let variants =
-                smart_payment_variants(&cost_info.cost, &player.resources, player, ctx, params, 2);
+            let mut variants =
+                smart_payment_variants(&cost_info.cost, &player.resources, player, ctx, params, 3);
+            // Always preserve at least one Gold-spending variant when affordable (if not already
+            // in the top 2) so the NN can choose direct Gold-funded rushes!
+            if variants.len() > 2 && variants[0].gold == 0 && variants[1].gold == 0 {
+                if let Some(gold_pos) = variants.iter().position(|v| v.gold > 0) {
+                    let gv = variants.remove(gold_pos);
+                    variants.truncate(2);
+                    variants.push(gv);
+                } else {
+                    variants.truncate(2);
+                }
+            }
             if variants.is_empty() {
                 return vec![Action::Playing(PlayingAction::Advance(adv))];
             }
@@ -909,7 +930,7 @@ fn focused_influence_candidates(game: &Game, player_index: usize) -> Vec<Action>
 /// - Individual Ships (for sea exploration)
 /// - Full army stacks per tile (for cohesive attacks & city defense)
 /// - Single infantry scout from multi-unit stacks when an adjacent tile is unexplored
-fn movement_candidates(
+pub(crate) fn movement_candidates(
     game: &Game,
     player_index: usize,
     ctx: &GameContextIR,

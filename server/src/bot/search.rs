@@ -91,20 +91,40 @@ pub fn rank_with_lookahead(
         return base_ranked;
     }
 
-    let root_beam = select_diverse_beam(
-        game,
-        player_index,
-        &base_ranked,
-        params.lookahead_beam_width,
-    );
-    // Give every root candidate its own fair node budget so an early root branch
-    // (e.g. an exploration move with 3 archetypes) can never starve later branches
-    // like `Recruit(Settler)` or `Advance(Sanitation)` out of deeper lookahead!
-    let per_branch_nodes = (params.lookahead_max_nodes / root_beam.len().max(1)).max(9);
     let base_val = evaluate_state(game, player_index, params);
     // Strip replay history once at the search root so inner `game.clone()` probes never copy it.
     let mut search_root = game.clone();
     search_root.board_history = crate::board_history::BoardHistory::default();
+
+    // When a neural value network is active, run a fast 1-step NN screening pass across ALL
+    // affordable Advances (plus Gold/Idea payment variants & top plays of every action kind)
+    // so heuristic `ir.rs` never prunes away strategic NN choices like Philosophy/Math/Science
+    // or direct Gold-bought military advances before the NN even sees them!
+    let nn_blend = crate::bot::eval::active_value_net_blend();
+    let root_beam = if nn_blend >= 0.35 && matches!(game.state, GameState::Playing) {
+        nn_select_root_beam(
+            &search_root,
+            player_index,
+            &base_ranked,
+            params.lookahead_beam_width,
+            params,
+            base_val,
+        )
+    } else {
+        select_diverse_beam(
+            game,
+            player_index,
+            &base_ranked,
+            params.lookahead_beam_width,
+        )
+    };
+
+    // Give every root candidate its own fair node budget so an early root branch
+    // (e.g. an exploration move with 3 archetypes) can never starve later branches
+    // like `Recruit(Settler)` or `Advance(Sanitation)` out of deeper lookahead!
+    let per_branch_nodes = (params.lookahead_max_nodes / root_beam.len().max(1)).max(9);
+    // Scale down heuristic IR shaping smoothly as NN blend rises so high-blend NNs have true agency.
+    let ir_blend = params.lookahead_ir_blend * (1.0 - nn_blend * 0.85);
 
     let mut scored: Vec<EvaluatedAction> = Vec::with_capacity(root_beam.len());
     for cand in root_beam {
@@ -119,7 +139,7 @@ pub fn rank_with_lookahead(
             &mut branch_budget,
             base_val,
         ) {
-            let blended = ev + cand.score * params.lookahead_ir_blend;
+            let blended = ev + cand.score * ir_blend;
             scored.push(EvaluatedAction {
                 action: cand.action,
                 ir: cand.ir,
@@ -133,7 +153,368 @@ pub fn rank_with_lookahead(
     }
 
     scored.sort_by(|a, b| b.score.total_cmp(&a.score));
+
+    // Fast 1-ply opponent counter-move threat probe on the top 4 root candidates when this
+    // action finishes (or is about to finish) our turn and a human rival is within strike range!
+    if search_root.actions_left <= 1 && opponent_can_strike(&search_root, player_index) {
+        for cand in scored.iter_mut().take(4) {
+            let penalty = opponent_counter_threat(&search_root, player_index, &cand.action, params);
+            cand.score += penalty;
+        }
+        scored.sort_by(|a, b| b.score.total_cmp(&a.score));
+    }
+
     scored
+}
+
+/// Fast 1-step NN screening across all distinct affordable Advances (plus key payment variants
+/// and top candidates of every other `ActionKindIR`, capped at 36 probes) so the NN itself
+/// selects which strategic branches enter the deeper multi-ply lookahead beam.
+fn nn_select_root_beam(
+    search_root: &Game,
+    player_index: usize,
+    ranked: &[EvaluatedAction],
+    width: usize,
+    params: &BotParams,
+    base_val: f64,
+) -> Vec<EvaluatedAction> {
+    if ranked.len() <= width {
+        return ranked.to_vec();
+    }
+
+    // Build an un-biased screening pool: ALL distinct Advances (up to 20, including Gold variants
+    // for top military/engine advances) + up to 3 top candidates per non-Advance ActionKindIR.
+    let mut pool_indices: Vec<usize> = Vec::with_capacity(36);
+    let mut seen_advances: Vec<(crate::advance::Advance, bool)> = Vec::new();
+    let mut kind_counts: std::collections::HashMap<ActionKindIR, usize> =
+        std::collections::HashMap::new();
+
+    for (idx, item) in ranked.iter().enumerate() {
+        if pool_indices.len() >= 36 {
+            break;
+        }
+        if let Action::Playing(PlayingAction::Advance(adv)) = &item.action {
+            let key = (adv.advance, adv.payment.gold > 0);
+            if !seen_advances.contains(&key) && seen_advances.len() < 20 {
+                seen_advances.push(key);
+                pool_indices.push(idx);
+            }
+            continue;
+        }
+        if matches!(
+            item.ir.kind,
+            ActionKindIR::EndTurn | ActionKindIR::StopMovement
+        ) {
+            continue;
+        }
+        let cap = match item.ir.kind {
+            ActionKindIR::Move | ActionKindIR::Recruit | ActionKindIR::Construct => 4,
+            ActionKindIR::Collect | ActionKindIR::ActionCard | ActionKindIR::Happiness => 3,
+            _ => 2,
+        };
+        let c = kind_counts.entry(item.ir.kind).or_insert(0);
+        if *c < cap {
+            *c += 1;
+            pool_indices.push(idx);
+        }
+    }
+
+    // Score each pooled candidate with a single fast 1-step `evaluate_state` probe!
+    let mut screened: Vec<(usize, f64)> = Vec::with_capacity(pool_indices.len());
+    for idx in pool_indices {
+        let item = &ranked[idx];
+        // Skip full combat/explore/influence multi-outcome rolls during cheap 1-step screen:
+        // keep their heuristic anchor + let full lookahead evaluate them properly if selected!
+        if is_explore_move(search_root, &item.action)
+            || matches!(
+                item.action,
+                Action::Playing(PlayingAction::InfluenceCultureAttempt(_))
+            )
+        {
+            screened.push((idx, base_val + item.score * 0.45));
+            continue;
+        }
+        let mut probe = sanitized_probe(search_root);
+        if action::execute_without_undo(&mut probe, item.action.clone(), player_index).is_err() {
+            continue;
+        }
+        if !probe.events.is_empty() && !is_combat_event(&probe) && !is_incident_event(&probe) {
+            resolve_self_responses(&mut probe, player_index, params);
+        }
+        let v = if is_combat_event(&probe) {
+            base_val + item.score * 0.55
+        } else {
+            evaluate_state(&probe, player_index, params)
+        };
+        screened.push((idx, v));
+    }
+
+    if screened.is_empty() {
+        return select_diverse_beam(search_root, player_index, ranked, width);
+    }
+
+    screened.sort_by(|a, b| b.1.total_cmp(&a.1));
+
+    // Build final lookahead beam: top 1 per distinct ActionKindIR from NN-screened order,
+    // guaranteed top 3 NN-ranked Advances (so Philosophy/Math/Tactics/Gold-Advance all get
+    // multi-ply evaluation!), plus remaining highest NN-screened candidates up to `width`!
+    let mut picked: Vec<usize> = Vec::with_capacity(width);
+    let mut seen_kinds: Vec<ActionKindIR> = Vec::new();
+    let mut adv_picked = 0usize;
+
+    for &(idx, _) in &screened {
+        if picked.len() >= width {
+            break;
+        }
+        let kind = ranked[idx].ir.kind;
+        if kind == ActionKindIR::Advance {
+            if adv_picked < 3 && !picked.contains(&idx) {
+                adv_picked += 1;
+                if !seen_kinds.contains(&kind) {
+                    seen_kinds.push(kind);
+                }
+                picked.push(idx);
+            }
+        } else if !seen_kinds.contains(&kind) {
+            seen_kinds.push(kind);
+            picked.push(idx);
+        }
+    }
+    for &(idx, _) in &screened {
+        if picked.len() >= width {
+            break;
+        }
+        if !picked.contains(&idx) {
+            picked.push(idx);
+        }
+    }
+
+    picked.into_iter().map(|i| ranked[i].clone()).collect()
+}
+
+/// Fast pre-check: can any rival human player plausibly strike one of our cities or exposed
+/// armies on their upcoming turn (distance <= 3 land/sea or Navigation + Ships + coastal city)?
+fn opponent_can_strike(game: &Game, player_index: usize) -> bool {
+    let own = game.player(player_index);
+    if own.cities.is_empty() {
+        return false;
+    }
+    let has_coastal_city = own.cities.iter().any(|c| {
+        c.position
+            .neighbors()
+            .into_iter()
+            .any(|n| game.map.is_sea(n))
+    });
+    for other in &game.players {
+        if other.index == player_index
+            || !other.is_human()
+            || crate::bot::ir::are_teammates(game, player_index, other.index)
+        {
+            continue;
+        }
+        let has_tactics = other.has_advance(crate::advance::Advance::Tactics);
+        let has_nav = other.has_advance(crate::advance::Advance::Navigation);
+        for u in &other.units {
+            if u.is_ship() && has_coastal_city {
+                if has_nav {
+                    return true;
+                }
+                if own
+                    .cities
+                    .iter()
+                    .any(|c| c.position.distance(u.position) <= 3)
+                {
+                    return true;
+                }
+            }
+            if has_tactics && u.unit_type.is_army_unit() {
+                if own
+                    .cities
+                    .iter()
+                    .any(|c| c.position.distance(u.position) <= 3)
+                    || own.units.iter().any(|ou| {
+                        ou.unit_type.is_army_unit() && ou.position.distance(u.position) <= 2
+                    })
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Fast 1-ply opponent counter-move threat probe: simulate `action` (plus `EndTurn` so it is the
+/// next human rival's turn), then evaluate that rival's sharpest hostile reply against our cities
+/// or exposed armies! Returns a non-positive penalty `<= 0.0`.
+fn opponent_counter_threat(
+    search_root: &Game,
+    player_index: usize,
+    action: &Action,
+    params: &BotParams,
+) -> f64 {
+    let mut after_ours = sanitized_probe(search_root);
+    if matches!(action, Action::Playing(PlayingAction::EndTurn)) {
+        if action::execute_without_undo(&mut after_ours, action.clone(), player_index).is_err() {
+            return 0.0;
+        }
+    } else {
+        if action::execute_without_undo(&mut after_ours, action.clone(), player_index).is_err() {
+            return 0.0;
+        }
+        if !after_ours.events.is_empty()
+            && !is_combat_event(&after_ours)
+            && !is_incident_event(&after_ours)
+        {
+            resolve_self_responses(&mut after_ours, player_index, params);
+        }
+        if !after_ours.events.is_empty() || matches!(after_ours.state, GameState::Finished) {
+            return 0.0;
+        }
+        if matches!(after_ours.state, GameState::Movement(_))
+            && action::execute_without_undo(
+                &mut after_ours,
+                Action::Movement(MovementAction::Stop),
+                player_index,
+            )
+            .is_err()
+        {
+            return 0.0;
+        }
+        if after_ours.current_player_index == player_index
+            && matches!(after_ours.state, GameState::Playing)
+            && after_ours.actions_left == 0
+            && action::execute_without_undo(
+                &mut after_ours,
+                Action::Playing(PlayingAction::EndTurn),
+                player_index,
+            )
+            .is_err()
+        {
+            return 0.0;
+        }
+    }
+
+    if !after_ours.events.is_empty()
+        || !matches!(after_ours.state, GameState::Playing)
+        || after_ours.current_player_index == player_index
+    {
+        return 0.0;
+    }
+    let opp = after_ours.current_player_index;
+    if !after_ours.player(opp).is_human()
+        || crate::bot::ir::are_teammates(&after_ours, player_index, opp)
+    {
+        return 0.0;
+    }
+
+    let own = after_ours.player(player_index);
+    let own_targets: Vec<crate::position::Position> = own
+        .cities
+        .iter()
+        .map(|c| c.position)
+        .chain(
+            own.units
+                .iter()
+                .filter(|u| u.unit_type.is_army_unit() && !u.is_transported())
+                .map(|u| u.position),
+        )
+        .collect();
+    if own_targets.is_empty() {
+        return 0.0;
+    }
+
+    let baseline = evaluate_state(&after_ours, player_index, params);
+    let opp_ctx = analyze_game(&after_ours, opp, params);
+    let opp_moves = candidates::movement_candidates(&after_ours, opp, &opp_ctx, params);
+
+    // Filter to direct hostile moves targeting our cities/armies (capped at 6 highest-threat moves).
+    let mut hostile: Vec<Action> = opp_moves
+        .into_iter()
+        .filter(|a| {
+            matches!(
+                a,
+                Action::Movement(MovementAction::Move(mv)) if own_targets.contains(&mv.destination)
+            )
+        })
+        .take(6)
+        .collect();
+
+    // Also probe 1-step amphibious raid: if opponent has embarked army units on a Ship that can
+    // sail directly next to an undefended coastal city of ours, estimate the instant city-loss!
+    let mut worst_drop: f64 = 0.0;
+    let opp_player = after_ours.player(opp);
+    let opp_has_embarked = opp_player
+        .units
+        .iter()
+        .any(|u| u.is_transported() && u.unit_type.is_army_unit());
+    let opp_nav = opp_player.has_advance(crate::advance::Advance::Navigation);
+    if opp_has_embarked {
+        for city in &after_ours.player(player_index).cities {
+            let undefended = city.pieces.fortress.is_none()
+                && !after_ours
+                    .player(player_index)
+                    .units
+                    .iter()
+                    .any(|u| u.position == city.position && u.unit_type.is_army_unit());
+            if !undefended {
+                continue;
+            }
+            let reachable = city.position.neighbors().into_iter().any(|sea| {
+                after_ours.map.is_sea(sea)
+                    && (opp_nav
+                        || opp_player
+                            .units
+                            .iter()
+                            .any(|s| s.is_ship() && s.position.distance(sea) <= 2))
+            });
+            if reachable {
+                // Losing an undefended coastal city to an embarked raid next turn is catastrophic!
+                worst_drop = worst_drop.min(-18.0 - (city.size() as f64) * 5.0);
+            }
+        }
+    }
+
+    for mv in hostile.drain(..) {
+        let mut probe = sanitized_probe(&after_ours);
+        if action::execute_without_undo(&mut probe, mv.clone(), opp).is_err() {
+            continue;
+        }
+        if is_combat_event(&probe) {
+            // Evaluate expected combat outcome using exact Monte Carlo odds (no single-roll noise!).
+            if let Action::Movement(MovementAction::Move(ref m)) = mv
+                && let Some(odds) =
+                    crate::web_view::combat_estimate::quick_attack_odds(&after_ours, opp, &mv, 8)
+            {
+                let own_city = after_ours.player(player_index).try_get_city(m.destination);
+                let own_leader_here =
+                    after_ours.player(player_index).units.iter().any(|u| {
+                        u.position == m.destination && !u.is_transported() && u.is_leader()
+                    });
+                // Opponent only initiates the attack if it's favorable for THEM (`win_prob >= 0.45`).
+                if odds.win_prob >= 0.45 {
+                    let city_loss = own_city.map_or(0.0, |c| 14.0 + (c.size() as f64) * 4.5);
+                    let expected_pain = odds.win_prob * city_loss
+                        + odds.expected_enemy_losses * 3.8
+                        + if own_leader_here {
+                            odds.win_prob * 14.0
+                        } else {
+                            0.0
+                        };
+                    worst_drop = worst_drop.min(-expected_pain);
+                }
+            }
+        } else {
+            // Uncontested capture (empty city or undefended Settler)!
+            if !probe.events.is_empty() && !is_incident_event(&probe) {
+                resolve_self_responses(&mut probe, opp, params);
+            }
+            let after_val = evaluate_state(&probe, player_index, params);
+            worst_drop = worst_drop.min(after_val - baseline);
+        }
+    }
+
+    worst_drop * 0.55
 }
 
 /// Select up to `width` candidates preserving diversity across `ActionKindIR`
