@@ -3785,6 +3785,15 @@ cards (`web-client/src/journal-groups.ts`):
   Weapons / Husbandry / Diplomatic Relations prose, inline compact sub-rows,
   and per-note localization across all 17 languages). Engine unchanged (`2.0.13`).
 
+### Publication receipt
+
+Published source: `04af1224`, pushed without force to `origin/main` and
+`coyogit/main` before publication.
+
+- Viewer (`0.2.18`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-0b5f6d915b58ad26bf48/viewer.js`
+  — 1,995,335 bytes; SHA-256 `eb7a1f919e52f410ec3f1d039633fcb38ecb34f7c121c20390f640400f0711b5`.
+- Engine unchanged (`2.0.13`).
+
 # Viewer 0.2.17 — Journal action-tag polish
 
 Refined the journal action splitters from `0.2.16`: recognize
