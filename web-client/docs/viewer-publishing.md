@@ -3776,6 +3776,30 @@ chevron button (which collided with large bottom city rows), and the retired
 (`Cards`, `Wonders`, `Objectives`), and the expanded desktop Advances dialog is
 preserved. Engine unchanged (`2.0.9`).
 
+### Publication receipt
+
+Published source: `d5c94bc8116acc28acacc1c13e1115e41a5b3b6b`, pushed without
+force to `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/53134221447) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/53134221622)
+triggered on `origin/main`.
+
+Local verification passed: `svelte-check` (0 errors, 0 warnings), 14 Vitest
+tests, full `npm test` (including `preferences.test.ts`, 17-locale validation,
+and achievement asset checks), and `desktop-hand-smoke.mjs` (verifying no bottom
+hand tray/toggle, top-menu card access, and expanded 2000×1338 Advances dialog).
+
+- Viewer (`0.2.15`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-573af6936f964606ab0d/viewer.js`
+  — 1,984,711 bytes; SHA-256 `39d946f1b5d640f87302f34b09168f5658d4f813d56cc6e42b2aa2bd685f9e36`.
+- Matching sibling `server_bg.wasm`: 10,316,294 bytes; SHA-256
+  `dee8b692a35b81e53f9b26a3d5c641142b430f25193622f17da729b6af9faf95`.
+- Engine unchanged (`2.0.9`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/594cc7f4167a03b4/boardgamers-clash-server-2.0.9.tgz`.
+
+Both hosted viewer artifacts were downloaded anonymously and byte-compared with
+the tested local builds. Live public `clash/info/latest` confirms `showHandTray`
+has been removed from preferences and engine remains `2.0.9`; no `clash/1`
+metadata or live game state was modified.
+
 # Viewer 0.2.14 — Default bottom hand tray preference off
 
 The `showHandTray` (*Show hand cards at bottom*) BGS account preference now
