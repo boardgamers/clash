@@ -165,6 +165,8 @@ def main():
     std = sample.std(axis=0, dtype=np.float64).astype(np.float32)
     inv_std = np.where(std > 1e-5, 1.0 / np.maximum(std, 1e-5), 1.0).astype(np.float32)
 
+    # Keep raw un-normalized copy of just 12 val rows (12 KiB) for Rust parity verification!
+    x_va_raw_par = x_va[:12].copy()
     # Normalize strictly in-place so peak RAM stays ~1x dataset size (never 4x!).
     x_tr -= mean
     x_tr *= inv_std
@@ -274,7 +276,7 @@ def main():
         with torch.no_grad():
             par_in = torch.from_numpy(x_va_n[:n_par]).to(device)
             par_out = model(par_in).cpu().numpy().tolist()
-        payload = [{"x": x_va[i].tolist(), "out": par_out[i]} for i in range(n_par)]
+        payload = [{"x": x_va_raw_par[i].tolist(), "out": par_out[i]} for i in range(n_par)]
         Path(args.parity_json).write_text(json.dumps(payload))
         print(f"Wrote {n_par} parity samples -> {args.parity_json}", flush=True)
 
