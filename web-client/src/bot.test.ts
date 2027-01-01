@@ -58,3 +58,32 @@ test('WASM exports BGS moveAI and plays a full 2-player game deterministically w
   assert.deepEqual(replayedFrames[0], liveFrames[0]);
   assert.deepEqual(replayedFrames.at(-1), liveFrames.at(-1));
 });
+
+test('WASM moveAI supports optional casual and mid profile ids deterministically', async () => {
+  const start = await engine.init(
+    2,
+    [],
+    { civilization: 'Random', length: 'Shorter' },
+    'wasm-bot-profiles',
+    {},
+  );
+  let casual = start;
+  let mid = start;
+  let def = start;
+  for (let i = 0; i < 6; i++) {
+    casual = engine.moveAI(casual, activeSeat(casual), 'casual');
+    mid = engine.moveAI(mid, activeSeat(mid), 'mid');
+    def = engine.moveAI(def, activeSeat(def));
+  }
+  assert.equal(mid, def, 'default 2-arg moveAI must match explicit mid profile');
+  assert.equal(
+    engine.moveAI(start, activeSeat(start), 'casual'),
+    engine.moveAI(start, activeSeat(start), 'casual'),
+    'casual profile must be deterministic',
+  );
+  assert.equal(
+    engine.moveAI(start, activeSeat(start), 'mid'),
+    engine.moveAI(start, activeSeat(start), 'mid'),
+    'mid profile must be deterministic',
+  );
+});

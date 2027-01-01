@@ -163,12 +163,17 @@ pub fn execute_move(game: String, move_data: String, player_index: usize) -> Str
     from_game(game)
 }
 
-/// BGS bot engine contract: play one heuristic move for `player_index` and
-/// return the updated serialized `GameData`.
+/// BGS bot engine contract: play one AI move for `player_index` (optional `profile`:
+/// `"casual"` for heuristic, `"mid"` / omitted for the neural value bot when compiled
+/// with `--features bot-nn`) and return the updated serialized `GameData`.
 #[wasm_bindgen(js_name = "moveAI")]
-pub fn move_ai(data: String, player_index: usize) -> Result<String, JsValue> {
+pub fn move_ai(
+    data: String,
+    player_index: usize,
+    profile: Option<String>,
+) -> Result<String, JsValue> {
     let game = get_game(data);
-    let next = crate::bot::execute_ai_move(game, player_index, &crate::bot::BotParams::default())
+    let next = crate::bot::execute_ai_move_for_profile(game, player_index, profile.as_deref())
         .map_err(|e| JsValue::from_str(&e))?;
     Ok(from_game(next))
 }

@@ -28,7 +28,7 @@ from pathlib import Path
 
 from huggingface_hub import HfApi, get_token
 
-REPO_ID = "coyotte508/clash-ai-v1"
+REPO_ID = "boardgamers/clash-ai-v1"
 ROOT = Path(__file__).resolve().parents[1]
 
 

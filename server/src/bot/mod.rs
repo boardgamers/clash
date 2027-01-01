@@ -124,6 +124,40 @@ pub fn execute_ai_move(
     crate::board_history::execute(game, action, player_index)
 }
 
+/// Default blend weight (`0.50`) for the `mid` neural value profile (`cocvn_gen6`).
+pub const MID_NN_BLEND: f64 = 0.50;
+
+/// Execute one authoritative AI move for a named BGS bot profile (`"casual"` or `"mid"`).
+///
+/// - `"casual"` → pure heuristic lookahead bot (zero NN blend).
+/// - `"mid"` / `"default"` / `None` → neural value bot (`ClashValueNet`, `blend = 0.50`) when
+///   compiled with `--features bot-nn`, falling back cleanly to the heuristic otherwise.
+///
+/// # Errors
+/// Returns an error if `player_index` is not active or the move cannot be executed.
+pub fn execute_ai_move_for_profile(
+    game: Game,
+    player_index: usize,
+    profile: Option<&str>,
+) -> Result<Game, String> {
+    if matches!(game.state, GameState::Finished) {
+        return Ok(game);
+    }
+    let params = BotParams::balanced();
+    let normalized = profile.map(|s| s.trim().to_ascii_lowercase());
+    let action = match normalized.as_deref() {
+        Some("casual" | "novice" | "heuristic") => choose_action(&game, player_index, &params)?,
+        _ => {
+            if let Some(net) = nn::default_value_net() {
+                choose_action_with_nn(&game, player_index, &params, Some(net), MID_NN_BLEND)?
+            } else {
+                choose_action(&game, player_index, &params)?
+            }
+        }
+    };
+    crate::board_history::execute(game, action, player_index)
+}
+
 fn is_action_legal_and_progresses(game: &Game, action: &Action, player_index: usize) -> bool {
     let mut probe = game.clone();
     probe.context = crate::game::GameContext::AI;

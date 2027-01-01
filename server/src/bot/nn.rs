@@ -234,3 +234,23 @@ impl ClashValueNet {
         win_prob * 120.0 + vp_margin * 2.5 + own_vp * 0.6
     }
 }
+
+/// Embedded production neural value network (`--features bot-nn`, Node engine builds only).
+///
+/// Weights live in `boardgamers/clash-ai-v1` on Hugging Face and are fetched at engine build
+/// time via `server/build.rs` — never committed to Git and never bundled into the browser viewer.
+#[must_use]
+pub fn default_value_net() -> Option<&'static ClashValueNet> {
+    #[cfg(feature = "bot-nn")]
+    {
+        static NET: std::sync::OnceLock<ClashValueNet> = std::sync::OnceLock::new();
+        const BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/cocvn_default.cocvn"));
+        Some(NET.get_or_init(|| {
+            ClashValueNet::from_bytes(BYTES).expect("embedded COCVN weights must be valid")
+        }))
+    }
+    #[cfg(not(feature = "bot-nn"))]
+    {
+        None
+    }
+}

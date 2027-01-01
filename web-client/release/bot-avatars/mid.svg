@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-21 -21 42 42">
+  <title>Mid — Academy</title>
+  <circle r="21" fill="#e5e7eb"/>
+  <path d="M-13 13V9H-10V-2H-13V-5L0 -13L13 -5V-2H10V9H13V13Z" fill="currentColor" stroke="#10141d" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M-10 -4.5L0 -10.5L10 -4.5H-10ZM-8 -1H-6V8H-8ZM-1 -1H1V8H-1ZM6 -1H8V8H6Z" fill="#fff" fill-opacity=".48"/>
+  <path d="M-5.5 -1H-2V8H-5.5ZM2 -1H5.5V8H2ZM-11 10.5H11V12H-11Z" fill="#111021" fill-opacity=".52"/>
+  <path d="M0 -11L11 -5V-3.5H0ZM8.5 -1H10V9H12V12H-11V10.5H8.5Z" fill="#080d22" fill-opacity=".26"/>
+  <circle cx="0" cy="-6.8" r="1.5" fill="#111021" fill-opacity=".55"/>
+</svg>

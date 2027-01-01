@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-21 -21 42 42">
+  <title>Casual — Settlement</title>
+  <circle r="21" fill="#e5e7eb"/>
+  <path d="M-13 13V1H-15L-4 -9L7 1H5V13Z" fill="currentColor" stroke="#10141d" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M3 13V4H13V13Z" fill="currentColor" stroke="#10141d" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M-11 1L-4 -6L2 0H-11ZM-11 2H-8V11H-11ZM5 6H8V11H5Z" fill="#fff" fill-opacity=".48"/>
+  <path d="M-7 12V6H-1V12ZM7 12V8H11V12Z" fill="#111021" fill-opacity=".55"/>
+  <path d="M3 2H5V12H-12V10.5H3ZM11 5H12.5V12H4V10.5H11Z" fill="#080d22" fill-opacity=".26"/>
+</svg>

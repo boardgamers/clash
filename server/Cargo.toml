@@ -42,5 +42,6 @@ tokio = { version = "1.45.0", features = ["full"]}
 
 [features]
 profiling = ["dep:pyroscope", "dep:pyroscope_pprofrs"]
+bot-nn = []
 
 
