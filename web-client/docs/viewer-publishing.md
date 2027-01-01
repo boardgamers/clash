@@ -3768,6 +3768,18 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.19 — Fix stale CivilizationPicker confirm button on iOS Safari & mobile Chat overlap
+
+Converted `.civilization-picker` (`CivilizationPicker.svelte`,
+`civilization.css`, `style.css`) into a flex column with a real `<header>`,
+scrollable `.civilization-body`, and static `<footer>` outside the scroll
+container (removing `position: sticky` and its negative `bottom` offsets that
+caused iOS Safari to keep painting a stale `Play as <previous civ>` compositing
+tile over the updated button), keyed the confirm button by `civilization.name`,
+and placed `Chat` inside `<header class="civilization-header">` so the mobile
+minimize control sits inline beside it instead of overlapping it. Engine
+unchanged (`2.0.13`).
+
 # Viewer 0.2.18 — Framed chronological journal action blocks & compact notes
 
 Replaced the flat journal action splitters with framed `.journal-action-block`

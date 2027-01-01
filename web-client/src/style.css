@@ -4708,8 +4708,7 @@ small {
     margin: 10px 0;
   }
   .game-shell .civilization-picker footer {
-    bottom: -12px;
-    padding-bottom: 6px;
+    padding: 10px 14px 12px;
   }
   .game-shell .city-content {
     padding: 10px;
