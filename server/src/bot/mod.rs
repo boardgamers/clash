@@ -94,8 +94,9 @@ pub fn choose_action(
         return Err(format!("Player {player_index} is not an active player"));
     }
 
-    let base_ranked = evaluate_candidates(game, player_index, params);
-    let ranked = search::rank_with_lookahead(game, player_index, base_ranked, params);
+    let adapted = params.adapt_for_game(game, player_index);
+    let base_ranked = evaluate_candidates(game, player_index, &adapted);
+    let ranked = search::rank_with_lookahead(game, player_index, base_ranked, &adapted);
     // Validate top candidates against the authoritative rule engine so we never
     // emit an illegal move (and avoid infinite loops on non-advancing custom actions).
     for cand in ranked.into_iter().take(12) {

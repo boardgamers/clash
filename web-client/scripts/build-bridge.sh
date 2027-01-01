@@ -6,16 +6,16 @@ cd "$(dirname "$0")/../.."
 CARGO_PROFILE_RELEASE_DEBUG=0 cargo build -p server --lib --locked --target wasm32-unknown-unknown --release
 wasm-bindgen target/wasm32-unknown-unknown/release/server.wasm --target web --remove-name-section --remove-producers-section --out-dir web-client/.bridge
 
-# 2. BGS Node engine (.engine): embed `cocvn_gen6.cocvn` from `boardgamers/clash-ai-v1` when
+# 2. BGS Node engine (.engine): embed `cocvn_gen8.cocvn` from `boardgamers/clash-ai-v1` when
 #    available (or set CLASH_BOT_NN=0 to force a heuristic-only Node engine build).
 ENGINE_WASM="target/wasm32-unknown-unknown/release/server.wasm"
 if [ "${CLASH_BOT_NN:-1}" != "0" ]; then
-  NN_FILE="${CLASH_BOT_NN_PATH:-train-runs/gen6/v1/cocvn_gen6.cocvn}"
+  NN_FILE="${CLASH_BOT_NN_PATH:-train-runs/gen8/v1/cocvn_gen8.cocvn}"
   if [ ! -f "$NN_FILE" ] && command -v uv >/dev/null 2>&1; then
-    echo "Fetching v1/cocvn_gen6.cocvn from boardgamers/clash-ai-v1 ..."
+    echo "Fetching v1/cocvn_gen8.cocvn from boardgamers/clash-ai-v1 ..."
     uv run --with huggingface_hub python3 -c '
 from huggingface_hub import hf_hub_download
-hf_hub_download("boardgamers/clash-ai-v1", "v1/cocvn_gen6.cocvn", repo_type="dataset", local_dir="train-runs/gen6")
+hf_hub_download("boardgamers/clash-ai-v1", "v1/cocvn_gen8.cocvn", repo_type="dataset", local_dir="train-runs/gen8")
 ' || true
   fi
   if [ -f "$NN_FILE" ]; then

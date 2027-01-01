@@ -138,7 +138,7 @@ impl ClashValueNet {
         let hidden = r.read_u32()? as usize;
         let mid = r.read_u32()? as usize;
         let res_blocks_count = r.read_u32()? as usize;
-        if in_dim != FEATURE_DIM {
+        if in_dim == 0 || in_dim > FEATURE_DIM {
             return Err(format!(
                 "COCVN in_dim mismatch: file has {in_dim}, engine FEATURE_DIM is {FEATURE_DIM}"
             ));
@@ -186,15 +186,17 @@ impl ClashValueNet {
     }
 
     /// Forward pass returning raw `[win_logit, vp_margin_norm, own_vp_norm]`.
+    /// Supports both full `FEATURE_DIM` models and earlier append-only prefix models (`in_dim <= FEATURE_DIM`).
     #[must_use]
     pub fn predict(&self, x: &[f32; FEATURE_DIM]) -> [f32; 3] {
+        let d = self.in_dim;
         let mut norm = [0.0_f32; FEATURE_DIM];
-        for i in 0..FEATURE_DIM {
+        for i in 0..d {
             norm[i] = ((x[i] - self.mean[i]) * self.inv_std[i]).clamp(-10.0, 10.0);
         }
 
         let mut h = vec![0.0_f32; self.hidden];
-        self.fc_in.forward(&norm, &mut h);
+        self.fc_in.forward(&norm[..d], &mut h);
         for v in &mut h {
             *v = silu(*v);
         }

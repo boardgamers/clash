@@ -50,7 +50,8 @@ N_GAMES = int(os.environ["N_GAMES"])
 SEED_OFFSET = int(os.environ["SEED_OFFSET"])
 PLAYERS = os.environ.get("PLAYERS", "2")
 SEED_MODEL = os.environ.get("SEED_MODEL", "")
-NN_BLEND = os.environ.get("NN_BLEND", "0.65")
+NN_BLEND = os.environ.get("NN_BLEND", "0.55")
+STRONG_SEARCH = os.environ.get("STRONG_SEARCH", "0") == "1"
 REMOTE_OUT = os.environ["REMOTE_OUT"]
 
 WORK = Path("/tmp/coc_sp")
@@ -78,6 +79,8 @@ cmd = [
     "--seed-offset", str(SEED_OFFSET),
     "--out", str(out_file),
 ]
+if STRONG_SEARCH:
+    cmd += ["--strong-search"]
 if SEED_MODEL:
     model_path = hf_hub_download(repo_id=REPO_ID, repo_type="dataset", filename=SEED_MODEL)
     cmd += ["--nn", model_path, "--nn-blend", NN_BLEND]
@@ -98,9 +101,13 @@ REPO_ID = os.environ["HF_REPO_ID"]
 SHARDS = json.loads(os.environ["DATA_SHARDS"])
 OUT_PREFIX = os.environ["OUT_PREFIX"]
 EPOCHS = os.environ.get("EPOCHS", "20")
-HIDDEN = os.environ.get("HIDDEN", "256")
-MID = os.environ.get("MID", "128")
-RES_BLOCKS = os.environ.get("RES_BLOCKS", "2")
+HIDDEN = os.environ.get("HIDDEN", "128")
+MID = os.environ.get("MID", "64")
+RES_BLOCKS = os.environ.get("RES_BLOCKS", "1")
+DROPOUT = os.environ.get("DROPOUT", "0.28")
+WEIGHT_DECAY = os.environ.get("WEIGHT_DECAY", "8e-3")
+SUBSAMPLE_FRAC = os.environ.get("SUBSAMPLE_FRAC", "0.18")
+LR = os.environ.get("LR", "5e-4")
 INIT_PT = os.environ.get("INIT_PT", "")
 
 WORK = Path("/tmp/coc_train")
@@ -124,6 +131,10 @@ cmd = [
     "--hidden", HIDDEN,
     "--mid", MID,
     "--res-blocks", RES_BLOCKS,
+    "--dropout", DROPOUT,
+    "--weight-decay", WEIGHT_DECAY,
+    "--subsample-frac", SUBSAMPLE_FRAC,
+    "--lr", LR,
     "--batch-size", "2048",
 ]
 if INIT_PT:
@@ -149,7 +160,8 @@ def main():
     sp.add_argument("--games-per-worker", type=int, default=1500)
     sp.add_argument("--players", default="mix", help="mix (2/2/3/4) or comma-separated e.g. 2,3,4")
     sp.add_argument("--seed-model", default="")
-    sp.add_argument("--nn-blend", type=float, default=0.65)
+    sp.add_argument("--nn-blend", type=float, default=0.55)
+    sp.add_argument("--strong-search", action="store_true")
     sp.add_argument("--flavor", default="cpu-performance")
     sp.add_argument("--timeout", default="3h")
     sp.add_argument("--dry-run", action="store_true")
@@ -160,9 +172,14 @@ def main():
     gt.add_argument("--shards", nargs="+", required=True)
     gt.add_argument("--init-pt", default="")
     gt.add_argument("--epochs", type=int, default=20)
-    gt.add_argument("--hidden", type=int, default=256)
-    gt.add_argument("--mid", type=int, default=128)
-    gt.add_argument("--res-blocks", type=int, default=2)
+    gt.add_argument("--hidden", type=int, default=128)
+    gt.add_argument("--mid", type=int, default=64)
+    gt.add_argument("--res-blocks", type=int, default=1)
+    gt.add_argument("--dropout", type=float, default=0.28)
+    gt.add_argument("--weight-decay", type=float, default=8e-3)
+    gt.add_argument("--subsample-frac", type=float, default=0.18)
+    gt.add_argument("--lr", type=float, default=5e-4)
+    gt.add_argument("--out-tag", default="")
     gt.add_argument("--gpu-flavor", default="l4x1")
     gt.add_argument("--timeout", default="2h")
     gt.add_argument("--dry-run", action="store_true")
@@ -196,6 +213,7 @@ def main():
                 "PLAYERS": str(args.players),
                 "SEED_MODEL": args.seed_model,
                 "NN_BLEND": str(args.nn_blend),
+                "STRONG_SEARCH": "1" if args.strong_search else "0",
                 "REMOTE_OUT": remote_out,
             }
             if args.dry_run:
@@ -217,7 +235,7 @@ def main():
             )
             print(f"Launched selfplay worker {wi}: {job.id} ({job.url}) -> {remote_out}")
     elif args.stage == "gpu-train":
-        out_prefix = f"v1/cocvn_gen{args.gen}"
+        out_prefix = f"v1/cocvn_gen{args.gen}{args.out_tag}"
         env = {
             "HF_REPO_ID": args.repo,
             "DATA_SHARDS": json.dumps(args.shards),
@@ -226,6 +244,10 @@ def main():
             "HIDDEN": str(args.hidden),
             "MID": str(args.mid),
             "RES_BLOCKS": str(args.res_blocks),
+            "DROPOUT": str(args.dropout),
+            "WEIGHT_DECAY": str(args.weight_decay),
+            "SUBSAMPLE_FRAC": str(args.subsample_frac),
+            "LR": str(args.lr),
             "INIT_PT": args.init_pt,
         }
         if args.dry_run:

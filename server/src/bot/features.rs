@@ -15,7 +15,7 @@ use crate::resource::ResourceType;
 use crate::unit::UnitType;
 use enumset::EnumSet;
 
-pub const FEATURE_DIM: usize = 224;
+pub const FEATURE_DIM: usize = 256;
 
 const PLAYABLE_CIVS: [&str; 15] = [
     "Rome",
@@ -791,6 +791,210 @@ pub fn extract_features(game: &Game, seat: usize) -> [f32; FEATURE_DIM] {
     f[221] = (stacks_3_types as f32) / 3.0;
     f[222] = (largest_army_stack as f32) / 5.0;
     f[223] = if p.active_leader() == Some(crate::leader::Leader::Xerxes) {
+        1.0
+    } else {
+        0.0
+    };
+
+    // =========================================================================
+    // [224..256] Amphibious coastal threats, free-action engines, forward vs rear
+    //            army pressure, held-objective guidance, maritime superpowers & mode
+    // =========================================================================
+    let sea_threat_sum: f32 = ctx.coastal_sea_threats.values().map(|&v| v as f32).sum();
+    let mut undef_coastal_under_threat = 0u32;
+    let mut max_threat_coastal_size = 0usize;
+    for c in &p.cities {
+        if ctx
+            .coastal_sea_threats
+            .get(&c.position)
+            .copied()
+            .unwrap_or(0.0)
+            > 0.2
+        {
+            max_threat_coastal_size = max_threat_coastal_size.max(c.size());
+            let has_def = c.pieces.fortress.is_some()
+                || p.units
+                    .iter()
+                    .any(|u| u.position == c.position && u.unit_type.is_army_unit());
+            if !has_def {
+                undef_coastal_under_threat += 1;
+            }
+        }
+    }
+    f[224] = (sea_threat_sum / 6.0).clamp(0.0, 2.0);
+    f[225] = (max_threat_coastal_size as f32) / 5.0;
+    f[226] = (undef_coastal_under_threat as f32) / 3.0;
+    f[227] = if matches!(
+        p.civilization.name.as_str(),
+        "Carthage" | "Vikings" | "Phoenicia"
+    ) {
+        1.0
+    } else {
+        0.0
+    };
+
+    // [228..236] Permanent free-action engines & rival free-action engines
+    f[228] = if p.can_use_advance(Advance::AbsolutePower) {
+        1.0
+    } else {
+        0.0
+    };
+    f[229] = if p.can_use_advance(Advance::FreeEconomy) {
+        1.0
+    } else {
+        0.0
+    };
+    f[230] = if p.can_use_advance(Advance::Arts) {
+        1.0
+    } else {
+        0.0
+    };
+    f[231] = if p.can_use_advance(Advance::Theaters) {
+        1.0
+    } else {
+        0.0
+    };
+    f[232] = if p.can_use_advance(Advance::Sports) {
+        1.0
+    } else {
+        0.0
+    };
+    f[233] = if p.can_use_advance(Advance::Voting) || p.can_use_advance(Advance::Totalitarianism) {
+        1.0
+    } else {
+        0.0
+    };
+    let rival_has_arts = game
+        .players
+        .iter()
+        .any(|o| o.is_human() && o.index != seat && o.can_use_advance(Advance::Arts));
+    let rival_has_free_engine = game.players.iter().any(|o| {
+        o.is_human()
+            && o.index != seat
+            && (o.can_use_advance(Advance::AbsolutePower)
+                || o.can_use_advance(Advance::FreeEconomy))
+    });
+    f[234] = if rival_has_arts { 1.0 } else { 0.0 };
+    f[235] = if rival_has_free_engine { 1.0 } else { 0.0 };
+
+    // [236..242] Forward vs rear army strength, military ratio & allied pirates
+    let mut own_army_str = 0.0_f32;
+    let mut front_army_str = 0.0_f32;
+    let mut rear_army_str = 0.0_f32;
+    for u in &p.units {
+        if !u.is_transported() && u.unit_type.is_army_unit() {
+            let s = crate::bot::ir::unit_combat_strength(u.unit_type) as f32;
+            own_army_str += s;
+            let min_enemy_d = ctx
+                .enemy_cities
+                .iter()
+                .filter(|(_, is_npc, _)| !*is_npc)
+                .map(|(ep, _, _)| u.position.distance(*ep))
+                .min()
+                .unwrap_or(6);
+            if min_enemy_d <= 2 {
+                front_army_str += s;
+            } else if min_enemy_d >= 4 {
+                rear_army_str += s;
+            }
+        }
+    }
+    let max_rival_army_str: f32 = game
+        .players
+        .iter()
+        .filter(|o| o.is_human() && o.index != seat)
+        .map(|o| {
+            o.units
+                .iter()
+                .filter(|u| u.unit_type.is_army_unit())
+                .map(|u| crate::bot::ir::unit_combat_strength(u.unit_type) as f32)
+                .sum::<f32>()
+        })
+        .fold(0.0_f32, f32::max);
+    let allied_pirates: usize =
+        if p.has_special_advance(crate::special_advance::SpecialAdvance::PirateAllies) {
+            game.players
+                .iter()
+                .filter(|o| o.civilization.is_pirates())
+                .flat_map(|o| o.units.iter())
+                .filter(|pu| p.units.iter().any(|u| u.position == pu.position))
+                .count()
+        } else {
+            0
+        };
+    f[236] = (own_army_str / 12.0).clamp(0.0, 2.0);
+    f[237] = (max_rival_army_str / 12.0).clamp(0.0, 2.0);
+    f[238] = ((own_army_str - max_rival_army_str) / 10.0).clamp(-2.0, 2.0);
+    f[239] = (front_army_str / 10.0).clamp(0.0, 2.0);
+    f[240] = (rear_army_str / 10.0).clamp(0.0, 2.0);
+    f[241] = (allied_pirates as f32) / 4.0;
+
+    // [242..248] Held-objective alignment & Happiness objective readiness
+    let own_happy = p
+        .cities
+        .iter()
+        .filter(|c| c.mood_state == MoodState::Happy)
+        .count();
+    let max_rival_obj = game
+        .players
+        .iter()
+        .filter(|o| o.is_human() && o.index != seat)
+        .map(|o| o.completed_objectives.len())
+        .max()
+        .unwrap_or(0);
+    f[242] = (ctx.objective_government_count.min(2) as f32) / 2.0;
+    f[243] = if ctx.objective_wants_happy_cities {
+        1.0
+    } else {
+        0.0
+    };
+    f[244] = (ctx.objective_advance_groups.len().min(4) as f32) / 4.0;
+    f[245] = (p.objective_cards.len() as f32) / 8.0;
+    f[246] = ((p.completed_objectives.len() as f32 - max_rival_obj as f32) / 6.0).clamp(-2.0, 2.0);
+    f[247] = if own_happy >= 2 { 1.0 } else { 0.0 };
+
+    // [248..256] Maritime & tactical civ superpowers + live BotMode indicators
+    use crate::special_advance::SpecialAdvance as SA;
+    f[248] = if p.has_special_advance(SA::PirateAllies) {
+        1.0
+    } else {
+        0.0
+    };
+    f[249] = if p.has_special_advance(SA::Warbeasts) {
+        1.0
+    } else {
+        0.0
+    };
+    f[250] = if p.has_special_advance(SA::ShipConstruction) {
+        1.0
+    } else {
+        0.0
+    };
+    f[251] = if p.has_special_advance(SA::Longships) {
+        1.0
+    } else {
+        0.0
+    };
+    f[252] = if p.has_special_advance(SA::Biremes) {
+        1.0
+    } else {
+        0.0
+    };
+    let mode = crate::bot::params::BotParams::detect_mode(game, seat);
+    f[253] = if mode == crate::bot::params::BotMode::Defense {
+        1.0
+    } else {
+        0.0
+    };
+    f[254] = if mode == crate::bot::params::BotMode::Press {
+        1.0
+    } else {
+        0.0
+    };
+    f[255] = if matches!(
+        mode,
+        crate::bot::params::BotMode::Naval | crate::bot::params::BotMode::VpSprint
+    ) {
         1.0
     } else {
         0.0

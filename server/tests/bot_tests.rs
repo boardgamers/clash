@@ -2948,3 +2948,85 @@ fn bot_presses_elite_armies_guards_coastal_cities_values_action_engines_and_time
         "batching 2 Neutral cities in one IncreaseHappiness action must beat boosting 1 ({two_cities:.2} vs {one_city:.2})"
     );
 }
+
+#[test]
+fn bot_adaptive_modes_naval_civ_superpowers_and_256_dim_features() {
+    use server::advance::Advance;
+    use server::bot::features::{FEATURE_DIM, extract_features};
+    use server::bot::params::{BotMode, BotParams};
+    use server::map::Terrain;
+    use server::unit::{Unit, UnitType};
+
+    assert_eq!(FEATURE_DIM, 256);
+
+    let params = BotParams::balanced();
+    assert!(
+        params.adaptive,
+        "balanced() enables adaptive mode switching"
+    );
+    assert!(
+        !BotParams::military().adaptive,
+        "fixed league presets stay unadapted"
+    );
+    assert!(
+        !BotParams::naval().adaptive,
+        "naval league preset stays unadapted"
+    );
+
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-adaptive-modes".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::Random,
+                ..Default::default()
+            })
+            .build(),
+    );
+    while !matches!(game.state, GameState::Playing) {
+        let p = game.current_player_index;
+        game = execute_ai_move(game, p, &params).unwrap();
+    }
+
+    // 1. Peaceful early game -> Economy mode.
+    game.age = 1;
+    game.round = 1;
+    game.player_mut(1).units.clear();
+    assert_eq!(BotParams::detect_mode(&game, 0), BotMode::Economy);
+
+    // 2. Final age when safe -> VpSprint mode.
+    game.age = 6;
+    assert_eq!(BotParams::detect_mode(&game, 0), BotMode::VpSprint);
+
+    // 3. Clear military advantage in Mid game -> Press mode.
+    game.age = 4;
+    let cap = game.player(0).cities[0].position;
+    game.player_mut(0).advances.insert(Advance::Tactics);
+    for i in 0..4u32 {
+        game.player_mut(0)
+            .units
+            .push(Unit::new(0, cap, UnitType::Elephant, 900 + i));
+    }
+    assert_eq!(BotParams::detect_mode(&game, 0), BotMode::Press);
+
+    // 4. Nearby enemy army outmatching city defenders -> Defense mode.
+    game.player_mut(0).units.clear();
+    let adj = cap.neighbors()[0];
+    game.map.tiles.insert(adj, Terrain::Fertile);
+    for i in 0..3u32 {
+        game.player_mut(1)
+            .units
+            .push(Unit::new(1, adj, UnitType::Infantry, 950 + i));
+    }
+    assert_eq!(BotParams::detect_mode(&game, 0), BotMode::Defense);
+
+    // 5. All 256 extracted features must be finite.
+    let feats = extract_features(&game, 0);
+    assert!(
+        feats.iter().all(|v| v.is_finite()),
+        "all 256 NN features must be finite"
+    );
+    assert_eq!(
+        feats[253], 1.0,
+        "Defense mode flag must be set at index 253"
+    );
+}

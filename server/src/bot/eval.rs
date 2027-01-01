@@ -245,13 +245,13 @@ pub fn evaluate_state_with_context(
                         | crate::wonder::Wonder::Colosseum
                         | crate::wonder::Wonder::GreatMausoleum
                 ) {
-                5.5
+                8.5
             } else {
-                2.0
+                3.5
             };
-            // Wonders cost ~17 resources (~65-70 heuristic resource pts), so a built Wonder must
-            // outweigh its raw resource cost (+ its 5-6 VP & game-changing passive ability!).
-            score += params.wonder_base * 3.8 + engine_bonus;
+            // Wonders cost ~15-17 resources (~20 eval pts) + lose `best_wonder_prep` (~18 pts),
+            // so a built Wonder must clearly outweigh holding its resources (+ its 5-6 VP!).
+            score += params.wonder_base * 5.0 + engine_bonus;
         }
     }
 
@@ -296,11 +296,11 @@ pub fn evaluate_state_with_context(
         let spare_gold = player.resources.gold.saturating_sub(need.gold);
         let effective = f64::from(matched + spare_gold.min(non_tok_deficit));
         let frac = (effective / need_total).clamp(0.0, 1.0);
-        // Strong convex bonus (+34 when Happy + fully ready; +8 for having an eligible Happy
-        // city ready so IncreaseHappiness/Sports unlocks the Wonder!).
-        let happy_unlock = if has_happy_city { 8.0 } else { 0.0 };
-        let res_scale = if has_happy_city { 34.0 } else { 14.0 };
-        let prep = happy_unlock + frac * frac * frac * res_scale;
+        // Smooth convex saving gradient (capped at +18 so actually BUILDING the Wonder
+        // is ALWAYS a massive +30..+50 net gain over holding the resources!).
+        let happy_unlock = if has_happy_city { 5.0 } else { 0.0 };
+        let res_scale = if has_happy_city { 13.0 } else { 7.0 };
+        let prep = happy_unlock + frac * frac * res_scale;
         if prep > best_wonder_prep {
             best_wonder_prep = prep;
         }

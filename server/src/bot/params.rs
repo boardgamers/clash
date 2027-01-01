@@ -231,6 +231,25 @@ pub struct BotParams {
     pub movement_step_value: f64,
     /// Weight blending immediate IR shaping with lookahead state-delta (`0.0` = pure state eval).
     pub lookahead_ir_blend: f64,
+    /// When true, `adapt_for_game` dynamically tunes tactical/strategic weights per turn
+    /// based on live threats, military advantage, maritime civ strength, and endgame VP race.
+    #[serde(default)]
+    pub adaptive: bool,
+}
+
+/// Dynamic situation-aware strategic mode chosen per turn when `BotParams::adaptive` is enabled.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum BotMode {
+    /// Peaceful early/mid expansion and economic engine building.
+    Economy,
+    /// Active defense when an own city faces unmitigated land or amphibious threat.
+    Defense,
+    /// Press a clear military superiority or comeback push when trailing late.
+    Press,
+    /// Maritime dominance (Carthage/Vikings/Phoenicia or strong coastal fleet).
+    Naval,
+    /// Final-age Victory Point, Objective, Wonder, and capture sprint.
+    VpSprint,
 }
 
 impl Default for BotParams {
@@ -358,6 +377,7 @@ impl BotParams {
             action_point_value: 4.2,
             movement_step_value: 1.1,
             lookahead_ir_blend: 0.12,
+            adaptive: true,
         }
     }
 
@@ -365,6 +385,7 @@ impl BotParams {
     #[must_use]
     pub fn economic() -> Self {
         let mut p = Self::balanced();
+        p.adaptive = false;
         p.construct_base = 8.0;
         p.advance_base = 8.5;
         p.advance_core_econ_bonus = 6.5;
@@ -381,6 +402,7 @@ impl BotParams {
     #[must_use]
     pub fn military() -> Self {
         let mut p = Self::balanced();
+        p.adaptive = false;
         p.target_army_per_city = 2.8;
         p.infantry_unit_value = 4.6;
         p.cavalry_unit_value = 5.6;
@@ -400,6 +422,7 @@ impl BotParams {
     #[must_use]
     pub fn expansionist() -> Self {
         let mut p = Self::balanced();
+        p.adaptive = false;
         p.target_cities_early = 3;
         p.target_cities_late = 5;
         p.found_city_base = 18.0;
@@ -409,6 +432,182 @@ impl BotParams {
         p.explore_base = 8.0;
         p.explore_early_bonus = 7.5;
         p.settler_move_toward_site_weight = 6.0;
+        p
+    }
+
+    /// Maritime / naval dominance preset: leverages Ports, Ships, Navigation, WarShips,
+    /// coastal raids, and Carthage / Vikings / Phoenicia naval superpowers.
+    #[must_use]
+    pub fn naval() -> Self {
+        let mut p = Self::balanced();
+        p.adaptive = false;
+        p.port_weight = 5.2;
+        p.ship_unit_value = 4.4;
+        p.advance_coastal_fishing_bonus = 6.2;
+        p.attack_favorable_bonus = 11.5;
+        p.attack_city_bonus = 9.0;
+        p.reposition_toward_front_weight = 2.4;
+        p.explore_base = 6.5;
+        p
+    }
+
+    /// Wider/deeper lookahead budget for offline self-play distillation (`gen_nn_dataset`).
+    #[must_use]
+    pub fn with_strong_search(mut self) -> Self {
+        self.lookahead_depth = 3;
+        self.lookahead_beam_width = 12;
+        self.lookahead_inner_width = 4;
+        self.lookahead_max_nodes = 120;
+        self
+    }
+
+    /// Detect the best live strategic mode for `player_index` in `game`.
+    #[must_use]
+    pub fn detect_mode(game: &crate::game::Game, player_index: usize) -> BotMode {
+        let Some(p) = game.players.get(player_index) else {
+            return BotMode::Economy;
+        };
+        if !p.is_human() || p.cities.is_empty() {
+            return BotMode::Economy;
+        }
+        let own_vp = f64::from(p.victory_points(game));
+        let max_rival_vp = game
+            .players
+            .iter()
+            .filter(|o| o.is_human() && o.index != player_index)
+            .map(|o| f64::from(o.victory_points(game)))
+            .fold(0.0_f64, f64::max);
+
+        // Compute rough own vs rival land military strength and immediate city danger.
+        let own_army: f64 = p
+            .units
+            .iter()
+            .filter(|u| u.unit_type.is_army_unit())
+            .map(|u| crate::bot::ir::unit_combat_strength(u.unit_type))
+            .sum();
+        let max_rival_army: f64 = game
+            .players
+            .iter()
+            .filter(|o| o.is_human() && o.index != player_index)
+            .map(|o| {
+                o.units
+                    .iter()
+                    .filter(|u| u.unit_type.is_army_unit())
+                    .map(|u| crate::bot::ir::unit_combat_strength(u.unit_type))
+                    .sum::<f64>()
+            })
+            .fold(0.0_f64, f64::max);
+
+        // 1. Crisis Defense: any own city has an enemy army within 2 hexes that outmatches
+        //    the city's current defenders!
+        let under_attack = p.cities.iter().any(|c| {
+            let mut def: f64 = p
+                .units
+                .iter()
+                .filter(|u| u.position == c.position && u.unit_type.is_army_unit())
+                .map(|u| crate::bot::ir::unit_combat_strength(u.unit_type))
+                .sum();
+            if c.pieces.fortress.is_some() {
+                def += 1.4;
+            }
+            let near_enemy: f64 = game
+                .players
+                .iter()
+                .filter(|o| o.index != player_index)
+                .flat_map(|o| o.units.iter())
+                .filter(|u| {
+                    !u.is_transported()
+                        && u.unit_type.is_army_unit()
+                        && u.position.distance(c.position) <= 2
+                })
+                .map(|u| crate::bot::ir::unit_combat_strength(u.unit_type))
+                .sum();
+            near_enemy > def + 0.3
+        });
+        if under_attack {
+            return BotMode::Defense;
+        }
+
+        // 2. Final-age VP sprint (Age 5 R3 or Age 6): maximize VP, objectives, wonders, captures.
+        if game.age >= 6 || (game.age == 5 && game.round >= 3) {
+            if max_rival_vp - own_vp >= 5.0 && p.has_advance(Advance::Tactics) && own_army >= 3.0 {
+                return BotMode::Press;
+            }
+            return BotMode::VpSprint;
+        }
+
+        // 3. Press-the-Advantage: mobile army clearly stronger than rivals in Mid/Late!
+        if game.age >= 3
+            && p.has_advance(Advance::Tactics)
+            && own_army >= 4.0
+            && (own_army >= max_rival_army * 1.25 + 1.0 || max_rival_vp - own_vp >= 6.0)
+        {
+            return BotMode::Press;
+        }
+
+        // 4. Maritime dominance: Carthage / Vikings / Phoenicia (or strong coastal empire).
+        let is_maritime_power = matches!(
+            p.civilization.name.as_str(),
+            "Carthage" | "Vikings" | "Phoenicia"
+        );
+        let coastal_cities = p
+            .cities
+            .iter()
+            .filter(|c| {
+                c.position
+                    .neighbors()
+                    .into_iter()
+                    .any(|n| game.map.is_sea(n))
+            })
+            .count();
+        let has_ships_or_ports = p.units.iter().any(|u| u.is_ship())
+            || p.cities.iter().any(|c| c.pieces.port.is_some())
+            || p.has_special_advance(crate::special_advance::SpecialAdvance::ShipConstruction);
+        if (is_maritime_power && coastal_cities >= 1 && game.age >= 2)
+            || (coastal_cities >= 2 && has_ships_or_ports && game.age >= 3)
+        {
+            return BotMode::Naval;
+        }
+
+        BotMode::Economy
+    }
+
+    /// Return a dynamically tuned copy of `self` for the current board situation
+    /// (no-op when `self.adaptive == false`, preserving exact fixed league presets & tests).
+    #[must_use]
+    pub fn adapt_for_game(&self, game: &crate::game::Game, player_index: usize) -> Self {
+        if !self.adaptive {
+            return self.clone();
+        }
+        let mut p = self.clone();
+        match Self::detect_mode(game, player_index) {
+            BotMode::Economy => {}
+            BotMode::Defense => {
+                p.defend_threatened_city_bonus *= 1.3;
+                p.fortress_threat_bonus *= 1.25;
+                p.target_army_per_city = (p.target_army_per_city * 1.2).min(2.6);
+            }
+            BotMode::Press => {
+                p.attack_favorable_bonus *= 1.3;
+                p.attack_city_bonus *= 1.3;
+                p.reposition_toward_front_weight *= 1.65;
+                p.attack_min_strength_ratio = (p.attack_min_strength_ratio * 0.92).max(1.05);
+                p.attack_min_win_prob = (p.attack_min_win_prob - 0.05).max(0.54);
+            }
+            BotMode::Naval => {
+                p.port_weight *= 1.28;
+                p.ship_unit_value *= 1.35;
+                p.advance_coastal_fishing_bonus *= 1.25;
+                p.attack_city_bonus *= 1.12;
+                p.reposition_toward_front_weight *= 1.2;
+            }
+            BotMode::VpSprint => {
+                p.late_vp_multiplier *= 1.2;
+                p.complete_objective_bonus *= 1.2;
+                p.wonder_base *= 1.2;
+                p.attack_city_bonus *= 1.25;
+            }
+        }
         p
     }
 

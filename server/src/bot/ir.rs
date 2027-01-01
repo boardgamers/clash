@@ -1259,21 +1259,33 @@ fn extract_playing_ir(
                         })
                     });
                 if port_blocked_by_pirate {
-                    if r.units.ships >= 2 {
+                    if player.has_special_advance(SpecialAdvance::PirateAllies) {
+                        // Carthage `PirateAllies` peacefully allies the Pirate ship in its Port!
+                        military += 6.5;
+                    } else if r.units.ships >= 2 {
                         // Recruiting 2 Ships directly onto a Harbor-blocking Pirate gives ~84%
                         // dice-advantage win, clears the Port, and earns Pirate Gold!
                         military += 7.5;
-                    } else if player.can_use_advance(Advance::WarShips) {
-                        military += 3.5;
+                    } else if player.can_use_advance(Advance::WarShips)
+                        || player.has_special_advance(SpecialAdvance::Biremes)
+                    {
+                        military += 4.2;
                     } else {
                         // Avoid throwing 1 lone Ship into a risky 40/20/40 coin-flip vs a Pirate;
                         // save up for 2 Ships (or WarShips)!
                         military -= 2.5;
                     }
                 } else if ctx.nearby_pirate_ships > 0 && ctx.ships_count < 2 {
-                    // Farming nearby Pirates yields free tokens and stops raid bribes!
-                    military += 3.5;
+                    // Farming (or allying!) nearby Pirates yields free ships/tokens and stops raids!
+                    military += if player.has_special_advance(SpecialAdvance::PirateAllies) {
+                        5.0
+                    } else {
+                        3.5
+                    };
                 }
+            }
+            if r.units.elephants > 0 && player.has_special_advance(SpecialAdvance::Warbeasts) {
+                military += f64::from(r.units.elephants) * 1.4;
             }
             if r.units.has_leader() {
                 let mut leader_val = params.leader_unit_value;
@@ -1281,6 +1293,16 @@ fn extract_playing_ir(
                     leader_val *= params.leader_without_tactics_damping;
                 } else if ctx.age <= 1 && ctx.cities_count < 2 && !threatened {
                     leader_val *= params.leader_early_age_damping;
+                }
+                // Carthage Hannibal + Elephants combo (ignores Mountains + caps enemy combat bonus!).
+                if r.units.leader == Some(crate::leader::Leader::Hannibal)
+                    && (r.units.elephants > 0
+                        || player
+                            .units
+                            .iter()
+                            .any(|u| u.unit_type == UnitType::Elephant))
+                {
+                    leader_val += 2.8;
                 }
                 military += leader_val;
             }
@@ -1604,6 +1626,32 @@ fn extract_playing_ir(
                             });
                     params.custom_action_base + city_size * 1.6
                 }
+                crate::content::custom_actions::CustomActionType::Hegemony
+                | crate::content::custom_actions::CustomActionType::HegemonyFounder => {
+                    // Carthage `Hegemony`: sacrifice a Ship to found a coastal city directly!
+                    let base = if ctx.cities_count < ctx.target_cities {
+                        params.found_city_base * 0.7
+                    } else {
+                        params.custom_action_base + 2.5
+                    };
+                    if custom.action
+                        == crate::content::custom_actions::CustomActionType::HegemonyFounder
+                    {
+                        base + 3.0
+                    } else {
+                        base
+                    }
+                }
+                crate::content::custom_actions::CustomActionType::NewColonies => {
+                    // Vikings Erik `New Colonies`: FREE disembark from ships (may start a battle
+                    // or explore!) — strong tempo bonus when carrying armies!
+                    let aboard_armies = player
+                        .units
+                        .iter()
+                        .filter(|u| u.is_transported() && u.unit_type.is_army_unit())
+                        .count();
+                    params.custom_action_base + (aboard_armies.min(4) as f64) * 1.6
+                }
                 _ => params.custom_action_base,
             };
             ir
@@ -1716,12 +1764,78 @@ fn extract_movement_ir(
                 ir.tag(StrategicTag::Exploration);
             }
 
+            // 1b. Carthage `Hannibal ad Portas`: moving Hannibal + Elephants through a Mountain
+            //     ignores the Mountain movement stop — credit mobility instead of stalling!
+            if matches!(
+                game.map.get(dest).map(Terrain::movement_terrain),
+                Some(Terrain::Mountain)
+            ) && crate::content::civilizations::carthage::ignores_mountains(player, &mv.units)
+            {
+                ir.military_delta += 2.2;
+            }
+
+            // 1c. Vikings `ShipConstruction`: converting land unit -> Ship (onto Water) or
+            //     Ship -> Infantry/Settler (onto Land) unlocks instant amphibious reach and
+            //     cheap Settler <-> Infantry morphing!
+            if player.has_special_advance(SpecialAdvance::ShipConstruction) {
+                let start_land = game.map.is_land(start);
+                let dest_sea = game.map.is_sea(dest);
+                let start_sea = game.map.is_sea(start);
+                let dest_land = game.map.is_land(dest);
+                if start_land && dest_sea && mv.embark_carrier_id.is_none() {
+                    // Turning an Infantry/Settler into a Ship without needing a Port!
+                    if ctx.ships_count < 3 {
+                        ir.exploration_value += 2.6;
+                    }
+                } else if start_sea && dest_land && has_ship {
+                    // Converting a Ship back onto land as Settler (for founding!) or Infantry!
+                    if ctx.cities_count < ctx.target_cities
+                        && score_city_site(game, player, dest) > 0.0
+                    {
+                        ir.exploration_value += 3.8;
+                    } else if ctx
+                        .enemy_cities
+                        .iter()
+                        .any(|(ep, _, _)| ep.distance(dest) <= 2)
+                    {
+                        ir.military_delta += 2.8;
+                    }
+                }
+            }
+
             // 2. Attacking an enemy/barbarian/pirate tile — prioritize DICE ADVANTAGE and
             //    never throw a solo Leader into a risky 1-on-1 (especially vs humans: +2 VP capture!).
-            if let Some((enemy_idx, is_npc, def_str)) =
+            //    Special case: Carthage `PirateAllies` entering a Pirate sea hex PEACEFULLY
+            //    (`!mv.attack_pirates`) converts neutral Pirates into free allied Ships!
+            let peaceful_pirate_ally = player.has_special_advance(SpecialAdvance::PirateAllies)
+                && !mv.attack_pirates
+                && game.map.is_sea(dest)
+                && game.players.iter().any(|o| {
+                    o.civilization.is_pirates() && o.units.iter().any(|u| u.position == dest)
+                });
+            if peaceful_pirate_ally {
+                let allied_count = game
+                    .players
+                    .iter()
+                    .filter(|o| o.civilization.is_pirates())
+                    .flat_map(|o| o.units.iter())
+                    .filter(|u| u.position == dest)
+                    .count();
+                ir.military_delta += (allied_count.min(3) as f64) * 4.5;
+                ir.tag(StrategicTag::MilitaryBuild);
+            } else if let Some((enemy_idx, is_npc, def_str)) =
                 defender_strength_at(game, player.index, dest)
             {
                 let on_water = matches!(game.map.get(dest), Some(Terrain::Water));
+                // Phoenicia `Biremes` (+2 combat value/round on water) & Vikings `Longships`
+                // (ships ignore battle movement stop and keep sailing after combat!).
+                let mut attack_str = attack_str;
+                if on_water && player.has_special_advance(SpecialAdvance::Biremes) {
+                    attack_str += 0.9;
+                }
+                if on_water && player.has_special_advance(SpecialAdvance::Longships) {
+                    ir.military_delta += 2.0;
+                }
                 let atk_dice = if on_water {
                     moving_units.iter().filter(|u| u.is_ship()).count()
                 } else {
@@ -2596,6 +2710,21 @@ fn score_advance_context(
     } else if advance == Advance::Navigation && can_field_ships {
         let coast_scale = (ctx.coastal_cities.clamp(1, 3) as f64) * 0.5 + 0.5;
         econ += params.advance_coastal_fishing_bonus * coast_scale * 0.75;
+        // Carthage (`PirateAllies`) & Vikings (`Longships`) get massive naval power spikes from Navigation!
+        if p_cur.civilization.name == "Carthage" && ctx.nearby_pirate_ships > 0 {
+            econ += 3.5;
+        } else if p_cur.civilization.name == "Vikings" {
+            econ += 2.5;
+        }
+    } else if advance == Advance::WarShips
+        && has_naval_infra
+        && p_cur.civilization.name == "Phoenicia"
+    {
+        // Phoenicia `Biremes` turns every Ship into a naval dreadnought once Ports/Ships exist!
+        econ += 3.5;
+    } else if advance == Advance::Husbandry && p_cur.civilization.name == "Carthage" {
+        // Carthage `Warbeasts` unlocks Market-free Elephants (and combos with Hannibal)!
+        econ += 3.2;
     } else if advance == Advance::Cartography && ctx.ships_count > 0 {
         // Cartography turns Ship movement into a free Idea (+Culture with Navigation) engine!
         econ += if game

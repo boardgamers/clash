@@ -34,17 +34,30 @@ struct Sample {
     weight: f32,
 }
 
-fn params_for_seat(game_idx: usize, seat: usize) -> BotParams {
-    // Mix archetypes + mild tie-break jitter for rich self-play state diversity
-    // (economy, expansion, military, maritime, and payment/collection variety).
-    let mut p = match (game_idx + seat) % 5 {
-        0 | 1 => BotParams::balanced(),
-        2 => BotParams::economic(),
-        3 => BotParams::expansionist(),
-        _ => BotParams::military(),
+fn params_for_seat(game_idx: usize, seat: usize, strong_search: bool) -> (BotParams, f64) {
+    // 6-way diverse playstyle league: 3/6 adaptive balanced + 3 distinct specialists
+    // (economic engine rush, aggressive military press, maritime/naval dominance) so the NN
+    // learns sharp high-VP play while staying battle-tested against every human archetype!
+    let mut p = match (game_idx + seat * 2) % 6 {
+        0 | 1 | 2 => BotParams::balanced(),
+        3 => BotParams::economic(),
+        4 => BotParams::military(),
+        _ => BotParams::naval(),
     };
-    p.tie_break_jitter = 0.25;
-    p
+    if strong_search {
+        p = p.with_strong_search();
+    }
+    p.tie_break_jitter = if (game_idx + seat).is_multiple_of(3) {
+        0.35
+    } else {
+        0.20
+    };
+    let blend_mult = match (game_idx + seat) % 3 {
+        0 => 0.75,
+        1 => 1.0,
+        _ => 1.15,
+    };
+    (p, blend_mult)
 }
 
 fn run_selfplay_game(
@@ -52,6 +65,7 @@ fn run_selfplay_game(
     players: usize,
     net: Option<&ClashValueNet>,
     nn_blend: f64,
+    strong_search: bool,
 ) -> Vec<[f32; RECORD_FLOATS]> {
     let seed = format!("coc-nn-sp-{players}p-{game_id}");
     let mut game = setup_game(
@@ -64,7 +78,9 @@ fn run_selfplay_game(
             .build(),
     );
 
-    let seat_params: Vec<BotParams> = (0..players).map(|s| params_for_seat(game_id, s)).collect();
+    let seat_configs: Vec<(BotParams, f64)> = (0..players)
+        .map(|s| params_for_seat(game_id, s, strong_search))
+        .collect();
     let mut pending: Vec<Sample> = Vec::with_capacity(96);
 
     for step in 0..1600 {
@@ -84,7 +100,8 @@ fn run_selfplay_game(
                 weight: 1.0,
             });
         }
-        let Ok(action) = choose_action_with_nn(&game, seat, &seat_params[seat], net, nn_blend)
+        let seat_blend = (nn_blend * seat_configs[seat].1).clamp(0.0, 0.85);
+        let Ok(action) = choose_action_with_nn(&game, seat, &seat_configs[seat].0, net, seat_blend)
         else {
             break;
         };
@@ -354,7 +371,8 @@ fn main() {
     );
     let nn_blend: f64 = get_arg("--nn-blend")
         .and_then(|v| v.parse().ok())
-        .unwrap_or(0.65);
+        .unwrap_or(0.55);
+    let strong_search = args.iter().any(|a| a == "--strong-search");
     let out_path = PathBuf::from(get_arg("--out").unwrap_or_else(|| "shard.cocdata".into()));
     let net: Option<Arc<ClashValueNet>> = get_arg("--nn")
         .map(|p| Arc::new(ClashValueNet::load_file(Path::new(&p)).expect("load COCVN model")));
@@ -363,7 +381,7 @@ fn main() {
         .map(std::num::NonZeroUsize::get)
         .unwrap_or(4);
     println!(
-        "Generating {n_games} self-play games (players={player_counts:?}, seed_offset={seed_offset}, threads={threads}, nn={}, blend={nn_blend:.2}) -> {}",
+        "Generating {n_games} league self-play games (players={player_counts:?}, seed_offset={seed_offset}, threads={threads}, nn={}, blend={nn_blend:.2}, strong_search={strong_search}) -> {}",
         net.is_some(),
         out_path.display()
     );
@@ -392,7 +410,13 @@ fn main() {
                     let gid = seed_offset + i;
                     let players = counts[i % counts.len()];
                     let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        run_selfplay_game(gid, players, net_clone.as_deref(), nn_blend)
+                        run_selfplay_game(
+                            gid,
+                            players,
+                            net_clone.as_deref(),
+                            nn_blend,
+                            strong_search,
+                        )
                     }));
                     match res {
                         Ok(rows) => {
