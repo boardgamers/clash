@@ -23,8 +23,14 @@ struct GameOutcome {
     base_adv: usize,
     cand_obj: usize,
     base_obj: usize,
+    cand_wonders: usize,
+    base_wonders: usize,
+    cand_happy_acts: usize,
+    cand_inf_acts: usize,
+    study_line: Option<String>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn play_game(
     seed: &str,
     players: usize,
@@ -33,6 +39,9 @@ fn play_game(
     base: &BotParams,
     cand_net: Option<&ClashValueNet>,
     nn_blend: f64,
+    base_net: Option<&ClashValueNet>,
+    base_blend: f64,
+    study: bool,
 ) -> GameOutcome {
     let mut game = setup_game(
         &GameSetupBuilder::new(players)
@@ -45,6 +54,8 @@ fn play_game(
     );
 
     let trace = std::env::var_os("BOT_AB_TRACE").is_some();
+    let mut cand_happy_acts = 0usize;
+    let mut cand_inf_acts = 0usize;
     for step in 0..(900 * players) {
         if matches!(game.state, GameState::Finished) {
             break;
@@ -57,9 +68,29 @@ fn play_game(
             } else {
                 choose_action(&game, seat, cand).expect("cand bot")
             }
+        } else if let Some(net) = base_net {
+            choose_action_with_nn(&game, seat, base, Some(net), base_blend).expect("base nn bot")
         } else {
             choose_action(&game, seat, base).expect("base bot")
         };
+        if seat == cand_seat {
+            if matches!(
+                action,
+                server::action::Action::Playing(
+                    server::playing_actions::PlayingAction::IncreaseHappiness(_)
+                )
+            ) {
+                cand_happy_acts += 1;
+            }
+            if matches!(
+                action,
+                server::action::Action::Playing(
+                    server::playing_actions::PlayingAction::InfluenceCultureAttempt(_)
+                )
+            ) {
+                cand_inf_acts += 1;
+            }
+        }
         let dt_ms = t0.elapsed().as_millis();
         if trace && (dt_ms > 1500 || (step > 300 && step % 100 == 0)) {
             eprintln!(
@@ -77,6 +108,9 @@ fn play_game(
             .map(|c| c.pieces.buildings(None).len())
             .sum()
     };
+    let wnd = |p: &server::player::Player| -> usize {
+        p.cities.iter().map(|c| c.pieces.wonders.len()).sum()
+    };
     let best_opp = (0..players)
         .filter(|&i| i != cand_seat)
         .max_by(|&a, &b| {
@@ -86,6 +120,37 @@ fn play_game(
         })
         .expect("opponent");
     let bp = game.player(best_opp);
+    let study_line = study.then(|| {
+        let foreign_inf: usize = game
+            .players
+            .iter()
+            .filter(|o| o.index != cand_seat)
+            .flat_map(|o| o.cities.iter())
+            .map(|c| c.pieces.buildings(Some(cand_seat)).len())
+            .sum();
+        format!(
+            "  [study {seed} s{cand_seat}] {} {:.1} vs {} {:.1} | C:{}/{} B:{}/{} W:{}/{} A:{}/{} O:{}/{} | H={} I={} fInf={} capLdr={} wHand={}",
+            cp.civilization.name,
+            cp.victory_points(&game),
+            bp.civilization.name,
+            bp.victory_points(&game),
+            cp.cities.len(),
+            bp.cities.len(),
+            bld(cp),
+            bld(bp),
+            wnd(cp),
+            wnd(bp),
+            cp.advances.len(),
+            bp.advances.len(),
+            cp.completed_objectives.len(),
+            bp.completed_objectives.len(),
+            cand_happy_acts,
+            cand_inf_acts,
+            foreign_inf,
+            cp.captured_leaders.len(),
+            cp.wonder_cards.len(),
+        )
+    });
     GameOutcome {
         cand_score: cp.victory_points(&game),
         base_score: bp.victory_points(&game),
@@ -97,9 +162,15 @@ fn play_game(
         base_adv: bp.advances.len(),
         cand_obj: cp.completed_objectives.len(),
         base_obj: bp.completed_objectives.len(),
+        cand_wonders: wnd(cp),
+        base_wonders: wnd(bp),
+        cand_happy_acts,
+        cand_inf_acts,
+        study_line,
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn eval_config(
     name: &str,
     players: usize,
@@ -107,7 +178,10 @@ fn eval_config(
     base: &BotParams,
     cand_net: Option<Arc<ClashValueNet>>,
     nn_blend: f64,
+    base_net: Option<Arc<ClashValueNet>>,
+    base_blend: f64,
     seeds: &[String],
+    study: bool,
 ) {
     let start = Instant::now();
     let jobs: Vec<(String, usize)> = seeds
@@ -121,8 +195,20 @@ fn eval_config(
             .map(|(seed, seat)| {
                 let c = cand.clone();
                 let net_ref = cand_net.clone();
+                let bnet_ref = base_net.clone();
                 s.spawn(move || {
-                    play_game(&seed, players, seat, &c, base, net_ref.as_deref(), nn_blend)
+                    play_game(
+                        &seed,
+                        players,
+                        seat,
+                        &c,
+                        base,
+                        net_ref.as_deref(),
+                        nn_blend,
+                        bnet_ref.as_deref(),
+                        base_blend,
+                        study,
+                    )
                 })
             })
             .collect();
@@ -138,6 +224,8 @@ fn eval_config(
     let (mut cb, mut bb) = (0.0, 0.0);
     let (mut ca, mut ba) = (0.0, 0.0);
     let (mut co, mut bo) = (0.0, 0.0);
+    let (mut cw, mut bw) = (0.0, 0.0);
+    let (mut ch, mut ci) = (0.0, 0.0);
     for o in &outcomes {
         if o.cand_score > o.base_score {
             w += 1;
@@ -156,22 +244,37 @@ fn eval_config(
         ba += o.base_adv as f64;
         co += o.cand_obj as f64;
         bo += o.base_obj as f64;
+        cw += o.cand_wonders as f64;
+        bw += o.base_wonders as f64;
+        ch += o.cand_happy_acts as f64;
+        ci += o.cand_inf_acts as f64;
     }
     let delta = (cs - bs) / n;
     println!(
-        "{name:<28} | {w:>2}W-{l:>2}L-{d:>1}D | VP {:>4.1} vs {:>4.1} ({delta:>+5.2}) | C {:>3.1}/{:>3.1} B {:>4.1}/{:>4.1} A {:>4.1}/{:>4.1} O {:>3.1}/{:>3.1} | {:.1}s",
+        "{name:<24} | {w:>2}W-{l:>2}L-{d:>1}D | VP {:>4.1}/{:>4.1} ({delta:>+5.2}) | C {:>3.1}/{:>3.1} B {:>4.1}/{:>4.1} W {:>3.2}/{:>3.2} A {:>4.1}/{:>4.1} O {:>3.1}/{:>3.1} H:{:.1} I:{:.1} | {:.1}s",
         cs / n,
         bs / n,
         cc / n,
         bc / n,
         cb / n,
         bb / n,
+        cw / n,
+        bw / n,
         ca / n,
         ba / n,
         co / n,
         bo / n,
+        ch / n,
+        ci / n,
         start.elapsed().as_secs_f64()
     );
+    if study {
+        for o in &outcomes {
+            if let Some(line) = &o.study_line {
+                println!("{line}");
+            }
+        }
+    }
 }
 
 fn main() {
@@ -187,20 +290,32 @@ fn main() {
     let n_seeds: usize = get_arg("--seeds")
         .and_then(|v| v.parse().ok())
         .unwrap_or(16);
+    let study = args.iter().any(|a| a == "--study");
+    let seed_prefix = get_arg("--seed-prefix").unwrap_or_else(|| format!("ab-{players}p"));
     let seeds: Vec<String> = (1..=n_seeds)
-        .map(|i| format!("ab-{players}p-{i:02}"))
+        .map(|i| format!("{seed_prefix}-{i:02}"))
         .collect();
     let base = BotParams::balanced();
+    let base_net = get_arg("--base-nn")
+        .map(|p| Arc::new(ClashValueNet::load_file(Path::new(&p)).expect("load base .cocvn")));
+    let base_blend: f64 = get_arg("--base-blend")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0.50);
 
     if let Some(nn_path) = get_arg("--nn") {
         let net = Arc::new(ClashValueNet::load_file(Path::new(&nn_path)).expect("load .cocvn"));
         let blends: Vec<f64> = get_arg("--blends")
-            .unwrap_or_else(|| "0.25,0.45,0.65,0.85,1.0".into())
+            .unwrap_or_else(|| "0.35,0.50,0.65".into())
             .split(',')
             .filter_map(|s| s.trim().parse().ok())
             .collect();
+        let opp_label = if base_net.is_some() {
+            format!("base-NN(blend={base_blend:.2})")
+        } else {
+            "heuristic balanced()".into()
+        };
         println!(
-            "Evaluating ClashValueNet ({nn_path}) vs 2.0.6 balanced() across {} paired {players}p games ({n_seeds} seeds x {players} seats)...\n",
+            "Evaluating {nn_path} vs {opp_label} across {} paired {players}p games ({n_seeds} seeds x {players} seats)...\n",
             n_seeds * players
         );
         for blend in blends {
@@ -212,7 +327,10 @@ fn main() {
                 &base,
                 Some(net.clone()),
                 blend,
+                base_net.clone(),
+                base_blend,
                 &seeds,
+                study,
             );
         }
         return;
@@ -229,6 +347,9 @@ fn main() {
         &base,
         None,
         0.0,
+        base_net,
+        base_blend,
         &seeds,
+        study,
     );
 }

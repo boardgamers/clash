@@ -249,25 +249,38 @@ pub fn evaluate_state_with_context(
             } else {
                 2.0
             };
-            score += params.wonder_base * 1.65 + engine_bonus;
+            // Wonders cost ~17 resources (~65-70 heuristic resource pts), so a built Wonder must
+            // outweigh its raw resource cost (+ its 5-6 VP & game-changing passive ability!).
+            score += params.wonder_base * 3.8 + engine_bonus;
         }
     }
 
-    // Wonder-planning incentive: when holding a Wonder card whose prerequisite advance is
-    // owned (and we have or are close to a qualifying city), give a smooth resource-readiness
-    // bonus so the bot saves 1 turn of Collect to actually build its Wonder instead of
-    // spending every 2 Food on minor advances!
+    // Wonder-planning incentive: every Wonder requires `Engineering` + its `required_advance`
+    // + a non-full `Happy` city + ~12 Food/Wood/Ore + 5 CultureTokens.
+    // Once both advances are owned, strongly reward keeping an eligible Happy city AND
+    // accumulating the Wonder's needed resources (especially Culture & Ore/Wood/Food) so the
+    // bot actually saves across turns and builds Wonders!
+    let has_engineering = player.has_advance(Advance::Engineering);
     let mut best_wonder_prep = 0.0_f64;
     for &wonder in &player.wonder_cards {
         let info = game.cache.get_wonder(wonder);
-        if !player.has_advance(info.required_advance) {
+        if !has_engineering || !player.has_advance(info.required_advance) {
             continue;
         }
-        let has_city = player.cities.iter().any(|c| {
-            c.size() >= 2
-                && (wonder != crate::wonder::Wonder::GreatLighthouse || c.pieces.port.is_some())
-        });
-        if !has_city {
+        let eligible_city = |c: &crate::city::City| -> bool {
+            c.pieces.amount() < crate::consts::MAX_CITY_PIECES
+                && c.size() < player.cities.len()
+                && info
+                    .placement_requirement
+                    .as_ref()
+                    .is_none_or(|req| req(c.position, game))
+        };
+        let has_happy_city = player
+            .cities
+            .iter()
+            .any(|c| c.effective_mood() == MoodState::Happy && eligible_city(c));
+        let has_any_eligible = player.cities.iter().any(eligible_city);
+        if !has_any_eligible {
             continue;
         }
         let need = &info.cost.default;
@@ -277,12 +290,17 @@ pub fn evaluate_state_with_context(
             matched += player.resources.get(&r).min(need.get(&r));
         }
         // Gold substitutes for missing non-token Wonder resources.
-        let deficit = need.amount().saturating_sub(matched);
+        let non_tok_deficit = (need.food.saturating_sub(player.resources.food))
+            + (need.wood.saturating_sub(player.resources.wood))
+            + (need.ore.saturating_sub(player.resources.ore));
         let spare_gold = player.resources.gold.saturating_sub(need.gold);
-        let effective = f64::from(matched + spare_gold.min(deficit));
+        let effective = f64::from(matched + spare_gold.min(non_tok_deficit));
         let frac = (effective / need_total).clamp(0.0, 1.0);
-        // Smooth convex bonus peaking at +7.5 when ready to build next action!
-        let prep = frac * frac * 7.5;
+        // Strong convex bonus (+34 when Happy + fully ready; +8 for having an eligible Happy
+        // city ready so IncreaseHappiness/Sports unlocks the Wonder!).
+        let happy_unlock = if has_happy_city { 8.0 } else { 0.0 };
+        let res_scale = if has_happy_city { 34.0 } else { 14.0 };
+        let prep = happy_unlock + frac * frac * frac * res_scale;
         if prep > best_wonder_prep {
             best_wonder_prep = prep;
         }

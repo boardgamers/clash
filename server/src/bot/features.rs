@@ -625,13 +625,19 @@ pub fn extract_features(game: &Game, seat: usize) -> [f32; FEATURE_DIM] {
         .map(|o| o.cities.iter().map(|c| c.pieces.wonders.len() as u32).sum())
         .max()
         .unwrap_or(0);
+    let has_engineering = p.has_advance(Advance::Engineering);
     for &wonder in &p.wonder_cards {
         let info = game.cache.get_wonder(wonder);
-        if p.has_advance(info.required_advance) {
+        if has_engineering && p.has_advance(info.required_advance) {
             wonders_prereq_met += 1;
             let has_city = p.cities.iter().any(|c| {
-                c.size() >= 2
-                    && (wonder != crate::wonder::Wonder::GreatLighthouse || c.pieces.port.is_some())
+                c.effective_mood() == MoodState::Happy
+                    && c.pieces.amount() < crate::consts::MAX_CITY_PIECES
+                    && c.size() < p.cities.len()
+                    && info
+                        .placement_requirement
+                        .as_ref()
+                        .is_none_or(|req| req(c.position, game))
             });
             if has_city {
                 let need = &info.cost.default;

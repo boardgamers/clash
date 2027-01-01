@@ -849,6 +849,51 @@ fn focused_influence_candidates(game: &Game, player_index: usize) -> Vec<Action>
                 attempt,
             )));
         }
+        // Persia `Zoroastrianism`: also emit legal enemy non-leader army unit conversions!
+        let p = game.player(player_index);
+        if p.has_special_advance(crate::special_advance::SpecialAdvance::Zoroastrianism) {
+            let mut unit_added = 0usize;
+            for enemy in &game.players {
+                if enemy.index == player_index {
+                    continue;
+                }
+                for u in &enemy.units {
+                    if !u.is_army_unit() || u.unit_type.is_leader() {
+                        continue;
+                    }
+                    let mut attempt = InfluenceCultureAttempt::new(
+                        crate::content::persistent_events::SelectedStructure::new(
+                            u.position,
+                            Structure::CityCenter,
+                        ),
+                        action_type.clone(),
+                    );
+                    attempt.target_unit = Some(crate::cultural_influence::InfluenceUnit {
+                        player: enemy.index,
+                        unit: u.id,
+                    });
+                    if crate::cultural_influence::unit_influence_cost(
+                        game,
+                        player_index,
+                        &attempt,
+                        true,
+                    )
+                    .is_ok()
+                    {
+                        out.push(Action::Playing(PlayingAction::InfluenceCultureAttempt(
+                            attempt,
+                        )));
+                        unit_added += 1;
+                        if unit_added >= 2 {
+                            break;
+                        }
+                    }
+                }
+                if unit_added >= 2 {
+                    break;
+                }
+            }
+        }
     }
     out
 }

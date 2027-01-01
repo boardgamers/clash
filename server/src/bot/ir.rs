@@ -515,6 +515,33 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         }
         resource_need.insert(r, need.max(0.25));
     }
+    // Pull the exact missing resources (typically Ore/Wood/Food/Gold) needed to build a held
+    // Wonder whose advances (`Engineering` + `required_advance`) are already unlocked!
+    if player.has_advance(Advance::Engineering) {
+        for &wonder in &player.wonder_cards {
+            let info = game.cache.get_wonder(wonder);
+            if !player.has_advance(info.required_advance) {
+                continue;
+            }
+            let has_room = player.cities.iter().any(|c| {
+                c.pieces.amount() < crate::consts::MAX_CITY_PIECES
+                    && c.size() < player.cities.len()
+                    && info
+                        .placement_requirement
+                        .as_ref()
+                        .is_none_or(|req| req(c.position, game))
+            });
+            if !has_room {
+                continue;
+            }
+            for r in ResourceType::all() {
+                let want = info.cost.default.get(&r);
+                if want > 0 && player.resources.get(&r) < want {
+                    *resource_need.entry(r).or_insert(1.0) += 0.95;
+                }
+            }
+        }
+    }
     let near_resource_cap = any_at_or_near_cap || base_near_cap_count >= 2;
 
     // Collect revealed valid founding sites if we still want cities or have settlers.
@@ -704,13 +731,41 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         }
     }
 
-    // Wonder prerequisite advances from hand.
-    let wonder_prereq_advances = player
+    // Wonder prerequisite advances from hand + public wonders: EVERY Wonder in Clash requires
+    // BOTH `Advance::Engineering` AND its printed `required_advance` (plus their prereq chain!).
+    let mut wonder_prereq_advances: Vec<Advance> = Vec::new();
+    let held_or_public_wonders: Vec<crate::wonder::Wonder> = player
         .wonder_cards
         .iter()
-        .map(|w| game.cache.get_wonder(*w).required_advance)
-        .filter(|a| !player.has_advance(*a))
+        .copied()
+        .chain(game.permanent_effects.iter().filter_map(|e| {
+            if let crate::content::effects::PermanentEffect::PublicWonderCard(w) = e {
+                Some(*w)
+            } else {
+                None
+            }
+        }))
         .collect();
+    if !held_or_public_wonders.is_empty() {
+        let mut push_chain = |target: Advance| {
+            let mut cur = Some(target);
+            while let Some(adv) = cur {
+                if !player.has_advance(adv) && !wonder_prereq_advances.contains(&adv) {
+                    wonder_prereq_advances.push(adv);
+                }
+                cur = game.cache.get_advance(adv).required;
+            }
+        };
+        push_chain(Advance::Engineering);
+        // Almost every Wonder costs 3-5 Food (Food cap is 2 without Storage!), so Storage is
+        // an essential Wonder enabler alongside Engineering and the printed required advance.
+        if game.age >= 2 {
+            push_chain(Advance::Storage);
+        }
+        for w in held_or_public_wonders {
+            push_chain(game.cache.get_wonder(w).required_advance);
+        }
+    }
 
     GameContextIR {
         player_index,
@@ -1131,24 +1186,12 @@ fn extract_playing_ir(
             let pos = attempt.selected_structure.position;
             let targets_human = game
                 .try_get_any_city(pos)
-                .is_some_and(|c| game.player(c.player_index).is_human());
-            ir.vp_gain = if targets_human && ctx.human_opponents_count == 1 {
-                1.0
-            } else {
-                0.6
-            };
-            ir.economic_value = params.influence_culture_base;
-            if targets_human {
-                ir.economic_value += if ctx.human_opponents_count == 1 {
-                    2.4
-                } else {
-                    1.4
-                };
-            } else if game.try_get_any_city(pos).is_some() {
-                ir.economic_value += 1.0;
-            }
-            // Account for real Cultural Influence odds: Leader/India free `roll_boost`,
-            // distance `range_boost_cost`, and `prevent_boost` on already-influenced cities!
+                .is_some_and(|c| game.player(c.player_index).is_human())
+                || attempt
+                    .target_unit
+                    .as_ref()
+                    .is_some_and(|u| game.player(u.player).is_human());
+            let mut p_win = 1.0 / 3.0;
             if let Some(target_city) = game.try_get_any_city(pos)
                 && let Ok(info) = crate::cultural_influence::influence_culture_boost_cost_from(
                     game,
@@ -1161,17 +1204,37 @@ fn extract_playing_ir(
                     attempt.starting_position,
                 )
             {
-                ir.economic_value += f64::from(info.roll_boost) * 2.2;
-                ir.economic_value -= f64::from(info.range_boost_cost.default.amount()) * 1.5;
-                if info.prevent_boost {
-                    // Already-influenced cities cannot spend Culture to boost the roll:
-                    // strongly discount unboosted raw rolls unless we have a free roll bonus!
-                    ir.economic_value -= if info.roll_boost == 0 { 4.2 } else { 1.4 };
-                } else if ctx.age >= 3 && player.resources.culture_tokens >= 2 {
-                    ir.economic_value += 1.6;
-                }
-            } else if ctx.age >= 3 && player.resources.culture_tokens >= 2 {
-                ir.economic_value += 1.4;
+                let range_fee = info.range_boost_cost.default.amount();
+                let spare = player.resources.culture_tokens.saturating_sub(range_fee);
+                let boost_cap = if info.prevent_boost { 0 } else { spare.min(3) };
+                let wins = (1u8..=6u8)
+                    .filter(|&d| d.saturating_add(info.roll_boost).saturating_add(boost_cap) >= 5)
+                    .count();
+                p_win = (wins as f64) / 6.0;
+                ir.economic_value += f64::from(info.roll_boost) * 2.0
+                    - f64::from(range_fee) * 1.8
+                    - if info.prevent_boost && info.roll_boost == 0 {
+                        4.5
+                    } else {
+                        0.0
+                    };
+            }
+            ir.vp_gain = p_win
+                * if targets_human && ctx.human_opponents_count == 1 {
+                    1.0
+                } else {
+                    0.6
+                };
+            ir.economic_value += params.influence_culture_base * p_win;
+            if p_win <= 0.35 {
+                // Raw unboostable 33% rolls rarely justify burning an action point!
+                ir.economic_value -= 4.5;
+            } else if targets_human {
+                ir.economic_value += if ctx.human_opponents_count == 1 {
+                    2.0
+                } else {
+                    1.2
+                };
             }
             ir
         }
@@ -1722,21 +1785,31 @@ fn extract_response_ir(
                 Some(PersistentEventRequest::Payment(reqs)) if reqs.iter().any(|r| r.optional)
             );
             if is_optional && !total_paid.is_empty() {
-                // Paying for an optional benefit (Provinces Happy, Steel Weapons, Great Person, etc.)
-                let bonus = match origin {
-                    Some(EventOrigin::Advance(a))
-                        if matches!(
-                            a,
-                            crate::advance::Advance::SteelWeapons
-                                | crate::advance::Advance::Siegecraft
-                        ) =>
-                    {
-                        params.tactics_card_bonus
-                    }
-                    Some(EventOrigin::Incident(_)) => params.optional_positive_bonus * 1.4,
-                    _ => params.optional_positive_bonus,
-                };
-                ir.economic_value += bonus;
+                // Paying Culture tokens to boost a missed Cultural Influence roll guarantees
+                // converting the piece (+1 VP + stolen building), worth paying 1-3 Culture!
+                if matches!(
+                    event.event_type,
+                    PersistentEventType::InfluenceCultureBoost(_)
+                ) {
+                    ir.vp_gain = 1.0;
+                    ir.economic_value += 9.5;
+                } else {
+                    // Paying for an optional benefit (Provinces Happy, Steel Weapons, Great Person, etc.)
+                    let bonus = match origin {
+                        Some(EventOrigin::Advance(a))
+                            if matches!(
+                                a,
+                                crate::advance::Advance::SteelWeapons
+                                    | crate::advance::Advance::Siegecraft
+                            ) =>
+                        {
+                            params.tactics_card_bonus
+                        }
+                        Some(EventOrigin::Incident(_)) => params.optional_positive_bonus * 1.4,
+                        _ => params.optional_positive_bonus,
+                    };
+                    ir.economic_value += bonus;
+                }
             }
         }
         EventResponse::SelectAdvance(adv) => {

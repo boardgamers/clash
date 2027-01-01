@@ -340,6 +340,19 @@ fn evaluate_action_branch(
         return Some(parent_val - unused_action_loss);
     }
 
+    // Cultural Influence rolls 1d6: NEVER evaluate it via a single biased `SIM_RNG_SEED` roll
+    // (which made every raw 33% attempt look like a 100% guaranteed free +1 VP steal!).
+    // Compute exact analytical expected value `E[V]` over all 6 die faces instead.
+    if let Action::Playing(PlayingAction::InfluenceCultureAttempt(attempt)) = &cand.action {
+        return Some(evaluate_influence_branch(
+            game,
+            player_index,
+            attempt,
+            params,
+            parent_val,
+        ));
+    }
+
     if !budget.take() {
         return Some(parent_val + cand.score * 0.5);
     }
@@ -355,6 +368,117 @@ fn evaluate_action_branch(
         budget,
         parent_val,
     )
+}
+
+/// Exact analytical expected value `E[V]` for `InfluenceCultureAttempt` over all 6 equally-likely
+/// d6 outcomes, accounting for `roll_boost` (Leaders/India/etc.), `range_boost_cost`,
+/// `prevent_boost` (already-influenced cities), and optional Culture-token boosting.
+fn evaluate_influence_branch(
+    game: &Game,
+    player_index: usize,
+    attempt: &crate::cultural_influence::InfluenceCultureAttempt,
+    params: &BotParams,
+    parent_val: f64,
+) -> f64 {
+    let player = game.player(player_index);
+    let ctx = analyze_game(game, player_index, params);
+
+    let info_res = if attempt.target_unit.is_some() {
+        crate::cultural_influence::unit_influence_cost(game, player_index, attempt, true)
+    } else if let Some(city) = game.try_get_any_city(attempt.selected_structure.position) {
+        crate::cultural_influence::influence_culture_boost_cost_from(
+            game,
+            player_index,
+            &attempt.selected_structure,
+            &attempt.action_type,
+            true,
+            false,
+            city.player_index,
+            attempt.starting_position,
+        )
+    } else {
+        return parent_val - 5.0;
+    };
+    let Ok(info) = info_res else {
+        return parent_val - 5.0;
+    };
+
+    let range_fee = info.range_boost_cost.default.amount();
+    let is_free_action = matches!(
+        attempt.action_type,
+        crate::playing_actions::PlayingActionType::Special(_)
+    );
+    let extra_fee = if is_free_action { 1u8 } else { 0u8 };
+    let upfront_culture = range_fee.saturating_add(extra_fee);
+    let spare_culture = player
+        .resources
+        .culture_tokens
+        .saturating_sub(upfront_culture);
+    let max_boost = if info.prevent_boost {
+        0u8
+    } else {
+        spare_culture.min(3)
+    };
+
+    let mut wins = 0.0_f64;
+    let mut exp_boost_cost = 0.0_f64;
+    for die in 1u8..=6u8 {
+        let rolled = die.saturating_add(info.roll_boost);
+        if rolled >= 5 {
+            wins += 1.0;
+        } else {
+            let need = 5 - rolled;
+            if need <= max_boost {
+                wins += 1.0;
+                exp_boost_cost += f64::from(need);
+            }
+        }
+    }
+    let p_win = wins / 6.0;
+    exp_boost_cost /= 6.0;
+
+    let vp_mult = match ctx.phase {
+        crate::bot::ir::GamePhaseIR::Early => params.vp_weight * params.early_vp_multiplier,
+        crate::bot::ir::GamePhaseIR::Mid => params.vp_weight,
+        crate::bot::ir::GamePhaseIR::Late => params.vp_weight * params.late_vp_multiplier,
+    };
+    let targets_human = game
+        .try_get_any_city(attempt.selected_structure.position)
+        .is_some_and(|c| game.player(c.player_index).is_human())
+        || attempt
+            .target_unit
+            .as_ref()
+            .is_some_and(|u| game.player(u.player).is_human());
+    let win_value = if attempt.target_unit.is_some() {
+        11.0 + if targets_human { 4.0 } else { 0.0 }
+    } else {
+        let swing = if targets_human && ctx.human_opponents_count == 1 {
+            7.0
+        } else if targets_human {
+            5.0
+        } else {
+            2.0
+        };
+        vp_mult + swing
+    };
+
+    let culture_unit_cost = params.resource_weight(crate::resource::ResourceType::CultureTokens)
+        * ctx
+            .resource_need
+            .get(&crate::resource::ResourceType::CultureTokens)
+            .copied()
+            .unwrap_or(1.0);
+    let total_token_cost = (f64::from(upfront_culture) + exp_boost_cost) * culture_unit_cost;
+    // Spending a full normal action point has a real opportunity cost vs Collect/Construct/Advance,
+    // so raw unboostable 33% rolls should be strictly negative EV while boosted/Leader/India/Arts
+    // attempts remain strongly positive EV!
+    let action_cost = if is_free_action {
+        0.0
+    } else {
+        params.action_point_value * 1.25
+    };
+
+    parent_val + p_win * win_value - total_token_cost - action_cost
 }
 
 fn sanitized_probe(game: &Game) -> Game {
