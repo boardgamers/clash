@@ -714,6 +714,34 @@ fn focused_happiness_candidates(
             }
         }
 
+        // 1b. Hammurabi's Lawgiver: make Hammurabi's city Happy for 1 Culture token regardless of size!
+        if let Some(law_pos) = crate::happiness::lawgiver_city(player)
+            && eligible.iter().any(|c| c.position == law_pos)
+            && let Some(city) = player.try_get_city(law_pos)
+        {
+            let steps: u8 = if city.mood_state == MoodState::Angry {
+                2
+            } else {
+                1
+            };
+            if let Ok(info) = crate::happiness::happiness_cost_for_cities(
+                game,
+                player_index,
+                &[(law_pos, steps)],
+                true,
+                CostTrigger::NoModifiers,
+                &action_type,
+                &check_event_origin(),
+            ) && let Some(pay) =
+                smart_payment(&info.cost, &player.resources, player, ctx, params)
+            {
+                let mut inc =
+                    IncreaseHappiness::new(vec![(law_pos, steps)], pay, action_type.clone());
+                inc.lawgiver = true;
+                out.push(Action::Playing(PlayingAction::IncreaseHappiness(inc)));
+            }
+        }
+
         // 2. Cheapest-first multi-city bundle (makes the most cities Happy per Mood token!).
         let mut by_cost = eligible.clone();
         by_cost.sort_by_key(|c| {
@@ -800,15 +828,25 @@ fn focused_influence_candidates(game: &Game, player_index: usize) -> Vec<Action>
                     Structure::Building(Building::Fortress) => 6,
                     _ => 4,
                 };
-                let odds_pen: i32 =
-                    i32::from(info.roll_boost) * 14 + if info.prevent_boost { 18 } else { 0 };
-                Some((human_bonus + vp_bonus + bld_bonus - odds_pen, s))
+                // `info.roll_boost` is a POSITIVE roll bonus (+1/+2 from Leaders/India/Arts),
+                // `range_boost_cost` is the Culture token fee for distance, and `prevent_boost`
+                // means an already-influenced city cannot spend Culture tokens to boost the roll!
+                let roll_bonus: i32 = i32::from(info.roll_boost) * 18;
+                let range_pen: i32 = i32::from(info.range_boost_cost.default.amount()) * 14;
+                let prevent_pen: i32 = if info.prevent_boost { 24 } else { 0 };
+                Some((
+                    human_bonus + vp_bonus + bld_bonus + roll_bonus - range_pen - prevent_pen,
+                    s,
+                    info.starting_city_position,
+                ))
             })
             .collect();
         ranked.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-        for (_, structure) in ranked.into_iter().take(4) {
+        for (_, structure, origin_pos) in ranked.into_iter().take(4) {
+            let mut attempt = InfluenceCultureAttempt::new(structure, action_type.clone());
+            attempt.starting_position = Some(origin_pos);
             out.push(Action::Playing(PlayingAction::InfluenceCultureAttempt(
-                InfluenceCultureAttempt::new(structure, action_type.clone()),
+                attempt,
             )));
         }
     }

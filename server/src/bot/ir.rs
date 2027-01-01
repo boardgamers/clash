@@ -1147,7 +1147,30 @@ fn extract_playing_ir(
             } else if game.try_get_any_city(pos).is_some() {
                 ir.economic_value += 1.0;
             }
-            if ctx.age >= 3 && player.resources.culture_tokens >= 2 {
+            // Account for real Cultural Influence odds: Leader/India free `roll_boost`,
+            // distance `range_boost_cost`, and `prevent_boost` on already-influenced cities!
+            if let Some(target_city) = game.try_get_any_city(pos)
+                && let Ok(info) = crate::cultural_influence::influence_culture_boost_cost_from(
+                    game,
+                    player.index,
+                    &attempt.selected_structure,
+                    &attempt.action_type,
+                    true,
+                    false,
+                    target_city.player_index,
+                    attempt.starting_position,
+                )
+            {
+                ir.economic_value += f64::from(info.roll_boost) * 2.2;
+                ir.economic_value -= f64::from(info.range_boost_cost.default.amount()) * 1.5;
+                if info.prevent_boost {
+                    // Already-influenced cities cannot spend Culture to boost the roll:
+                    // strongly discount unboosted raw rolls unless we have a free roll bonus!
+                    ir.economic_value -= if info.roll_boost == 0 { 4.2 } else { 1.4 };
+                } else if ctx.age >= 3 && player.resources.culture_tokens >= 2 {
+                    ir.economic_value += 1.6;
+                }
+            } else if ctx.age >= 3 && player.resources.culture_tokens >= 2 {
                 ir.economic_value += 1.4;
             }
             ir
@@ -1175,6 +1198,9 @@ fn extract_playing_ir(
                     | "New Ideas"
                     | "Explorer"
                     | "Inspiration"
+                    | "Hero General"
+                    | "Heroic General"
+                    | "Great Athlete"
             ) {
                 ir.card_value += 3.5;
             }
@@ -1220,6 +1246,23 @@ fn extract_playing_ir(
                         + player.objective_cards.len()
                         + player.wonder_cards.len();
                     if total_cards >= 6 { 1.5 } else { -1.2 }
+                }
+                crate::content::custom_actions::CustomActionType::Sports => {
+                    // Sports raises any city's mood by 1-2 steps for 1 Culture/step regardless
+                    // of city size — huge value on Size 3-5 cities!
+                    let city_size =
+                        custom
+                            .city
+                            .and_then(|pos| player.try_get_city(pos))
+                            .map_or(2.0, |c| {
+                                let sz = (c.size() as f64).min(5.0);
+                                if c.mood_state == MoodState::Angry {
+                                    sz * 1.4 + 2.0
+                                } else {
+                                    sz * 1.1
+                                }
+                            });
+                    params.custom_action_base + city_size * 1.6
                 }
                 _ => params.custom_action_base,
             };

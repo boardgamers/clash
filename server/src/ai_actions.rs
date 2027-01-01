@@ -701,10 +701,15 @@ fn calculate_influence(
 ) -> Option<SelectedStructure> {
     available_influence_culture(game, player.index, action_type)
         .into_iter()
-        .filter_map(|(s, info)| info.ok().map(|i| (s, i.roll_boost, i.prevent_boost)))
-        .sorted_by_key(|(_, roll, prevent)| roll + u8::from(*prevent) / 2)
-        .next()
-        .map(|(s, _, _)| s)
+        .filter_map(|(s, info)| {
+            let i = info.ok()?;
+            let score = i32::from(i.roll_boost) * 10
+                - i32::from(i.range_boost_cost.default.amount()) * 8
+                - if i.prevent_boost { 15 } else { 0 };
+            Some((s, score))
+        })
+        .max_by_key(|(_, score)| *score)
+        .map(|(s, _)| s)
 }
 
 fn construct(ai_actions: &mut AiActions, p: &Player, game: &Game) -> Vec<Action> {
