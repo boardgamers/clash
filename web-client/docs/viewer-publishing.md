@@ -3768,6 +3768,14 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.15 — Remove bottom hand tray and show/hide toggle
+
+Removed the bottom desktop hand tray (`DesktopHandTray`), its floating show/hide
+chevron button (which collided with large bottom city rows), and the retired
+`showHandTray` BGS preference. Cards remain accessible from the top menu
+(`Cards`, `Wonders`, `Objectives`), and the expanded desktop Advances dialog is
+preserved. Engine unchanged (`2.0.9`).
+
 # Viewer 0.2.14 — Default bottom hand tray preference off
 
 The `showHandTray` (*Show hand cards at bottom*) BGS account preference now

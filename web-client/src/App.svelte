@@ -139,7 +139,7 @@
   import { hasTeams, incomingCount } from './team-trade';
   import CardTradeControls from './CardTradeControls.svelte';
   import TeamTradeDialog from './TeamTradeDialog.svelte';
-  import DesktopHandTray from './DesktopHandTray.svelte';
+
   let viewportWidth = $state(0);
   let { controller, desktopPlanning = false, concurrentPreview }: { controller: Controller; desktopPlanning?: boolean; concurrentPreview?: { pending: boolean; waiting: boolean; seat: number; other: string; label?: string; pendingPlayer?: number; queued: number; ended: boolean; onUndo: () => void; onWait: () => void } } = $props();
   const desktopPlanningEnabled = $derived(desktopPlanning && viewportWidth >= 1200);
@@ -2175,9 +2175,7 @@
         <BattlePlayback {controller} />
       </div>{/if}
     {#if $session.playback && $session.playback.range !== 'all'}<PlaybackPanel {controller} />{/if}
-    {#if desktopPlanningEnabled && seat !== undefined && !replaying && !inspection && !view?.civilizationDraft}
-      {#key seat}<DesktopHandTray {controller} />{/key}
-    {/if}
+
   </main>
   {#if wonderReference}<WonderReferenceDialog
       card={wonderReference}

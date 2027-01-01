@@ -801,7 +801,6 @@ export interface Session {
   unitBadges: boolean;
   replayAutoplay: boolean;
   availableOnly: boolean;
-  showHandTray: boolean;
   skipRazeCity: boolean;
   keepGovernment: boolean;
   platformChat?: boolean;

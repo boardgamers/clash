@@ -86,7 +86,7 @@
       openBoardgame() { return true; }, fetchLog() { return true; }, addLog() { return true; },
       replaceLog() { return true; }, setReplayInfo() { return true; },
     }, new URL('/', location.href), { predict: false });
-    controller.setPreferences({ mapView: 'strategy', locale: 'en', sound: false, availableOnly: false, showHandTray: true });
+    controller.setPreferences({ mapView: 'strategy', locale: 'en', sound: false, availableOnly: false });
     controller.patch({ dark });
   }
   onMount(() => {

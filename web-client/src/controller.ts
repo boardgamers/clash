@@ -98,7 +98,6 @@ export class Controller {
     unitBadges: false,
     replayAutoplay: true,
     availableOnly: false,
-    showHandTray: false,
     skipRazeCity: false,
     keepGovernment: false,
     platformChat: false,
@@ -345,10 +344,6 @@ export class Controller {
   setAvailableOnly(enabled: boolean) {
     this.patch({ availableOnly: enabled });
     this.commands.updatePreference('availableOnly', enabled);
-  }
-  setShowHandTray(enabled: boolean) {
-    this.patch({ showHandTray: enabled });
-    this.commands.updatePreference('showHandTray', enabled);
   }
   toggleMapView() {
     const strategyMap = !get(this.session).strategyMap;
