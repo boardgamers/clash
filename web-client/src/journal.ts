@@ -34,7 +34,7 @@ function actionGroupLabel(action: LoggedAction, entries: JournalEntry[]): string
   if ('FoundCity' in playing) return 'Found city';
   if ('Recruit' in playing) return 'Recruit';
   if ('IncreaseHappiness' in playing) return 'Increase happiness';
-  if ('InfluenceCulture' in playing) return 'Cultural influence';
+  if ('InfluenceCultureAttempt' in playing || 'InfluenceCulture' in playing) return 'Cultural influence';
   if ('WonderCard' in playing) return 'Wonder';
   if ('ActionCard' in playing) {
     const cardEntry = entries.find((e) => e.card || e.title.startsWith('Action card · '));
@@ -42,7 +42,7 @@ function actionGroupLabel(action: LoggedAction, entries: JournalEntry[]): string
   }
   if ('Custom' in playing) {
     const first = entries.find((e) => e.title && e.title !== 'Diplomatic Relations');
-    return first?.title ?? 'Ability';
+    return first?.title ?? '';
   }
   return '';
 }
@@ -521,7 +521,9 @@ export function journal(
             } else if ('Playing' in action.action) {
               inMovement = false;
               const label = actionGroupLabel(action, entries);
-              if (label) {
+              const playingObj = action.action.Playing;
+              const isCustom = typeof playingObj === 'object' && playingObj !== null && 'Custom' in playingObj;
+              if (label || isCustom) {
                 groupIndex += 1;
                 if (spentAction) actionNumber += 1;
                 currentGroup = {
@@ -531,6 +533,17 @@ export function journal(
                   player: actorPlayer?.id,
                   civilization: actorPlayer?.civilization,
                 };
+              }
+            } else if ('Response' in action.action && currentGroup) {
+              // Deferred custom-ability / card prompts log their title & action cost on the first Response.
+              if (!currentGroup.label) {
+                const first = entries.find((e) => e.title && e.title !== 'Diplomatic Relations');
+                if (first) currentGroup.label = first.title;
+              }
+              if (currentGroup.free && spentAction) {
+                actionNumber += 1;
+                currentGroup.number = actionNumber;
+                delete currentGroup.free;
               }
             }
           } else if (action.action === 'StartTurn') {

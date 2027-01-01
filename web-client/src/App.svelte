@@ -2167,7 +2167,7 @@
                 : undefined}
             >
               <span class="journal-action-tag">
-                {#if entry.actionGroup.civilization}<strong>{entry.actionGroup.civilization}</strong> · {/if}{#if entry.actionGroup.number}{`Action ${entry.actionGroup.number}`}{:else}Free action{/if}{#if entry.actionGroup.label} · {printedCardName(entry.actionGroup.label)}{/if}
+                {#if entry.actionGroup.civilization}<strong>{entry.actionGroup.civilization}</strong><span aria-hidden="true">·</span>{/if}<span>{entry.actionGroup.number ? `Action ${entry.actionGroup.number}` : 'Free action'}</span>{#if entry.actionGroup.label}<span aria-hidden="true">·</span><span>{printedCardName(entry.actionGroup.label)}</span>{/if}
               </span>
             </div>
           {/if}

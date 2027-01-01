@@ -3768,6 +3768,14 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.17 — Journal action-tag polish
+
+Refined the journal action splitters from `0.2.16`: recognize
+`InfluenceCultureAttempt` as its own *Cultural influence* action group, backfill
+deferred custom-ability group labels (*New Colonies*, *Absolute Power*,
+*Legendary Explorer*, etc.) and action numbers from their first response, and
+fix separator spacing inside `.journal-action-tag`. Engine unchanged (`2.0.13`).
+
 # Viewer 0.2.16 / engine 2.0.13 — Enforce diplomacy & Beloved fees on non-movement attacks
 
 Fixed non-movement attack paths that previously bypassed diplomatic and city
