@@ -2679,3 +2679,272 @@ fn bot_generates_four_unit_varied_dice_mixes_and_five_unit_xerxes_recruits() {
         "bot must consider all available leaders, saw only: {leaders_seen:?}"
     );
 }
+
+#[test]
+fn bot_presses_elite_armies_guards_coastal_cities_values_action_engines_and_times_cards() {
+    use server::action::Action;
+    use server::advance::Advance;
+    use server::bot::eval::evaluate_state;
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::bot::params::BotParams;
+    use server::city::{City, MoodState};
+    use server::map::Terrain;
+    use server::playing_actions::{PlayingAction, PlayingActionType};
+    use server::resource_pile::ResourcePile;
+    use server::unit::{Unit, UnitType};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-groovy-study".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::Random,
+                ..Default::default()
+            })
+            .build(),
+    );
+    // Advance past setup if needed so both seats have capitals & regular playing state.
+    while !matches!(game.state, server::game::GameState::Playing) {
+        let p = game.current_player_index;
+        game = server::bot::execute_ai_move(game, p, &params).unwrap();
+    }
+    game.age = 4;
+    game.round = 1;
+    game.current_player_index = 0;
+    game.actions_left = 3;
+
+    // 1. Forward army pressure: Xerxes + 2 Elephants + 1 Cavalry moving from rear capital
+    //    closer to a defended enemy city must gain clear positive state evaluation!
+    let rear = game.player(0).cities[0].position;
+    let enemy_city = game.player(1).cities[0].position;
+    let step_toward = rear
+        .neighbors()
+        .into_iter()
+        .min_by_key(|&n| n.distance(enemy_city))
+        .expect("neighbor toward enemy");
+    game.map.tiles.insert(step_toward, Terrain::Fertile);
+    assert!(step_toward.distance(enemy_city) < rear.distance(enemy_city));
+    game.player_mut(0).advances.insert(Advance::Tactics);
+    game.player_mut(0).units.clear();
+    let mut base_id = 500u32;
+    let own_leader = game.player(0).civilization.leaders[0].leader;
+    for ut in [
+        UnitType::Leader(own_leader),
+        UnitType::Elephant,
+        UnitType::Elephant,
+        UnitType::Cavalry,
+    ] {
+        game.player_mut(0)
+            .units
+            .push(Unit::new(0, rear, ut, base_id));
+        base_id += 1;
+    }
+    game.player_mut(0).next_unit_id = base_id + 10;
+    // Give enemy 3 Infantry + Fortress at enemy_city (`def_s ≈ 4.5` — previously caused 0 pressure!).
+    game.player_mut(1).units.clear();
+    for i in 0..3u32 {
+        game.player_mut(1)
+            .units
+            .push(Unit::new(1, enemy_city, UnitType::Infantry, 600 + i));
+    }
+    game.player_mut(1).cities[0].pieces.fortress = Some(1);
+
+    let rear_val = evaluate_state(&game, 0, &params);
+    let mut moved = game.clone();
+    for u in &mut moved.player_mut(0).units {
+        u.position = step_toward;
+    }
+    let forward_val = evaluate_state(&moved, 0, &params);
+    assert!(
+        forward_val > rear_val + 2.0,
+        "Xerxes + 2 Elephants + Cavalry moving toward defended enemy city must gain pressure value ({forward_val:.2} vs {rear_val:.2})"
+    );
+
+    // 2. Amphibious coastal city threat: rival human with 2 Ships + Navigation + coastal Infantry
+    //    must threaten our empty size-4 coastal city and heavily penalize leaving it empty!
+    let mut coastal_game = game.clone();
+    let coast_pos = rear;
+    let sea_adj = coast_pos.neighbors()[0];
+    coastal_game.map.tiles.insert(sea_adj, Terrain::Water);
+    coastal_game.player_mut(0).cities[0].pieces.port = Some(0);
+    coastal_game.player_mut(0).cities[0].pieces.academy = Some(0);
+    coastal_game.player_mut(0).cities[0].pieces.market = Some(0);
+    coastal_game.player_mut(0).units.clear();
+
+    let enemy_sea = enemy_city.neighbors()[0];
+    coastal_game.map.tiles.insert(enemy_sea, Terrain::Water);
+    coastal_game
+        .player_mut(1)
+        .advances
+        .insert(Advance::Navigation);
+    coastal_game
+        .player_mut(1)
+        .advances
+        .insert(Advance::WarShips);
+    coastal_game
+        .player_mut(1)
+        .units
+        .push(Unit::new(1, enemy_sea, UnitType::Ship, 700));
+    coastal_game
+        .player_mut(1)
+        .units
+        .push(Unit::new(1, enemy_sea, UnitType::Ship, 701));
+    let sea_ctx = analyze_game(&coastal_game, 0, &params);
+    assert!(
+        sea_ctx
+            .coastal_sea_threats
+            .get(&coast_pos)
+            .copied()
+            .unwrap_or(0.0)
+            > 0.5,
+        "rival Ships + Navigation + Infantry must register coastal_sea_threats"
+    );
+    assert!(
+        sea_ctx.threatened_cities.contains(&coast_pos),
+        "undefended coastal city under rival fleet must be in threatened_cities"
+    );
+    let empty_coast_val = evaluate_state(&coastal_game, 0, &params);
+    let mut garrisoned_coast = coastal_game.clone();
+    garrisoned_coast
+        .player_mut(0)
+        .units
+        .push(Unit::new(0, coast_pos, UnitType::Infantry, 800));
+    let garrisoned_val = evaluate_state(&garrisoned_coast, 0, &params);
+    assert!(
+        garrisoned_val > empty_coast_val + 8.0,
+        "leaving a size-4 coastal city empty under an enemy fleet must be heavily penalized ({empty_coast_val:.2} vs {garrisoned_val:.2})"
+    );
+
+    // 3. Action-economy engines (`Absolute Power`, `Free Economy`, `Arts` <-> `Theaters`)
+    //    and preferring `Arts` over paid main-action Cultural Influence without `Arts`!
+    let mut eng_game = game.clone();
+    eng_game
+        .player_mut(0)
+        .advances
+        .insert(Advance::Totalitarianism);
+    eng_game.player_mut(0).advances.insert(Advance::Arts);
+    eng_game.player_mut(0).resources = ResourcePile::new(3, 3, 3, 3, 2, 2, 2);
+    let eng_ctx = analyze_game(&eng_game, 0, &params);
+    let abs_score = score_action(
+        &extract_ir(
+            &eng_game,
+            0,
+            &Action::Playing(PlayingAction::Advance(server::advance::AdvanceAction::new(
+                Advance::AbsolutePower,
+                ResourcePile::ideas(2),
+            ))),
+            &eng_ctx,
+            &params,
+        ),
+        &eng_ctx,
+        &params,
+    );
+    let plain_score = score_action(
+        &extract_ir(
+            &eng_game,
+            0,
+            &Action::Playing(PlayingAction::Advance(server::advance::AdvanceAction::new(
+                Advance::Medicine,
+                ResourcePile::ideas(2),
+            ))),
+            &eng_ctx,
+            &params,
+        ),
+        &eng_ctx,
+        &params,
+    );
+    assert!(
+        abs_score > plain_score + 4.0,
+        "Absolute Power must strongly outscore an ordinary advance ({abs_score:.2} vs {plain_score:.2})"
+    );
+    // With `Absolute Power`, `Theaters` gets the Mood-fuel flywheel boost!
+    let theaters_before = score_action(
+        &extract_ir(
+            &eng_game,
+            0,
+            &Action::Playing(PlayingAction::Advance(server::advance::AdvanceAction::new(
+                Advance::Theaters,
+                ResourcePile::ideas(2),
+            ))),
+            &eng_ctx,
+            &params,
+        ),
+        &eng_ctx,
+        &params,
+    );
+    eng_game
+        .player_mut(0)
+        .advances
+        .insert(Advance::AbsolutePower);
+    let eng_ctx2 = analyze_game(&eng_game, 0, &params);
+    let theaters_after = score_action(
+        &extract_ir(
+            &eng_game,
+            0,
+            &Action::Playing(PlayingAction::Advance(server::advance::AdvanceAction::new(
+                Advance::Theaters,
+                ResourcePile::ideas(2),
+            ))),
+            &eng_ctx2,
+            &params,
+        ),
+        &eng_ctx2,
+        &params,
+    );
+    assert!(
+        theaters_after > theaters_before + 1.5,
+        "Theaters should gain extra Mood-fuel synergy once Absolute Power is owned ({theaters_after:.2} vs {theaters_before:.2})"
+    );
+
+    // 4. Multi-city IncreaseHappiness batching outscores single-city per action.
+    let mut hap_game = game.clone();
+    let c2 = rear
+        .neighbors()
+        .into_iter()
+        .find(|&n| game.map.is_land(n) && n != step_toward)
+        .unwrap();
+    hap_game.player_mut(0).cities[0].mood_state = MoodState::Neutral;
+    let mut city2 = City::new(0, c2);
+    city2.mood_state = MoodState::Neutral;
+    hap_game.player_mut(0).cities.push(city2);
+    hap_game.player_mut(0).resources = ResourcePile::mood_tokens(4);
+    let hap_ctx = analyze_game(&hap_game, 0, &params);
+    let one_city = score_action(
+        &extract_ir(
+            &hap_game,
+            0,
+            &Action::Playing(PlayingAction::IncreaseHappiness(
+                server::happiness::IncreaseHappiness::new(
+                    vec![(rear, 1)],
+                    ResourcePile::mood_tokens(1),
+                    PlayingActionType::IncreaseHappiness,
+                ),
+            )),
+            &hap_ctx,
+            &params,
+        ),
+        &hap_ctx,
+        &params,
+    );
+    let two_cities = score_action(
+        &extract_ir(
+            &hap_game,
+            0,
+            &Action::Playing(PlayingAction::IncreaseHappiness(
+                server::happiness::IncreaseHappiness::new(
+                    vec![(rear, 1), (c2, 1)],
+                    ResourcePile::mood_tokens(2),
+                    PlayingActionType::IncreaseHappiness,
+                ),
+            )),
+            &hap_ctx,
+            &params,
+        ),
+        &hap_ctx,
+        &params,
+    );
+    assert!(
+        two_cities > one_city + 4.0,
+        "batching 2 Neutral cities in one IncreaseHappiness action must beat boosting 1 ({two_cities:.2} vs {one_city:.2})"
+    );
+}

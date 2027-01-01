@@ -819,7 +819,13 @@ fn focused_influence_candidates(game: &Game, player_index: usize) -> Vec<Action>
                 let info = info.ok()?;
                 let city = game.try_get_any_city(s.position)?;
                 let owner = game.player(city.player_index);
-                let human_bonus: i32 = if owner.is_human() { 40 } else { 0 };
+                let human_bonus: i32 = if owner.is_human() && city.player_index != player_index {
+                    40
+                } else if city.player_index == player_index {
+                    10
+                } else {
+                    0
+                };
                 let vp_bonus: i32 = (owner.victory_points(game) * 0.5) as i32;
                 let bld_bonus: i32 = match s.structure {
                     Structure::Building(Building::Academy | Building::Market) => 12,

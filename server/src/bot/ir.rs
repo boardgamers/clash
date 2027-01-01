@@ -120,6 +120,15 @@ pub struct GameContextIR {
     pub city_sites: Vec<(Position, f64)>,
     /// Own cities that are undefended or near enemy units / Barbarian spawn cities.
     pub threatened_cities: Vec<Position>,
+    /// Amphibious sea-raid threat strength against each coastal own city (from rival human
+    /// Ships carrying or adjacent to land army units that can contest its adjacent sea hex!).
+    pub coastal_sea_threats: BTreeMap<Position, f64>,
+    /// Number of held objective cards asking for a Government advance (`"Government"`).
+    pub objective_government_count: usize,
+    /// True if holding `"Happy Population"` objective card.
+    pub objective_wants_happy_cities: bool,
+    /// Advance groups (`Culture` / `Science` / `Education`) boosted by held objective cards.
+    pub objective_advance_groups: Vec<crate::content::advances::AdvanceGroup>,
     /// Barbarian cities within threat radius of any own city.
     pub nearby_barbarian_cities: Vec<Position>,
     /// Enemy/barbarian cities with a Fortress within distance 4 of own empire.
@@ -630,6 +639,97 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         }
     }
 
+    // Amphibious coastal threat model: rival HUMAN fleets with embarked armies (or land armies
+    // adjacent to their ships) can sail into an adjacent sea hex and snipe an empty coastal city
+    // in a single Move action! Pirate ships cannot carry land units and are excluded.
+    let mut coastal_sea_threats: BTreeMap<Position, f64> = BTreeMap::new();
+    let own_war_ships = player.has_advance(Advance::WarShips);
+    for other in &game.players {
+        if other.index == player_index
+            || !other.is_human()
+            || are_teammates(game, player_index, other.index)
+        {
+            continue;
+        }
+        let ship_positions: Vec<Position> = other
+            .units
+            .iter()
+            .filter(|u| u.is_ship())
+            .map(|u| u.position)
+            .collect();
+        if ship_positions.is_empty() {
+            continue;
+        }
+        let cap = usize::from(crate::unit::ship_capacity(other));
+        let max_carry = (ship_positions.len() * cap).min(4);
+        let embarked: Vec<f64> = other
+            .units
+            .iter()
+            .filter(|u| u.is_transported() && u.unit_type.is_army_unit())
+            .map(|u| unit_combat_strength(u.unit_type))
+            .collect();
+        let has_embarked = !embarked.is_empty();
+        let mut coastal_land: Vec<f64> = other
+            .units
+            .iter()
+            .filter(|u| {
+                !u.is_transported()
+                    && u.unit_type.is_army_unit()
+                    && ship_positions.iter().any(|sp| sp.distance(u.position) <= 1)
+            })
+            .map(|u| unit_combat_strength(u.unit_type))
+            .collect();
+        coastal_land.sort_by(|a, b| b.total_cmp(a));
+        let mut strike_units = embarked;
+        strike_units.extend(coastal_land);
+        strike_units.sort_by(|a, b| b.total_cmp(a));
+        let strike_strength: f64 = strike_units.into_iter().take(max_carry).sum();
+        if strike_strength <= 0.0 {
+            continue;
+        }
+        let enemy_nav = other.has_advance(Advance::Navigation);
+        let enemy_fleet_power = (ship_positions.len() as f64)
+            * if other.has_advance(Advance::WarShips) {
+                1.35
+            } else {
+                1.0
+            };
+
+        for city in &player.cities {
+            let mut city_sea_threat: f64 = 0.0;
+            for sea in city.position.neighbors() {
+                if !game.map.is_sea(sea) {
+                    continue;
+                }
+                let reachable = enemy_nav || ship_positions.iter().any(|sp| sp.distance(sea) <= 3);
+                if !reachable {
+                    continue;
+                }
+                let own_ships_here = player
+                    .units
+                    .iter()
+                    .filter(|u| u.is_ship() && u.position == sea)
+                    .count();
+                let own_screen = (own_ships_here as f64) * if own_war_ships { 1.35 } else { 1.0 };
+                // Enemy can contest or sail unopposed into `sea` unless our blocking fleet
+                // clearly outmatches them!
+                if enemy_fleet_power >= own_screen * 0.85 {
+                    let urgency = if has_embarked { 1.25 } else { 0.95 };
+                    let screen_factor = if own_screen == 0.0 {
+                        1.0
+                    } else {
+                        (enemy_fleet_power / (enemy_fleet_power + own_screen)).clamp(0.45, 1.0)
+                    };
+                    city_sea_threat =
+                        city_sea_threat.max(strike_strength * urgency * screen_factor);
+                }
+            }
+            if city_sea_threat > 0.0 {
+                *coastal_sea_threats.entry(city.position).or_default() += city_sea_threat;
+            }
+        }
+    }
+
     // Identify threatened own cities and check for undefended cities directly adjacent
     // to a Barbarian army (which attacks immediately if an Event triggers!).
     let mut undefended_adjacent_barbarians = false;
@@ -659,6 +759,10 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
                 .filter(|(pos, _, _)| pos.distance(city.position) <= 2)
                 .map(|(_, _, s)| *s)
                 .sum();
+            let sea_threat = coastal_sea_threats
+                .get(&city.position)
+                .copied()
+                .unwrap_or(0.0);
             let nearby_barb_city_threat = nearby_barbarian_cities
                 .iter()
                 .any(|pos| pos.distance(city.position) <= params.barbarian_city_threat_distance);
@@ -666,16 +770,16 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
                 .iter()
                 .any(|(pos, is_npc, _)| !*is_npc && pos.distance(city.position) <= 2);
 
-            nearby_stack_threat > defenders
-                || (nearby_stack_threat > 0.0 && defenders < 1.0)
+            nearby_stack_threat + sea_threat > defenders
+                || ((nearby_stack_threat > 0.0 || sea_threat > 0.0) && defenders < 1.0)
                 || (nearby_barb_city_threat && defenders < 1.5)
                 || (nearby_enemy_city_threat && defenders < 1.5)
         })
         .map(|c| c.position)
         .collect();
 
-    // Fortresses are only genuinely needed when a human enemy is within 2 tiles or an
-    // active Barbarian army is adjacent / imminent — never in peaceful back-line cities!
+    // Fortresses are only genuinely needed when a human enemy is within 2 tiles, an active
+    // Barbarian army is adjacent / imminent, or a sizeable coastal city faces an enemy fleet!
     let fortress_needed_cities: Vec<Position> = player
         .cities
         .iter()
@@ -686,13 +790,19 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
                 || enemy_cities
                     .iter()
                     .any(|(pos, is_npc, _)| !*is_npc && pos.distance(city.position) <= 2);
+            let sea_near = city.size() >= 3
+                && coastal_sea_threats
+                    .get(&city.position)
+                    .copied()
+                    .unwrap_or(0.0)
+                    >= 0.8;
             let imminent_barb = enemy_stacks
                 .iter()
                 .any(|(pos, is_npc, _)| *is_npc && pos.distance(city.position) <= 1)
                 || nearby_barbarian_cities
                     .iter()
                     .any(|pos| pos.distance(city.position) <= 2);
-            human_near || imminent_barb
+            human_near || sea_near || imminent_barb
         })
         .map(|c| c.position)
         .collect();
@@ -776,6 +886,43 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         }
     }
 
+    // Held-objective guidance: steer Government, Happiness, and Advance-tree objectives
+    // so the bot actively converts held objective cards into VP instead of leaving 5+ uncompleted!
+    let mut objective_government_count = 0usize;
+    let mut objective_wants_happy_cities = false;
+    use crate::content::advances::AdvanceGroup;
+    let mut objective_advance_groups: Vec<AdvanceGroup> = Vec::new();
+    for &card_id in &player.objective_cards {
+        let card = game.cache.get_objective_card(card_id);
+        for obj in &card.objectives {
+            match obj.name.as_str() {
+                "Government" => objective_government_count += 1,
+                "Happy Population" => objective_wants_happy_cities = true,
+                "Culture Focus" | "Culture Power" => {
+                    if !objective_advance_groups.contains(&AdvanceGroup::Culture) {
+                        objective_advance_groups.push(AdvanceGroup::Culture);
+                    }
+                }
+                "Science Focus" | "Star Gazers" => {
+                    if !objective_advance_groups.contains(&AdvanceGroup::Science) {
+                        objective_advance_groups.push(AdvanceGroup::Science);
+                    }
+                }
+                "Education Lead" => {
+                    if !objective_advance_groups.contains(&AdvanceGroup::Education) {
+                        objective_advance_groups.push(AdvanceGroup::Education);
+                    }
+                }
+                "Seafarer" | "Large Fleet" => {
+                    if !objective_advance_groups.contains(&AdvanceGroup::Seafaring) {
+                        objective_advance_groups.push(AdvanceGroup::Seafaring);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
     GameContextIR {
         player_index,
         human_opponents_count,
@@ -816,6 +963,10 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         resource_need,
         city_sites,
         threatened_cities,
+        coastal_sea_threats,
+        objective_government_count,
+        objective_wants_happy_cities,
+        objective_advance_groups,
         nearby_barbarian_cities,
         nearby_enemy_fortresses,
         nearby_pirate_ships,
@@ -1186,6 +1337,41 @@ fn extract_playing_ir(
                     }
                 }
             }
+            // Multi-city IncreaseHappiness batching saves whole action points!
+            if h.happiness_increases.len() >= 2 {
+                gain += ((h.happiness_increases.len() - 1) as f64) * 2.2;
+            } else if h.happiness_increases.len() == 1
+                && ctx.age <= 2
+                && ctx.settlers_count > 0
+                && h.happiness_increases[0].1 == 1
+                && player
+                    .try_get_city(h.happiness_increases[0].0)
+                    .is_some_and(|c| c.mood_state == MoodState::Neutral && c.size() == 1)
+            {
+                // Avoid burning an early action to boost a single size-1 Neutral city when a
+                // Settler is about to found city #2 so we can batch two cities in 1 action!
+                gain -= 1.4;
+            }
+            if ctx.objective_wants_happy_cities {
+                let already_happy = player
+                    .cities
+                    .iter()
+                    .filter(|c| c.mood_state == MoodState::Happy)
+                    .count();
+                let newly_happy = h
+                    .happiness_increases
+                    .iter()
+                    .filter(|&&(pos, steps)| {
+                        player.try_get_city(pos).is_some_and(|c| {
+                            (c.mood_state == MoodState::Neutral && steps >= 1)
+                                || (c.mood_state == MoodState::Angry && steps >= 2)
+                        })
+                    })
+                    .count();
+                if already_happy < 2 && already_happy + newly_happy >= 2 {
+                    gain += 3.5;
+                }
+            }
             ir.mood_delta = gain;
             ir.tag(StrategicTag::MoodRecovery);
             ir
@@ -1193,15 +1379,17 @@ fn extract_playing_ir(
         PlayingAction::InfluenceCultureAttempt(attempt) => {
             let mut ir = ActionIR::new(ActionKindIR::Influence);
             let pos = attempt.selected_structure.position;
-            let targets_human = game
-                .try_get_any_city(pos)
-                .is_some_and(|c| game.player(c.player_index).is_human())
-                || attempt
-                    .target_unit
-                    .as_ref()
-                    .is_some_and(|u| game.player(u.player).is_human());
+            let target_city = game.try_get_any_city(pos);
+            let is_reclaiming_own_city =
+                target_city.is_some_and(|c| c.player_index == player.index);
+            let targets_rival_human = target_city.is_some_and(|c| {
+                c.player_index != player.index && game.player(c.player_index).is_human()
+            }) || attempt
+                .target_unit
+                .as_ref()
+                .is_some_and(|u| u.player != player.index && game.player(u.player).is_human());
             let mut p_win = 1.0 / 3.0;
-            if let Some(target_city) = game.try_get_any_city(pos)
+            if let Some(target_city) = target_city
                 && let Ok(info) = crate::cultural_influence::influence_culture_boost_cost_from(
                     game,
                     player.index,
@@ -1229,7 +1417,7 @@ fn extract_playing_ir(
                     };
             }
             ir.vp_gain = p_win
-                * if targets_human && ctx.human_opponents_count == 1 {
+                * if targets_rival_human && ctx.human_opponents_count == 1 {
                     1.0
                 } else {
                     0.6
@@ -1238,12 +1426,44 @@ fn extract_playing_ir(
             if p_win <= 0.35 {
                 // Raw unboostable 33% rolls rarely justify burning an action point!
                 ir.economic_value -= 4.5;
-            } else if targets_human {
+            } else if targets_rival_human {
                 ir.economic_value += if ctx.human_opponents_count == 1 {
                     2.0
                 } else {
                     1.2
                 };
+            }
+            // Researching `Arts` (1 FREE Cultural Influence every turn!) is almost always better
+            // than burning a paid main action influencing directly without `Arts` — especially
+            // when reclaiming a 1-VP piece in our own city that an opponent with `Arts` can flip
+            // right back for free!
+            let is_paid_main_action = matches!(
+                attempt.action_type,
+                crate::playing_actions::PlayingActionType::InfluenceCultureAttempt
+            );
+            let is_final_round = ctx.age >= 6 && ctx.round >= 3;
+            let is_city_takeover = matches!(
+                attempt.selected_structure.structure,
+                crate::structure::Structure::CityCenter
+            );
+            if is_paid_main_action && !is_final_round && !is_city_takeover {
+                if !player.can_use_advance(Advance::Arts) {
+                    ir.economic_value -= 3.6;
+                }
+                if is_reclaiming_own_city
+                    && let crate::structure::Structure::Building(bld) =
+                        attempt.selected_structure.structure
+                {
+                    let piece_owner_has_arts = target_city
+                        .and_then(|c| c.pieces.building_owner(bld))
+                        .is_some_and(|owner_idx| {
+                            owner_idx != player.index
+                                && game.player(owner_idx).has_advance(Advance::Arts)
+                        });
+                    if piece_owner_has_arts {
+                        ir.economic_value -= 4.5;
+                    }
+                }
             }
             ir
         }
@@ -1259,11 +1479,59 @@ fn extract_playing_ir(
             // High-tempo civil Action Cards should be PLAYED rather than discarded via Bartering!
             if card_name == "Quick Advance" {
                 ir.card_value += 5.5;
+            } else if matches!(card_name, "Mass Production" | "Production Focus") {
+                // Wait to play Mass Production / Production Focus until we can immediately
+                // Collect from a strong city (rich surrounding tiles + storage headroom) so we
+                // harvest the full +2 tiles instead of wasting it on a tiny early city or full cap!
+                let storage_headroom: u32 = [
+                    ResourceType::Food,
+                    ResourceType::Wood,
+                    ResourceType::Ore,
+                    ResourceType::Ideas,
+                ]
+                .into_iter()
+                .map(|rt| {
+                    u32::from(
+                        player
+                            .resource_limit
+                            .get(&rt)
+                            .saturating_sub(player.resources.get(&rt)),
+                    )
+                })
+                .sum();
+                let best_collect_ready = ctx.actions_left >= 1
+                    && player.cities.iter().any(|c| {
+                        c.mood_state != MoodState::Angry
+                            && (c.activations == 0 || c.mood_state == MoodState::Happy)
+                            && (c.size() >= 3
+                                || (c.size() >= 2 && c.mood_state == MoodState::Happy))
+                            && std::iter::once(c.position)
+                                .chain(c.position.neighbors())
+                                .filter(|&p| {
+                                    matches!(
+                                        game.map.get(p),
+                                        Some(
+                                            Terrain::Fertile
+                                                | Terrain::Forest
+                                                | Terrain::Mountain
+                                                | Terrain::Water
+                                        )
+                                    )
+                                })
+                                .count()
+                                >= 4
+                    });
+                let is_final_round = ctx.age >= 6 && ctx.round >= 3;
+                if best_collect_ready && storage_headroom >= 4 {
+                    ir.card_value += 5.0;
+                } else if !is_final_round && player.action_cards.len() <= 4 {
+                    ir.card_value -= 3.5;
+                } else if ctx.actions_left == 0 {
+                    ir.card_value -= 4.0;
+                }
             } else if matches!(
                 card_name,
                 "City Development"
-                    | "Production Focus"
-                    | "Mass Production"
                     | "Synergies"
                     | "Great Ideas"
                     | "Ideas"
@@ -2206,7 +2474,7 @@ fn score_advance_context(
     }
 
     // 2. Government unlock (escalates in Age 3+ so the bot doesn't go the whole game without
-    //    a government, and boosted further if a locked civ special requires AnyGovernment).
+    //    a government, and boosted further for civ specials OR held `Government` objective cards!).
     if !ctx.has_government && is_government_lead(game, advance) {
         let age_mult = match ctx.age {
             0..=2 => 1.0,
@@ -2217,6 +2485,59 @@ fn score_advance_context(
         if ctx.civ_wants_government {
             econ += params.advance_special_bonus;
         }
+        if ctx.objective_government_count > 0 {
+            econ += (ctx.objective_government_count.min(2) as f64) * 4.5;
+        }
+    }
+    // 2a. Permanent free-action engines (`Absolute Power`, `Free Economy`, `Arts`) and their
+    //     two-way Mood-token flywheel with `Theaters` (`Arts -> Theaters <-> FreeEconomy/AbsolutePower`)!
+    let early_mid = ctx.age <= 5;
+    let p_cur = game.player(ctx.player_index);
+    let has_token_action_engine = p_cur.can_use_advance(Advance::FreeEconomy)
+        || p_cur.can_use_advance(Advance::AbsolutePower);
+    let has_theaters = p_cur.can_use_advance(Advance::Theaters);
+    if advance == Advance::AbsolutePower {
+        econ += if early_mid { 5.5 } else { 2.5 } + if has_theaters { 2.2 } else { 0.0 };
+        tag = Some(StrategicTag::CoreEconomy);
+    } else if advance == Advance::FreeEconomy {
+        econ += if early_mid { 5.0 } else { 2.2 } + if has_theaters { 2.2 } else { 0.0 };
+        tag = Some(StrategicTag::CoreEconomy);
+    } else if advance == Advance::Theaters {
+        if has_token_action_engine {
+            econ += if early_mid { 4.2 } else { 2.0 };
+            tag = Some(StrategicTag::CoreEconomy);
+        } else if early_mid && ctx.cities_count >= 2 {
+            econ += 1.8;
+        }
+    } else if advance == Advance::Arts {
+        let rival_in_range = ctx.enemy_cities.iter().any(|(ep, is_npc, _)| {
+            !*is_npc && p_cur.cities.iter().any(|c| c.position.distance(*ep) <= 4)
+        });
+        let rival_has_arts = game
+            .players
+            .iter()
+            .any(|o| o.index != ctx.player_index && o.is_human() && o.has_advance(Advance::Arts));
+        if rival_in_range || rival_has_arts {
+            econ += if early_mid { 5.0 } else { 2.5 };
+            tag = Some(StrategicTag::CoreEconomy);
+        } else if early_mid && ctx.age >= 2 {
+            econ += 2.2;
+        }
+        // `Arts` is also the prerequisite to `Theaters`, fueling `Free Economy` / `Absolute Power`!
+        if has_token_action_engine && early_mid {
+            econ += 2.5;
+            tag = Some(StrategicTag::CoreEconomy);
+        }
+    }
+    // Held category objective synergy (Culture Focus/Power, Science Focus, Education Lead, Seafarer).
+    if ctx.objective_advance_groups.iter().any(|&group| {
+        game.cache
+            .get_advance_group(group)
+            .advances
+            .iter()
+            .any(|a| a.advance == advance)
+    }) {
+        econ += 2.2;
     }
 
     // 2b. Early-game engine & building-tree diversity:

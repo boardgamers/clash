@@ -379,6 +379,33 @@ pub fn evaluate_state_with_context(
     if ctx.has_government {
         score += params.advance_government_bonus * 0.85;
     }
+    // Permanent free-action engines (`Absolute Power`, `Free Economy`, `Arts`) compound across
+    // every remaining turn of the game (worth a full extra action per turn!).
+    let remaining_ages = f64::from(6u32.saturating_sub(ctx.age));
+    let has_token_engine = player.can_use_advance(Advance::AbsolutePower)
+        || player.can_use_advance(Advance::FreeEconomy);
+    if player.can_use_advance(Advance::AbsolutePower) {
+        score += 4.5 + remaining_ages * 1.1;
+    }
+    if player.can_use_advance(Advance::FreeEconomy) {
+        score += 4.0 + remaining_ages * 1.0;
+    }
+    if player.can_use_advance(Advance::Theaters) {
+        score += if has_token_engine {
+            3.2 + remaining_ages * 0.75
+        } else {
+            1.4 + remaining_ages * 0.3
+        };
+    }
+    if player.can_use_advance(Advance::Arts) {
+        let rival_in_range = ctx.enemy_cities.iter().any(|(ep, is_npc, _)| {
+            !*is_npc && player.cities.iter().any(|c| c.position.distance(*ep) <= 4)
+        });
+        score += 2.8
+            + remaining_ages * 0.85
+            + if rival_in_range { 1.5 } else { 0.0 }
+            + if has_token_engine { 1.5 } else { 0.0 };
+    }
     // `Tactics` unlocks movement for ALL army units & Leaders!
     if ctx.has_tactics {
         let mobility_value =
@@ -543,6 +570,7 @@ pub fn evaluate_state_with_context(
                 if !on_city && !escorted {
                     score -= params.solo_leader_penalty;
                 }
+                score += forward_army_pressure(unit.position, player, ctx);
                 army_counted += 1;
             }
             ut => {
@@ -563,60 +591,7 @@ pub fn evaluate_state_with_context(
                     0.7
                 };
                 score += uval * scale * mobility;
-                // Reward positioning mobile armies (2+ units on same tile) closer to Barbarian
-                // cities (free city + Gold!) and, in 1v1 or against undefended cities, closer
-                // to vulnerable opponent cities while keeping home defense covered!
-                if ctx.has_tactics {
-                    let stack_size = player
-                        .units
-                        .iter()
-                        .filter(|o| o.position == unit.position && o.unit_type.is_army_unit())
-                        .count();
-                    if stack_size >= 2 {
-                        let barb_dist = ctx
-                            .enemy_cities
-                            .iter()
-                            .filter(|(_, is_npc, _)| *is_npc)
-                            .map(|(b, _, _)| unit.position.distance(*b))
-                            .min();
-                        if let Some(min_dist) = barb_dist
-                            && min_dist <= 5
-                        {
-                            let proximity = (5u32.saturating_sub(min_dist)) as f64;
-                            // Cap per-stack contribution so 2-3 unit stacks actively march out!
-                            let unit_share =
-                                1.9 / (stack_size.max(2) as f64) * (stack_size.min(3) as f64);
-                            score += proximity * unit_share;
-                        } else if stack_size >= 3
-                            || (stack_size >= 2 && ctx.human_opponents_count == 1)
-                        {
-                            // Offensive pressure toward weakest reachable rival city (strongest
-                            // in zero-sum 1v1; opportunistic in multiplayer against undefended cities).
-                            let target = ctx
-                                .enemy_cities
-                                .iter()
-                                .filter(|(_, is_npc, def_s)| {
-                                    !*is_npc
-                                        && (ctx.human_opponents_count == 1
-                                            || (*def_s <= 1.0 && stack_size >= 2))
-                                })
-                                .map(|(ep, _, def_s)| (unit.position.distance(*ep), *def_s))
-                                .min_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
-                            if let Some((d, def_s)) = target
-                                && d <= 6
-                                && ((stack_size as f64) >= def_s + 1.0 || def_s == 0.0)
-                            {
-                                let proximity = (6u32.saturating_sub(d)) as f64;
-                                let weight = if ctx.human_opponents_count == 1 {
-                                    1.25
-                                } else {
-                                    0.55
-                                };
-                                score += proximity * weight;
-                            }
-                        }
-                    }
-                }
+                score += forward_army_pressure(unit.position, player, ctx);
             }
         }
     }
@@ -687,7 +662,11 @@ pub fn evaluate_state_with_context(
         if city.pieces.fortress.is_some() {
             defenders += 1.4;
         }
-        let mut human_threat = 0.0;
+        let mut human_threat = ctx
+            .coastal_sea_threats
+            .get(&city.position)
+            .copied()
+            .unwrap_or(0.0);
         let mut npc_threat = 0.0;
         for (pos, is_npc, s) in &ctx.enemy_stacks {
             let d = pos.distance(city.position);
@@ -709,10 +688,15 @@ pub fn evaluate_state_with_context(
         {
             npc_threat += 1.2 * ctx.barbarian_immediacy.max(0.25);
         }
-        let city_importance = 0.8 + (city.size().min(4) as f64) * 0.25;
+        let city_importance = 0.8 + (city.size().min(5) as f64) * 0.3;
         let human_deficit = (human_threat - defenders).max(0.0);
         if human_deficit > 0.0 {
             score -= human_deficit * (params.defend_threatened_city_bonus * 1.25) * city_importance;
+            // Extra guard against leaving a sizeable coastal/border city completely undefended
+            // (0 armies, no Fortress) when an enemy land or amphibious raid can walk right in!
+            if defenders < 0.1 && city.size() >= 3 {
+                score -= (city.size() as f64) * 2.2;
+            }
         }
         let remaining_def = (defenders - human_threat).max(0.0);
         let npc_deficit = (npc_threat - remaining_def).max(0.0);
@@ -843,6 +827,90 @@ pub fn evaluate_state_with_context(
     score
 }
 
+/// Per-unit share of forward-positioning pressure for mobile armies (including Leaders!).
+/// Rewards marching strong stacks (especially Elephants / Cavalry / Leaders) out of safe
+/// rear cities toward Barbarian cities or the human enemy frontier!
+fn forward_army_pressure(
+    pos: crate::position::Position,
+    player: &crate::player::Player,
+    ctx: &GameContextIR,
+) -> f64 {
+    if !ctx.has_tactics {
+        return 0.0;
+    }
+    let mut stack_size = 0usize;
+    let mut stack_str = 0.0;
+    for o in &player.units {
+        if !o.is_transported() && o.position == pos && o.unit_type.is_army_unit() {
+            stack_size += 1;
+            stack_str += unit_combat_strength(o.unit_type);
+        }
+    }
+    if stack_size < 2 {
+        return 0.0;
+    }
+
+    let mut best_bonus: f64 = 0.0;
+
+    // 1. March toward nearby Barbarian cities (free city + Gold!).
+    if let Some(min_dist) = ctx
+        .enemy_cities
+        .iter()
+        .filter(|(_, is_npc, _)| *is_npc)
+        .map(|(b, _, _)| pos.distance(*b))
+        .min()
+        && min_dist <= 5
+    {
+        let proximity = (5u32.saturating_sub(min_dist)) as f64;
+        let unit_share = 1.9 / (stack_size.max(2) as f64) * (stack_size.min(3) as f64);
+        best_bonus = best_bonus.max(proximity * unit_share);
+    }
+
+    // 2. Offensive frontier pressure toward rival human cities using ACTUAL stack combat
+    //    strength (`stack_str`, so Elephants/Cavalry/Leaders count for their true power!)
+    //    — never masked by a distant Barbarian city!
+    if stack_size >= 3 || stack_str >= 3.2 || (stack_size >= 2 && ctx.human_opponents_count == 1) {
+        let target = ctx
+            .enemy_cities
+            .iter()
+            .filter(|(_, is_npc, def_s)| {
+                !*is_npc
+                    && (ctx.human_opponents_count == 1
+                        || (*def_s <= 1.2 && stack_size >= 2)
+                        || stack_str >= *def_s + 1.5)
+            })
+            .map(|(ep, _, def_s)| (pos.distance(*ep), *def_s))
+            .min_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+        if let Some((d, def_s)) = target
+            && d <= 6
+        {
+            let proximity = (6u32.saturating_sub(d)) as f64;
+            let clear_edge = stack_str >= def_s + 1.0 || def_s == 0.0;
+            let strong_front_stack = stack_str >= 4.0 && stack_str >= def_s * 0.75;
+            if clear_edge {
+                let weight = if ctx.human_opponents_count == 1 {
+                    1.4
+                } else {
+                    0.65
+                };
+                best_bonus = best_bonus.max(proximity * weight);
+            } else if strong_front_stack {
+                // Strong elite stacks (e.g., Xerxes + Elephants + Cavalry) shouldn't sit AFK
+                // in a safe rear capital — push them up to the border to pressure the opponent!
+                let capped_prox = proximity.min(4.0);
+                let weight = if ctx.human_opponents_count == 1 {
+                    1.05
+                } else {
+                    0.45
+                };
+                best_bonus = best_bonus.max(capped_prox * weight);
+            }
+        }
+    }
+
+    best_bonus
+}
+
 /// Intrinsic hand value of holding an Action Card (dual civil + tactics utility).
 fn action_card_hand_value(game: &Game, card_id: u8, ctx: &GameContextIR) -> f64 {
     if card_id >= 100 {
@@ -858,8 +926,9 @@ fn action_card_hand_value(game: &Game, card_id: u8, ctx: &GameContextIR) -> f64 
             // enemies actually appear (or until Tactics lets us build a mobile army!).
             5.2
         }
-        "Quick Advance" | "City Development" | "Mass Production" | "Production Focus"
-        | "Synergies" | "Great Ideas" | "Ideas" | "New Ideas" | "Explorer" => 4.9,
+        "Mass Production" | "Production Focus" => 5.2,
+        "Quick Advance" | "City Development" | "Synergies" | "Great Ideas" | "Ideas"
+        | "New Ideas" | "Explorer" => 4.9,
         "Militia" | "Mercenaries" | "Inspiration" => 4.2,
         _ => 3.6,
     }
