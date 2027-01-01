@@ -537,7 +537,21 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
             for r in ResourceType::all() {
                 let want = info.cost.default.get(&r);
                 if want > 0 && player.resources.get(&r) < want {
-                    *resource_need.entry(r).or_insert(1.0) += 0.95;
+                    let cap = match r {
+                        ResourceType::MoodTokens
+                        | ResourceType::CultureTokens
+                        | ResourceType::Captives => 99,
+                        _ => player.resource_limit.get(&r),
+                    };
+                    if player.resources.get(&r) < cap {
+                        *resource_need.entry(r).or_insert(1.0) += 0.95;
+                    } else if matches!(
+                        r,
+                        ResourceType::Food | ResourceType::Wood | ResourceType::Ore
+                    ) {
+                        // Gold substitutes for Food/Wood/Ore beyond storage cap (no Storage needed!).
+                        *resource_need.entry(ResourceType::Gold).or_insert(1.0) += 0.95;
+                    }
                 }
             }
         }
@@ -757,11 +771,6 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
             }
         };
         push_chain(Advance::Engineering);
-        // Almost every Wonder costs 3-5 Food (Food cap is 2 without Storage!), so Storage is
-        // an essential Wonder enabler alongside Engineering and the printed required advance.
-        if game.age >= 2 {
-            push_chain(Advance::Storage);
-        }
         for w in held_or_public_wonders {
             push_chain(game.cache.get_wonder(w).required_advance);
         }

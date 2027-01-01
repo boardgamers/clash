@@ -634,8 +634,15 @@ fn influence_culture(game: &mut Game, influencer_index: usize, info: &InfluenceC
             );
         }
         Structure::CityCenter => {
-            let city = lose_city(game, &info.player(city_owner), city_position);
+            let wonders = game.get_any_city(city_position).pieces.wonders.clone();
+            let old_owner = info.player(city_owner);
+            let city = lose_city(game, &old_owner, city_position);
             gain_city(game, new, city);
+            for wonder in wonders {
+                crate::wonder::lose_wonder(game, &old_owner, wonder, city_position);
+                crate::wonder::gain_wonder(game, new, wonder, city_position);
+                crate::wonder::init_wonder(game, new.index, wonder);
+            }
         }
         Structure::Building(b) => gain_building(game, new, b, city_position),
         Structure::Wonder(_) => panic!("Wonder is not allowed here"),

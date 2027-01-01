@@ -405,6 +405,20 @@ pub(crate) fn conquer_city(
         gain_city(game, attacker, city);
         if attacker_is_human {
             take_over_city(game, position, attacker, defender);
+        } else {
+            // Barbarians capturing a city with a Wonder must still remove the Wonder's
+            // ownership and listeners (`deinit_wonder`) from the losing human player while
+            // keeping the Wonder piece on the city so it can be recaptured later.
+            let wonders = game
+                .player(attacker.index)
+                .get_city(position)
+                .pieces
+                .wonders
+                .clone();
+            for wonder in wonders {
+                lose_wonder(game, defender, wonder, position);
+                gain_wonder(game, attacker, wonder, position);
+            }
         }
         set_city_mood(game, position, &attacker.origin, Angry);
     } else {
