@@ -3797,6 +3797,32 @@ protection rules:
 
 All 17 viewer locales are updated and validated.
 
+### Publication receipt
+
+Published source: `a8110077eb1180454f47b91c1bf62fa43f3ae6a1`, pushed without
+force to `origin/main` and `coyogit/main` before publication. GitHub
+[Check](https://github.com/boardgamers/clash/actions/runs/53172076011) and
+[Web viewer](https://github.com/boardgamers/clash/actions/runs/53172076087)
+triggered on `origin/main`.
+
+Local verification passed: `cargo fmt --check`, 271 Rust library tests, 12
+`civ_vikings_tests`, 38 `movement_tests`, 10 `diplomacy_chat_tests`,
+`svelte-check` (0 errors, 0 warnings), 14 Vitest tests, and full `npm test`
+(including `diplomatic-relations.test.ts`, `journal.test.ts`, 17-locale
+validation, and achievement asset checks).
+
+- Viewer (`0.2.16`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-31b6c49f068feb174bde/viewer.js`
+  — 1,988,548 bytes; SHA-256 `72b1e4083e94a85b2c973a22d3804f10b4c42db0245e2976eddfa8aa95ba21b4`.
+- Matching sibling `server_bg.wasm`: 10,549,580 bytes; SHA-256
+  `9cd2c572b29541dd53e37471fd94f9a2ea68886d8252624de597afeac437fa9a`.
+- Engine (`2.0.13`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/engine/e73299761cb14e06/boardgamers-clash-server-2.0.13.tgz`
+  — 2,506,176 bytes; SHA-256 `e73299761cb14e06de7a4e2c3d25d4faebd4f42cdf569d330fe7f78d62930270`.
+
+All three hosted artifacts were downloaded anonymously and byte-compared with
+the tested local builds. Live `clash/2` metadata confirms viewer
+`assets-31b6c49f068feb174bde` and engine `2.0.13`; no `clash/1` metadata or
+live game state was modified by publication.
+
 # Viewer 0.2.15 — Remove bottom hand tray and show/hide toggle
 
 Removed the bottom desktop hand tray (`DesktopHandTray`), its floating show/hide
