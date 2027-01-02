@@ -118,6 +118,9 @@ def main():
     ap.add_argument("--temp", type=float, default=0.55)
     ap.add_argument("--strong-search", action="store_true")
     ap.add_argument("--epochs", type=int, default=35)
+    ap.add_argument("--graph", action="store_true", help="Run COCVN v2 HexGNN (.cocgraph) ladder")
+    ap.add_argument("--gnn-dim", type=int, default=24)
+    ap.add_argument("--gnn-layers", type=int, default=2)
     ap.add_argument("--hidden", type=int, default=128)
     ap.add_argument("--mid", type=int, default=64)
     ap.add_argument("--res-blocks", type=int, default=1)
@@ -145,12 +148,20 @@ def main():
     if state_path.exists():
         state = json.loads(state_path.read_text())
     else:
-        state = {
-            "champion_remote": args.seed_champion,
-            "available_gen_shards": {
+        init_shards = (
+            {
+                "1": [f"v1/gnn_gen1_w{i}.cocgraph" for i in range(6)],
+                "2": [f"v1/gnn_gen2_w{i}.cocgraph" for i in range(6)],
+            }
+            if args.graph
+            else {
                 "7": [f"v1/sp_gen7_w{i}.cocdata" for i in range(6)],
                 "8": [f"v1/sp_gen8_w{i}.cocdata" for i in range(6)],
-            },
+            }
+        )
+        state = {
+            "champion_remote": args.seed_champion,
+            "available_gen_shards": init_shards,
             "history": [],
         }
 
@@ -178,7 +189,9 @@ def main():
         log(f"\n================ ITERATION GEN {gen} (champ={state['champion_remote']}, sp_blend={sp_blend:.2f}, temp={args.temp:.2f}) ================")
 
         # Stage 1: Parallel 32-vCPU self-play workers (resume cleanly if this gen's shards already exist!)
-        gen_shards = [f"v1/sp_gen{gen}_w{i}.cocdata" for i in range(args.workers)]
+        ext = "cocgraph" if args.graph else "cocdata"
+        shard_prefix = "gnn" if args.graph else "sp"
+        gen_shards = [f"v1/{shard_prefix}_gen{gen}_w{i}.{ext}" for i in range(args.workers)]
         if str(gen) in state["available_gen_shards"] and state["available_gen_shards"][str(gen)] == gen_shards:
             log(f"gen{gen}-selfplay: reusing already-uploaded shards {gen_shards}")
         else:
@@ -194,6 +207,8 @@ def main():
                 "--temp", f"{args.temp:.2f}",
                 "--timeout", "3h",
             ]
+            if args.graph:
+                sp_cmd.append("--graph")
             if args.strong_search:
                 sp_cmd.append("--strong-search")
             sp_out = run_cmd(sp_cmd)
@@ -204,13 +219,12 @@ def main():
             state["available_gen_shards"][str(gen)] = gen_shards
             save_state()
 
-        # Stage 2: Sliding replay window GPU training on l4x1 (cap total shards at 14 so RAM/IO stay super fast!)
+        # Stage 2: Sliding replay window GPU training on l4x1
         recent_gens = sorted(int(k) for k in state["available_gen_shards"].keys())[-args.window_gens:]
-        train_shards = ["v1/human_v2_256.cocdata"]
+        train_shards = [] if args.graph else ["v1/human_v2_256.cocdata"]
         for g in recent_gens:
-            # Prefer newer un-leashed generations (>= 9); cap legacy pre-unleashed gens at 2 shards each.
             g_shards = state["available_gen_shards"][str(g)]
-            if g < 9 and len(recent_gens) >= 2:
+            if not args.graph and g < 9 and len(recent_gens) >= 2:
                 g_shards = g_shards[:3]
             train_shards.extend(g_shards)
         log(f"gen{gen}-train: sliding window gens={recent_gens} ({len(train_shards)} shards)")
@@ -224,13 +238,15 @@ def main():
             "--hidden", str(args.hidden),
             "--mid", str(args.mid),
             "--res-blocks", str(args.res_blocks),
-            "--dropout", "0.28",
-            "--weight-decay", "8e-3",
-            "--subsample-frac", "0.15",
+            "--dropout", "0.32" if args.graph else "0.28",
+            "--weight-decay", "1.5e-2" if args.graph else "8e-3",
+            "--subsample-frac", "0.18" if args.graph else "0.15",
             "--lr", "4e-4",
             "--gpu-flavor", "l4x1",
             "--timeout", "1h",
         ]
+        if args.graph:
+            gt_cmd += ["--graph", "--gnn-dim", str(args.gnn_dim), "--gnn-layers", str(args.gnn_layers)]
         gt_out = run_cmd(gt_cmd)
         gt_jobs = parse_job_ids(gt_out)
         if len(gt_jobs) != 1:
@@ -239,11 +255,13 @@ def main():
         val_summary = extract_best_val(api, gt_jobs[0])
 
         # Stage 3: Download candidate, verify parity, and run paired-mirror ladder gate vs current champion
-        cand_remote = f"v1/cocvn_gen{gen}.cocvn"
-        parity_remote = f"v1/cocvn_gen{gen}_parity.json"
+        model_prefix = "cocvn_gnn_gen" if args.graph else "cocvn_gen"
+        cand_remote = f"v1/{model_prefix}{gen}.cocvn"
+        parity_remote = f"v1/{model_prefix}{gen}_parity.json"
         cand_local = download_model(cand_remote)
         parity_local = download_model(parity_remote)
-        run_cmd([str(GEN_DS), "--verify-parity", str(cand_local), str(parity_local)])
+        parity_flag = "--verify-parity-v2" if args.graph else "--verify-parity"
+        run_cmd([str(GEN_DS), parity_flag, str(cand_local), str(parity_local)])
 
         ab_2p_out = run_cmd([
             str(BOT_AB),
