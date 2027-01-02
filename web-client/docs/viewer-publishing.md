@@ -3768,6 +3768,17 @@ hosted viewer passed desktop/mobile piece-loss smokes. Public metadata confirms 
 0.4.237 and supported player counts 2, 3, 4 and 6. No preset, league, guide, preference
 or live game-state changes were part of this release.
 
+# Viewer 0.2.20 — Surface leader modifier abilities (Tributes, Statesman) in Abilities & show single free variant pills
+
+Added `leaderModifierAbilities` (`web-client/src/abilities.ts`) so active
+leader action-modifier abilities (`Tributes` for Acamapichtli and `Statesman`
+for Julius Caesar) appear directly inside the **Abilities** panel as one-click
+shortcuts that open **Collect** or **Happiness** on the leader's city with the
+modifier preselected. Also displays the active modifier pill in **Collect**
+(`App.svelte`) and **Happiness** (`HappinessPanel.svelte`) even when a free
+modifier is the only remaining variant at 0 actions left. Engine unchanged
+(`2.0.14`).
+
 # Viewer 0.2.19 — Fix stale CivilizationPicker confirm button on iOS Safari & mobile Chat overlap
 
 Converted `.civilization-picker` (`CivilizationPicker.svelte`,

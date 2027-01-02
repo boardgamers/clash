@@ -65,7 +65,7 @@
     >
   </header>
   {#if !$session.playback}<ContextualCards {controller} context="happiness" />{/if}
-  {#if choices.length > 1}<div class="variant-picker" aria-label="Happiness action">
+  {#if choices.length > 1 || choices[0]?.free}<div class="variant-picker" aria-label="Happiness action">
       {#each choices as choice, i}<button
           class:selected={($session.happinessVariant ?? 0) === i}
           aria-pressed={($session.happinessVariant ?? 0) === i}

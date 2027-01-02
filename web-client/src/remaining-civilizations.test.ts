@@ -7,6 +7,7 @@ import { pendingActionCard, pendingActionCardContext } from './card-reference.ts
 import { frameDetails } from './playback.ts';
 import { journal } from './journal.ts';
 import { manGodAbility } from './research-links.ts';
+import { leaderModifierAbilities } from './abilities.ts';
 const engine = createRequire(import.meta.url)(process.env.CLASH_TEST_ENGINE ?? '../.engine/server.js');
 const serialize = (g: any) => (typeof g === 'string' ? g : JSON.stringify(g));
 const seat = (g: any) => engine.currentPlayer(serialize(g));
@@ -69,6 +70,24 @@ test('Tributes only enables collection with an eligible city containing Acamapic
   assert.deepEqual(offers(), []);
   city.angry_activation = false;
   assert.ok(offers().some((a: any) => a.name === 'Tributes'));
+
+  // Surface Tributes in Abilities (including when funded via Human Sacrifice captives).
+  p.advances.push('Rituals', 'Tactics');
+  p.resources = { mood_tokens: 1, captives: 2 };
+  p.captives = [
+    { owner: 1 - seat(g), unit_type: 'Infantry', id: 0 },
+    { owner: 1 - seat(g), unit_type: 'Infantry', id: 1 },
+  ];
+  const shortcuts = leaderModifierAbilities({
+    game: g,
+    view: view(g),
+    seat: seat(g),
+  } as any);
+  assert.equal(shortcuts.length, 1);
+  assert.equal(shortcuts[0].kind, 'collect');
+  assert.equal(shortcuts[0].name, 'Tributes');
+  assert.equal(shortcuts[0].city, city.position);
+  assert.deepEqual(shortcuts[0].cost, { captives: 1, mood_tokens: 1 });
 });
 
 test('Egypt and Phoenicia offer four advances and three leaders', async () => {

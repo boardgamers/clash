@@ -116,7 +116,7 @@
   import { isSameActionTitle, journalBlocks } from './journal-groups';
   import ActionCardsDialog from './ActionCardsDialog.svelte';
   import TeammateCards from './TeammateCards.svelte';
-  import { activeCityAbility } from './abilities';
+  import { activeCityAbility, leaderModifierAbilities } from './abilities';
   import { activeInfluence } from './influence';
   import { mobilePanels } from './mobile-panels';
   import AbilitiesPanel from './AbilitiesPanel.svelte';
@@ -428,6 +428,7 @@
     !$session.inspection && !replaying &&
       !pending &&
       (!!view?.specialActions?.length ||
+        leaderModifierAbilities($session).length > 0 ||
         !!(view && controller.shogunateDraftOffers().length)),
   );
   let objectiveDecision = $derived($session.playback ? null : $session.view?.objectiveDecision);
@@ -1908,7 +1909,7 @@
               </nav>
             {/if}
           </header>
-          {#if ($session.view?.collectActions?.length ?? 0) > 1}<div class="variant-picker">
+          {#if ($session.view?.collectActions?.length ?? 0) > 1 || $session.view?.collectActions?.[0]?.free}<div class="variant-picker">
               {#each $session.view?.collectActions ?? [] as variant}<button
                   class:selected={JSON.stringify($session.collectVariant) === JSON.stringify(variant.value)}
                   aria-pressed={JSON.stringify($session.collectVariant) === JSON.stringify(variant.value)}
