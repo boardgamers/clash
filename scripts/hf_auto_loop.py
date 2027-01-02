@@ -132,7 +132,8 @@ def main():
     ap.add_argument("--res-blocks", type=int, default=1)
     ap.add_argument("--gate-games-2p", type=int, default=32)
     ap.add_argument("--gate-games-3p", type=int, default=12, help="seeds x 3 seats = 36 games")
-    ap.add_argument("--threads", type=int, default=24)
+    ap.add_argument("--threads", type=int, default=8, help="Only used with --local-eval")
+    ap.add_argument("--local-eval", action="store_true", help="Run parity + bot_ab locally instead of remotely on HF cpu-performance")
     ap.add_argument("--state-file", default="train-runs/ladder_state.json")
     args = ap.parse_args()
 
@@ -141,13 +142,13 @@ def main():
         raise SystemExit("Missing Hugging Face token")
     api = HfApi(token=token)
 
-    # Ensure release binaries are up to date locally for parity + ladder gating.
-    log("Building local release binaries (gen_nn_dataset + bot_ab)...")
-    subprocess.run(
-        ["cargo", "build", "--release", "--package", "server", "--example", "gen_nn_dataset", "--example", "bot_ab"],
-        cwd=ROOT,
-        check=True,
-    )
+    if args.local_eval:
+        log("Building local release binaries (gen_nn_dataset + bot_ab)...")
+        subprocess.run(
+            ["cargo", "build", "--release", "--package", "server", "--example", "gen_nn_dataset", "--example", "bot_ab"],
+            cwd=ROOT,
+            check=True,
+        )
 
     state_path = ROOT / args.state_file
     state_path.parent.mkdir(parents=True, exist_ok=True)
@@ -185,8 +186,9 @@ def main():
             )
         )
 
-    champ_local = download_model(state["champion_remote"])
-    log(f"Starting autonomous ladder: gen {args.start_gen}..{args.start_gen + args.iterations - 1}, champion={state['champion_remote']}")
+    champ_local = download_model(state["champion_remote"]) if args.local_eval else None
+    eval_mode = "local" if args.local_eval else "remote HF cpu-performance (0% local CPU)"
+    log(f"Starting autonomous ladder: gen {args.start_gen}..{args.start_gen + args.iterations - 1}, champion={state['champion_remote']}, eval={eval_mode}")
 
     for gen in range(args.start_gen, args.start_gen + args.iterations):
         t_gen = time.time()
@@ -268,38 +270,75 @@ def main():
         wait_for_jobs(api, gt_jobs, poll_s=15, label=f"gen{gen}-gpu-train")
         val_summary = extract_best_val(api, gt_jobs[0])
 
-        # Stage 3: Download candidate, verify parity, and run paired-mirror ladder gate vs current champion
+        # Stage 3: Verify parity + paired-mirror ladder gate vs current champion
         model_prefix = "cocvn_gnn_gen" if args.graph else "cocvn_gen"
         cand_remote = f"v1/{model_prefix}{gen}.cocvn"
         parity_remote = f"v1/{model_prefix}{gen}_parity.json"
-        cand_local = download_model(cand_remote)
-        parity_local = download_model(parity_remote)
-        parity_flag = "--verify-parity-v2" if args.graph else "--verify-parity"
-        run_cmd([str(GEN_DS), parity_flag, str(cand_local), str(parity_local)])
+        cand_local = None
 
-        ab_2p_out = run_cmd([
-            str(BOT_AB),
-            "--games", str(args.gate_games_2p),
-            "--players", "2",
-            "--nn", str(cand_local),
-            "--base-nn", str(champ_local),
-            "--base-blend", f"{args.eval_blend:.2f}",
-            "--blends", f"{args.eval_blend:.2f}",
-            "--threads", str(args.threads),
-        ])
-        r2 = parse_bot_ab(ab_2p_out)
+        if args.local_eval:
+            cand_local = download_model(cand_remote)
+            parity_local = download_model(parity_remote)
+            parity_flag = "--verify-parity-v2" if args.graph else "--verify-parity"
+            run_cmd([str(GEN_DS), parity_flag, str(cand_local), str(parity_local)])
 
-        ab_3p_out = run_cmd([
-            str(BOT_AB),
-            "--games", str(args.gate_games_3p),
-            "--players", "3",
-            "--nn", str(cand_local),
-            "--base-nn", str(champ_local),
-            "--base-blend", f"{args.eval_blend:.2f}",
-            "--blends", f"{args.eval_blend:.2f}",
-            "--threads", str(args.threads),
-        ])
-        r3 = parse_bot_ab(ab_3p_out)
+            ab_2p_out = run_cmd([
+                str(BOT_AB),
+                "--games", str(args.gate_games_2p),
+                "--players", "2",
+                "--nn", str(cand_local),
+                "--base-nn", str(champ_local),
+                "--base-blend", f"{args.eval_blend:.2f}",
+                "--blends", f"{args.eval_blend:.2f}",
+                "--threads", str(args.threads),
+            ])
+            r2 = parse_bot_ab(ab_2p_out)
+
+            ab_3p_out = run_cmd([
+                str(BOT_AB),
+                "--games", str(args.gate_games_3p),
+                "--players", "3",
+                "--nn", str(cand_local),
+                "--base-nn", str(champ_local),
+                "--base-blend", f"{args.eval_blend:.2f}",
+                "--blends", f"{args.eval_blend:.2f}",
+                "--threads", str(args.threads),
+            ])
+            r3 = parse_bot_ab(ab_3p_out)
+        else:
+            eval_remote = f"v1/eval_{model_prefix}{gen}.json"
+            ev_cmd = [
+                "uv", "run", "scripts/launch_hf_bot_train.py", "eval",
+                "--repo", args.repo,
+                "--cand", cand_remote,
+                "--base", state["champion_remote"],
+                "--parity-json", parity_remote,
+                "--eval-blend", f"{args.eval_blend:.2f}",
+                "--base-blend", f"{args.eval_blend:.2f}",
+                "--games-2p", str(args.gate_games_2p),
+                "--games-3p", str(args.gate_games_3p),
+                "--out", eval_remote,
+                "--timeout", "1h",
+            ]
+            if args.graph:
+                ev_cmd.append("--graph")
+            ev_out = run_cmd(ev_cmd)
+            ev_jobs = parse_job_ids(ev_out)
+            if len(ev_jobs) != 1:
+                raise RuntimeError(f"Expected 1 remote eval job, got {ev_jobs}\n{ev_out}")
+            wait_for_jobs(api, ev_jobs, poll_s=15, label=f"gen{gen}-remote-eval")
+            ev_local = Path(
+                hf_hub_download(
+                    repo_id=args.repo,
+                    repo_type="dataset",
+                    filename=eval_remote,
+                    local_dir=str(ROOT / "train-runs/ladder"),
+                    force_download=True,
+                )
+            )
+            ev_data = json.loads(ev_local.read_text())
+            r2 = {k: v for k, v in ev_data["2p"].items() if k != "raw"}
+            r3 = {k: v for k, v in ev_data["3p"].items() if k != "raw"}
 
         # Strict balanced promotion gate: candidate must improve overall WITHOUT regressing 3p
         # (prevents 2p-only specialist drift like gnn_gen5!).
@@ -324,7 +363,8 @@ def main():
         state["history"].append(entry)
         if promoted:
             state["champion_remote"] = cand_remote
-            champ_local = cand_local
+            if args.local_eval:
+                champ_local = cand_local
         save_state()
 
         verdict = "PROMOTED NEW CHAMPION!" if promoted else "kept previous champion"
