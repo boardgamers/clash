@@ -16,6 +16,226 @@ use crate::unit::UnitType;
 use enumset::EnumSet;
 
 pub const FEATURE_DIM: usize = 256;
+pub const TILE_DIM: usize = 30;
+pub const MAX_MAP_TILES: usize = 128;
+
+/// Fixed-capacity, secret-safe spatial representation of the Clash hex board for `COCVN v2` (`HexGNN`).
+///
+/// Each active tile `i in 0..n_tiles` stores `TILE_DIM = 30` normalized-ready features
+/// (terrain including exhausted state, map-edge & sea-body connectivity, own/enemy cities,
+/// Fortresses, Ports, armies, Leaders, Settlers, Ships, and embarked cargo) plus its up to 6
+/// on-map hex neighbor indices (`adj[i][0..6]`, sentinel `255` = off-map / missing).
+#[derive(Clone, Debug)]
+pub struct HexMapFeatures {
+    pub n_tiles: usize,
+    pub tiles: [[f32; TILE_DIM]; MAX_MAP_TILES],
+    pub adj: [[u8; 6]; MAX_MAP_TILES],
+    pub own_city_mask: [u8; MAX_MAP_TILES],
+    pub edge_water_mask: [u8; MAX_MAP_TILES],
+}
+
+/// Extract the exact secret-safe hex graph of `game` from `seat`'s perspective.
+///
+/// Strictly observes ONLY public board state (never reads hidden `unexplored_blocks` terrain!).
+#[must_use]
+pub fn extract_hex_map(game: &Game, seat: usize) -> HexMapFeatures {
+    let mut out = HexMapFeatures {
+        n_tiles: 0,
+        tiles: [[0.0_f32; TILE_DIM]; MAX_MAP_TILES],
+        adj: [[255u8; 6]; MAX_MAP_TILES],
+        own_city_mask: [0u8; MAX_MAP_TILES],
+        edge_water_mask: [0u8; MAX_MAP_TILES],
+    };
+
+    // Stable deterministic ordering of all map tiles (`BTreeMap` key order).
+    let mut positions: Vec<crate::position::Position> =
+        game.map.tiles.keys().copied().take(MAX_MAP_TILES).collect();
+    positions.sort();
+    let n = positions.len();
+    out.n_tiles = n;
+    if n == 0 {
+        return out;
+    }
+
+    let mut pos_to_idx: std::collections::HashMap<crate::position::Position, u8> =
+        std::collections::HashMap::with_capacity(n * 2);
+    for (i, &pos) in positions.iter().enumerate() {
+        pos_to_idx.insert(pos, i as u8);
+    }
+
+    // Precompute connected sea-body size & map-edge connectivity once across all Water tiles (O(N)).
+    let mut sea_body_size = vec![0u16; n];
+    let mut sea_touches_edge = vec![false; n];
+    let mut visited_sea = vec![false; n];
+    let mut bfs = std::collections::VecDeque::new();
+    for i in 0..n {
+        if visited_sea[i] || !game.map.is_sea(positions[i]) {
+            continue;
+        }
+        visited_sea[i] = true;
+        bfs.push_back(i);
+        let mut comp: Vec<usize> = Vec::new();
+        let mut touches = false;
+        while let Some(u) = bfs.pop_front() {
+            comp.push(u);
+            for nb in positions[u].neighbors() {
+                if game.map.is_outside(nb) {
+                    touches = true;
+                } else if let Some(&v) = pos_to_idx.get(&nb) {
+                    let vu = usize::from(v);
+                    if !visited_sea[vu] && game.map.is_sea(nb) {
+                        visited_sea[vu] = true;
+                        bfs.push_back(vu);
+                    }
+                }
+            }
+        }
+        let sz = comp.len().min(u16::MAX as usize) as u16;
+        for u in comp {
+            sea_body_size[u] = sz;
+            sea_touches_edge[u] = touches;
+        }
+    }
+
+    // Fill per-tile terrain, exhausted state, edge/sea geometry, and adjacency indices.
+    for i in 0..n {
+        let pos = positions[i];
+        let terrain = game.map.tiles.get(&pos).unwrap_or(&Terrain::Unexplored);
+        let is_exhausted = matches!(terrain, Terrain::Exhausted(_));
+        let base_t = terrain.movement_terrain();
+        let tf = &mut out.tiles[i];
+        match base_t {
+            Terrain::Fertile => tf[0] = 1.0,
+            Terrain::Forest => tf[1] = 1.0,
+            Terrain::Mountain => tf[2] = 1.0,
+            Terrain::Barren => tf[3] = 1.0,
+            Terrain::Water => tf[4] = 1.0,
+            _ => tf[5] = 1.0, // Unexplored (strictly secret-safe!)
+        }
+        if is_exhausted {
+            tf[6] = 1.0;
+        }
+        let is_edge = pos
+            .neighbors()
+            .into_iter()
+            .any(|nb| game.map.is_outside(nb));
+        if is_edge {
+            tf[7] = 1.0;
+        }
+        if matches!(base_t, Terrain::Water) {
+            if sea_touches_edge[i] {
+                tf[8] = 1.0;
+            }
+            tf[9] = (f32::from(sea_body_size[i]).min(12.0)) / 12.0;
+            if is_edge {
+                out.edge_water_mask[i] = 1;
+            }
+        }
+        for (k, nb) in pos.neighbors().into_iter().enumerate() {
+            if let Some(&v) = pos_to_idx.get(&nb) {
+                out.adj[i][k] = v;
+            }
+        }
+    }
+
+    // Fill cities & units on each tile from `seat`'s perspective.
+    for p in &game.players {
+        let is_own = p.index == seat;
+        let is_ally = !is_own && crate::bot::ir::are_teammates(game, seat, p.index);
+        let is_barb = p.civilization.is_barbarian();
+        let is_pirate = p.civilization.is_pirates();
+
+        for city in &p.cities {
+            let Some(&idx) = pos_to_idx.get(&city.position) else {
+                continue;
+            };
+            let tf = &mut out.tiles[usize::from(idx)];
+            if is_own {
+                out.own_city_mask[usize::from(idx)] = 1;
+                tf[10] = 1.0;
+                tf[11] = (city.size() as f32).min(5.0) / 5.0;
+                tf[12] = match city.mood_state {
+                    MoodState::Happy => 1.0,
+                    MoodState::Neutral => 0.0,
+                    MoodState::Angry => -1.0,
+                };
+                if city.pieces.fortress.is_some() {
+                    tf[13] = 1.0;
+                }
+                if city.pieces.port.is_some() {
+                    tf[14] = 1.0;
+                }
+            } else if !is_ally {
+                if is_barb {
+                    tf[16] = 1.0;
+                } else {
+                    tf[15] = 1.0;
+                }
+                tf[17] = (city.size() as f32).min(5.0) / 5.0;
+                if city.pieces.fortress.is_some() {
+                    tf[18] = 1.0;
+                }
+            }
+        }
+
+        for u in &p.units {
+            let Some(&idx) = pos_to_idx.get(&u.position) else {
+                continue;
+            };
+            let tf = &mut out.tiles[usize::from(idx)];
+            let str_v = unit_combat_strength(u.unit_type) as f32;
+            if is_own {
+                if u.is_transported() {
+                    if u.unit_type.is_army_unit() {
+                        tf[23] = (tf[23] + str_v / 5.0).min(2.0);
+                    }
+                    if u.is_leader() {
+                        tf[20] = 1.0;
+                    }
+                } else {
+                    match u.unit_type {
+                        UnitType::Settler => tf[21] = (tf[21] + 0.5).min(2.0),
+                        UnitType::Ship => tf[22] = (tf[22] + 0.25).min(1.5),
+                        UnitType::Leader(_) => {
+                            tf[19] = (tf[19] + str_v / 6.0).min(2.0);
+                            tf[20] = 1.0;
+                        }
+                        _ => tf[19] = (tf[19] + str_v / 6.0).min(2.0),
+                    }
+                }
+            } else if !is_ally {
+                if is_pirate {
+                    if u.is_ship() {
+                        tf[29] = (tf[29] + 0.25).min(1.5);
+                    }
+                } else if is_barb {
+                    if u.unit_type.is_army_unit() {
+                        tf[26] = (tf[26] + str_v / 5.0).min(2.0);
+                    }
+                } else if u.is_transported() {
+                    if u.unit_type.is_army_unit() {
+                        tf[28] = (tf[28] + str_v / 5.0).min(2.0);
+                    }
+                    if u.is_leader() {
+                        tf[25] = 1.0;
+                    }
+                } else {
+                    match u.unit_type {
+                        UnitType::Ship => tf[27] = (tf[27] + 0.25).min(1.5),
+                        UnitType::Leader(_) => {
+                            tf[24] = (tf[24] + str_v / 6.0).min(2.0);
+                            tf[25] = 1.0;
+                        }
+                        ut if ut.is_army_unit() => tf[24] = (tf[24] + str_v / 6.0).min(2.0),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+
+    out
+}
 
 const PLAYABLE_CIVS: [&str; 15] = [
     "Rome",

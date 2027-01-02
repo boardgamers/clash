@@ -3283,3 +3283,63 @@ fn bot_prefers_map_edge_ports_and_ships_over_tiny_inland_puddles() {
         "3 Ships on map-edge sea must strongly outscore 3 Ships trapped in a 2-hex puddle ({val_edge:.2} vs {val_puddle:.2})"
     );
 }
+
+#[test]
+fn bot_extract_hex_map_encodes_exhausted_terrain_edge_oceans_and_symmetric_adjacency() {
+    use server::bot::features::{TILE_DIM, extract_hex_map};
+    use server::bot::params::BotParams;
+    use server::map::Terrain;
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-hex-map-test".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::Random,
+                ..Default::default()
+            })
+            .build(),
+    );
+    while !matches!(game.state, GameState::Playing) {
+        let p = game.current_player_index;
+        game = execute_ai_move(game, p, &params).unwrap();
+    }
+    // Insert an Exhausted Mountain on an interior tile and confirm both Mountain + Exhausted flags set!
+    let cap = game.player(0).cities[0].position;
+    let ex_pos = cap.neighbors()[0];
+    game.map
+        .tiles
+        .insert(ex_pos, Terrain::Exhausted(Box::new(Terrain::Mountain)));
+
+    let map = extract_hex_map(&game, 0);
+    assert!(map.n_tiles >= 40 && map.n_tiles <= 128);
+    // Find the exhausted mountain tile: Mountain (idx 2) == 1.0 AND Exhausted (idx 6) == 1.0.
+    let mut found_exhausted_mtn = false;
+    for i in 0..map.n_tiles {
+        for k in 0..TILE_DIM {
+            assert!(map.tiles[i][k].is_finite());
+        }
+        if map.tiles[i][2] == 1.0 && map.tiles[i][6] == 1.0 {
+            found_exhausted_mtn = true;
+        }
+        // Adjacency must be symmetric and in bounds!
+        for &nb in &map.adj[i] {
+            if nb != 255 {
+                let nb_i = usize::from(nb);
+                assert!(nb_i < map.n_tiles);
+                assert!(
+                    map.adj[nb_i].contains(&(i as u8)),
+                    "hex adjacency must be symmetric between {i} and {nb_i}"
+                );
+            }
+        }
+    }
+    assert!(
+        found_exhausted_mtn,
+        "Exhausted(Mountain) tile must set both Mountain[2]=1 and Exhausted[6]=1"
+    );
+    assert!(
+        map.own_city_mask[..map.n_tiles].iter().any(|&m| m == 1),
+        "own_city_mask must mark player 0's capital"
+    );
+}

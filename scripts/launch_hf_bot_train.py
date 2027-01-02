@@ -34,7 +34,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def make_source_bundle(out_tar: Path):
     with tarfile.open(out_tar, "w:gz") as tf:
-        for rel in ["Cargo.toml", "Cargo.lock", "server", "scripts/train_bot_nn.py"]:
+        for rel in [
+            "Cargo.toml",
+            "Cargo.lock",
+            "server",
+            "scripts/train_bot_nn.py",
+            "scripts/train_bot_gnn.py",
+        ]:
             p = ROOT / rel
             if p.exists():
                 tf.add(p, arcname=f"clash/{rel}")
@@ -53,6 +59,7 @@ SEED_MODEL = os.environ.get("SEED_MODEL", "")
 NN_BLEND = os.environ.get("NN_BLEND", "0.65")
 TEMP = os.environ.get("TEMP", "0.55")
 STRONG_SEARCH = os.environ.get("STRONG_SEARCH", "0") == "1"
+GRAPH_MODE = os.environ.get("GRAPH_MODE", "0") == "1"
 REMOTE_OUT = os.environ["REMOTE_OUT"]
 
 WORK = Path("/tmp/coc_sp")
@@ -83,6 +90,8 @@ cmd = [
 ]
 if STRONG_SEARCH:
     cmd += ["--strong-search"]
+if GRAPH_MODE:
+    cmd += ["--graph"]
 if SEED_MODEL:
     model_path = hf_hub_download(repo_id=REPO_ID, repo_type="dataset", filename=SEED_MODEL)
     cmd += ["--nn", model_path, "--nn-blend", NN_BLEND]
@@ -110,6 +119,9 @@ DROPOUT = os.environ.get("DROPOUT", "0.28")
 WEIGHT_DECAY = os.environ.get("WEIGHT_DECAY", "8e-3")
 SUBSAMPLE_FRAC = os.environ.get("SUBSAMPLE_FRAC", "0.18")
 LR = os.environ.get("LR", "5e-4")
+GRAPH_MODE = os.environ.get("GRAPH_MODE", "0") == "1"
+GNN_DIM = os.environ.get("GNN_DIM", "32")
+GNN_LAYERS = os.environ.get("GNN_LAYERS", "3")
 INIT_PT = os.environ.get("INIT_PT", "")
 
 WORK = Path("/tmp/coc_train")
@@ -123,8 +135,9 @@ out_bin = WORK / "model.cocvn"
 out_pt = WORK / "model.pt"
 out_par = WORK / "parity.json"
 
+train_script = "train_bot_gnn.py" if GRAPH_MODE else "train_bot_nn.py"
 cmd = [
-    "python3", "-u", str(WORK / "clash/scripts/train_bot_nn.py"),
+    "python3", "-u", str(WORK / f"clash/scripts/{train_script}"),
     "--data", *local_shards,
     "--out", str(out_bin),
     "--save-pt", str(out_pt),
@@ -137,8 +150,10 @@ cmd = [
     "--weight-decay", WEIGHT_DECAY,
     "--subsample-frac", SUBSAMPLE_FRAC,
     "--lr", LR,
-    "--batch-size", "2048",
+    "--batch-size", "512" if GRAPH_MODE else "2048",
 ]
+if GRAPH_MODE:
+    cmd += ["--gnn-dim", GNN_DIM, "--gnn-layers", GNN_LAYERS]
 if INIT_PT:
     cmd += ["--init-pt", hf_hub_download(repo_id=REPO_ID, repo_type="dataset", filename=INIT_PT)]
 
@@ -165,6 +180,7 @@ def main():
     sp.add_argument("--nn-blend", type=float, default=0.65)
     sp.add_argument("--temp", type=float, default=0.55)
     sp.add_argument("--strong-search", action="store_true")
+    sp.add_argument("--graph", action="store_true")
     sp.add_argument("--flavor", default="cpu-performance")
     sp.add_argument("--timeout", default="3h")
     sp.add_argument("--dry-run", action="store_true")
@@ -182,6 +198,9 @@ def main():
     gt.add_argument("--weight-decay", type=float, default=8e-3)
     gt.add_argument("--subsample-frac", type=float, default=0.18)
     gt.add_argument("--lr", type=float, default=5e-4)
+    gt.add_argument("--graph", action="store_true")
+    gt.add_argument("--gnn-dim", type=int, default=32)
+    gt.add_argument("--gnn-layers", type=int, default=3)
     gt.add_argument("--out-tag", default="")
     gt.add_argument("--gpu-flavor", default="l4x1")
     gt.add_argument("--timeout", default="2h")
@@ -207,8 +226,10 @@ def main():
             )
 
     if args.stage == "selfplay":
+        ext = "cocgraph" if args.graph else "cocdata"
+        prefix = "gnn" if args.graph else "sp"
         for wi in range(args.workers):
-            remote_out = f"v1/sp_gen{args.gen}_w{wi}.cocdata"
+            remote_out = f"v1/{prefix}_gen{args.gen}_w{wi}.{ext}"
             env = {
                 "HF_REPO_ID": args.repo,
                 "N_GAMES": str(args.games_per_worker),
@@ -218,6 +239,7 @@ def main():
                 "NN_BLEND": str(args.nn_blend),
                 "TEMP": str(args.temp),
                 "STRONG_SEARCH": "1" if args.strong_search else "0",
+                "GRAPH_MODE": "1" if args.graph else "0",
                 "REMOTE_OUT": remote_out,
             }
             if args.dry_run:
@@ -239,7 +261,8 @@ def main():
             )
             print(f"Launched selfplay worker {wi}: {job.id} ({job.url}) -> {remote_out}")
     elif args.stage == "gpu-train":
-        out_prefix = f"v1/cocvn_gen{args.gen}{args.out_tag}"
+        model_prefix = "cocvn_gnn_gen" if args.graph else "cocvn_gen"
+        out_prefix = f"v1/{model_prefix}{args.gen}{args.out_tag}"
         env = {
             "HF_REPO_ID": args.repo,
             "DATA_SHARDS": json.dumps(args.shards),
@@ -252,6 +275,9 @@ def main():
             "WEIGHT_DECAY": str(args.weight_decay),
             "SUBSAMPLE_FRAC": str(args.subsample_frac),
             "LR": str(args.lr),
+            "GRAPH_MODE": "1" if args.graph else "0",
+            "GNN_DIM": str(args.gnn_dim),
+            "GNN_LAYERS": str(args.gnn_layers),
             "INIT_PT": args.init_pt,
         }
         if args.dry_run:
