@@ -3777,7 +3777,16 @@ shortcuts that open **Collect** or **Happiness** on the leader's city with the
 modifier preselected. Also displays the active modifier pill in **Collect**
 (`App.svelte`) and **Happiness** (`HappinessPanel.svelte`) even when a free
 modifier is the only remaining variant at 0 actions left. Engine unchanged
-(`2.0.14`).
+(`2.0.16`).
+
+### Publication receipt
+
+Published source: `9678380d`, pushed without force to `origin/main` and
+`coyogit/main` before publication.
+
+- Viewer (`0.2.20`, BGS `clash/2`): `https://s3.fr-par.scw.cloud/bgs-assets/games/clash/2/viewer/assets-b94623814fcff64e1abe/viewer.js`
+  — 1,998,313 bytes; SHA-256 `85beb8c768c31a386927e4cb4a912f1af6f5767adf75db9e348e7b597bd0a80b`.
+- Engine unchanged (`2.0.16`).
 
 # Viewer 0.2.19 — Fix stale CivilizationPicker confirm button on iOS Safari & mobile Chat overlap
 
