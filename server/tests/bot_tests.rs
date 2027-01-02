@@ -3106,3 +3106,180 @@ fn bot_exposes_gold_advance_payments_and_opponent_reply_ply_catches_blunders() {
         "1-ply opponent reply must not abandon capital empty next to 2 enemy Infantry (got {chosen:?})"
     );
 }
+
+#[test]
+fn bot_prefers_map_edge_ports_and_ships_over_tiny_inland_puddles() {
+    use server::action::Action;
+    use server::bot::eval::evaluate_state;
+    use server::bot::ir::{analyze_game, extract_ir, score_action};
+    use server::bot::params::BotParams;
+    use server::city_pieces::Building;
+    use server::construct::Construct;
+    use server::map::Terrain;
+    use server::playing_actions::PlayingAction;
+    use server::recruit::Recruit;
+    use server::resource_pile::ResourcePile;
+    use server::unit::{Unit, UnitType, Units};
+
+    let params = BotParams::balanced();
+    let mut game = server::game_setup::setup_game(
+        &GameSetupBuilder::new(2)
+            .seed("bot-sea-puddle-vs-edge".to_string())
+            .options(GameOptions {
+                civilization: CivSetupOption::Random,
+                ..Default::default()
+            })
+            .build(),
+    );
+    while !matches!(game.state, GameState::Playing) {
+        let p = game.current_player_index;
+        game = execute_ai_move(game, p, &params).unwrap();
+    }
+    // Reveal entire map as Fertile first so we control the exact two water bodies cleanly.
+    for t in game.map.tiles.values_mut() {
+        *t = Terrain::Fertile;
+    }
+
+    // Find a map-edge tile and an interior tile (all neighbors inside the map) adjacent to a city.
+    let cap = game.player(0).cities[0].position;
+    let puddle1 = cap
+        .neighbors()
+        .into_iter()
+        .find(|&n| {
+            !game.map.is_outside(n) && n.neighbors().into_iter().all(|nn| !game.map.is_outside(nn))
+        })
+        .expect("interior neighbor for 2-hex puddle");
+    let puddle2 = puddle1
+        .neighbors()
+        .into_iter()
+        .find(|&n| {
+            n != cap
+                && !game.map.is_outside(n)
+                && n.neighbors().into_iter().all(|nn| !game.map.is_outside(nn))
+        })
+        .expect("second interior tile for 2-hex puddle");
+    game.map.tiles.insert(puddle1, Terrain::Water);
+    game.map.tiles.insert(puddle2, Terrain::Water);
+
+    let edge_sea = game
+        .map
+        .tiles
+        .keys()
+        .copied()
+        .find(|&pos| {
+            pos != cap
+                && pos != puddle1
+                && pos != puddle2
+                && pos.distance(puddle1) >= 3
+                && pos.neighbors().into_iter().any(|n| game.map.is_outside(n))
+        })
+        .expect("map-edge tile");
+    let edge_city = edge_sea
+        .neighbors()
+        .into_iter()
+        .find(|&n| !game.map.is_outside(n) && n != cap && n.distance(puddle1) >= 3)
+        .expect("city adjacent to map-edge sea");
+    game.map.tiles.insert(edge_sea, Terrain::Water);
+    game.map.tiles.insert(edge_city, Terrain::Fertile);
+    game.player_mut(0).cities[0].mood_state = server::city::MoodState::Neutral;
+    game.player_mut(0)
+        .cities
+        .push(server::city::City::new(0, edge_city));
+    game.player_mut(0).units.clear();
+
+    // 1. Building a Port on a map-edge sea strongly outscores a 2-hex landlocked puddle Port!
+    let ctx = analyze_game(&game, 0, &params);
+    let mut c_puddle = Construct::new(cap, Building::Port, ResourcePile::wood(2));
+    c_puddle.port_position = Some(puddle1);
+    let puddle_port = score_action(
+        &extract_ir(
+            &game,
+            0,
+            &Action::Playing(PlayingAction::Construct(c_puddle)),
+            &ctx,
+            &params,
+        ),
+        &ctx,
+        &params,
+    );
+    let mut c_edge = Construct::new(edge_city, Building::Port, ResourcePile::wood(2));
+    c_edge.port_position = Some(edge_sea);
+    let edge_port = score_action(
+        &extract_ir(
+            &game,
+            0,
+            &Action::Playing(PlayingAction::Construct(c_edge)),
+            &ctx,
+            &params,
+        ),
+        &ctx,
+        &params,
+    );
+    assert!(
+        edge_port > puddle_port + 4.0,
+        "map-edge Port must strongly outscore 2-hex landlocked puddle Port ({edge_port:.2} vs {puddle_port:.2})"
+    );
+
+    // 2. Recruiting 3 Ships into a 2-hex landlocked puddle must be heavily penalized vs map-edge!
+    game.player_mut(0).cities[0].pieces.port = Some(0);
+    game.player_mut(0).cities[0].port_position = Some(puddle1);
+    game.player_mut(0).cities[1].pieces.port = Some(0);
+    game.player_mut(0).cities[1].port_position = Some(edge_sea);
+    let ctx2 = analyze_game(&game, 0, &params);
+    let recruit_3_puddle = score_action(
+        &extract_ir(
+            &game,
+            0,
+            &Action::Playing(PlayingAction::Recruit(Recruit::new(
+                &Units::new(0, 0, 3, 0, 0, None),
+                cap,
+                ResourcePile::wood(6),
+            ))),
+            &ctx2,
+            &params,
+        ),
+        &ctx2,
+        &params,
+    );
+    let recruit_3_edge = score_action(
+        &extract_ir(
+            &game,
+            0,
+            &Action::Playing(PlayingAction::Recruit(Recruit::new(
+                &Units::new(0, 0, 3, 0, 0, None),
+                edge_city,
+                ResourcePile::wood(6),
+            ))),
+            &ctx2,
+            &params,
+        ),
+        &ctx2,
+        &params,
+    );
+    assert!(
+        recruit_3_edge > recruit_3_puddle + 12.0,
+        "recruiting 3 Ships on map-edge sea must massively outscore 3 Ships in a 2-hex puddle ({recruit_3_edge:.2} vs {recruit_3_puddle:.2})"
+    );
+
+    // 3. Evaluate state: 3 Ships on map-edge sea strongly outscore 3 Ships trapped in a 2-hex puddle.
+    let mut g_puddle = game.clone();
+    for i in 0..3u32 {
+        g_puddle
+            .player_mut(0)
+            .units
+            .push(Unit::new(0, puddle1, UnitType::Ship, 800 + i));
+    }
+    let mut g_edge = game;
+    for i in 0..3u32 {
+        g_edge
+            .player_mut(0)
+            .units
+            .push(Unit::new(0, edge_sea, UnitType::Ship, 800 + i));
+    }
+    let val_puddle = evaluate_state(&g_puddle, 0, &params);
+    let val_edge = evaluate_state(&g_edge, 0, &params);
+    assert!(
+        val_edge > val_puddle + 10.0,
+        "3 Ships on map-edge sea must strongly outscore 3 Ships trapped in a 2-hex puddle ({val_edge:.2} vs {val_puddle:.2})"
+    );
+}

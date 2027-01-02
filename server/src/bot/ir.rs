@@ -687,7 +687,10 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
         if strike_strength <= 0.0 {
             continue;
         }
-        let enemy_nav = other.has_advance(Advance::Navigation);
+        let enemy_nav = other.has_advance(Advance::Navigation)
+            && ship_positions
+                .iter()
+                .any(|&sp| water_body_info(game, other.index, sp).touches_edge);
         let enemy_fleet_power = (ship_positions.len() as f64)
             * if other.has_advance(Advance::WarShips) {
                 1.35
@@ -701,7 +704,13 @@ pub fn analyze_game(game: &Game, player_index: usize, params: &BotParams) -> Gam
                 if !game.map.is_sea(sea) {
                     continue;
                 }
-                let reachable = enemy_nav || ship_positions.iter().any(|sp| sp.distance(sea) <= 3);
+                let sea_body = water_body_info(game, player_index, sea);
+                // Navigation ONLY connects map-edge sea bodies; landlocked inland ships can only
+                // reach cities touching their own connected water body!
+                let reachable = (enemy_nav && sea_body.touches_edge)
+                    || ship_positions
+                        .iter()
+                        .any(|&sp| sp.distance(sea) <= 3 && sea_body.contains_tile(game, sp));
                 if !reachable {
                     continue;
                 }
@@ -1043,6 +1052,94 @@ pub fn extract_ir(
     }
 }
 
+/// Connected water-body geometry around a sea tile (distinguishes map-edge oceans that unlock
+/// `Navigation` & global reach from tiny landlocked 1–2 hex inland puddles!).
+#[derive(Clone, Debug)]
+pub(crate) struct WaterBodyInfo {
+    pub tiles: usize,
+    pub touches_edge: bool,
+    pub touches_unexplored: bool,
+    pub own_ships: usize,
+    pub enemy_ships: usize,
+    pub enemy_coastal_cities: usize,
+    members: Vec<Position>,
+}
+
+impl WaterBodyInfo {
+    #[must_use]
+    pub(crate) fn is_tiny_puddle(&self) -> bool {
+        !self.touches_edge && !self.touches_unexplored && self.tiles <= 2
+    }
+
+    #[must_use]
+    pub(crate) fn contains_tile(&self, _game: &Game, pos: Position) -> bool {
+        self.members.contains(&pos)
+    }
+}
+
+#[must_use]
+pub(crate) fn water_body_info(game: &Game, player_index: usize, start: Position) -> WaterBodyInfo {
+    let mut visited: Vec<Position> = Vec::new();
+    let mut queue: std::collections::VecDeque<Position> = std::collections::VecDeque::new();
+    if game.map.is_sea(start) {
+        visited.push(start);
+        queue.push_back(start);
+    }
+    let mut touches_edge = false;
+    let mut touches_unexplored = false;
+    let mut coastal_land: Vec<Position> = Vec::new();
+
+    while let Some(cur) = queue.pop_front() {
+        for n in cur.neighbors() {
+            if game.map.is_outside(n) {
+                touches_edge = true;
+            } else if game.map.is_sea(n) {
+                if !visited.contains(&n) {
+                    visited.push(n);
+                    queue.push_back(n);
+                }
+            } else if matches!(game.map.get(n), Some(Terrain::Unexplored)) {
+                touches_unexplored = true;
+            } else if game.map.is_land(n) && !coastal_land.contains(&n) {
+                coastal_land.push(n);
+            }
+        }
+    }
+
+    let mut own_ships = 0usize;
+    let mut enemy_ships = 0usize;
+    let mut enemy_coastal_cities = 0usize;
+    for p in &game.players {
+        let is_friendly = p.index == player_index || are_teammates(game, player_index, p.index);
+        for u in &p.units {
+            if u.is_ship() && visited.contains(&u.position) {
+                if is_friendly {
+                    own_ships += 1;
+                } else {
+                    enemy_ships += 1;
+                }
+            }
+        }
+        if !is_friendly {
+            for c in &p.cities {
+                if coastal_land.contains(&c.position) {
+                    enemy_coastal_cities += 1;
+                }
+            }
+        }
+    }
+
+    WaterBodyInfo {
+        tiles: visited.len(),
+        touches_edge,
+        touches_unexplored,
+        own_ships,
+        enemy_ships,
+        enemy_coastal_cities,
+        members: visited,
+    }
+}
+
 pub(crate) fn are_teammates(game: &Game, a: usize, b: usize) -> bool {
     game.player_team(a)
         .is_some_and(|team_a| game.player_team(b) == Some(team_a))
@@ -1142,6 +1239,22 @@ fn extract_playing_ir(
             }
             if c.city_piece == Building::Academy && player.has_advance(Advance::PublicEducation) {
                 econ += 3.2;
+            }
+            if c.city_piece == Building::Port
+                && let Some(port_sea) = c.port_position
+            {
+                let wb = water_body_info(game, player.index, port_sea);
+                if wb.touches_edge {
+                    // Map-edge Ports unlock Navigation perimeter travel, Cartography edge Culture,
+                    // and global amphibious reach!
+                    econ += 2.8;
+                } else if wb.tiles >= 4 {
+                    econ += 1.2;
+                } else if wb.is_tiny_puddle() && wb.enemy_coastal_cities == 0 && wb.enemy_ships == 0
+                {
+                    // A 1-2 hex landlocked puddle can never sail to the ocean or use Navigation!
+                    econ -= 3.0;
+                }
             }
             if c.city_piece == Building::Market
                 && (player.has_advance(Advance::TradeRoutes)
@@ -1244,20 +1357,55 @@ fn extract_playing_ir(
             }
             military += land_military;
             if r.units.ships > 0 {
-                let ship_need = if ctx.ships_count < 2 { 1.1 } else { 0.45 };
-                military += f64::from(r.units.ships) * params.ship_unit_value * ship_need;
-                let port_blocked_by_pirate = player
+                let port_pos = player
                     .try_get_city(r.city_position)
-                    .and_then(|c| c.port_position)
-                    .is_some_and(|port_pos| {
-                        game.players.iter().any(|other| {
-                            other.civilization.is_pirates()
-                                && other
-                                    .units
-                                    .iter()
-                                    .any(|u| u.position == port_pos && u.is_ship())
-                        })
-                    });
+                    .and_then(|c| c.port_position);
+                let wb = port_pos.map(|pp| water_body_info(game, player.index, pp));
+                let ship_need = if ctx.ships_count < 2 { 1.1 } else { 0.45 };
+                let sea_mult = match &wb {
+                    Some(w) if w.touches_edge => 1.25,
+                    Some(w) if w.tiles >= 4 || w.touches_unexplored => 1.0,
+                    Some(w) if w.is_tiny_puddle() => {
+                        if w.enemy_ships == 0 && w.enemy_coastal_cities == 0 {
+                            0.2
+                        } else {
+                            0.55
+                        }
+                    }
+                    _ => 0.85,
+                };
+                military +=
+                    f64::from(r.units.ships) * params.ship_unit_value * ship_need * sea_mult;
+                // Never spam 3+ ships into a tiny 1-2 hex landlocked inland sea!
+                if let Some(ref w) = wb
+                    && w.is_tiny_puddle()
+                {
+                    let total_after = w.own_ships + usize::from(r.units.ships);
+                    let useful_cap = if w.enemy_ships > 0 {
+                        (w.enemy_ships + 1).min(2)
+                    } else if w.enemy_coastal_cities > 0 {
+                        1
+                    } else {
+                        0
+                    };
+                    if total_after > useful_cap {
+                        let excess = (total_after - useful_cap) as f64;
+                        military -= excess * 4.5;
+                    }
+                }
+                let port_blocked_by_pirate = port_pos.is_some_and(|port_pos| {
+                    game.players.iter().any(|other| {
+                        other.civilization.is_pirates()
+                            && other
+                                .units
+                                .iter()
+                                .any(|u| u.position == port_pos && u.is_ship())
+                    })
+                });
+                let pirates_reachable = wb.as_ref().is_none_or(|w| {
+                    w.enemy_ships > 0
+                        || (w.touches_edge && player.can_use_advance(Advance::Navigation))
+                });
                 if port_blocked_by_pirate {
                     if player.has_special_advance(SpecialAdvance::PirateAllies) {
                         // Carthage `PirateAllies` peacefully allies the Pirate ship in its Port!
@@ -1275,8 +1423,8 @@ fn extract_playing_ir(
                         // save up for 2 Ships (or WarShips)!
                         military -= 2.5;
                     }
-                } else if ctx.nearby_pirate_ships > 0 && ctx.ships_count < 2 {
-                    // Farming (or allying!) nearby Pirates yields free ships/tokens and stops raids!
+                } else if ctx.nearby_pirate_ships > 0 && pirates_reachable && ctx.ships_count < 2 {
+                    // Farming (or allying!) reachable Pirates yields free ships/tokens and stops raids!
                     military += if player.has_special_advance(SpecialAdvance::PirateAllies) {
                         5.0
                     } else {

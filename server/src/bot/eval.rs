@@ -192,21 +192,44 @@ pub fn evaluate_state_with_context(
         for b in city.pieces.buildings(Some(player_index)) {
             if b == Building::Port {
                 ports_scored += 1;
+                let wb = city
+                    .port_position
+                    .map(|pp| crate::bot::ir::water_body_info(game, player_index, pp));
+                let edge_bonus = match &wb {
+                    Some(w) if w.touches_edge => 2.4,
+                    Some(w) if w.tiles >= 4 => 1.0,
+                    Some(w)
+                        if w.is_tiny_puddle()
+                            && w.enemy_coastal_cities == 0
+                            && w.enemy_ships == 0 =>
+                    {
+                        -2.2
+                    }
+                    _ => 0.0,
+                };
                 if ports_scored == 1 {
-                    score += params.construct_base * 0.55 + params.building_weight(b);
-                    if ctx.coastal_cities > 0 {
+                    score += params.construct_base * 0.55 + params.building_weight(b) + edge_bonus;
+                    if ctx.coastal_cities > 0 && wb.as_ref().is_none_or(|w| !w.is_tiny_puddle()) {
                         score += params.advance_coastal_fishing_bonus * 0.35;
                     }
-                    if ctx.is_water_civ {
+                    if ctx.is_water_civ && wb.as_ref().is_none_or(|w| !w.is_tiny_puddle()) {
                         score += 1.8;
                     }
-                    if ctx.nearby_pirate_ships > 0 {
+                    if ctx.nearby_pirate_ships > 0
+                        && wb
+                            .as_ref()
+                            .is_none_or(|w| w.enemy_ships > 0 || w.touches_edge)
+                    {
                         score += 2.8;
                     }
                 } else if ports_scored == 2 && ctx.is_water_civ && ctx.coastal_cities >= 2 {
-                    score += params.construct_base * 0.4 + params.building_weight(b) * 0.75;
+                    score += params.construct_base * 0.4
+                        + params.building_weight(b) * 0.75
+                        + edge_bonus * 0.7;
                 } else {
-                    score += params.construct_base * 0.2 + params.building_weight(b) * 0.4;
+                    score += params.construct_base * 0.2
+                        + params.building_weight(b) * 0.4
+                        + edge_bonus * 0.5;
                 }
             } else if b == Building::Fortress {
                 if ctx.fortress_needed_cities.contains(&city.position) {
@@ -524,11 +547,44 @@ pub fn evaluate_state_with_context(
                 }
             }
             crate::unit::UnitType::Ship => {
-                score += params.ship_unit_value;
-                if ctx.nearby_pirate_ships > 0 {
+                let wb = crate::bot::ir::water_body_info(game, player_index, unit.position);
+                if wb.touches_edge {
+                    // Ships on map-edge oceans can navigate around the entire map and raid any coast!
+                    score += params.ship_unit_value * 1.25;
+                    if player.can_use_advance(Advance::Navigation)
+                        || player.can_use_advance(Advance::Cartography)
+                    {
+                        score += 0.9;
+                    }
+                } else if wb.tiles >= 4 || wb.touches_unexplored {
+                    score += params.ship_unit_value;
+                } else if wb.is_tiny_puddle() {
+                    // Ships trapped in a 1-2 hex landlocked inland lake have severely limited reach!
+                    let useful_cap = if wb.enemy_ships > 0 {
+                        (wb.enemy_ships + 1).min(2)
+                    } else if wb.enemy_coastal_cities > 0 {
+                        1
+                    } else {
+                        0
+                    };
+                    if useful_cap == 0 {
+                        score += params.ship_unit_value * 0.2 - 1.5;
+                    } else if wb.own_ships > useful_cap {
+                        // Penalize crowding 3+ ships into a 2-hex puddle!
+                        score += params.ship_unit_value * 0.35 - 2.5;
+                    } else {
+                        score += params.ship_unit_value * 0.6;
+                    }
+                } else {
+                    score += params.ship_unit_value * 0.85;
+                }
+                if ctx.nearby_pirate_ships > 0
+                    && (wb.enemy_ships > 0
+                        || (wb.touches_edge && player.can_use_advance(Advance::Navigation)))
+                {
                     score += 2.5;
                 }
-                if ctx.is_water_civ {
+                if ctx.is_water_civ && !wb.is_tiny_puddle() {
                     score += 0.8;
                 }
                 // Ships adjacent to unexplored tiles are well-positioned for exploration.
