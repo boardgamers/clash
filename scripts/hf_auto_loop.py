@@ -43,22 +43,27 @@ def log(msg: str):
 def wait_for_jobs(api: HfApi, job_ids: list[str], poll_s: int = 25, label: str = "jobs"):
     t0 = time.time()
     while True:
-        statuses = []
-        done = True
-        failed = []
-        for jid in job_ids:
-            info = api.inspect_job(job_id=jid)
-            st = str(info.status.stage)
-            statuses.append(f"{jid[-4:]}:{st}")
-            if st not in ("COMPLETED", "ERROR", "CANCELED"):
-                done = False
-            if st in ("ERROR", "CANCELED"):
-                failed.append((jid, st))
-        log(f"{label} [{(time.time()-t0)/60:.1f}m] " + " ".join(statuses))
-        if done:
-            if failed:
-                raise RuntimeError(f"{label} failed: {failed}")
-            return
+        try:
+            statuses = []
+            done = True
+            failed = []
+            for jid in job_ids:
+                info = api.inspect_job(job_id=jid)
+                st = str(info.status.stage)
+                statuses.append(f"{jid[-4:]}:{st}")
+                if st not in ("COMPLETED", "ERROR", "CANCELED"):
+                    done = False
+                if st in ("ERROR", "CANCELED"):
+                    failed.append((jid, st))
+            log(f"{label} [{(time.time()-t0)/60:.1f}m] " + " ".join(statuses))
+            if done:
+                if failed:
+                    raise RuntimeError(f"{label} failed: {failed}")
+                return
+        except RuntimeError:
+            raise
+        except Exception as e:
+            log(f"{label} transient poll error (retrying in {poll_s}s): {e}")
         time.sleep(poll_s)
 
 
@@ -192,8 +197,11 @@ def main():
         ext = "cocgraph" if args.graph else "cocdata"
         shard_prefix = "gnn" if args.graph else "sp"
         gen_shards = [f"v1/{shard_prefix}_gen{gen}_w{i}.{ext}" for i in range(args.workers)]
-        if str(gen) in state["available_gen_shards"] and state["available_gen_shards"][str(gen)] == gen_shards:
-            log(f"gen{gen}-selfplay: reusing already-uploaded shards {gen_shards}")
+        remote_files = set(api.list_repo_files(repo_id=args.repo, repo_type="dataset"))
+        if all(s in remote_files for s in gen_shards):
+            log(f"gen{gen}-selfplay: reusing already-uploaded remote shards {gen_shards}")
+            state["available_gen_shards"][str(gen)] = gen_shards
+            save_state()
         else:
             sp_cmd = [
                 "uv", "run", "scripts/launch_hf_bot_train.py", "selfplay",
