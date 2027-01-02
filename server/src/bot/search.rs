@@ -182,20 +182,31 @@ fn nn_select_root_beam(
         return ranked.to_vec();
     }
 
-    // Build an un-biased screening pool: ALL distinct Advances (up to 20, including Gold variants
-    // for top military/engine advances) + up to 3 top candidates per non-Advance ActionKindIR.
-    let mut pool_indices: Vec<usize> = Vec::with_capacity(36);
+    // Build an un-biased screening pool: ALL distinct Advances (up to 22, including Gold variants),
+    // any legal WonderCard, plus top split-stack/Roads Move, Recruit, Construct & economy plays!
+    let mut pool_indices: Vec<usize> = Vec::with_capacity(44);
     let mut seen_advances: Vec<(crate::advance::Advance, bool)> = Vec::new();
     let mut kind_counts: std::collections::HashMap<ActionKindIR, usize> =
         std::collections::HashMap::new();
 
+    // Always include any legal WonderCard first so Wonders are never starved out of the beam!
     for (idx, item) in ranked.iter().enumerate() {
-        if pool_indices.len() >= 36 {
+        if item.ir.kind == ActionKindIR::WonderCard {
+            pool_indices.push(idx);
+            *kind_counts.entry(ActionKindIR::WonderCard).or_insert(0) += 1;
+        }
+    }
+
+    for (idx, item) in ranked.iter().enumerate() {
+        if pool_indices.len() >= 44 {
             break;
+        }
+        if pool_indices.contains(&idx) {
+            continue;
         }
         if let Action::Playing(PlayingAction::Advance(adv)) = &item.action {
             let key = (adv.advance, adv.payment.gold > 0);
-            if !seen_advances.contains(&key) && seen_advances.len() < 20 {
+            if !seen_advances.contains(&key) && seen_advances.len() < 22 {
                 seen_advances.push(key);
                 pool_indices.push(idx);
             }
@@ -208,7 +219,8 @@ fn nn_select_root_beam(
             continue;
         }
         let cap = match item.ir.kind {
-            ActionKindIR::Move | ActionKindIR::Recruit | ActionKindIR::Construct => 4,
+            ActionKindIR::Move => 6,
+            ActionKindIR::Recruit | ActionKindIR::Construct => 4,
             ActionKindIR::Collect | ActionKindIR::ActionCard | ActionKindIR::Happiness => 3,
             _ => 2,
         };

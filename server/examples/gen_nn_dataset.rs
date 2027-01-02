@@ -356,6 +356,104 @@ fn replay_bgs_file(
     Ok(rows)
 }
 
+fn replay_bgs_file_graph(
+    path: &Path,
+    game_id: usize,
+    sample_weight: f32,
+) -> Result<Vec<Vec<u8>>, String> {
+    let raw = std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    let val: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    let data_str = if let Some(s) = val.get("data").and_then(|v| v.as_str()) {
+        s.to_owned()
+    } else if let Some(d) = val.get("data") {
+        d.to_string()
+    } else {
+        raw
+    };
+    let gd: GameData =
+        serde_json::from_str(&data_str).map_err(|e| format!("parse {}: {e}", path.display()))?;
+    let cache = Cache::new(&gd.options);
+    let loaded = Game::from_data(gd, cache, GameContext::Play);
+    let players = loaded.players.len().saturating_sub(NON_HUMAN_PLAYERS);
+    if !(2..=6).contains(&players) || !matches!(loaded.state, GameState::Finished) {
+        return Ok(Vec::new());
+    }
+    let mut game: Game = setup_game(
+        &GameSetupBuilder::new(players)
+            .seed(loaded.seed.clone())
+            .options(loaded.options.clone())
+            .build(),
+    );
+    let mut pending: Vec<GraphSample> = Vec::with_capacity(128);
+    let mut play_snap = 0usize;
+    for age in &loaded.log {
+        for round in &age.rounds {
+            for turn in &round.turns {
+                for entry in &turn.actions {
+                    if matches!(entry.action, Action::StartTurn) {
+                        continue;
+                    }
+                    let seat = entry.player;
+                    if seat < players
+                        && game.events.is_empty()
+                        && matches!(game.state, GameState::Playing)
+                    {
+                        if play_snap % 2 == 0 {
+                            pending.push(GraphSample {
+                                x: extract_features(&game, seat),
+                                map: extract_hex_map(&game, seat),
+                                seat,
+                                weight: sample_weight,
+                            });
+                        }
+                        play_snap += 1;
+                    }
+                    let Ok(next) = board_history::execute(game, entry.action.clone(), seat) else {
+                        return Ok(Vec::new());
+                    };
+                    game = next;
+                }
+            }
+        }
+    }
+    if !matches!(game.state, GameState::Finished) {
+        return Ok(Vec::new());
+    }
+    let scores: Vec<f32> = (0..players)
+        .map(|s| game.player(s).victory_points(&game))
+        .collect();
+    let max_score = scores.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let winners = scores
+        .iter()
+        .filter(|&&sc| (sc - max_score).abs() < 1e-4)
+        .count()
+        .max(1) as f32;
+    let mut rows = Vec::with_capacity(pending.len());
+    for s in pending {
+        let own = scores[s.seat];
+        let best_other = scores
+            .iter()
+            .enumerate()
+            .filter(|&(i, _)| i != s.seat)
+            .map(|(_, &sc)| sc)
+            .fold(0.0_f32, f32::max);
+        let win_share = if (own - max_score).abs() < 1e-4 {
+            1.0 / winners
+        } else {
+            0.0
+        };
+        let targets = [
+            win_share,
+            ((own - best_other) / 30.0).clamp(-2.0, 2.0),
+            (own / 50.0).clamp(0.0, 2.5),
+            game_id as f32,
+            s.weight,
+        ];
+        rows.push(encode_graph_record(&s.x, &s.map, targets));
+    }
+    Ok(rows)
+}
+
 fn run_selfplay_game_graph(
     game_id: usize,
     players: usize,
@@ -567,7 +665,14 @@ fn main() {
     };
 
     if let Some(dir) = get_arg("--replay-dir") {
-        let out_path = PathBuf::from(get_arg("--out").unwrap_or_else(|| "human.cocdata".into()));
+        let graph_mode = args.iter().any(|a| a == "--graph");
+        let out_path = PathBuf::from(get_arg("--out").unwrap_or_else(|| {
+            if graph_mode {
+                "human.cocgraph".into()
+            } else {
+                "human.cocdata".into()
+            }
+        }));
         let weight: f32 = get_arg("--weight")
             .and_then(|v| v.parse().ok())
             .unwrap_or(2.0);
@@ -586,6 +691,29 @@ fn main() {
             std::fs::create_dir_all(parent).expect("create output dir");
         }
         let mut writer = BufWriter::new(File::create(&out_path).expect("create output file"));
+        if graph_mode {
+            for (idx, path) in files.iter().enumerate() {
+                match replay_bgs_file_graph(path, 50_000_000 + idx, weight) {
+                    Ok(rows) if !rows.is_empty() => {
+                        ok_games += 1;
+                        for rec in rows {
+                            writer.write_all(&rec).expect("write graph record");
+                            total_rows += 1;
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(err) => eprintln!("skip {}: {err}", path.display()),
+                }
+            }
+            writer.flush().expect("flush");
+            println!(
+                "Replayed {ok_games}/{} BGS games -> {total_rows} .cocgraph samples ({:.2} MiB) in {}",
+                files.len(),
+                (total_rows * GRAPH_RECORD_BYTES) as f64 / (1024.0 * 1024.0),
+                out_path.display()
+            );
+            return;
+        }
         for (idx, path) in files.iter().enumerate() {
             match replay_bgs_file(path, 50_000_000 + idx, weight) {
                 Ok(rows) if !rows.is_empty() => {

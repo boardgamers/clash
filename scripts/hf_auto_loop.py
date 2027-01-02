@@ -124,6 +124,7 @@ def main():
     ap.add_argument("--strong-search", action="store_true")
     ap.add_argument("--epochs", type=int, default=35)
     ap.add_argument("--graph", action="store_true", help="Run COCVN v2 HexGNN (.cocgraph) ladder")
+    ap.add_argument("--warm-start", action="store_true", help="Warm-start each GPU fit from current champion .pt")
     ap.add_argument("--gnn-dim", type=int, default=24)
     ap.add_argument("--gnn-layers", type=int, default=2)
     ap.add_argument("--hidden", type=int, default=128)
@@ -227,9 +228,10 @@ def main():
             state["available_gen_shards"][str(gen)] = gen_shards
             save_state()
 
-        # Stage 2: Sliding replay window GPU training on l4x1
+        # Stage 2: Sliding replay window GPU training on l4x1 (including real BGS human games!)
         recent_gens = sorted(int(k) for k in state["available_gen_shards"].keys())[-args.window_gens:]
-        train_shards = [] if args.graph else ["v1/human_v2_256.cocdata"]
+        human_shard = "v1/human_v2.cocgraph" if args.graph else "v1/human_v2_256.cocdata"
+        train_shards = [human_shard] if human_shard in remote_files else []
         for g in recent_gens:
             g_shards = state["available_gen_shards"][str(g)]
             if not args.graph and g < 9 and len(recent_gens) >= 2:
@@ -237,6 +239,8 @@ def main():
             train_shards.extend(g_shards)
         log(f"gen{gen}-train: sliding window gens={recent_gens} ({len(train_shards)} shards)")
 
+        champ_pt = state["champion_remote"].replace(".cocvn", ".pt")
+        use_warm = args.warm_start and (champ_pt in remote_files)
         gt_cmd = [
             "uv", "run", "scripts/launch_hf_bot_train.py", "gpu-train",
             "--repo", args.repo,
@@ -249,10 +253,12 @@ def main():
             "--dropout", "0.32" if args.graph else "0.28",
             "--weight-decay", "1.5e-2" if args.graph else "8e-3",
             "--subsample-frac", "0.18" if args.graph else "0.15",
-            "--lr", "4e-4",
+            "--lr", "2.5e-4" if use_warm else "4e-4",
             "--gpu-flavor", "l4x1",
             "--timeout", "1h",
         ]
+        if use_warm:
+            gt_cmd += ["--init-pt", champ_pt]
         if args.graph:
             gt_cmd += ["--graph", "--gnn-dim", str(args.gnn_dim), "--gnn-layers", str(args.gnn_layers)]
         gt_out = run_cmd(gt_cmd)
@@ -295,11 +301,15 @@ def main():
         ])
         r3 = parse_bot_ab(ab_3p_out)
 
-        # Promote if candidate beats champion overall (2p win rate >= 51% OR strong 2p+3p edge)
-        # Note: in 3p equal win rate is 33.3%, so `(r3['wr'] - 1/3)` measures 3p advantage!
+        # Strict balanced promotion gate: candidate must improve overall WITHOUT regressing 3p
+        # (prevents 2p-only specialist drift like gnn_gen5!).
         edge_2p = r2["wr"] - 0.50
         edge_3p = r3["wr"] - (1.0 / 3.0)
-        promoted = (edge_2p >= 0.01 and edge_3p >= -0.03) or (edge_2p + edge_3p >= 0.04) or (r2["vp_diff"] >= 0.8 and edge_3p >= 0.0)
+        promoted = (
+            (edge_2p >= 0.015 and edge_3p >= -0.02)
+            or (edge_3p >= 0.03 and edge_2p >= -0.02)
+            or (edge_2p >= 0.0 and edge_3p >= 0.0 and (r2["vp_diff"] >= 0.5 or edge_2p + edge_3p >= 0.04))
+        )
 
         entry = {
             "gen": gen,

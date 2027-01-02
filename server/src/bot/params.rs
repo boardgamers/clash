@@ -457,7 +457,7 @@ impl BotParams {
         self.lookahead_depth = 3;
         self.lookahead_beam_width = 12;
         self.lookahead_inner_width = 4;
-        self.lookahead_max_nodes = 120;
+        self.lookahead_max_nodes = 168;
         self
     }
 
